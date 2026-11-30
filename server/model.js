@@ -774,3 +774,65 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
     learners: learners.sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)))
   };
 }
+
+/**
+ * Side Flute view of a batch (30 Nov review): the people in Phase 2 of `cur`, with all 14 weeks —
+ * weeks 1–7 from their Straight Flute (Phase 1) in the previous batch `prev`, weeks 8–14 from `cur`.
+ * Someone who wasn't in `prev`'s Phase 1 gets weeks 1–7 as "none" (not in that group), so the page
+ * shows whether each Side Flute learner did the Straight weeks first.
+ */
+export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
+  const r = { ...DEFAULT_RULES, ...rules };
+  const attended = wk => !!wk && !["upcoming", "none"].includes(wk.status) && (
+    (r.attendedSessionTypes.includes("Sunday Learning") && wk.sun >= r.attendedMinMinutes) ||
+    (r.attendedSessionTypes.includes("Tuesday Practice") && wk.tue >= r.attendedMinMinutes) ||
+    (r.attendedSessionTypes.includes("Thursday Q&A") && wk.thu >= r.attendedMinMinutes));
+  const straight = new Map((prev ? prev.learners.filter(x => x.phase === "Phase 1") : []).map(x => [x.id, x]));
+  const notInGroup = Array.from({ length: WEEKS }, (_, i) => ({ week: i + 1, sun: null, tue: null, thu: null, status: "none" }));
+  const learners = cur.learners.filter(x => x.phase === "Phase 2" && x.status !== "refunded").map(x => {
+    const s = straight.get(x.id);
+    const weeks = [
+      ...(s ? s.weeks : notInGroup).map(w => ({ ...w, label: w.week })),
+      ...x.weeks.map(w => ({ ...w, label: w.week + WEEKS }))
+    ];
+    const att = weeks.map(attended);
+    const didStraight = att.slice(0, WEEKS).some(Boolean);
+    return {
+      id: x.id, name: x.name, email: x.email, phone: x.phone, region: x.region, doNotContact: x.doNotContact,
+      startedW1: att[0], lateStart: false,
+      weeks: weeks.map((w, i) => ({ label: w.label, status: ["upcoming", "none"].includes(w.status) ? w.status : att[i] ? "attended" : (w.sun || w.tue || w.thu) ? "partial" : "missed" })),
+      weeksAttended: att.filter(Boolean).length,
+      weeksHeld: weeks.filter(w => !["upcoming", "none"].includes(w.status)).length,
+      reachedW7: att[WEEKS - 1], joinedPhase2: att.slice(WEEKS).some(Boolean), reachedW14: att[2 * WEEKS - 1],
+      stage: didStraight ? "Came to Straight weeks" : s ? "Missed Straight weeks" : "New at Side Flute"
+    };
+  });
+  const prevCal = prev ? batchCalendar({ startDate: prev.batch.startDate, breakWeeks: prev.batch.breakWeeks || [] }) : null;
+  const curCal = batchCalendar({ startDate: cur.batch.startDate, breakWeeks: cur.batch.breakWeeks || [] });
+  const weekDates = [...(prevCal ? prevCal.sundays : Array(WEEKS).fill(null)), ...curCal.sundays];
+  const weekly = Array.from({ length: 2 * WEEKS }, (_, i) => {
+    const held = learners.some(l => !["upcoming", "none"].includes(l.weeks[i].status));
+    return held ? learners.filter(l => l.weeks[i].status === "attended").length : null;
+  });
+  const sideIdx = Array.from({ length: WEEKS }, (_, i) => WEEKS + i).filter(i => weekly[i] != null);
+  const lastSide = sideIdx.length ? sideIdx[sideIdx.length - 1] : null;
+  return {
+    cohort: {
+      batchId: cur.batch.id, name: cur.batch.name, startDate: prev ? prev.batch.startDate : null, phase1End: prev ? prev.batch.endDate : null,
+      sideStart: cur.batch.startDate, sideEnd: cur.batch.endDate, sideStatus: cur.batch.status, prevBatchId: prev ? prev.batch.id : null
+    },
+    funnel: {
+      learners: learners.length,
+      cameToStraight: learners.filter(l => l.stage === "Came to Straight weeks").length,
+      startedSide: learners.filter(l => l.weeks[WEEKS]?.status === "attended").length, // came in week 8
+      latestSideWeek: lastSide == null ? null : lastSide + 1,
+      latestSideAttended: lastSide == null ? null : weekly[lastSide],
+      reachedW14: learners.filter(l => l.reachedW14).length
+    },
+    weeklyAttended: weekly,
+    weekDates,
+    weekDatesPlanned: false,
+    stages: learners.reduce((o, l) => ((o[l.stage] = (o[l.stage] || 0) + 1), o), {}),
+    learners: learners.sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)))
+  };
+}

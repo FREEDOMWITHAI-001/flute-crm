@@ -11,6 +11,7 @@ import { handleWebhook, importCsv, registerWebhooks, pullLearners, syncSubscribe
 import { normEmail, phoneKey } from "./match.js";
 import { weekday } from "./time.js";
 import { SLOTS } from "./model.js";
+import { aiRoutes } from "./ai-routes.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -188,13 +189,45 @@ export function createApp() {
         WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 ORDER BY name LIMIT 20`, [term]);
     res.json({ results });
   }));
+  // Customers: every paid (or refunded) TagMango learner, searchable and paged. `batchId` adds which flute
+  // they are in for that batch (Straight = Phase 1, Side = Phase 2), or none.
+  app.get("/api/customers", ADMIN, h(async (req, res) => {
+    const qs = req.query || {};
+    const limit = Math.min(Math.max(idOf(qs.limit) || 50, 1), 200);
+    const offset = Math.max(Number.parseInt(qs.offset, 10) || 0, 0);
+    const status = ["paid", "refunded"].includes(qs.status) ? qs.status : "all";
+    const where = [], params = [];
+    const text = String(qs.q || "").trim().slice(0, 100);
+    if (text) {
+      params.push(`%${text.replace(/[\\%_]/g, c => "\\" + c)}%`);
+      where.push(`(name ILIKE $${params.length} OR email ILIKE $${params.length} OR phone ILIKE $${params.length})`);
+    }
+    if (status !== "all") { params.push(status); where.push(`status = $${params.length}`); }
+    // In / not in the chosen batch: decided from the batch roster (Straight or Side Flute)
+    const bid = idOf(qs.batchId);
+    const model = bid ? await store.getBatchModel(bid) : null;
+    const phaseOf = new Map((model ? model.learners : []).map(l => [l.id, l.phase]));
+    const inBatch = ["yes", "no", "Phase 1", "Phase 2"].includes(qs.inBatch) ? qs.inBatch : "any";
+    if (inBatch !== "any" && model) {
+      const ids = [...phaseOf].filter(([, ph]) => inBatch === "yes" || inBatch === "no" || ph === inBatch).map(([id]) => id);
+      params.push(ids);
+      where.push(`${inBatch === "no" ? "NOT " : ""}(id = ANY($${params.length}::int[]))`);
+    }
+    const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const total = (await q1(`SELECT count(*)::int AS n FROM learners ${w}`, params)).n;
+    const rows = await q(
+      `SELECT id, name, email, phone, country, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status, platform
+         FROM learners ${w} ORDER BY payment_date DESC NULLS LAST, id DESC LIMIT ${limit} OFFSET ${offset}`, params);
+    res.json({ total, limit, offset, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null })) });
+  }));
   app.get("/api/learners/:id", ADMIN, h(async (req, res) => {
     const p = await store.learnerProfile(Number(req.params.id), Number(req.query.batchId));
     if (!p) return res.status(404).json({ error: "Learner not found" });
     res.json(p);
   }));
   app.get("/api/batches/:id/journey", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const out = await store.journey(Number(req.params.id));
+    // ?flute=side: this batch's Side Flute people with all 14 weeks; default: the group that started here
+    const out = req.query.flute === "side" ? await store.sideJourney(Number(req.params.id)) : await store.journey(Number(req.params.id));
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
@@ -503,6 +536,7 @@ export function createApp() {
     }
   }));
 
+  app.use("/api", aiRoutes()); // AI assistant + retention detail (server/ai-routes.js)
   app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
   app.use(express.static(path.join(ROOT, "public"), { index: "index.html" }));
 

@@ -1,7 +1,7 @@
 // Loads rows from Postgres and builds (and caches) the analytics model per batch.
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
-import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney } from "./model.js";
+import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney } from "./model.js";
 import { suggestLearners, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
@@ -203,6 +203,17 @@ export async function journey(batchId) {
   const cur = await modelFor(batch.id);
   const nm = next ? await modelFor(next.id) : null;
   return buildJourney(cur, nm, c.rules);
+}
+
+/** Side Flute of a batch: its Phase 2 people, weeks 1–7 from the previous batch, 8–14 from this one. */
+export async function sideJourney(batchId) {
+  const c = await loadCommon();
+  const batch = c.batches.find(b => b.id === Number(batchId));
+  if (!batch) return null;
+  const prev = [...c.batches].reverse().find(b => b.startDate < batch.startDate);
+  const cur = await modelFor(batch.id);
+  const pm = prev ? await modelFor(prev.id) : null;
+  return buildSideJourney(pm, cur, c.rules);
 }
 
 export async function sessionDetail(sessionId) {

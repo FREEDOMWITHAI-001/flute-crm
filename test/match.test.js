@@ -292,3 +292,10 @@ test("resolveIdentity: two different non-Latin names without email do not share 
   const b = resolveIdentity({ name: "प्रिया पटेल" }, idx, noLinks);
   assert.notEqual(a.identityKey, b.identityKey);
 });
+
+test("membership labels in a Zoom name are ignored, so 'LIFETIME DIAMOND Kavin Karthi' matches Kavin Karthi", () => {
+  const idx = buildLearnerIndex([{ id: 77, name: "Kavin Karthi", email: "kk@example.com", phone: "" }]);
+  assert.equal(fullNameKey("LIFETIME DIAMOND Kavin Karthi"), fullNameKey("Kavin Karthi"));
+  const r = resolveIdentity({ name: "LIFETIME DIAMOND Kavin Karthi", email: "" }, idx, new Map());
+  assert.equal(r.learnerId, 77);
+});

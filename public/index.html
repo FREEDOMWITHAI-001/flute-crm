@@ -2356,6 +2356,7 @@
     .select-control, .input-control, .search-input, .lw-q input { border-radius: 8px !important; }
     .lw-views { border-radius: 18px 0 0 18px; background: #FBFAF7; }
     .lw-v { height: 36px; border-radius: 10px; font-size: 14px; }
+    .lw-v span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .tab-btn { font-size: 14px; }
     .data-table th { font-size: 13px; font-weight: 600; color: #6B7A72; background: #FFFFFF; }
     .data-table td { font-size: 14px; }
@@ -2570,6 +2571,113 @@
     /* Locked modules are shown but do nothing when clicked */
     .grp-kids .nav-item.is-off { cursor: default; }
     @media (hover: hover) { .grp-kids .nav-item.is-off:hover { background: none; color: #6E675E; } }
+
+    /* Menu: Hackathon's three views, and Coming soon modules faded + blurred */
+    .flute-kids { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1px solid #DCCBAE; }
+    .nav-sub { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: #3D4A44; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+    .nav-sub .dot { width: 6px; height: 6px; border-radius: 50%; background: #B9AE9C; flex: none; }
+    .nav-sub.on { background: #FFFFFF; color: #1F2D27; font-weight: 600; box-shadow: 0 1px 2px rgba(16, 32, 25, .06); }
+    .nav-sub.on .dot { background: var(--accent); }
+    @media (hover: hover) { .nav-sub:not(.on):hover { background: rgba(255, 255, 255, .6); } }
+    .sidebar.collapsed .flute-kids { display: none; }
+    .soon-item { height: 34px; opacity: .55; cursor: not-allowed; user-select: none; }
+    .soon-item .nav-icon, .soon-item .nav-label { filter: blur(1.2px); }
+    .soon-item .soon-tag { margin-left: auto; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: #7A5A1E; background: #F3E7CF; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+    @media (hover: hover) { .soon-item:hover { background: none; } }
+    .flute-pill { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--accent); background: #E3F0EA; border-radius: 999px; padding: 3px 12px; }
+
+    /* Customers */
+    .cust-seg { margin-bottom: 4px; align-self: flex-start; }
+    .cust-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .cust-tools .input-control { flex: 1 1 260px; max-width: 380px; }
+    .cust-count { font-size: 13px; color: var(--text-secondary); margin: 0 0 8px; }
+    .cust-pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .cell-cut { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+    /* Lists: how it's built + what it tells you */
+    .lw-explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 4px; }
+    .lw-explain > div { background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 14px; }
+    .lw-explain h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+    .lw-explain ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+    .lw-explain p { margin: 0; font-size: 13px; line-height: 1.55; }
+    .lw-why { background: #F2F8F4 !important; border-color: #CFE5D8 !important; }
+    @media (max-width: 760px) { .lw-explain { grid-template-columns: 1fr; } }
+    .tag-group { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: #FDECEC; color: #B42318; vertical-align: middle; }
+    .tag-group.g-dropped-off { background: #F2F4F7; color: #475467; }
+    .tag-group.g-late-joiner { background: #EFF4FF; color: #175CD3; }
+
+    .btn.is-soon { opacity: .55; cursor: not-allowed; gap: 5px; }
+
+    /* Chat assistant */
+    .chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; height: 52px; min-width: 52px; padding: 0 16px 0 14px; border-radius: 999px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 8px 24px -8px rgba(16, 32, 25, .45); }
+    .chat-fab.on { padding: 0; width: 52px; }
+    .chat-card { position: fixed; right: 20px; bottom: 84px; z-index: 60; width: 380px; max-width: calc(100vw - 32px); height: min(580px, calc(100dvh - 120px)); display: flex; flex-direction: column;
+      background: #FFFFFF; border: 1px solid #E3D8C6; border-radius: 18px; box-shadow: 0 20px 48px -16px rgba(16, 32, 25, .35); overflow: hidden; }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; background-color: #3A2A1F; background-image: var(--wood-walnut); color: #F4EDE1; }
+    .chat-head b { display: block; font-size: 15px; }
+    .chat-head span { font-size: 11.5px; color: #D9CBB4; }
+    .chat-head .icon-btn { color: #F4EDE1; background: transparent; border-color: rgba(244, 237, 225, .35); }
+    @media (hover: hover) { .chat-head .icon-btn:hover { background: rgba(255, 255, 255, .12); } }
+    .chat-head-acts { display: flex; gap: 2px; }
+    .chat-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #FBF8F3; }
+    .chat-msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; word-wrap: break-word; }
+    .chat-msg p { margin: 0 0 6px; } .chat-msg p:last-child { margin: 0; }
+    .chat-msg ul { margin: 4px 0; padding-left: 18px; }
+    .chat-msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .chat-msg.bot { align-self: flex-start; background: #FFFFFF; border: 1px solid #ECE3D4; border-bottom-left-radius: 4px; }
+    .chat-msg.err { background: #FEF3F2; border-color: #FECDCA; color: #912018; }
+    .chat-msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
+    .chat-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: #B9AE9C; animation: chatdot 1s infinite ease-in-out; }
+    .chat-msg.typing i:nth-child(2) { animation-delay: .15s; } .chat-msg.typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes chatdot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+    .chat-hello p { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); }
+    .chat-sugg { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chat-sugg .chip { height: auto; min-height: 30px; padding: 5px 10px; text-align: left; white-space: normal; }
+    .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #ECE3D4; background: #fff; }
+    .chat-form textarea { flex: 1; resize: none; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; max-height: 120px; outline: 0; }
+    .chat-form textarea:focus { border-color: var(--accent); }
+    .chat-form .btn { height: 40px; width: 44px; padding: 0; justify-content: center; }
+    @media (max-width: 820px) {
+      .chat-fab { bottom: 76px; right: 14px; }
+      .chat-card { right: 8px; left: 8px; width: auto; max-width: none; bottom: 136px; height: min(560px, calc(100dvh - 200px)); }
+    }
+
+    body:has(dialog[open]) #chat-root, body:has(.sidebar.mobile-open) #chat-root { display: none; }
+    .content-area { padding-bottom: 96px; }
+
+    .jr-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid #F0F3F1; }
+    .jr-tabs button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--text-muted); padding: 6px 10px; border-bottom: 2px solid transparent; cursor: pointer; }
+    .jr-tabs button span { font-size: 11.5px; color: #8A94A6; }
+    .jr-tabs button.on { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+
+    /* Retention bars with week detail on hover */
+    .jr-bars, .jr-axis { display: flex; gap: 6px; }
+    .jr-bars { align-items: stretch; }
+    .jr-axis > span { flex: 1; min-width: 0; }
+    .jr-axis .jr-split { border-left-color: transparent; }
+    .jr-barw { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; outline: 0; }
+    .jr-barw .jr-bar { width: 100%; }
+    .jr-split { width: 10px; flex: none; border-left: 1px dashed #CDBFA8; margin: 0 2px; }
+    .jr-pop { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 20; width: 230px; background: #fff; border: 1px solid #E3D8C6; border-radius: 12px; box-shadow: 0 12px 28px -10px rgba(16, 32, 25, .35); padding: 10px 12px; font-size: 12.5px; text-align: left; }
+    .jr-barw:hover .jr-pop, .jr-barw:focus .jr-pop, .jr-barw:focus-within .jr-pop { display: block; }
+    .jr-barw:first-child .jr-pop, .jr-barw:nth-child(2) .jr-pop { left: 0; transform: none; }
+    .jr-barw:last-child .jr-pop, .jr-barw:nth-last-child(2) .jr-pop { left: auto; right: 0; transform: none; }
+    .pop-h { font-weight: 600; margin-bottom: 6px; }
+    .pop-r { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; color: var(--text-secondary); }
+    .pop-r b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .pop-combos { margin-top: 6px; padding-top: 6px; border-top: 1px solid #F0EAE0; display: flex; flex-direction: column; gap: 2px; }
+    .pop-combos b { font-weight: 600; font-size: 12px; color: var(--text-muted); }
+    .pop-combos span { display: flex; justify-content: space-between; gap: 10px; }
+    .pop-combos em { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .ret-table th, .ret-table td { white-space: nowrap; }
+    .ret-table tbody th { text-align: left; font-weight: 500; color: var(--text-secondary); }
+    .ret-table .gap { width: 8px; padding: 0; border-left: 1px dashed #CDBFA8; }
+
+    /* Light only: native controls (dropdowns, date pickers) never switch to the OS dark style */
+    :root { color-scheme: light; }
+
+    .jr-strip i.none { background: transparent; border: 1px dashed #CDBFA8; }
   </style>
 </head>
 <body>
@@ -2696,14 +2804,12 @@
     const HACK_TABS = [
       { id: "overview", label: "Overview", go: "navigate('#/overview')", screens: ["overview"], need: "overview",
         desc: "Who is coming, who has stopped, and who to call. Updated from Zoom after every session." },
-      { id: "calls", label: "Call list", go: "openListTab('missed_twice')", screens: ["lists"], need: "lists", when: () => state.listsTab !== "diamond",
-        desc: "Paid learners who missed the last two Sunday sessions. A person calls them. Nothing is sent automatically." },
+      { id: "calls", label: "Call list", go: "openListTab('all_leads')", screens: ["lists"], need: "lists", when: () => state.listsTab !== "diamond",
+        desc: "Who to call, follow up or move to the next batch. Pick a list on the left. A person calls them; nothing is sent automatically." },
       { id: "sessions", label: "Sessions", go: "openSessionsType('All')", screens: ["sessions", "session"], need: "sessions",
         desc: "Every Sunday learning, Tuesday practice and Thursday Q&A session, with who came and how long they stayed." },
-      { id: "learners", label: "Learners", go: "navigate('#/learners')", screens: ["learners", "learner"], need: "learners",
-        desc: "Every paid learner in this batch, how often they come, and the calls made to them." },
       { id: "retention", label: "Retention", go: "navigate('#/journey')", screens: ["journey"], need: "journey",
-        desc: "How many keep coming, week by week, from week 1 to week 14." },
+        desc: "How many keep coming each week: who came, who is new, who came back, and how many different people so far." },
       { id: "showcase", label: "Showcase invites", go: "openListTab('diamond')", screens: ["lists"], need: "lists", when: () => state.listsTab === "diamond",
         desc: "The most regular learners, first in line for the next Diamond Showcase invite." },
       { id: "setup", label: "Setup", go: "navigate('#/review')", screens: ["review", "sync", "settings"], need: "settings",
@@ -2715,6 +2821,14 @@
       { screen: "settings", label: "Rules and team", hash: "#/settings" }
     ];
     const activeHackTab = screen => HACK_TABS.find(t => t.screens.includes(screen) && (!t.when || t.when()));
+    // Hackathon has two groups running side by side; the menu picks one (or both)
+    const FLUTES = [
+      { phase: "All", label: "Combined", hint: "Straight and Side Flute together" },
+      { phase: "Phase 1", label: "Straight Flute", hint: "Phase 1 · weeks 1–7 · the new group" },
+      { phase: "Phase 2", label: "Side Flute", hint: "Phase 2 · weeks 8–14 · the group that started one batch earlier" }
+    ];
+    const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
+    const CUSTOMER_SCREENS = ["learners", "learner"];
 
     const COMING_SOON = [
       { label: "Webinars", icon: "video" },
@@ -2774,20 +2888,27 @@
     function pageHeadHtml(screen, lastIso) {
       if (screen === "soon") return "";
       if (screen === "lists" && state.callQueueOpen) return "";
+      if (CUSTOMER_SCREENS.includes(screen)) return `
+        <div class="page-head">
+          <h1>Customers</h1>
+          <p>Every paid learner, in any batch. Search, open a learner to see their journey, and log a call.</p>
+        </div>`;
       const tab = activeHackTab(screen);
+      const f = FLUTES.find(x => x.phase === state.phase) || FLUTES[0];
       return `
         <div class="page-head">
-          <h1>Hackathon</h1>
+          <h1>Hackathon <span class="flute-pill" title="${esc(f.hint)}">${esc(f.label)}</span></h1>
           <p>${esc(tab ? tab.desc : "")}</p>
         </div>`;
     }
     function hackTabsHtml(screen, boot) {
-      if (screen === "soon") return "";
+      if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) return "";
       const allowed = allowedScreens();
       const tabs = HACK_TABS.filter(t => allowed.includes(t.need));
       const cur = activeHackTab(screen);
       const ov = store.data.get("overview:" + state.batchId), ls = store.data.get("lists:" + state.batchId);
-      const toCall = ov && ov.simple ? (ov.simple.callList || []).filter(matchesPhaseRegion).length : ls ? (ls.missedTwice || []).filter(matchesPhaseRegion).length : 0;
+      // Badge = All leads once the lists are loaded (Call list + Dropped off + Late joiners), else the call list
+      const toCall = ls ? allLeadsOf(ls).filter(matchesPhaseRegion).length : ov && ov.simple ? (ov.simple.callList || []).filter(matchesPhaseRegion).length : 0;
       const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
       const setup = cur && cur.id === "setup";
       return `
@@ -2814,7 +2935,7 @@
       scopeOpen: false,            // phone: Phase & region pickers shown
       phase: "All",
       region: "All",
-      theme: safeGet("fg_theme") === "dark" ? "dark" : "light",
+      theme: "light",              // light only (30 Nov review: no dark mode)
       sidebarCollapsed: false,
       mobileMenuOpen: false,
       userMenuOpen: false,
@@ -2835,10 +2956,12 @@
       // Overview
       overviewFunnelWeek: null,
       // Learners
+      custScope: "all",            // Customers: "all" (every paid learner) or "batch" (this batch's detailed view)
+      cust: { q: "", status: "all", inBatch: "any", offset: 0 },
       learnersFilter: { search: "", status: "All", regular: "All", missedTwice: "All", sortKey: "regularityScore", sortDir: "desc", selected: new Set() },
       learnersLimit: LEARNER_PAGE,
       // Lists
-      listsTab: "missed_twice",
+      listsTab: "all_leads",
       diamondInviteLimit: 25,
       listsSearch: "",
       listsLimit: LIST_PAGE,
@@ -2856,6 +2979,7 @@
       listsFilter: { called: "All", practice: "All", band: "All", followup: "All" },
       listsFiltersOpen: false,
       journeyMore: new Set(),
+      journeyFilter: {},           // learner id -> timeline tab (all / calls / sessions / notes / money)
       journeyOpen: new Set(),      // learner ids whose lead journey is open      // learner ids whose whole journey is shown            // learner id -> outcome chip picked in the Next up log
       // Overview: "simple" = five numbers only (remembered per viewer)
       overviewSimple: false, // Overview always opens on Detailed
@@ -3136,9 +3260,9 @@
     function statusBadge(status) {
       const map = {
         active: ["Active", "badge-green"],
-        at_risk: ["At risk", "badge-amber"],
+        at_risk: ["At risk", "badge-red"],
         inactive: ["Inactive", "badge-slate"],
-        late_joiner: ["Late joiner", "badge-amber"],
+        late_joiner: ["Late joiner", "badge-blue"],
         moved: ["Moved to next batch", "badge-blue"],
         refunded: ["Refunded · Excluded", "badge-slate"],
         Synced: ["Synced", "badge-green"],
@@ -4186,75 +4310,161 @@
     }
     const JOURNEY_STAGE_BADGE = {
       "Completed": "badge-green", "In Phase 2": "badge-blue", "In Phase 1": "badge-teal", "Finished Phase 1": "badge-slate",
-      "Stopped in Phase 2": "badge-amber", "Did not continue": "badge-red", "Restarted next batch": "badge-slate"
+      "Stopped in Phase 2": "badge-amber", "Did not continue": "badge-red", "Restarted next batch": "badge-slate",
+      "Came to Straight weeks": "badge-green", "Missed Straight weeks": "badge-amber", "New at Side Flute": "badge-blue"
     };
+    /**
+     * Retention, by flute (30 Nov review): Straight Flute = this batch's new group, weeks 1–7.
+     * Side Flute = the group that started one batch earlier, all 14 weeks (their Straight weeks 1–7, then Side 8–14).
+     * Combined = both, summary only. Each week: came, new, came back, unique so far; hover for week combinations.
+     */
     function renderJourney(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
-      const key = "journey:" + state.batchId;
-      const res = need(key, () => getJSON(`/api/batches/${state.batchId}/journey`));
-      if (gate(el, res, key)) return;
-      const j = res.data, c = j.cohort, f = j.funnel;
+      const cur = batchById(boot, state.batchId);
+      const prev = [...(boot.batches || [])].filter(b => cur && b.startDate < cur.startDate).sort((x, y) => (x.startDate < y.startDate ? 1 : -1))[0] || null;
+      const getJ = (id, side) => { const k = side ? `journey:${id}:side` : "journey:" + id; return { k, r: need(k, () => getJSON(`/api/batches/${id}/journey${side ? "?flute=side" : ""}`)) }; };
+      const getD = (id, fl) => { const k = `journeydet:${id}:${fl}`; return { k, r: need(k, () => getJSON(`/api/batches/${id}/retention-detail?flute=${fl}`)) }; };
+      const want = state.phase === "Phase 1" ? ["straight"] : state.phase === "Phase 2" ? ["side"] : ["straight", "side"];
+      const parts = [];
+      for (const fl of want) {
+        if (fl === "straight") {
+          const J = getJ(state.batchId), D = getD(state.batchId, "straight");
+          parts.push({ fl, J, D: [D], cohortBatch: cur });
+        } else {
+          // Side Flute = this batch's Phase 2 people; weeks 1–7 are their Straight weeks in the previous batch
+          const J = getJ(state.batchId, true), D = getD(state.batchId, "side");
+          parts.push({ fl, J, D: [D], cohortBatch: cur, prev });
+        }
+      }
+      // Loading / errors (one gate for everything this page needs)
+      const all = parts.flatMap(p => p.none ? [] : [p.J, ...p.D]);
+      const failed = all.find(x => x.r.error);
+      if (failed) { if (gate(el, failed.r, failed.k)) return; }
+      if (all.some(x => !x.r.data)) { el.innerHTML = renderSkeleton(); return; }
+      const detail = state.phase !== "All";
+      el.innerHTML = parts.map(p => p.fl === "side" && !p.J.r.data.learners.length ? `
+        <section class="card"><h2 class="card-title">Side Flute</h2>
+          <p class="card-subtitle">Nobody is in Side Flute (Phase 2) in this batch yet.</p></section>`
+        : retentionSection(p, boot, detail)).join("") + (state.phase === "All" ? `
+        <p class="muted" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
+    }
+
+    function retentionSection(p, boot, withPeople) {
+      const j = p.J.r.data, c = j.cohort, f = j.funnel;
+      const side = p.fl === "side";
+      const n = side ? 14 : 7;
+      const det = p.D[0].r.data.weeks;
+      const weeks = Array.from({ length: n }, (_, i) => det.find(w => w.week === i + 1) || { week: i + 1, held: false });
+      const dates = (j.weekDates || []).slice(0, n);
       const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
-      const p2Text = c.phase2Status === "Not set up" ? "next batch not set up yet" : `${fmtDate(c.phase2Start)} – ${fmtDate(c.phase2End)} (${c.phase2Status.toLowerCase()})`;
-      const max = Math.max(1, ...j.weeklyAttended.filter(v => v != null));
-      const heldW = i => j.weeklyAttended[i] != null;
-      const anyP2 = j.weeklyAttended.slice(7).some(v => v != null);
-      const step = (label, n, held, note) => `<div class="jr-step"><div class="l">${label}</div><div class="n">${held ? fmtNum(n) : "–"}</div><div class="p" style="${held ? "" : "color:var(--text-muted);"}">${held ? note : "not reached yet"}</div></div>`;
+      const heldW = i => weeks[i] && weeks[i].held;
+      const step = (label, v, held, note) => `<div class="jr-step"><div class="l">${label}</div><div class="n">${held ? fmtNum(v) : "–"}</div><div class="p" style="${held ? "" : "color:var(--text-muted);"}">${held ? note : "not reached yet"}</div></div>`;
+      const max = Math.max(1, ...weeks.map(w => w.attended || 0));
+      const title = side ? "Side Flute" : "Straight Flute";
+      const sub = side
+        ? `The people in Side Flute (Phase 2) now. Weeks 8–14: ${fmtDate(c.sideStart)} – ${fmtDate(c.sideEnd)}. Weeks 1–7 are their Straight Flute weeks${c.startDate ? ` in the batch that started ${fmtDate(c.startDate)}` : ""} (grey = they weren't in that group).`
+        : `The new group, started ${fmtDate(c.startDate)} · weeks 1–7 · ${fmtDate(c.startDate)} – ${fmtDate(c.phase1End)}.`;
+      const combosHtml = w => {
+        const e = Object.entries(w.combos || {}).sort((x, y) => x[0].split("+").length - y[0].split("+").length || x[0].localeCompare(y[0]));
+        return e.length ? `<div class="pop-combos"><b>Came to all of</b>${e.map(([k, v]) => `<span>${esc(k.replace(/\+/g, " + "))}<em>${fmtNum(v)}</em></span>`).join("")}</div>` : "";
+      };
+      const uniqLabel = i => `W1${i ? `–W${i + 1}` : ""}`;
+      const bar = (w, i) => {
+        if (!w.held) return `<div class="jr-barw"><div class="jr-bar none" style="height:2px"></div></div>`;
+        return `
+          <div class="jr-barw" tabindex="0" aria-label="Week ${i + 1}: ${fmtNum(w.attended)} came">
+            <div class="jr-bar ${i >= 7 ? "p2" : ""}" style="height:${Math.max(4, Math.round((w.attended / max) * 130))}px"><span>${fmtNum(w.attended)}</span></div>
+            <div class="jr-pop" role="tooltip">
+              <div class="pop-h">Week ${i + 1}${dates[i] ? ` · ${esc(fmtDate(dates[i]))}` : ""}</div>
+              <div class="pop-r"><span>Came</span><b>${fmtNum(w.attended)}</b></div>
+              <div class="pop-r"><span>New this week</span><b>${fmtNum(w.newThisWeek)}</b></div>
+              <div class="pop-r"><span>Came back</span><b>${fmtNum(w.returning)}</b></div>
+              <div class="pop-r"><span>Unique so far (${uniqLabel(i)})</span><b>${fmtNum(w.cumulativeUnique)}</b></div>
+              <div class="pop-r"><span>Came every week ${uniqLabel(i)}</span><b>${fmtNum(w.allSoFar)}</b></div>
+              ${combosHtml(w)}
+            </div>
+          </div>`;
+      };
+      const row = (label, key, hint) => `<tr><th title="${esc(hint)}">${esc(label)}</th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held ? fmtNum(w[key]) : '<span class="muted">–</span>'}</td>`).join("")}</tr>`;
+
+      let html = `
+        <section class="card">
+          <div class="card-header"><div>
+            <h2 class="card-title">${title} <span class="muted" style="font-weight:500;font-size:13px;">· ${fmtNum(f.learners)} paid learners</span></h2>
+            <p class="card-subtitle">${esc(sub)} "Came" = ${esc(boot.rules.attendedMinMinutes)}+ min in any session that week (Sunday, Tuesday or Thursday).</p>
+          </div></div>
+          <div class="jr-funnel">
+            ${side ? `
+              <div class="jr-step"><div class="l">Did Straight Flute first (weeks 1–7)</div><div class="n">${fmtNum(f.cameToStraight)}</div><div class="p">${pct(f.cameToStraight, f.learners)} of ${fmtNum(f.learners)} Side learners</div></div>
+              ${step("Came in week 8 (first Side week)", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of Side learners`)}
+              ${step(`Latest Side week${f.latestSideWeek ? ` (W${f.latestSideWeek})` : ""}`, f.latestSideAttended, f.latestSideWeek != null, `${pct(f.latestSideAttended, f.startedSide)} of week-8 people`)}
+              ${step("Completed (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of Side learners`)}`
+            : `
+              <div class="jr-step"><div class="l">Started (came in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners</div></div>
+              ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of starters`)}`}
+          </div>
+          ${!side && f.sundayW1 != null ? `<p class="jr-defn"><b>Sundays only</b> (the Overview's number): ${fmtNum(f.sundayW1)} came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
+        </section>
+        <section class="card">
+          <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
+            <p class="card-subtitle">Hover or tap a week to see new, came back, unique so far and which weeks people came to together.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
+          <div class="jr-bars n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}${bar(w, i)}`).join("")}</div>
+          <div class="jr-axis n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}<span>W${i + 1}<small>${esc(shortDay(dates[i]))}</small></span>`).join("")}</div>
+          <div class="table-wrap" style="margin-top:14px;">
+            <table class="data-table ret-table">
+              <thead><tr><th></th>${weeks.map((w, i) => `${side && i === 7 ? '<th class="gap"></th>' : ""}<th class="num">W${i + 1}</th>`).join("")}</tr></thead>
+              <tbody>
+                ${row("Came", "attended", "People who came 20+ min to any session that week")}
+                ${row("New this week", "newThisWeek", "First week they came")}
+                ${row("Came back", "returning", "Came this week and in an earlier week")}
+                ${row("Unique so far", "cumulativeUnique", "Different people who came at least once from the first week up to this one (W1, W1+W2, W1+W2+W3 …)")}
+                ${row("Came every week so far", "allSoFar", "Came in every held week from the first up to this one")}
+              </tbody>
+            </table>
+          </div>
+
+        </section>`;
+      if (!withPeople) return html;
+
+      // People: strips for this flute's weeks only
       const q = state.journeySearch.trim().toLowerCase();
       const rows = j.learners.filter(l => (state.journeyStage === "All" || l.stage === state.journeyStage)
         && (!q || String(l.name).toLowerCase().includes(q) || String(l.email).toLowerCase().includes(q) || String(l.phone).includes(q)));
       const pg = pageOf(rows, state.journeyLimit, 50);
-      const strip = l => `<span class="jr-strip" aria-label="${fmtNum(l.weeksAttended)} of 14 weeks attended">${l.weeks.map((w, i) => `${i === 7 ? '<i class="gap"></i>' : ""}<i class="${w.status}" title="Week ${w.label}${(j.weekDates || [])[i] ? " · " + fmtDate(j.weekDates[i]) : ""}: ${w.status}"></i>`).join("")}</span>`;
+      const strip = l => `<span class="jr-strip" aria-label="${fmtNum(l.weeks.slice(0, n).filter(w => w.status === "attended").length)} of ${n} weeks attended">${l.weeks.slice(0, n).map((w, i) => `${i === 7 ? '<i class="gap"></i>' : ""}<i class="${w.status}" title="Week ${w.label}${dates[i] ? " · " + fmtDate(dates[i]) : ""}: ${w.status}"></i>`).join("")}</span>`;
       const stages = ["All", ...Object.keys(JOURNEY_STAGE_BADGE).filter(st => j.stages[st])];
-
-      el.innerHTML = `
-        <section class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Group that started ${esc(fmtDate(c.startDate))}</h2>
-              <p class="card-subtitle">Weeks 1–7 (Phase 1, Straight): ${esc(fmtDate(c.startDate))} – ${esc(fmtDate(c.phase1End))} · Weeks 8–14 (Phase 2, Side): ${esc(p2Text)} · "attended a week" = ${esc(boot.rules.attendedMinMinutes)}+ min in a counted session</p>
-            </div>
-          </div>
-          <div class="jr-funnel">
-            <div class="jr-step"><div class="l">Started (came to any session in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners in this group</div></div>
-            ${step("Still coming in week 7 (any session)", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of starters`)}
-            ${step("Moved on to Phase 2 (weeks 8–14)", f.joinedPhase2, anyP2, `${pct(f.joinedPhase2, f.startedW1)} of starters`)}
-            ${step("Completed (attended week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.startedW1)} of starters${f.completedLateStart ? ` · +${fmtNum(f.completedLateStart)} late starters also finished` : ""}`)}
-          </div>
-          ${f.sundayW1 != null ? `<p class="jr-defn">"Any session" = Sunday, Tuesday or Thursday. <b>Sundays only</b> (the Overview's retention): ${fmtNum(f.sundayW1)} paid learners came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
-        </section>
-        <section class="card">
-          <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W14)</h2><p class="card-subtitle">Teal = Phase 1 · Blue = Phase 2 · grey = not held yet</p></div></div>
-          <div class="jr-bars">${j.weeklyAttended.map((v, i) => `<div class="jr-bar ${v == null ? "none" : i >= 7 ? "p2" : ""}" style="height:${v == null ? 2 : Math.max(2, Math.round((v / max) * 130))}px"><span>${v == null ? "" : fmtNum(v)}</span></div>`).join("")}</div>
-          <div class="jr-axis">${j.weeklyAttended.map((_, i) => `<span>W${i + 1}<small>${esc(shortDay((j.weekDates || [])[i]))}</small></span>`).join("")}</div>
-          ${j.weekDatesPlanned ? '<p class="card-subtitle" style="margin-top:6px;">Weeks 8–14 dates are estimated until the next batch is set up.</p>' : ""}
-        </section>
+      html += `
         <section class="card" style="display:flex;flex-direction:column;gap:12px;">
           <div class="toolbar" style="margin:0;">
-            <div class="sess-chips">${stages.map(st => `<button class="sess-chip" style="${state.journeyStage === st ? "border-color:var(--accent);color:var(--accent);" : ""}" onclick="setJourneyStage('${esc(st)}')">${esc(st)} <b>${fmtNum(st === "All" ? j.learners.length : j.stages[st])}</b></button>`).join("")}</div>
+            ${side ? `<div class="sess-chips">${stages.map(st => `<button class="sess-chip" style="${state.journeyStage === st ? "border-color:var(--accent);color:var(--accent);" : ""}" onclick="setJourneyStage('${esc(st)}')">${esc(st)} <b>${fmtNum(st === "All" ? j.learners.length : j.stages[st])}</b></button>`).join("")}</div>` : ""}
             <input type="search" class="search-input" placeholder="Search name, email or phone…" value="${esc(state.journeySearch)}" oninput="setJourneySearch(this.value)" aria-label="Search learners" />
           </div>
           ${pagerHtml(rows.length, pg, 50, "gotoJourneyPage")}
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Learner</th><th>Phone</th><th>Region</th><th>W1 ······ W7 · W8 ······ W14</th><th class="num">Weeks</th><th>Stage</th></tr></thead>
+              <thead><tr><th>Learner</th><th>Phone</th><th>Region</th><th>${side ? "W1 ······ W7 · W8 ······ W14" : "W1 ······ W7"}</th><th class="num">Weeks</th>${side ? "<th>Stage</th>" : ""}</tr></thead>
               <tbody>
-                ${pg.rows.map(l => `
+                ${pg.rows.map(l => {
+                  const att = l.weeks.slice(0, n).filter(w => w.status === "attended").length;
+                  const held = l.weeks.slice(0, n).filter(w => w.status !== "upcoming").length;
+                  return `
                   <tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="navigate('#/learner/${Number(l.id)}')"` : ""}>
                     <td class="name-cell" title="${esc(l.name)}">${esc(l.name)}${l.lateStart ? '<span class="tag-soft">started late</span>' : ""}</td>
                     <td class="tabular" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                     <td>${esc(l.region || "–")}</td>
                     <td>${strip(l)}</td>
-                    <td class="num"><strong>${fmtNum(l.weeksAttended)}</strong> / ${fmtNum(l.weeksHeld)}</td>
-                    <td><span class="badge ${JOURNEY_STAGE_BADGE[l.stage] || "badge-slate"}">${esc(l.stage)}</span></td>
-                  </tr>`).join("")}
-                ${!pg.rows.length ? '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">No learners match</td></tr>' : ""}
+                    <td class="num"><strong>${fmtNum(att)}</strong> / ${fmtNum(held)}</td>
+                    ${side ? `<td><span class="badge ${JOURNEY_STAGE_BADGE[l.stage] || "badge-slate"}">${esc(l.stage)}</span></td>` : ""}
+                  </tr>`;
+                }).join("")}
+                ${!pg.rows.length ? `<tr><td colspan="${side ? 6 : 5}" style="text-align:center;color:var(--text-muted);padding:16px;">No learners match</td></tr>` : ""}
               </tbody>
             </table>
           </div>
           ${pagerHtml(rows.length, pg, 50, "gotoJourneyPage")}
         </section>`;
+      return html;
     }
 
     // How a session reads to a person: a past date with nothing in Zoom is simply "No session"
@@ -4661,7 +4871,65 @@
       }).sort((a, b) => cmp(a, b, f.sortKey, f.sortDir) || cmp(a, b, "name", "asc"));
     }
 
+    /** Customers: "All customers" (every paid TagMango learner, from the server, paged) or "In this batch" (the detailed batch view). */
+    function customersSwitchHtml() {
+      const on = state.custScope;
+      return `
+        <div class="segmented cust-seg" role="tablist" aria-label="Which customers">
+          <button role="tab" aria-selected="${on === "all"}" class="seg-btn ${on === "all" ? "active" : ""}" onclick="setCustScope('all')">All customers</button>
+          <button role="tab" aria-selected="${on === "batch"}" class="seg-btn ${on === "batch" ? "active" : ""}" onclick="setCustScope('batch')">In this batch</button>
+        </div>`;
+    }
+    function renderAllCustomers(el, ctx) {
+      const c = state.cust;
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
+      const key = "customers:" + params.toString();
+      const res = need(key, () => getJSON(`/api/customers?${params}`));
+      const chip = (field, val, label) => `<button class="chip" aria-pressed="${c[field] === val}" onclick="setCust('${field}', '${val}')">${esc(label)}</button>`;
+      const head = `
+        ${customersSwitchHtml()}
+        <section class="card">
+          <div class="cust-tools">
+            <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
+            <div class="chip-row" role="group" aria-label="Status">${chip("status", "all", "All")}${chip("status", "paid", "Paid")}${chip("status", "refunded", "Refunded")}</div>
+            <div class="chip-row" role="group" aria-label="This batch">${chip("inBatch", "any", "Any batch")}${chip("inBatch", "Phase 1", "Straight Flute now")}${chip("inBatch", "Phase 2", "Side Flute now")}${chip("inBatch", "no", "Not in this batch")}</div>
+          </div>`;
+      if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
+      if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
+      const d = res.data;
+      const from = d.total ? d.offset + 1 : 0, to = d.offset + d.rows.length;
+      el.innerHTML = head + `
+          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match."}</div>
+          ${d.rows.length ? `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Paid on</th><th>Status</th><th>This batch</th></tr></thead>
+              <tbody>
+                ${d.rows.map(r => `
+                  <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
+                    <td><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
+                    <td class="tabular">${esc(r.phone || "–")}</td>
+                    <td><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
+                    <td class="tabular">${r.paymentDate ? esc(fmtDate(r.paymentDate)) : "–"}</td>
+                    <td>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
+                    <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : '<span class="muted">–</span>'}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="cust-pager">
+            <button class="btn btn-sm" ${d.offset ? "" : "disabled"} onclick="custPage(-1)">${iconSvg("chevronLeft", 14)} Previous</button>
+            <button class="btn btn-sm" ${to < d.total ? "" : "disabled"} onclick="custPage(1)">Next ${iconSvg("chevronRight", 14)}</button>
+          </div>` : ""}
+        </section>`;
+    }
+
     function renderLearners(el, ctx) {
+      if (state.custScope === "all") return renderAllCustomers(el, ctx);
+      renderBatchLearners(el, ctx);
+      el.insertAdjacentHTML("afterbegin", customersSwitchHtml());
+    }
+    function renderBatchLearners(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
       const key = "learners:" + state.batchId;
@@ -4696,7 +4964,7 @@
             <div>
               <div class="kicker">Batch</div>
               <h2 class="bc-name">${esc(bInfo.name || "This batch")} ${bInfo.status ? statusBadge(bInfo.status) : ""}</h2>
-              <p class="bc-dates">${bInfo.startDate ? `Starts Sunday ${esc(fmtDate(bInfo.startDate))}` : ""}${bInfo.endDate ? ` · last session ${esc(fmtDate(bInfo.endDate))}` : ""}${(bInfo.breakWeeks || []).length ? ` · break ${bInfo.breakWeeks.map(d => esc(fmtDate(d))).join(", ")}` : ""}</p>
+              <p class="bc-dates">${bInfo.startDate ? `Starts Sunday ${esc(fmtDate(bInfo.startDate))}` : ""}${bInfo.endDate ? ` · ends ${esc(fmtDate(bInfo.endDate))}` : ""}${(bInfo.breakWeeks || []).length ? ` · break ${bInfo.breakWeeks.map(d => esc(fmtDate(d))).join(", ")}` : ""}</p>
             </div>
             ${otherBatches.length ? `<div class="bc-switch"><span class="muted">Other batches:</span> ${otherBatches.map(b => `<button class="chip" onclick="changeBatch('${Number(b.id)}')">${esc(b.shortName || b.name)} · ${esc(b.status)}</button>`).join("")}</div>` : ""}
           </div>
@@ -4734,7 +5002,7 @@
             </select>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:12.5px;color:var(--text-muted);">${fmtNum(filtered.length)} rows${selectedRows.length ? ` · ${fmtNum(selectedRows.length)} selected` : ""}</span>
+            <span style="font-size:12.5px;color:var(--text-muted);">${fmtNum(filtered.length)} rows${filtered.some(x => x.status === "refunded") ? ` (incl. ${fmtNum(filtered.filter(x => x.status === "refunded").length)} refunded)` : ""}${selectedRows.length ? ` · ${fmtNum(selectedRows.length)} selected` : ""}</span>
             <button class="btn btn-sm" onclick="copySelectedLearnerNumbers()">${iconSvg("copy", 14)} Copy numbers</button>
             <button class="btn btn-primary btn-sm" onclick="exportFilteredLearners()">${iconSvg("download", 14)} Export CSV</button>
           </div>
@@ -4772,7 +5040,7 @@
                   <th class="num sortable" ${sortAttr("currentStreak")} onclick="sortLearners('currentStreak')">Streak</th>
                   <th class="num sortable" ${sortAttr("totalMinutes")} onclick="sortLearners('totalMinutes')">Minutes</th>
                   <th class="sortable" ${sortAttr("regularityScore")} onclick="sortLearners('regularityScore')" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
-                  <th class="sortable" ${sortAttr("lastAttendedDate")} onclick="sortLearners('lastAttendedDate')">Last Attended</th>
+                  <th class="sortable" ${sortAttr("lastAttendedDate")} onclick="sortLearners('lastAttendedDate')" title="Last session with 20+ minutes">Last attended (20+ min)</th>
                 </tr>
               </thead>
               <tbody>
@@ -4870,7 +5138,7 @@
 
       let html = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="navigate('#/learners')">${iconSvg("chevronLeft", 14)} All learners</button>
+          <button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/learners')">${iconSvg("chevronLeft", 14)} Back</button>
           ${l.phone ? `<button class="btn btn-sm" data-phone="${esc(l.phone)}" onclick="copyNumbers([this.dataset.phone])">${iconSvg("copy", 14)} Copy phone</button>` : ""}
         </div>
       `;
@@ -4904,7 +5172,7 @@
               </div>
               <div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">
                 ${l.paymentDate ? `Paid ${esc(fmtDate(l.paymentDate))}` : "Payment date unknown"} via ${esc(l.paymentPlatform || "–")}
-                ${shownBatch ? ` · ${esc(shownBatch.name)} (${esc(fmtDate(shownBatch.startDate))} to ${esc(fmtDate(shownBatch.endDate))}, ${esc(shownBatch.status)})` : ""}${l.phase && l.phase !== "—" ? ` · ${esc(l.phase)}` : ""}
+                ${shownBatch ? ` · ${esc(shownBatch.name)} (${esc(fmtDate(shownBatch.startDate))} to ${esc(fmtDate(shownBatch.endDate))}, ${esc(shownBatch.status)})` : ""}${l.phase && l.phase !== "—" ? ` · ${esc(fluteLabel(l.phase))}` : ""}
               </div>
             </div>
             <div style="min-width:190px;">
@@ -4964,65 +5232,6 @@
             </div>` : `<div style="font-size:13px;color:var(--text-muted);">No weekly attendance recorded for this learner yet.</div>`}
         </section>
 
-        <section class="grid-2">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Session Join/Leave Timelines</h3>
-                <p class="card-subtitle">Exact Zoom presence segments · most recent ${fmtNum(timelines.length)} session${timelines.length === 1 ? "" : "s"}</p>
-              </div>
-            </div>
-            ${timelines.length ? `
-              <div style="display:flex;flex-direction:column;gap:14px;">
-                ${timelines.map(st => `
-                  <div>
-                    <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">${esc(st.sessionLabel)} · ${esc(fmtDate(st.date))} · ${fmtNum(st.minutes)} min</div>
-                    ${renderTimelineBar(st.startTime, st.durationMin, st.segments, rules.lateThresholdMinutes)}
-                  </div>
-                `).join("")}
-              </div>
-            ` : `
-              <div style="padding:16px;border:1px dashed var(--border-strong);border-radius:8px;color:var(--text-muted);font-size:13px;">
-                No Zoom session segments matched to this learner yet.${isAdmin() ? ` Check the <a href="#/review">Review Queue</a> if they joined using a nickname.` : ""}
-              </div>
-            `}
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:16px;">
-            <div class="card">
-              <div class="card-header" style="margin-bottom:10px;">
-                <h3 class="card-title">Batch History</h3>
-              </div>
-              ${history.length ? `
-                <div style="display:flex;flex-direction:column;gap:10px;">
-                  ${history.map(h => `
-                    <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-canvas);">
-                      <div style="font-weight:600;font-size:13px;">${esc(h.batch)}</div>
-                      <div style="font-size:12.5px;color:var(--text-secondary);">${esc(h.event)}</div>
-                      <div style="font-size:11.5px;color:var(--text-muted);">${esc(fmtDate(h.date))}</div>
-                    </div>
-                  `).join("")}
-                </div>` : `<div style="font-size:12.5px;color:var(--text-muted);">No batch history yet.</div>`}
-            </div>
-
-            <div class="card">
-              <div class="card-header" style="margin-bottom:10px;">
-                <h3 class="card-title">Zoom Matching Info</h3>
-              </div>
-              <p style="margin:0 0 10px 0;font-size:13px;color:var(--text-secondary);">${esc(MATCH_LABELS[l.matchMethod] || MATCH_LABELS.none)}</p>
-              ${linked.length ? `
-                <div style="display:flex;flex-direction:column;gap:6px;">
-                  ${linked.map(z => `
-                    <div style="font-size:12.5px;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                      <span><strong>${esc(z.zoomName)}</strong>${z.zoomEmail ? ` · ${esc(z.zoomEmail)}` : ""}</span>
-                      <span class="badge badge-slate">${esc(z.via || "–")}</span>
-                    </div>
-                  `).join("")}
-                </div>
-              ` : `<div style="font-size:12.5px;color:var(--text-muted);">No linked Zoom display names yet.</div>`}
-            </div>
-          </div>
-        </section>
       `;
 
       el.innerHTML = html;
@@ -5171,6 +5380,20 @@
         </section>`;
     }
 
+    /** All leads: Call list, then Dropped off, then Late joiners; one row per learner (first list wins). */
+    function allLeadsOf(lists) {
+      const seen = new Set(), out = [];
+      for (const [group, arr] of [["Call list", lists.missedTwice], ["Dropped off", lists.droppedOff], ["Late joiner", lists.lateJoiners]]) {
+        for (const r of arr || []) {
+          const k = `${r.id}|${r.phase}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.push({ ...r, leadGroup: group });
+        }
+      }
+      return out;
+    }
+
     function renderLists(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
@@ -5192,33 +5415,54 @@
       const typesText = arr => (arr && arr.length ? arr.join(" / ") : "Sunday Learning");
 
       const diamondAll = pick(lists.diamondShowcase);
+      const allLeads = allLeadsOf(lists).filter(matchesPhaseRegion);
       const tabs = [
         {
+          id: "all_leads", label: "All leads", rows: allLeads,
+          ruleText: `Everyone on the Call list, Dropped off and Late joiners lists, each person once. The tag next to the name says which list they are on.`,
+          how: ["Everyone from Call list, Dropped off and Late joiners", "Each person shows once, tagged with their list", "Refunded and do-not-contact are never here"],
+          why: "One list to work through. Start with the Call list people (easiest to bring back), then Dropped off, then Late joiners."
+        },
+        {
           id: "missed_twice", label: `Call list · missed ${rules.missedTwiceCount} Sundays`, rows: pick(lists.missedTwice),
+          how: ["Came to class before", `Then missed the last ${rules.missedTwiceCount} Sundays in a row (under ${rules.attendedMinMinutes} min counts as missed)`, "Not refunded, not do-not-contact, not a late joiner"],
+          why: "They are slipping away but still easy to reach. Ask: will you join this Sunday? Is there a schedule clash? Set a follow-up date or a call.",
           ruleText: `Attended before, then missed the last ${rules.missedTwiceCount}–${Number(rules.missedTwiceCount) + 1} ${typesText(rules.missedTwiceSessionTypes)} sessions in a row (under ${rules.attendedMinMinutes} min). Only synced sessions count: a session with no Zoom report is never a miss. Excludes refunded, do-not-contact and late joiners. "Came to practice" = attended a Tue/Thu since their last Sunday.`
         },
         {
           id: "dropped_off", label: "Dropped off (4+ missed)", rows: pick(lists.droppedOff),
+          how: ["Came to class before", `Then missed ${Number(rules.missedTwiceCount) + 2}+ Sundays in a row`, "Too far gone for the normal call list"],
+          why: "They have stopped coming. Call to learn why, and offer a fresh start with the next batch.",
           ruleText: `Attended before, but missed ${Number(rules.missedTwiceCount) + 2}+ ${typesText(rules.missedTwiceSessionTypes)} sessions in a row, so not on the call list. Review separately.`
         },
         {
           id: "diamond", label: "Diamond Showcase", rows: diamondAll.slice(0, Math.max(1, state.diamondInviteLimit)), totalBeforeLimit: diamondAll.length,
+          how: [`${rules.regularStreakWeeks}+ Sundays in a row`, `${rules.regularMinMinutes}+ minutes each time`, "Ranked by how regular they are"],
+          why: "Your most committed learners. Invite them to the Diamond Showcase first.",
           ruleText: `Most regular learners: ${rules.regularStreakWeeks}+ ${typesText(rules.regularSessionTypes)} sessions in a row with ≥${rules.regularMinMinutes} min each, ranked by regularity score.`
         },
         {
           id: "active_only", label: "Active only", rows: pick(lists.activeOnly), crossBatch: true,
+          how: [`Came to any session in the last ${rules.activeWindowDays} days`, "From every batch, not just this one", "Not refunded, not do-not-contact"],
+          why: "Everyone who is engaged right now. Good for announcements and upsell calls.",
           ruleText: `Everyone who attended any session in the last ${rules.activeWindowDays} days, across all batches (not just the selected one). Excludes refunded and do-not-contact.`
         },
         {
           id: "late_joiners", label: "Late joiners → next batch", rows: pick(lists.lateJoiners),
+          how: ["Paid, but first came in week 2 or later", "So they missed the week-1 basics", "Some have already moved to the next batch"],
+          why: "Invite them to restart at week 1 of the next batch, so they don't fall behind.",
           ruleText: "First attended in week 2 or later, so they should restart at week 1 of the next batch (or already moved)."
         },
         {
           id: "not_paid", label: "Attended but not paid", rows: pick(lists.notPaid), zoomRows: true,
+          how: [`Came to Zoom for ${rules.attendedMinMinutes}+ minutes`, "But match no paid TagMango learner", "Often a paid learner using another email or phone"],
+          why: "Most are paid learners under a different email. Match them in Setup › Check names so their attendance counts.",
           ruleText: `Zoom participants who attended (≥${rules.attendedMinMinutes} min) but match no paid learner.`
         },
         {
           id: "dnc", label: "Do-not-contact", rows: pick(lists.doNotContact),
+          how: ["Asked not to be called, or added by an admin", "Never shown in any other list", "Removed only from Setup"],
+          why: "Respect their choice: never call or message them.",
           ruleText: "Always excluded from every outreach list above."
         }
       ];
@@ -5254,24 +5498,24 @@
       const listsPg = pageOf(visibleRows, state.listsLimit, LIST_PAGE);
       const shown = listsPg.rows;
       window.__currentListData = { tab: activeTab, rows: visibleRows };
-      const filterNote = (state.phase !== "All" || state.region !== "All") ? ` · Filtered to ${[state.phase !== "All" ? state.phase : "", state.region !== "All" ? state.region : ""].filter(Boolean).join(" · ")}` : "";
+      const filterNote = (state.phase !== "All" || state.region !== "All") ? ` · Filtered to ${[state.phase !== "All" ? fluteLabel() : "", state.region !== "All" ? state.region : ""].filter(Boolean).join(" · ")}` : "";
 
       const queue = buildCallQueue(lists);
       const LIST_GROUPS = [
-        { label: "Work queue", ids: ["missed_twice"] },
+        { label: "Work queue", ids: ["all_leads", "missed_twice"] },
         { label: "Recovery", ids: ["dropped_off", "late_joiners", "not_paid"] },
         { label: "Showcase", ids: ["diamond", "active_only"] },
         { label: "Excluded", ids: ["dnc"] }
       ];
       const allMode = false;
       const tabCount = t => (t.id === "diamond" ? t.totalBeforeLimit : t.rows.length);
-      const shortLabel = { missed_twice: "Call list", dropped_off: "Dropped off", diamond: "Diamond Showcase", active_only: "Active, all batches", late_joiners: "Late joiners", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
+      const shortLabel = { all_leads: "All leads", missed_twice: "Call list", dropped_off: "Dropped off", diamond: "Diamond Showcase", active_only: "Active, all batches", late_joiners: "Late joiners", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
       const pvRow = state.listsPreview != null && !activeTab.zoomRows ? activeTab.rows.find(r => Number(r.id) === Number(state.listsPreview)) : null;
       const lastIsoL = boot.meta && boot.meta.lastSyncedIso;
       let html = `
         <div class="lw ${pvRow ? "with-pv" : ""}">
           <nav class="lw-views" aria-label="Lists">
-            ${queue.length ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling <span class="lw-next-n">${fmtNum(queue.length)}</span></button>` : ""}
+            ${queue.length && ["all_leads", "missed_twice", "dropped_off", "late_joiners"].includes(activeTab.id) ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling <span class="lw-next-n">${fmtNum(queue.length)}</span></button>` : ""}
             ${LIST_GROUPS.map(g => `
               <div class="lw-group">
                 <h3>${esc(g.label)}</h3>
@@ -5285,7 +5529,11 @@
           <div class="lw-main">
             <div class="lw-head">
               <div class="lw-title"><h2>${esc(activeTab.label)}</h2><span class="lw-count">${fmtNum(tabCount(activeTab))} ${activeTab.zoomRows ? "Zoom names" : tabCount(activeTab) === 1 ? "learner" : "learners"}</span></div>
-              <details class="how lw-how"><summary>How this list is built</summary>
+              <div class="lw-explain">
+                <div><h4>How this list is built</h4><ul>${(activeTab.how || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+                <div class="lw-why"><h4>What this tells you</h4><p>${esc(activeTab.why || "")}</p></div>
+              </div>
+              <details class="how lw-how"><summary>Exact rule</summary>
                 <p>${esc(activeTab.ruleText)}</p>
                 <p class="lw-note">${activeTab.id !== "dnc" && activeTab.id !== "not_paid" ? `Excluded (do-not-contact): ${fmtNum(lists.dncExcludedCount)} · ` : ""}Export-only list: no messages are sent from this tool${esc(filterNote)}</p>
               </details>
@@ -5390,12 +5638,12 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.id === "missed_twice" ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}</td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && (activeTab.id === "missed_twice" || l.leadGroup === "Call list") ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${activeTab.id === "all_leads" && l.leadGroup ? `<span class="tag-group g-${esc(l.leadGroup.replace(/\s+/g, "-").toLowerCase())}">${esc(l.leadGroup)}</span>` : ""}</td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
                       ${activeTab.crossBatch ? `<td>${esc(b ? b.shortName : "–")}</td>` : ""}
-                      <td class="pv-hide">${esc(l.phase)}</td>
+                      <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                       <td class="pv-hide">${statusBadge(l.status)}</td>
                       <td class="num" style="white-space:nowrap;"><strong>${fmtNum(l.regularityScore)}</strong> ${regularityChip(l.regularityScore)}</td>
                       <td class="num col-lo">${fmtNum(l.totalMinutes)}m</td>
@@ -5420,7 +5668,7 @@
                   <div class="ph-main">
                     <div class="ph-name">${esc(l.name)}</div>
                     <div class="ph-why">${why}</div>
-                    <div class="ph-meta">${regularityChip(l.regularityScore)} <span>Last attended ${esc(l.lastAttended)}</span> <span>${call ? esc(call.outcome) : "Not called"}</span></div>
+                    <div class="ph-meta">${regularityChip(l.regularityScore)} <span title="Last session with 20+ minutes; shorter visits don't count">Last attended (20+ min) ${esc(l.lastAttended)}</span> <span>${call ? esc(call.outcome) : "Not called"}</span></div>
                   </div>
                   ${tel ? `<a class="btn btn-primary ph-call" href="tel:${esc(tel)}" onclick="event.stopPropagation()" aria-label="Call ${esc(l.name)}">${iconSvg("phone", 16)} Call</a>` : ""}
                 </div>`;
@@ -5469,19 +5717,19 @@
     /** Lead journey: counts, Log call + quick marks, and one timeline of calls, marks and Zoom sessions. */
     function leadJourneyHtml(l, opts = {}) {
       const id = Number(l.id);
-      if (!state.journeyOpen.has(id)) {
-        return `<button class="btn btn-sm jr-open" onclick="toggleJourney(${id})">${iconSvg("list", 14)} View lead journey</button>`;
-      }
-      const key = "journey:" + id;
+      const key = "leadjourney:" + id; // not "journey:" — that is the batch journey (learner 1 ≠ batch 1)
       const res = need(key, () => getJSON(`/api/learners/${id}/journey`));
       const nm = esc(String(l.name || "").replace(/'/g, "")), ph = esc(String(l.phone || "").replace(/'/g, ""));
       const args = `${id}, ${Number(l.batchId) || "null"}, '${esc(l.phase || "")}', '${nm}', '${ph}'`;
+      const tel = String(l.phone || "").replace(/[^\d+]/g, "");
       const acts = `
         <div class="jr-acts">
+          ${tel ? `<a class="btn btn-sm" href="tel:${esc(tel)}" title="Call ${nm}">${iconSvg("phone", 13)} Call</a>` : ""}
           <button class="btn btn-sm btn-primary" onclick="openCallDialog(${args})">${iconSvg("phone", 13)} Log call</button>
+          <span class="btn btn-sm is-soon" aria-disabled="true" title="WhatsApp: coming soon">${iconSvg("message", 13)} WhatsApp ${iconSvg("lock", 11)}</span>
+          <span class="btn btn-sm is-soon" aria-disabled="true" title="Email: coming soon">${iconSvg("inbox", 13)} Email ${iconSvg("lock", 11)}</span>
           <button class="btn btn-sm" onclick="openActivityDialog(${id}, ${Number(l.batchId) || "null"}, 'meeting', '${nm}')">Meeting</button>
           <button class="btn btn-sm" onclick="openActivityDialog(${id}, ${Number(l.batchId) || "null"}, 'note', '${nm}')">Note</button>
-          <button class="link-btn jr-hide" onclick="toggleJourney(${id})">Hide journey</button>
         </div>`;
       if (res.loading) return acts + `<div class="muted" style="font-size:13px;">Loading the journey…</div>`;
       if (res.error) return acts + `<div class="muted" style="font-size:13px;">Couldn't load the journey. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div>`;
@@ -5489,7 +5737,15 @@
       const chip = (label, n, title) => `<span class="jr-c" title="${esc(title || label)}"><b>${fmtNum(n || 0)}</b> ${label}</span>`;
       const ico = { call: "phone", whatsapp: "message", email: "inbox", meeting: "users", note: "list", session: "calendar", paid: "credit", refund: "credit", registered: "check", batch: "users", missed: "x", dnc: "lock" };
       const limit = state.journeyMore.has(id) ? 150 : (opts.limit || 8);
-      const items = (res.data.items || []);
+      // Timeline filter tabs (Sales Arena style)
+      const JF = { all: ["All", null], calls: ["Calls", ["call"]], sessions: ["Zoom", ["session", "missed", "registered"]], notes: ["Notes", ["note", "meeting", "whatsapp", "email"]], money: ["Payments", ["paid", "refund", "batch", "dnc"]] };
+      const allItems = (res.data.items || []);
+      const jf = JF[state.journeyFilter[id]] ? state.journeyFilter[id] : "all";
+      const items = JF[jf][1] ? allItems.filter(x => JF[jf][1].includes(x.kind)) : allItems;
+      const tabsHtml = `<div class="jr-tabs" role="tablist" aria-label="Show">${Object.entries(JF).map(([k, [lbl, kinds]]) => {
+        const n = kinds ? allItems.filter(x => kinds.includes(x.kind)).length : allItems.length;
+        return `<button role="tab" aria-selected="${jf === k}" class="${jf === k ? "on" : ""}" onclick="setJourneyFilter(${id}, '${k}')">${esc(lbl)} <span>${fmtNum(n)}</span></button>`;
+      }).join("")}</div>`;
       return `
         <div class="jr-counts">
           <span class="jr-scope" title="Counts cover every batch this learner has been in">All batches:</span>
@@ -5500,6 +5756,7 @@
           ${c.registrations ? chip("Zoom registrations", c.registrations, "Zoom links they registered for") : ""}
         </div>
         ${acts}
+        ${allItems.length ? tabsHtml : ""}
         ${items.length ? `<ul class="jr-tl">${items.slice(0, limit).map(x => `
           <li class="jr-i k-${x.kind}">
             <span class="jr-ic">${iconSvg(ico[x.kind] || "list", 13)}</span>
@@ -5509,8 +5766,8 @@
               <small>${esc(x.dateOnly ? fmtStamp(x.at).split(",")[0] : fmtStamp(x.at))}${x.by ? ` · ${esc(x.by)}` : ""}</small>
             </div>
           </li>`).join("")}</ul>
-          ${items.length > limit ? `<button class="link-btn" onclick="showMoreJourney(${id})">Show all ${fmtNum(res.data.total || items.length)}</button>` : ""}`
-          : `<div class="muted" style="font-size:13px;">Nothing yet. Calls, messages, emails and Zoom sessions show here as they happen.</div>`}`;
+          ${items.length > limit ? `<button class="link-btn" onclick="showMoreJourney(${id})">Show all ${fmtNum(jf === "all" ? (res.data.total || items.length) : items.length)}</button>` : ""}`
+          : `<div class="muted" style="font-size:13px;">${allItems.length ? "Nothing of this kind yet." : "Nothing yet. Calls, notes and Zoom sessions show here as they happen."}</div>`}`;
     }
 
     /** Sunday, Tuesday and Thursday by week (FG pack "Sessions so far"): ✓ came, ✗ missed, half = joined but under the minimum, blank = not held yet */
@@ -6334,7 +6591,7 @@
       return `
         <div class="auth">
           <main class="auth-main">
-          <button type="button" class="icon-btn auth-theme" onclick="toggleTheme()" aria-label="Toggle light or dark theme" title="Toggle theme">${iconSvg(state.theme === "light" ? "moon" : "sun", 16)}</button>
+
           <form class="auth-card" onsubmit="event.preventDefault(); doLogin();" novalidate aria-labelledby="login-title">
             <div class="auth-logo">
               <div class="auth-mark" aria-hidden="true">FG</div>
@@ -6465,15 +6722,18 @@
       const canSync = allowed.includes("sync");
       const syncLabel = lastIso ? `Data as of ${relTime(lastIso)}` : "Not synced yet";
 
+      const hackOn = screen !== "soon" && !CUSTOMER_SCREENS.includes(screen);
+      const custOn = CUSTOMER_SCREENS.includes(screen);
       const gs = state.gsearch;
       const ovCache = store.data.get("overview:" + state.batchId), lsCache = store.data.get("lists:" + state.batchId);
-      const toCallMenu = ovCache && ovCache.simple ? (ovCache.simple.callList || []).length : lsCache ? (lsCache.missedTwice || []).length : 0;
+      // Same number as the Call list tab: All leads once the lists are loaded
+      const toCallMenu = lsCache ? allLeadsOf(lsCache).length : ovCache && ovCache.simple ? (ovCache.simple.callList || []).length : 0;
       return `
         <div class="app-shell fg">
           <header class="appbar">
             <a class="ab-brand" href="#/${esc((allowed[0] || "overview"))}" aria-label="Flute Gandharvas Office home">
               <svg class="ab-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="#9A6B3F" stroke-width="1.5"/><line x1="8.5" y1="23.5" x2="23.5" y2="8.5" stroke="#B08A55" stroke-width="3.2" stroke-linecap="round"/><circle cx="13" cy="19" r=".9" fill="#5C4433"/><circle cx="15.6" cy="16.4" r=".9" fill="#5C4433"/><circle cx="18.2" cy="13.8" r=".9" fill="#5C4433"/></svg>
-              <span class="ab-name">Flute Gandharvas</span><span class="ab-sub">Office</span>
+              <span class="ab-name">Flute Gandharvas</span>
             </a>
             ${isAdmin() ? `
               <div class="ab-search" role="search">
@@ -6494,9 +6754,6 @@
                 <span class="status-dot ${dot}" aria-hidden="true"></span>
                 <span ${lastIso ? `data-reltime="${esc(lastIso)}" data-prefix="Data as of "` : ""}>${esc(syncLabel)}</span>
               ${canSync ? `</button>` : `</span>`}
-              <button class="icon-btn ab-ico" onclick="toggleTheme()" aria-label="Toggle light or dark theme" title="Toggle theme">
-                ${iconSvg(state.theme === "light" ? "moon" : "sun", 16)}
-              </button>
               <div class="user-menu-wrap">
                 <button class="user-trigger" onclick="toggleUserMenu()" aria-haspopup="true" aria-expanded="${state.userMenuOpen}" aria-label="Account menu">
                   <span class="avatar-circle">${esc(u.initials || String(u.name || "?").slice(0, 2).toUpperCase())}</span>
@@ -6505,7 +6762,7 @@
                   <div class="dropdown-label">Signed in as</div>
                   <div style="padding:4px 12px 10px 12px;">
                     <div style="font-weight:600;font-size:13px;">${esc(u.name)}</div>
-                    <div style="font-size:12px;color:var(--text-muted);word-break:break-all;">${esc(u.email)}</div>
+                    <div style="font-size:12px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;" title="${esc(u.email)}">${esc(u.email)}</div>
                     <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(u.role)} · ${esc(ROLE_SUMMARY[u.role] || "")}</div>
                   </div>
                   <button class="role-option" role="menuitem" onclick="signOut()">
@@ -6524,30 +6781,33 @@
                 <div>
                   <div class="nav-section-title">Ready now</div>
                   <nav class="nav-list">
-                    <a href="${visibleNav[0] ? visibleNav[0].hash : "#/overview"}" class="nav-item ${screen !== "soon" ? "active" : ""}" ${screen !== "soon" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Hackathon">
+                    <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                       <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                       <span class="nav-label">Hackathon</span>
                       ${toCallMenu ? `<span class="nav-badge">${fmtNum(toCallMenu)}</span>` : ""}
                     </a>
+                    <div class="flute-kids" role="group" aria-label="Hackathon groups">
+                      ${FLUTES.map(f => `
+                        <button class="nav-sub ${hackOn && state.phase === f.phase ? "on" : ""}" ${hackOn && state.phase === f.phase ? 'aria-current="true"' : ""} onclick="setFlute('${f.phase}', event)" title="${esc(f.hint)}">
+                          <span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(f.label)}</span>
+                        </button>`).join("")}
+                    </div>
+                    ${allowed.includes("learners") ? `
+                      <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
+                        <span class="nav-icon">${iconSvg("users", 18)}</span>
+                        <span class="nav-label">Customers</span>
+                      </a>` : ""}
                   </nav>
                 </div>
                 ${allowed.includes("soon") ? `
                   <div class="soon-groups">
                     <div class="nav-section-title">Coming soon</div>
-                    ${OFFICE_GROUPS.map(g => {
-                      const open = state.navOpen.has(g.id);
-                      return `
-                        <button class="nav-item locked" aria-expanded="${open}" onclick="toggleNavGroup('${g.id}')">
-                          <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
-                          <span class="nav-label">${esc(g.label)}</span>
-                          <span class="cnt">${g.mods.length}</span>
-                          <span class="chev">${iconSvg("chevronRight", 14)}</span>
-                        </button>
-                        ${open ? `<div class="grp-kids">${g.mods.map(m => `
-                          <span class="nav-item locked is-off" aria-disabled="true" title="Coming soon. Hackathon is ready now.">
-                            <span class="nav-label">${esc(m[1])}</span><span class="lk">${iconSvg("lock", 13)}</span>
-                          </span>`).join("")}</div>` : ""}`;
-                    }).join("")}
+                    ${OFFICE_GROUPS.filter(g => g.id !== "customers").map(g => `
+                      <span class="nav-item soon-item" aria-disabled="true" title="${esc(g.label)}: coming soon">
+                        <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
+                        <span class="nav-label">${esc(g.label)}</span>
+                        <span class="soon-tag">Coming soon</span>
+                      </span>`).join("")}
                   </div>` : ""}
               </div>
               <div class="rail-foot">
@@ -6568,19 +6828,11 @@
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
                         : `<option>No batches yet</option>`}
                     </select>
-                    <button class="btn scope-btn" aria-expanded="${state.scopeOpen}" onclick="toggleScope()">Phase &amp; region${(state.phase !== "All") + (state.region !== "All") ? ` <span class="hub-n">${(state.phase !== "All") + (state.region !== "All")}</span>` : ""}</button>
-                    <span class="scope-sel ${state.scopeOpen ? "open" : ""}">
-                    <select class="select-control" aria-label="Filter by phase" onchange="changePhase(this.value)">
-                      <option value="All" ${state.phase === "All" ? "selected" : ""}>Phase: All</option>
-                      <option value="Phase 1" ${state.phase === "Phase 1" ? "selected" : ""}>Phase 1 (Straight)</option>
-                      <option value="Phase 2" ${state.phase === "Phase 2" ? "selected" : ""}>Phase 2 (Side)</option>
-                    </select>
-                    <select class="select-control" aria-label="Filter by region" onchange="changeRegion(this.value)">
+                    ${custOn && state.custScope === "all" ? "" : `<select class="select-control" aria-label="Filter by region" onchange="changeRegion(this.value)">
                       <option value="All" ${state.region === "All" ? "selected" : ""}>Region: All</option>
                       <option value="India" ${state.region === "India" ? "selected" : ""}>India</option>
                       <option value="Overseas" ${state.region === "Overseas" ? "selected" : ""}>Overseas</option>
-                    </select>
-                    </span>
+                    </select>`}
                   </div>
                 </div>
                 ${hackTabsHtml(screen, boot)}`}
@@ -6599,7 +6851,8 @@
       const allowed = allowedScreens();
       const cur = activeHackTab(screen);
       const want = ["overview", "calls", "sessions", "learners"];
-      const items = HACK_TABS.filter(t => want.includes(t.id) && allowed.includes(t.need));
+      const items = [...HACK_TABS, { id: "learners", label: "Customers", go: "navigate('#/learners')", screens: CUSTOMER_SCREENS, need: "learners" }]
+        .filter(t => want.includes(t.id) && allowed.includes(t.need));
       const icons = { overview: "grid", calls: "phone", sessions: "calendar", learners: "users" };
       const more = HACK_TABS.some(t => !want.includes(t.id) && allowed.includes(t.need)) || allowed.includes("soon");
       if (items.length + (more ? 1 : 0) < 2) return "";
@@ -6609,9 +6862,91 @@
         </button>`;
       return `
         <nav class="tabbar" aria-label="Main pages">
-          ${items.map(t => tab(t.label, icons[t.id], t.go, cur && cur.id === t.id)).join("")}
-          ${more ? tab("More", "menu", "toggleMobileMenu(true)", !cur || !want.includes(cur.id)) : ""}
+          ${items.map(t => tab(t.label, icons[t.id], t.go, t.id === "learners" ? CUSTOMER_SCREENS.includes(screen) : !!(cur && cur.id === t.id))).join("")}
+          ${more ? tab("More", "menu", "toggleMobileMenu(true)", !CUSTOMER_SCREENS.includes(screen) && (!cur || !want.includes(cur.id))) : ""}
         </nav>`;
+    }
+
+
+    /* =========================================================================
+       CHAT: floating "Ask the CRM" assistant. Lives outside #app so a page re-render never wipes it.
+       The server answers from live CRM data and only shows what the asker's role may see.
+       ========================================================================= */
+    const chat = { open: false, busy: false, msgs: [] };
+    try { chat.msgs = JSON.parse(sessionStorage.getItem("fg_chat") || "[]").slice(-30); } catch (_) { chat.msgs = []; }
+    const saveChat = () => { try { sessionStorage.setItem("fg_chat", JSON.stringify(chat.msgs.slice(-30))); } catch (_) { /* storage off */ } };
+    function chatSuggestions() {
+      const role = (state.user || {}).role;
+      if (role === "Viewer") return ["How many came last Sunday?", "How many unique people came in weeks 2 and 5?", "What is retention for Straight Flute?", "What does Side Flute mean?"];
+      if (role === "Team member") return ["Who should I call first?", "How many are on the call list?", "What should I say on a call?", "Find a learner by phone"];
+      return ["How many came last Sunday?", "How many unique people came in weeks 2 and 5?", "How many new people came in week 3?", "Tell me about a learner"];
+    }
+    // Plain text in, safe HTML out: **bold**, "- " bullets, line breaks, and #/page links
+    function chatFormat(t) {
+      const lines = esc(String(t || "")).split(/\n/);
+      let html = "", inList = false;
+      for (const raw of lines) {
+        const line = raw.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(#\/[a-z]+(?:\/[\w-]+)?)/g, '<a href="$1">$1</a>');
+        if (/^\s*[-•]\s+/.test(line)) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${line.replace(/^\s*[-•]\s+/, "")}</li>`; continue; }
+        if (inList) { html += "</ul>"; inList = false; }
+        html += line.trim() ? `<p>${line}</p>` : "";
+      }
+      return html + (inList ? "</ul>" : "");
+    }
+    function renderChat() {
+      let root = document.getElementById("chat-root");
+      const show = !state.authRequired && !!state.user;
+      if (!show) { if (root) root.innerHTML = ""; return; }
+      if (!root) { root = document.createElement("div"); root.id = "chat-root"; document.body.appendChild(root); }
+      const draft = document.getElementById("chat-input")?.value || "";
+      const hadFocus = document.activeElement?.id === "chat-input";
+      root.innerHTML = `
+        ${chat.open ? `
+          <section class="chat-card" role="dialog" aria-label="Ask the CRM">
+            <header class="chat-head">
+              <div><b>Ask the CRM</b><span>Answers from live data · only what your role can see</span></div>
+              <div class="chat-head-acts">
+                ${chat.msgs.length ? `<button class="icon-btn" onclick="chatClear()" title="Start a new chat" aria-label="Start a new chat">${iconSvg("refresh", 15)}</button>` : ""}
+                <button class="icon-btn" onclick="chatToggle(false)" aria-label="Close chat">${iconSvg("x", 16)}</button>
+              </div>
+            </header>
+            <div class="chat-body" id="chat-body">
+              ${!chat.msgs.length ? `
+                <div class="chat-hello">
+                  <p>Hi${state.user && state.user.name ? " " + esc(String(state.user.name).split(" ")[0]) : ""}! Ask me anything about the Hackathon: numbers, a learner, or how to use a page.</p>
+                  <div class="chat-sugg">${chatSuggestions().map(q => `<button class="chip" data-q="${esc(q)}" onclick="chatAsk(this.dataset.q)">${esc(q)}</button>`).join("")}</div>
+                </div>` : chat.msgs.map(m => `
+                <div class="chat-msg ${m.role === "user" ? "me" : "bot"} ${m.error ? "err" : ""}">${m.role === "user" ? `<p>${esc(m.content)}</p>` : chatFormat(m.content)}</div>`).join("")}
+              ${chat.busy ? `<div class="chat-msg bot typing" aria-label="Thinking"><i></i><i></i><i></i></div>` : ""}
+            </div>
+            <form class="chat-form" onsubmit="event.preventDefault(); chatSend();">
+              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Type a question…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}" ${chat.busy ? "disabled" : ""}></textarea>
+              <button class="btn btn-primary" type="submit" ${chat.busy ? "disabled" : ""} aria-label="Send">${iconSvg("chevronRight", 16)}</button>
+            </form>
+          </section>` : ""}
+        <button class="chat-fab ${chat.open ? "on" : ""}" onclick="chatToggle()" aria-label="${chat.open ? "Close" : "Open"} Ask the CRM" aria-expanded="${chat.open}">
+          ${chat.open ? iconSvg("x", 22) : iconSvg("message", 22)}${!chat.open ? `<span class="chat-fab-label">Ask</span>` : ""}
+        </button>`;
+      const inp = document.getElementById("chat-input");
+      // Only take the cursor when the chat was just opened or already had it (never from a page input)
+      if (inp) { inp.value = draft; if (hadFocus || chat.focusNext) inp.focus(); }
+      chat.focusNext = false;
+      const body = document.getElementById("chat-body");
+      if (body) body.scrollTop = body.scrollHeight;
+    }
+    async function chatAskServer() {
+      chat.busy = true; renderChat();
+      try {
+        const out = await apiFetch("POST", "/api/chat", {
+          messages: chat.msgs.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: m.content })),
+          context: { batchId: state.batchId, flute: state.phase, page: getRoute().screen }
+        });
+        chat.msgs.push({ role: "assistant", content: out.reply || "Sorry, I have no answer for that." });
+      } catch (e) {
+        chat.msgs.push({ role: "assistant", content: e.message || "Couldn't reach the assistant. Please try again.", error: true });
+      } finally {
+        chat.busy = false; chat.focusNext = true; saveChat(); renderChat();
+      }
     }
 
     function render() {
@@ -6621,6 +6956,7 @@
         const snap = lastRouteKey === "login" ? snapshotUi() : null;
         destroyCharts();
         app.innerHTML = renderLogin();
+        renderChat();
         restoreUi(snap);
         if (lastRouteKey !== "login") {
           const em = document.getElementById("login-email");
@@ -6649,6 +6985,8 @@
         if (state.soonSlug !== param) { const hit = findSoon(param); if (hit) state.navOpen.add(hit.group.id); }
         state.soonSlug = param;
       }
+      // Customers covers both flutes; the flute picked in the Hackathon menu never filters it
+      if (CUSTOMER_SCREENS.includes(screen) && state.phase !== "All") state.phase = "All";
       const allowed = allowedScreens();
       if (!allowed.length) {
         destroyCharts();
@@ -6695,6 +7033,7 @@
       }
       lastRouteKey = routeKey;
       markScrollers();
+      renderChat();
     }
 
     /** Wide tables on a phone: fade the right edge and say "swipe" until the reader has scrolled to the end. */
@@ -6725,6 +7064,11 @@
         render();
       },
       dismissBanner() { state.bannerDismissed = true; render(); },
+      setJourneyFilter(id, k) { state.journeyFilter[Number(id)] = k; render(); },
+      chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); },
+      chatClear() { chat.msgs = []; saveChat(); renderChat(); },
+      chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chat.msgs.push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
+      chatSend() { const inp = document.getElementById("chat-input"); const v = inp ? inp.value : ""; if (inp) inp.value = ""; window.chatAsk(v); },
       toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
       changeBatch(id) {
         state.batchId = Number(id);
@@ -6736,6 +7080,20 @@
         render();
       },
       changePhase(p) { state.phase = p; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
+      // Menu: Combined / Straight Flute / Side Flute. Stay on the same Hackathon tab; from elsewhere go to Overview.
+      setCustScope(v) { state.custScope = v === "batch" ? "batch" : "all"; render(); },
+      setCust(field, val) { state.cust[field] = val; state.cust.offset = 0; render(); },
+      custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
+      custSearch(v) {
+        clearTimeout(window.__custT);
+        window.__custT = setTimeout(() => { state.cust.q = v.trim(); state.cust.offset = 0; render(); }, 300);
+      },
+      setFlute(p, ev) {
+        if (ev) ev.preventDefault();
+        state.phase = p; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
+        const { screen } = getRoute();
+        if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) navigate("#/overview"); else render();
+      },
       changeRegion(r) { state.region = r; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
       // Paid learners -> the Learners page for this batch, with every filter cleared so the count matches
       openNeverCame() {
@@ -6845,7 +7203,7 @@
           });
           document.getElementById("call-dialog").close();
           showToast("Call logged");
-          invalidate("lists", "calls", "journey");
+          invalidate("lists", "calls", "journey", "leadjourney");
         } catch (e) {
           err.textContent = e.message || "Couldn't save the call.";
           btn.disabled = false;
@@ -6860,7 +7218,7 @@
           state.callQueueDone.add(Number(learnerId));
           state.callQueueSkipped.delete(Number(learnerId));
           showToast(`Saved: ${outcome.toLowerCase()}. Next learner.`);
-          invalidate("lists", "calls", "journey");
+          invalidate("lists", "calls", "journey", "leadjourney");
           render();
           pageScroller().scrollTo({ top: 0 });
         } catch (e) {
@@ -6913,7 +7271,7 @@
           await apiFetch("POST", "/api/activities", { learnerId, batchId, channel, action, note });
           d.close();
           showToast(channel === "note" ? "Note saved." : `Saved: ${action.toLowerCase()}.`);
-          invalidate("journey");
+          invalidate("leadjourney");
         } catch (e) {
           err.textContent = e.message || "Couldn't save. Please try again.";
           btn.disabled = false; btn.textContent = "Save";
@@ -6941,7 +7299,7 @@
           state.callQueueSkipped.delete(Number(learnerId));
           delete state.queueOutcome[learnerId];
           showToast(`Saved: ${outcome.toLowerCase()}. Next learner.`);
-          invalidate("lists", "calls", "journey");
+          invalidate("lists", "calls", "journey", "leadjourney");
           render();
           pageScroller().scrollTo({ top: 0 });
         } catch (e) {

@@ -37,7 +37,9 @@ export function normName(name) {
 const NOISE_TOKENS = new Set([
   "iphone", "ipad", "android", "zoom", "user", "guest", "mobile", "phone", "samsung", "galaxy",
   "s", "the", "my", "pc", "laptop", "air", "pro", "mac", "macbook", "redmi", "oneplus", "vivo",
-  "oppo", "realme", "nokia", "tab", "tablet", "flute", "bansuri", "practice", "mr", "mrs", "ms", "dr"
+  "oppo", "realme", "nokia", "tab", "tablet", "flute", "bansuri", "practice", "mr", "mrs", "ms", "dr",
+  // membership labels people put in their Zoom name ("LIFETIME DIAMOND Kavin Karthi")
+  "lifetime", "diamond", "member"
 ]);
 
 export function nameTokens(name) {
