@@ -434,3 +434,17 @@ test("chat: invalid tool arguments become a tool error, not a crash", async () =
   assert.equal(r.status, 200);
   assert.match(toolMsgs(reqs[1])[0].error, /not valid JSON/);
 });
+
+test("Team member: learner lookups only cover people on their call lists (same as their pages)", async () => {
+  invalidate();
+  const team = { role: "Team member", name: "Tara" };
+  // Refund Ravi is refunded, so he is on no call list
+  const found = await runTool("find_learner", { query: "ravi" }, team);
+  assert.deepEqual(found.matches, []);
+  assert.match(found.note, /Only people on your call lists/);
+  const details = await runTool("learner_details", { learnerId: ids.a5 }, team);
+  assert.match(details.error, /isn't on your call lists/);
+  // An Admin still finds and opens him
+  assert.equal((await runTool("find_learner", { query: "ravi" }, { role: "Admin" })).matches.length, 1);
+  assert.ok(!(await runTool("learner_details", { learnerId: ids.a5 }, { role: "Admin" })).error);
+});

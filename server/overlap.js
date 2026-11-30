@@ -15,7 +15,8 @@ const labelOf = (learners, i) => `W${learners.find(l => l.weeks[i]?.label != nul
 /** Indexes (in the given order) of the weeks that have been held. */
 export function heldIdxs(learners, weekIdxs) {
   const ls = live(learners);
-  return (weekIdxs || []).filter(i => ls.some(l => l.weeks[i] && l.weeks[i].status !== "upcoming"));
+  // "none" = the person wasn't in that group (Side Flute weeks 1–7 for someone new), so it never makes a week "held"
+  return (weekIdxs || []).filter(i => ls.some(l => l.weeks[i] && !["upcoming", "none"].includes(l.weeks[i].status)));
 }
 
 /**

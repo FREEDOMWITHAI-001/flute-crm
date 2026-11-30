@@ -123,3 +123,13 @@ test("ui: the chat is hidden on sign-in, while a dialog is open, and while the p
   assert.match(script, /const show = !state\.authRequired && !!state\.user;/);
   assert.match(html, /body:has\(dialog\[open\]\) #chat-root, body:has\(\.sidebar\.mobile-open\) #chat-root \{ display: none; \}/);
 });
+
+test("ui: a sync refreshes the new data too (retention detail, lead journeys, customers)", () => {
+  const keys = script.match(/const ALL_DATA_KEYS = \[([^\]]*)\]/)[1];
+  for (const k of ["journeydet", "leadjourney", "customers"]) assert.match(keys, new RegExp(`"${k}"`));
+});
+
+test("ui: opening a learner keeps the Hackathon flute; Customers parks it and gives it back", () => {
+  assert.match(script, /if \(screen === "learners" && state\.phase !== "All"\) \{ state\.parkedPhase = state\.phase; state\.phase = "All"; \}/);
+  assert.match(script, /else if \(screen !== "learners" && screen !== "learner" && state\.parkedPhase\) \{ state\.phase = state\.parkedPhase; state\.parkedPhase = null; \}/);
+});

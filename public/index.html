@@ -2595,7 +2595,8 @@
     .cell-cut { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
     /* Lists: how it's built + what it tells you */
-    .lw-explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 4px; }
+    .lw-explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin: 8px 0 4px; }
+    .lw.with-pv .lw-explain, .lw.with-pv .lw-bar > .btn { display: none; } /* the learner panel needs the room; "Exact rule" still explains */
     .lw-explain > div { background: #FFFFFF; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 14px; }
     .lw-explain h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
     .lw-explain ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
@@ -2740,7 +2741,7 @@
       </div>`;
     }
     const PARTICIPANT_CAP = 200;
-    const ALL_DATA_KEYS = ["bootstrap", "overview", "journey", "sessions", "session", "learners", "learner", "lists", "review", "sync", "settings"];
+    const ALL_DATA_KEYS = ["bootstrap", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
       "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon"],
@@ -2907,8 +2908,10 @@
       const tabs = HACK_TABS.filter(t => allowed.includes(t.need));
       const cur = activeHackTab(screen);
       const ov = store.data.get("overview:" + state.batchId), ls = store.data.get("lists:" + state.batchId);
-      // Badge = All leads once the lists are loaded (Call list + Dropped off + Late joiners), else the call list
-      const toCall = ls ? allLeadsOf(ls).filter(matchesPhaseRegion).length : ov && ov.simple ? (ov.simple.callList || []).filter(matchesPhaseRegion).length : 0;
+      // Badge = All leads (Call list + Dropped off + Late joiners). Lists load in the background; no number until then.
+      const canLists = allowed.includes("lists");
+      const lsRes = canLists ? need("lists:" + state.batchId, () => getJSON(`/api/batches/${state.batchId}/lists`)) : null;
+      const toCall = lsRes && lsRes.data ? allLeadsOf(lsRes.data).filter(matchesPhaseRegion).length : 0;
       const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
       const setup = cur && cur.id === "setup";
       return `
@@ -4447,7 +4450,7 @@
               <tbody>
                 ${pg.rows.map(l => {
                   const att = l.weeks.slice(0, n).filter(w => w.status === "attended").length;
-                  const held = l.weeks.slice(0, n).filter(w => w.status !== "upcoming").length;
+                  const held = l.weeks.slice(0, n).filter(w => !["upcoming", "none"].includes(w.status)).length;
                   return `
                   <tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="navigate('#/learner/${Number(l.id)}')"` : ""}>
                     <td class="name-cell" title="${esc(l.name)}">${esc(l.name)}${l.lateStart ? '<span class="tag-soft">started late</span>' : ""}</td>
@@ -5600,7 +5603,7 @@
                     <td class="name-cell">${esc(r.zoomName)}</td>
                     <td>${esc(r.zoomEmail || "–")}</td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
-                    <td>${esc(r.phase)}</td>
+                    <td>${esc(fluteLabel(r.phase))}</td>
                     <td class="num">${fmtNum(r.sessionsAttended)}</td>
                     <td class="num">${fmtNum(r.totalMinutes)}m</td>
                     <td class="tabular">${esc(fmtDate(r.lastSeen))}</td>
@@ -5809,7 +5812,7 @@
               <h2>${isAdmin() ? `<a href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</h2>
               <button class="icon-btn" onclick="setListsPreview(null)" aria-label="Close preview">${iconSvg("x", 14)}</button>
             </div>
-            <div class="pv-sub">${statusBadge(l.status)} ${regularityChip(l.regularityScore)} <span>${esc(l.phase || "")}</span></div>
+            <div class="pv-sub">${statusBadge(l.status)} ${regularityChip(l.regularityScore)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
             <div class="pv-pulse">${pulse}</div>
             <div class="pv-acts">
               ${tel ? `<a class="btn btn-primary btn-sm" href="tel:${esc(tel)}">${iconSvg("phone", 14)} Call ${first}</a>` : ""}
@@ -5819,7 +5822,7 @@
           <div class="pv-sec">
             <h3>Details</h3>
             <dl class="pv-kv">
-              ${(() => { const bb = batchById(store.data.get("bootstrap") || {}, l.batchId || state.batchId); return bb ? row("Batch", `${esc(bb.name)} · ${esc(l.phase || "")}<br><span class="muted">${esc(fmtDate(bb.startDate))} to ${esc(fmtDate(bb.endDate))} · ${esc(bb.status)}</span>`) : ""; })()}
+              ${(() => { const bb = batchById(store.data.get("bootstrap") || {}, l.batchId || state.batchId); return bb ? row("Batch", `${esc(bb.name)} · ${l.phase ? esc(fluteLabel(l.phase)) : ""}<br><span class="muted">${esc(fmtDate(bb.startDate))} to ${esc(fmtDate(bb.endDate))} · ${esc(bb.status)}</span>`) : ""; })()}
               ${l.paymentDate ? row("Paid", `${esc(fmtDate(l.paymentDate))} on ${esc(l.paymentPlatform || "TagMango")}`) : ""}
               ${row("Phone", esc(l.phone || "–"))}
               ${row("Email", esc(l.email || "–"))}
@@ -6727,7 +6730,7 @@
       const gs = state.gsearch;
       const ovCache = store.data.get("overview:" + state.batchId), lsCache = store.data.get("lists:" + state.batchId);
       // Same number as the Call list tab: All leads once the lists are loaded
-      const toCallMenu = lsCache ? allLeadsOf(lsCache).length : ovCache && ovCache.simple ? (ovCache.simple.callList || []).length : 0;
+      const toCallMenu = lsCache ? allLeadsOf(lsCache).filter(matchesPhaseRegion).length : 0;
       return `
         <div class="app-shell fg">
           <header class="appbar">
@@ -6985,8 +6988,10 @@
         if (state.soonSlug !== param) { const hit = findSoon(param); if (hit) state.navOpen.add(hit.group.id); }
         state.soonSlug = param;
       }
-      // Customers covers both flutes; the flute picked in the Hackathon menu never filters it
-      if (CUSTOMER_SCREENS.includes(screen) && state.phase !== "All") state.phase = "All";
+      // Customers covers both flutes: park the Hackathon flute while there, and bring it back on return.
+      // (The learner page doesn't use it, so opening a learner from a list keeps the choice.)
+      if (screen === "learners" && state.phase !== "All") { state.parkedPhase = state.phase; state.phase = "All"; }
+      else if (screen !== "learners" && screen !== "learner" && state.parkedPhase) { state.phase = state.parkedPhase; state.parkedPhase = null; }
       const allowed = allowedScreens();
       if (!allowed.length) {
         destroyCharts();
@@ -7090,7 +7095,7 @@
       },
       setFlute(p, ev) {
         if (ev) ev.preventDefault();
-        state.phase = p; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
+        state.phase = p; state.parkedPhase = null; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
         const { screen } = getRoute();
         if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) navigate("#/overview"); else render();
       },

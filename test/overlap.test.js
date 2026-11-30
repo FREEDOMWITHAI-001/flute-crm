@@ -195,3 +195,11 @@ test("retentionWeeks: stats plus combos for held weeks only", () => {
   assert.deepEqual(r[0].combos, {});
   assert.deepEqual(r[4].combos, {});
 });
+
+test("heldIdxs: 'none' (not in that group) never makes a week held", () => {
+  const ls = [
+    { id: 1, status: "active", weeks: [{ label: 1, status: "none" }, { label: 2, status: "attended" }] },
+    { id: 2, status: "active", weeks: [{ label: 1, status: "none" }, { label: 2, status: "missed" }] }
+  ];
+  assert.deepEqual(heldIdxs(ls, [0, 1]), [1]);
+});

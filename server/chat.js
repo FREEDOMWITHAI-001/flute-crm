@@ -237,7 +237,7 @@ const IMPL = {
     return { ...d, page: "Retention" };
   },
 
-  async find_learner({ query }) {
+  async find_learner({ query }, { role } = {}) {
     const s = String(query || "").trim();
     if (s.length < 2) throw fail(400, "Type at least 2 letters of a name, email or phone");
     const term = `%${s.replace(/[\\%_]/g, c => "\\" + c)}%`;
@@ -246,12 +246,18 @@ const IMPL = {
       `SELECT id, name, email, phone, status FROM learners
         WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 OR ($2 <> '' AND regexp_replace(coalesce(phone, ''), '\\D', '', 'g') LIKE '%' || $2 || '%')
         ORDER BY name LIMIT 5`, [term, digits.length >= 6 ? digits : ""]);
+    if (role === "Team member") {
+      const ok = await teamVisibleIds();
+      const mine = rows.filter(r => ok.has(Number(r.id)));
+      return { matches: mine, note: mine.length < rows.length ? "Only people on your call lists are shown." : undefined };
+    }
     return { matches: rows, note: rows.length === 5 ? "Showing the first 5; ask for a fuller name, email or phone to narrow it." : undefined };
   },
 
-  async learner_details({ learnerId }) {
+  async learner_details({ learnerId }, { role } = {}) {
     const id = Number(learnerId);
     if (!Number.isInteger(id) || id <= 0) throw fail(400, "Give a learner id from find_learner");
+    if (role === "Team member" && !(await teamVisibleIds()).has(id)) throw fail(403, "That learner isn't on your call lists");
     const p = await store.learnerProfile(id, NaN);
     if (!p) throw fail(404, "Learner not found");
     const batches = await store.listBatches();
@@ -314,6 +320,14 @@ const IMPL = {
     return { help: helpFor(topic) };
   }
 };
+
+/** Learner ids a Team member can see: everyone on the current batch's lists (what their Call list page shows). */
+async function teamVisibleIds() {
+  const l = await store.lists(await store.defaultBatchId());
+  const ids = new Set();
+  for (const k of ["missedTwice", "droppedOff", "lateJoiners", "diamondShowcase", "activeOnly", "doNotContact"]) for (const r of l[k] || []) if (r.id != null) ids.add(Number(r.id));
+  return ids;
+}
 
 /** Run one tool for a user. Role is checked here, whatever the model asked for. Never throws. */
 export async function runTool(name, args, user) {
