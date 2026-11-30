@@ -3707,7 +3707,7 @@
             <div class="fg-hero-text">
               <div class="fg-kick">${ovS.latestSunday ? `After Sunday ${esc(fmtDate(ovS.latestSunday))}` : "This batch"}${agg.currentWeek ? ` · ${esc(wl(agg.currentWeek))}` : ""}</div>
               <h2>${toCallN
-                ? `<b>${fmtNum(toCallN)}</b> learners missed the last ${esc(rules.missedTwiceCount)} Sundays and still need a call before this Sunday.`
+                ? `<b>${fmtNum(toCallN)}</b> ${toCallN === 1 ? "learner" : "learners"} missed the last ${esc(rules.missedTwiceCount)} Sundays and still need a call before this Sunday.`
                 : "Everyone came to at least one of the last two Sundays. Nothing to call this week."}</h2>
               <p>${agg.current != null ? `<b>${fmtNum(agg.current)}</b> of ${fmtNum(den)} paid learners came on the latest Sunday (${fmtPct(agg.current, den)}).` : "No Sunday has been synced yet."}
                 ${noW1 ? "" : splitRet ? ` Still coming since week 1: Phase 1 <b>${fmtRet(retOf(agg.p1))}</b>, Phase 2 <b>${fmtRet(retOf(agg.p2))}</b>.` : ` Still coming since week 1: <b>${fmtRet(retentionPct)}</b>.`}
