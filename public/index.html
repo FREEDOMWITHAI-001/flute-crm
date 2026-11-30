@@ -6499,7 +6499,7 @@
                   <div class="soon-groups">
                     <div class="nav-section-title">Coming soon</div>
                     ${OFFICE_GROUPS.map(g => {
-                      const open = state.navOpen.has(g.id) || (screen === "soon" && g.mods.some(m => m[0] === state.soonSlug));
+                      const open = state.navOpen.has(g.id);
                       return `
                         <button class="nav-item locked" aria-expanded="${open}" onclick="toggleNavGroup('${g.id}')">
                           <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
@@ -6605,7 +6605,11 @@
       if (!ids.includes(state.batchId)) state.batchId = boot.defaultBatchId != null && ids.includes(boot.defaultBatchId) ? boot.defaultBatchId : (ids[0] ?? null);
 
       let { screen, param } = getRoute();
-      if (screen === "soon") state.soonSlug = param;
+      if (screen === "soon") {
+        // Open the page's group once when you arrive; after that the group folds and unfolds on click
+        if (state.soonSlug !== param) { const hit = findSoon(param); if (hit) state.navOpen.add(hit.group.id); }
+        state.soonSlug = param;
+      }
       const allowed = allowedScreens();
       if (!allowed.length) {
         destroyCharts();
