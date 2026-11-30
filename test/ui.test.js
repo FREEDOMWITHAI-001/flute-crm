@@ -133,3 +133,57 @@ test("ui: opening a learner keeps the Hackathon flute; Customers parks it and gi
   assert.match(script, /if \(screen === "learners" && state\.phase !== "All"\) \{ state\.parkedPhase = state\.phase; state\.phase = "All"; \}/);
   assert.match(script, /else if \(screen !== "learners" && screen !== "learner" && state\.parkedPhase\) \{ state\.phase = state\.parkedPhase; state\.parkedPhase = null; \}/);
 });
+
+test("ui: 'Start calling' shows no number", () => {
+  assert.match(script, /\$\{iconSvg\("phone", 15\)\} Start calling<\/button>/);
+  assert.doesNotMatch(script, /Start calling <span class="lw-next-n">/);
+});
+
+test("ui: 'How this list works' is folded until asked for", () => {
+  assert.match(script, /listHelpOpen: false,/);
+  assert.match(script, /<div class="lw-explain" \$\{state\.listHelpOpen \? "" : "hidden"\}>/);
+  assert.match(script, /toggleListHelp\(\) \{/);
+});
+
+test("ui: the Hackathon menu group opens and closes, and remembers it", () => {
+  assert.match(script, /<button class="nav-fold" onclick="toggleHackMenu\(\)"/);
+  assert.match(script, /<div class="flute-kids \$\{state\.hackMenuOpen \? "" : "closed"\}"/);
+  assert.match(script, /safeSet\("fg_hack_menu"/);
+});
+
+test("ui: Retention shows a plain summary and folds the week table behind a toggle", () => {
+  assert.match(script, /\$\{retSummaryHtml\(weeks, side\)\}/);
+  assert.match(script, /\$\{state\.retDetailOpen\[p\.fl\] \? "Hide week details" : "Show week details"\}/);
+  assert.match(script, /\$\{state\.retDetailOpen\[p\.fl\] \? `\s*<div class="table-wrap ret-wrap">/);
+});
+
+test("ui: the summary line reads plainly from the week numbers", () => {
+  const fmtNum = n => Number(n).toLocaleString("en-US");
+  const retSummaryHtml = new Function("fmtNum", `${script.slice(script.indexOf("function retSummaryHtml("), script.indexOf("function retentionSection("))}; return retSummaryHtml;`)(fmtNum);
+  const weeks = [
+    { week: 1, held: true, attended: 970, newThisWeek: 970, cumulativeUnique: 970, allSoFar: 970 },
+    { week: 2, held: true, attended: 768, newThisWeek: 142, cumulativeUnique: 1112, allSoFar: 626 },
+    { week: 3, held: false }
+  ];
+  const html = retSummaryHtml(weeks, false);
+  assert.match(html, /Week 1: <b>970<\/b> came\. Latest week \(W2\): <b>768<\/b> came\./);
+  assert.match(html, /<b>1,112<\/b> different people came at least once · <b>626<\/b> never missed a week\./);
+  assert.equal(retSummaryHtml([{ week: 1, held: false }], false), "");
+});
+
+test("ui: the learner page shows the minutes grid first, then the lead journey", () => {
+  const prof = script.slice(script.indexOf("function renderLearnerProfile("), script.indexOf("SCREEN: LISTS"));
+  const grid = prof.indexOf("Week-by-Week Attendance Grid (Minutes)");
+  const journey = prof.indexOf('<h3 class="card-title">Lead journey</h3>');
+  assert.ok(grid > 0 && journey > 0 && grid < journey, "grid comes before the journey");
+});
+
+test("ui: Customers has filters for status, region, flute, calls, paid dates and sort", () => {
+  const block = script.slice(script.indexOf("function renderAllCustomers("), script.indexOf("function renderLearners("));
+  for (const f of ['sel("status"', 'sel("region"', 'sel("inBatch"', 'sel("called"', 'sel("sort"', "setCust('paidFrom'", "setCust('paidTo'"]) assert.ok(block.includes(f), f);
+  assert.match(block, /Clear filters/);
+});
+
+test("ui: the first screen doesn't wait for the heavy numbers (alerts and unmatched load after)", () => {
+  assert.match(script, /need\("bootextra", \(\) => getJSON\("\/api\/bootstrap\/extra"\)\)/);
+});

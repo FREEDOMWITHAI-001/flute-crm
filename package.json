@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --env-file-if-exists=.env --watch server/index.js",
     "test": "node --test \"test/**/*.test.js\"",
+    "check:live": "node --env-file-if-exists=.env scripts/check-live.mjs",
     "testdata": "node --env-file-if-exists=.env scripts/test-data.js",
     "testdata:clear": "node --env-file-if-exists=.env scripts/test-data.js clear"
   },

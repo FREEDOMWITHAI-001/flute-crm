@@ -8,10 +8,35 @@ import { loadZoomAccounts } from "./zoom.js";
 
 const cache = new Map();
 let common = null;
+let lite = null;
 
 export function invalidate() {
   cache.clear();
   common = null;
+  lite = null;
+}
+
+/**
+ * Batches + rules only (two tiny queries). The first screen needs just this, so the app opens fast;
+ * the 30k+ learner rows are loaded later by loadCommon, when a page needs the numbers.
+ */
+async function loadLite() {
+  if (lite && lite.today === todayIst()) return lite;
+  const [rules, batches] = await Promise.all([
+    getRules(),
+    q(`SELECT id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", break_weeks AS "breakWeeksJson" FROM batches ORDER BY start_date`)
+  ]);
+  for (const b of batches) {
+    try { b.breakWeeks = JSON.parse(b.breakWeeksJson || "[]"); } catch { b.breakWeeks = []; }
+    delete b.breakWeeksJson;
+  }
+  lite = { rules, batches, today: todayIst() };
+  return lite;
+}
+
+/** Start building the current batch in the background, so the first page's numbers are ready sooner. */
+export function warmUp() {
+  defaultBatchId().then(id => (id ? overview(id) : null)).catch(() => { /* a page will retry */ });
 }
 
 export async function getRules() {
@@ -61,7 +86,7 @@ async function loadCommon() {
 }
 
 export async function listBatches() {
-  return (await loadCommon()).batches;
+  return (await loadLite()).batches;
 }
 
 async function loadBatchInputs(batch) {
@@ -104,15 +129,23 @@ async function modelFor(batchId, { shallow = false } = {}) {
     const inputs = await loadBatchInputs(batch);
     return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, syncErrors: c.syncErrors });
   })();
+  promise.then(m => { promise.ready = m; }, () => {});
   cache.set(key, promise);
   promise.catch(() => cache.delete(key));
   return promise;
 }
 
 export const getBatchModel = batchId => modelFor(batchId);
+/** The batch model only if it's already built (never waits); otherwise starts building it and returns null. */
+export function readyBatchModel(batchId) {
+  const p = cache.get(`${Number(batchId)}:full`);
+  if (p) return p.ready || null;
+  modelFor(Number(batchId)).catch(() => {});
+  return null;
+}
 
 export async function defaultBatchId() {
-  const c = await loadCommon();
+  const c = await loadLite();
   if (!c.batches.length) return null;
   const today = c.today;
   const active = [...c.batches].reverse().find(b => b.startDate <= today && today <= batchCalendar(b).lastDay);
@@ -123,7 +156,7 @@ export async function defaultBatchId() {
 
 // The batch picker only needs dates/status, so don't build every batch's full model (that took ~13 s cold with 4 batches)
 export async function batchSummaries() {
-  const c = await loadCommon();
+  const c = await loadLite();
   const counts = new Map((await q(
     `SELECT bm.batch_id AS "batchId", count(DISTINCT bm.id)::int AS meetings, count(zi.uuid)::int AS instances
        FROM batch_meetings bm LEFT JOIN zoom_instances zi ON zi.batch_meeting_id = bm.id GROUP BY bm.batch_id`)).map(r => [r.batchId, r]));
@@ -470,5 +503,5 @@ export async function lastSyncedIso() {
 }
 
 export async function today() {
-  return (await loadCommon()).today;
+  return todayIst();
 }

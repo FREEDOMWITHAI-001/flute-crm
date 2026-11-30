@@ -2679,6 +2679,44 @@
     :root { color-scheme: light; }
 
     .jr-strip i.none { background: transparent; border: 1px dashed #CDBFA8; }
+
+    /* Menu: Hackathon group folds */
+    .nav-row { display: flex; align-items: center; gap: 2px; }
+    .nav-row .nav-item { flex: 1; min-width: 0; }
+    .nav-fold { width: 28px; height: 28px; flex: none; border: 0; border-radius: 8px; background: none; color: #6B7A72; display: grid; place-items: center; cursor: pointer; }
+    .nav-fold svg { transition: transform .15s; }
+    .nav-fold[aria-expanded="true"] svg { transform: rotate(90deg); }
+    @media (hover: hover) { .nav-fold:hover { background: rgba(255, 255, 255, .6); } }
+    .flute-kids.closed { display: none; }
+    .sidebar.collapsed .nav-fold { display: none; }
+    /* Call list help, folded by default */
+    .lw-help-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+    .lw-help-btn .chev svg { transition: transform .15s; transform: rotate(90deg); }
+    .lw-help-btn .chev.up svg { transform: rotate(-90deg); }
+
+    /* Retention: plain summary, details folded */
+    .ret-sum { background: #F2F8F4; border: 1px solid #CFE5D8; border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; }
+    .ret-sum p { margin: 0; }
+    .ret-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; border: 1px solid var(--border-subtle); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+    .ret-toggle .chev svg { transition: transform .15s; transform: rotate(90deg); }
+    .ret-toggle .chev.up svg { transform: rotate(-90deg); }
+    @media (hover: hover) { .ret-toggle:hover { border-color: var(--accent); color: var(--accent); } }
+    .ret-wrap { margin-top: 12px; }
+    .ret-table thead th small { display: block; font-size: 10.5px; font-weight: 400; color: var(--text-muted); }
+    .ret-table tbody th { min-width: 190px; position: sticky; left: 0; background: #fff; z-index: 1; }
+    .ret-table tbody th b { display: block; font-weight: 600; color: var(--text-primary); }
+    .ret-table tbody th small { display: block; font-size: 11.5px; color: var(--text-muted); font-weight: 400; white-space: normal; }
+    .ret-table tbody tr:nth-child(even) td, .ret-table tbody tr:nth-child(even) th { background: #FBF8F3; }
+    .ret-table tr.r-attended td { font-weight: 700; }
+    .ret-table tr.r-newThisWeek td { color: #067647; }
+    .ret-table .ret-groups th { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-align: center; background: #F7F2E9; }
+
+    .cust-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
+    .cf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
+    .cf .select-control, .cf .input-control { height: 36px; min-width: 140px; font-size: 13.5px; }
+    .cust-tools .cf { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
+
+    [hidden] { display: none !important; } /* folded parts stay folded whatever their own display style */
   </style>
 </head>
 <body>
@@ -2741,7 +2779,7 @@
       </div>`;
     }
     const PARTICIPANT_CAP = 200;
-    const ALL_DATA_KEYS = ["bootstrap", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "review", "sync", "settings"];
+    const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
       "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon"],
@@ -2936,6 +2974,9 @@
       user: null,
       batchId: null,
       scopeOpen: false,            // phone: Phase & region pickers shown
+      hackMenuOpen: safeGet("fg_hack_menu") !== "closed", // Hackathon's Combined / Straight / Side group in the menu
+      listHelpOpen: false,         // Call list: "How this list is built" + "What this tells you"
+      retDetailOpen: {},           // Retention: week-detail table open, per flute
       phase: "All",
       region: "All",
       theme: "light",              // light only (30 Nov review: no dark mode)
@@ -2960,7 +3001,7 @@
       overviewFunnelWeek: null,
       // Learners
       custScope: "all",            // Customers: "all" (every paid learner) or "batch" (this batch's detailed view)
-      cust: { q: "", status: "all", inBatch: "any", offset: 0 },
+      cust: { q: "", status: "all", inBatch: "any", region: "all", called: "all", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
       learnersFilter: { search: "", status: "All", regular: "All", missedTwice: "All", sortKey: "regularityScore", sortDir: "desc", selected: new Set() },
       learnersLimit: LEARNER_PAGE,
       // Lists
@@ -3155,6 +3196,7 @@
         users: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
         list: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
         inbox: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
+        info: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8"/></svg>`,
         refresh: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
         settings: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
         sun: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
@@ -4353,6 +4395,24 @@
         <p class="muted" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
     }
 
+    /** Two short lines anyone can read: how many came, how many different people, how many never missed. */
+    function retSummaryHtml(weeks, side) {
+      const held = weeks.filter(w => w.held);
+      if (!held.length) return "";
+      const last = held[held.length - 1];
+      const first = held[0];
+      const lines = [];
+      if (side) {
+        const w8 = weeks[7] && weeks[7].held ? weeks[7] : null;
+        if (w8) lines.push(`Week 8 (first Side week): <b>${fmtNum(w8.attended)}</b> came, ${fmtNum(w8.newThisWeek)} of them for the first time.`);
+        lines.push(`Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came.`);
+      } else {
+        lines.push(`Week ${first.week}: <b>${fmtNum(first.attended)}</b> came. Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came.`);
+      }
+      lines.push(`<b>${fmtNum(last.cumulativeUnique)}</b> different people came at least once · <b>${fmtNum(last.allSoFar)}</b> never missed a week.`);
+      return `<div class="ret-sum">${lines.map(l => `<p>${l}</p>`).join("")}</div>`;
+    }
+
     function retentionSection(p, boot, withPeople) {
       const j = p.J.r.data, c = j.cohort, f = j.funnel;
       const side = p.fl === "side";
@@ -4389,7 +4449,7 @@
             </div>
           </div>`;
       };
-      const row = (label, key, hint) => `<tr><th title="${esc(hint)}">${esc(label)}</th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held ? fmtNum(w[key]) : '<span class="muted">–</span>'}</td>`).join("")}</tr>`;
+      const row = (label, key, hint) => `<tr class="r-${key}"><th><b>${esc(label)}</b><small>${esc(hint)}</small></th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held ? fmtNum(w[key]) : '<span class="muted">–</span>'}</td>`).join("")}</tr>`;
 
       let html = `
         <section class="card">
@@ -4411,21 +4471,29 @@
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
-            <p class="card-subtitle">Hover or tap a week to see new, came back, unique so far and which weeks people came to together.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
+            <p class="card-subtitle">Tap a week for its details.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
+          ${retSummaryHtml(weeks, side)}
           <div class="jr-bars n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}${bar(w, i)}`).join("")}</div>
           <div class="jr-axis n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}<span>W${i + 1}<small>${esc(shortDay(dates[i]))}</small></span>`).join("")}</div>
-          <div class="table-wrap" style="margin-top:14px;">
+          <button class="ret-toggle" onclick="toggleRetDetail('${p.fl}')" aria-expanded="${!!state.retDetailOpen[p.fl]}">
+            ${iconSvg("list", 14)} ${state.retDetailOpen[p.fl] ? "Hide week details" : "Show week details"} <span class="chev ${state.retDetailOpen[p.fl] ? "up" : ""}">${iconSvg("chevronRight", 12)}</span>
+          </button>
+          ${state.retDetailOpen[p.fl] ? `
+          <div class="table-wrap ret-wrap">
             <table class="data-table ret-table">
-              <thead><tr><th></th>${weeks.map((w, i) => `${side && i === 7 ? '<th class="gap"></th>' : ""}<th class="num">W${i + 1}</th>`).join("")}</tr></thead>
+              <thead>
+                ${side ? `<tr class="ret-groups"><th></th><th colspan="7">Straight Flute weeks (previous batch)</th><th class="gap"></th><th colspan="7">Side Flute weeks (this batch)</th></tr>` : ""}
+                <tr><th></th>${weeks.map((w, i) => `${side && i === 7 ? '<th class="gap"></th>' : ""}<th class="num">W${i + 1}<small>${esc(shortDay(dates[i]))}</small></th>`).join("")}</tr>
+              </thead>
               <tbody>
-                ${row("Came", "attended", "People who came 20+ min to any session that week")}
-                ${row("New this week", "newThisWeek", "First week they came")}
-                ${row("Came back", "returning", "Came this week and in an earlier week")}
-                ${row("Unique so far", "cumulativeUnique", "Different people who came at least once from the first week up to this one (W1, W1+W2, W1+W2+W3 …)")}
-                ${row("Came every week so far", "allSoFar", "Came in every held week from the first up to this one")}
+                ${row("Came", "attended", "Came 20+ min to any session that week")}
+                ${row("New this week", "newThisWeek", "First time they came")}
+                ${row("Came back", "returning", "Also came in an earlier week")}
+                ${row("Unique so far", "cumulativeUnique", "Different people from W1 up to this week")}
+                ${row("Came every week so far", "allSoFar", "Never missed a week up to here")}
               </tbody>
             </table>
-          </div>
+          </div>` : ""}
 
         </section>`;
       if (!withPeople) return html;
@@ -4885,37 +4953,54 @@
     }
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
-      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, region: c.region, called: c.called, paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
       const key = "customers:" + params.toString();
       const res = need(key, () => getJSON(`/api/customers?${params}`));
-      const chip = (field, val, label) => `<button class="chip" aria-pressed="${c[field] === val}" onclick="setCust('${field}', '${val}')">${esc(label)}</button>`;
+      const bInfo = batchById(ctx.boot, state.batchId) || {};
+      const sel = (field, label, opts) => `
+        <label class="cf"><span>${esc(label)}</span>
+          <select class="select-control" onchange="setCust('${field}', this.value)">
+            ${opts.map(([v, t]) => `<option value="${esc(v)}" ${c[field] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
+          </select>
+        </label>`;
+      const nOn = ["status", "inBatch", "region", "called"].filter(k => c[k] !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0);
       const head = `
         ${customersSwitchHtml()}
         <section class="card">
           <div class="cust-tools">
             <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
-            <div class="chip-row" role="group" aria-label="Status">${chip("status", "all", "All")}${chip("status", "paid", "Paid")}${chip("status", "refunded", "Refunded")}</div>
-            <div class="chip-row" role="group" aria-label="This batch">${chip("inBatch", "any", "Any batch")}${chip("inBatch", "Phase 1", "Straight Flute now")}${chip("inBatch", "Phase 2", "Side Flute now")}${chip("inBatch", "no", "Not in this batch")}</div>
+            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
+          </div>
+          <div class="cust-filters" role="group" aria-label="Filters">
+            ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
+            ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
+            ${sel("inBatch", `In ${bInfo.shortName || "this"} batch`, [["any", "Anyone"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+            ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
+            <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
+            <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
+            ${nOn ? `<button class="link-btn" onclick="clearCust()">Clear filters (${nOn})</button>` : ""}
           </div>`;
       if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
       if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
       const d = res.data;
       const from = d.total ? d.offset + 1 : 0, to = d.offset + d.rows.length;
       el.innerHTML = head + `
-          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match."}</div>
+          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}</div>
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Paid on</th><th>Status</th><th>This batch</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
                   <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
                     <td><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
                     <td><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
+                    <td>${esc(r.region || "–")}</td>
                     <td class="tabular">${r.paymentDate ? esc(fmtDate(r.paymentDate)) : "–"}</td>
                     <td>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
-                    <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : '<span class="muted">–</span>'}</td>
+                    <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : d.batchInfo ? '<span class="muted">–</span>' : '<span class="muted" title="Still preparing this batch; reopen in a moment">…</span>'}</td>
+                    <td class="num">${r.callCount ? fmtNum(r.callCount) : '<span class="muted">0</span>'}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -5191,10 +5276,6 @@
             </div>
           </div>
         </section>
-        <section class="card">
-          <div class="card-header"><div><h3 class="card-title">Lead journey</h3><p class="card-subtitle">From payment to today: Zoom registrations, batches, every session they came to or missed, calls, meetings and notes.</p></div></div>
-          ${leadJourneyHtml({ ...l, batchId: l.batchId || l.shownBatchId }, { limit: 12 })}
-        </section>
       `;
 
       html += `
@@ -5202,7 +5283,7 @@
           <div class="card-header">
             <div>
               <h3 class="card-title">Week-by-Week Attendance Grid (Minutes)</h3>
-              <p class="card-subtitle">Sunday Learning · Tuesday Practice · Thursday Q&amp;A${l.phase && l.phase !== "—" ? ` · ${esc(l.phase)}` : ""}</p>
+              <p class="card-subtitle">Sunday Learning · Tuesday Practice · Thursday Q&amp;A${l.phase && l.phase !== "—" ? ` · ${esc(fluteLabel(l.phase))}` : ""}</p>
             </div>
           </div>
           ${weeks.length ? `
@@ -5233,6 +5314,10 @@
                 </tbody>
               </table>
             </div>` : `<div style="font-size:13px;color:var(--text-muted);">No weekly attendance recorded for this learner yet.</div>`}
+        </section>
+        <section class="card">
+          <div class="card-header"><div><h3 class="card-title">Lead journey</h3><p class="card-subtitle">From payment to today: Zoom registrations, batches, every session they came to or missed, calls, meetings and notes.</p></div></div>
+          ${leadJourneyHtml({ ...l, batchId: l.batchId || l.shownBatchId }, { limit: 12 })}
         </section>
 
       `;
@@ -5518,7 +5603,7 @@
       let html = `
         <div class="lw ${pvRow ? "with-pv" : ""}">
           <nav class="lw-views" aria-label="Lists">
-            ${queue.length && ["all_leads", "missed_twice", "dropped_off", "late_joiners"].includes(activeTab.id) ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling <span class="lw-next-n">${fmtNum(queue.length)}</span></button>` : ""}
+            ${queue.length && ["all_leads", "missed_twice", "dropped_off", "late_joiners"].includes(activeTab.id) ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
             ${LIST_GROUPS.map(g => `
               <div class="lw-group">
                 <h3>${esc(g.label)}</h3>
@@ -5532,11 +5617,12 @@
           <div class="lw-main">
             <div class="lw-head">
               <div class="lw-title"><h2>${esc(activeTab.label)}</h2><span class="lw-count">${fmtNum(tabCount(activeTab))} ${activeTab.zoomRows ? "Zoom names" : tabCount(activeTab) === 1 ? "learner" : "learners"}</span></div>
-              <div class="lw-explain">
+              <button class="link-btn lw-help-btn" onclick="toggleListHelp()" aria-expanded="${state.listHelpOpen}">${iconSvg("info", 14)} ${state.listHelpOpen ? "Hide" : "How this list works"} <span class="chev ${state.listHelpOpen ? "up" : ""}">${iconSvg("chevronRight", 12)}</span></button>
+              <div class="lw-explain" ${state.listHelpOpen ? "" : "hidden"}>
                 <div><h4>How this list is built</h4><ul>${(activeTab.how || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
                 <div class="lw-why"><h4>What this tells you</h4><p>${esc(activeTab.why || "")}</p></div>
               </div>
-              <details class="how lw-how"><summary>Exact rule</summary>
+              <details class="how lw-how" ${state.listHelpOpen ? "" : "hidden"}><summary>Exact rule</summary>
                 <p>${esc(activeTab.ruleText)}</p>
                 <p class="lw-note">${activeTab.id !== "dnc" && activeTab.id !== "not_paid" ? `Excluded (do-not-contact): ${fmtNum(lists.dncExcludedCount)} · ` : ""}Export-only list: no messages are sent from this tool${esc(filterNote)}</p>
               </details>
@@ -6784,12 +6870,15 @@
                 <div>
                   <div class="nav-section-title">Ready now</div>
                   <nav class="nav-list">
-                    <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
-                      <span class="nav-icon">${iconSvg("calendar", 18)}</span>
-                      <span class="nav-label">Hackathon</span>
-                      ${toCallMenu ? `<span class="nav-badge">${fmtNum(toCallMenu)}</span>` : ""}
-                    </a>
-                    <div class="flute-kids" role="group" aria-label="Hackathon groups">
+                    <div class="nav-row">
+                      <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
+                        <span class="nav-icon">${iconSvg("calendar", 18)}</span>
+                        <span class="nav-label">Hackathon</span>
+                        ${toCallMenu ? `<span class="nav-badge">${fmtNum(toCallMenu)}</span>` : ""}
+                      </a>
+                      <button class="nav-fold" onclick="toggleHackMenu()" aria-expanded="${state.hackMenuOpen}" aria-label="${state.hackMenuOpen ? "Close" : "Open"} Hackathon groups" title="${state.hackMenuOpen ? "Close" : "Open"}">${iconSvg("chevronRight", 14)}</button>
+                    </div>
+                    <div class="flute-kids ${state.hackMenuOpen ? "" : "closed"}" role="group" aria-label="Hackathon groups">
                       ${FLUTES.map(f => `
                         <button class="nav-sub ${hackOn && state.phase === f.phase ? "on" : ""}" ${hackOn && state.phase === f.phase ? 'aria-current="true"' : ""} onclick="setFlute('${f.phase}', event)" title="${esc(f.hint)}">
                           <span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(f.label)}</span>
@@ -6978,6 +7067,9 @@
       }
       const boot = b.data;
       state.user = boot.user || state.user;
+      // Alerts and the unmatched count arrive a moment after the first screen
+      const bx = need("bootextra", () => getJSON("/api/bootstrap/extra"));
+      if (bx.data) { boot.sync = { ...(boot.sync || {}), alerts: bx.data.alerts || [] }; boot.unmatchedCount = bx.data.unmatchedCount || 0; }
 
       const ids = (boot.batches || []).map(x => x.id);
       if (!ids.includes(state.batchId)) state.batchId = boot.defaultBatchId != null && ids.includes(boot.defaultBatchId) ? boot.defaultBatchId : (ids[0] ?? null);
@@ -7069,6 +7161,9 @@
         render();
       },
       dismissBanner() { state.bannerDismissed = true; render(); },
+      toggleHackMenu() { state.hackMenuOpen = !state.hackMenuOpen; safeSet("fg_hack_menu", state.hackMenuOpen ? "open" : "closed"); render(); },
+      toggleListHelp() { state.listHelpOpen = !state.listHelpOpen; render(); },
+      toggleRetDetail(fl) { state.retDetailOpen[fl] = !state.retDetailOpen[fl]; render(); },
       setJourneyFilter(id, k) { state.journeyFilter[Number(id)] = k; render(); },
       chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); },
       chatClear() { chat.msgs = []; saveChat(); renderChat(); },
@@ -7088,6 +7183,7 @@
       // Menu: Combined / Straight Flute / Side Flute. Stay on the same Hackathon tab; from elsewhere go to Overview.
       setCustScope(v) { state.custScope = v === "batch" ? "batch" : "all"; render(); },
       setCust(field, val) { state.cust[field] = val; state.cust.offset = 0; render(); },
+      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", region: "all", called: "all", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
       custSearch(v) {
         clearTimeout(window.__custT);

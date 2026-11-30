@@ -23,6 +23,17 @@ const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const idOf = v => (/^\d{1,15}$/.test(String(v ?? "").trim()) && Number(v) > 0 ? Number(v) : null);
 const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
 
+// Region in SQL (alias "l" = learners), the same rule as match.js regionFor: a valid phone decides
+// (+91 and 10 digits = India), otherwise the country; no phone and no country = unknown (NULL)
+export const REGION_SQL_EXPR = `(SELECT CASE
+      WHEN length(p3) >= 8 THEN CASE WHEN p3 LIKE '91%' AND length(p3) = 12 THEN 'India' ELSE 'Overseas' END
+      WHEN coalesce(trim(l.country), '') <> '' THEN CASE WHEN l.country ~* '^\\s*(in|ind|india|bharat)\\s*$' THEN 'India' ELSE 'Overseas' END
+      ELSE NULL END
+    FROM (SELECT CASE WHEN length(p2) = 10 AND p2 ~ '^[6-9]' THEN '91' || p2 ELSE p2 END AS p3
+      FROM (SELECT CASE WHEN length(p1) = 11 AND p1 LIKE '0%' THEN substr(p1, 2) ELSE p1 END AS p2
+        FROM (SELECT CASE WHEN p0 LIKE '00%' THEN substr(p0, 3) ELSE p0 END AS p1
+          FROM (SELECT regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g') AS p0) a) b) c) d)`;
+
 export function webhookUrl() {
   const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
   return base && process.env.TAGMANGO_WEBHOOK_SECRET ? `${base}/api/webhooks/tagmango?secret=${process.env.TAGMANGO_WEBHOOK_SECRET}` : null;
@@ -147,16 +158,27 @@ export function createApp() {
   app.get("/api/auth/me", requireRole(), (req, res) => res.json({ user: publicUser(req.user) }));
 
   // ---------- Read ----------
+  // First screen: only small queries, so the app opens at once. Alerts and the unmatched count need the
+  // full batch model, so they come from /api/bootstrap/extra a moment later.
   app.get("/api/bootstrap", requireRole(), h(async (req, res) => {
+    const defaultBatchId = await store.defaultBatchId();
+    store.warmUp(); // start building the current batch now, in the background
+    const [lastSyncedIso, rules, batches, sources] = await Promise.all([store.lastSyncedIso(), store.getRules(), store.batchSummaries(), store.syncSources()]);
+    res.json({
+      user: publicUser(req.user),
+      meta: { today: await store.today(), lastSyncedIso, goalRetentionPct: 60, baselineRetentionPct: 48 },
+      rules,
+      batches,
+      defaultBatchId,
+      sync: { sources, alerts: [] },
+      unmatchedCount: 0
+    });
+  }));
+  app.get("/api/bootstrap/extra", requireRole(), h(async (req, res) => {
     const isAdmin = req.user.role === "Admin";
     const defaultBatchId = await store.defaultBatchId();
     res.json({
-      user: publicUser(req.user),
-      meta: { today: await store.today(), lastSyncedIso: await store.lastSyncedIso(), goalRetentionPct: 60, baselineRetentionPct: 48 },
-      rules: await store.getRules(),
-      batches: await store.batchSummaries(),
-      defaultBatchId,
-      sync: { sources: await store.syncSources(), alerts: req.user.role === "Team member" ? [] : await store.alerts(defaultBatchId) },
+      alerts: req.user.role === "Team member" ? [] : await store.alerts(defaultBatchId),
       unmatchedCount: isAdmin ? await store.unmatchedCount() : 0
     });
   }));
@@ -189,36 +211,44 @@ export function createApp() {
         WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 ORDER BY name LIMIT 20`, [term]);
     res.json({ results });
   }));
-  // Customers: every paid (or refunded) TagMango learner, searchable and paged. `batchId` adds which flute
-  // they are in for that batch (Straight = Phase 1, Side = Phase 2), or none.
+  const REGION_SQL = REGION_SQL_EXPR;
+  // Customers: every paid (or refunded) TagMango learner, searchable, filterable and paged. With `batchId`,
+  // each row says which flute they're in for that batch (Straight = Phase 1, Side = Phase 2), or none.
   app.get("/api/customers", ADMIN, h(async (req, res) => {
     const qs = req.query || {};
     const limit = Math.min(Math.max(idOf(qs.limit) || 50, 1), 200);
     const offset = Math.max(Number.parseInt(qs.offset, 10) || 0, 0);
     const status = ["paid", "refunded"].includes(qs.status) ? qs.status : "all";
     const where = [], params = [];
+    const add = (sql, v) => { params.push(v); where.push(sql.replace(/\?/g, `$${params.length}`)); };
     const text = String(qs.q || "").trim().slice(0, 100);
-    if (text) {
-      params.push(`%${text.replace(/[\\%_]/g, c => "\\" + c)}%`);
-      where.push(`(name ILIKE $${params.length} OR email ILIKE $${params.length} OR phone ILIKE $${params.length})`);
-    }
-    if (status !== "all") { params.push(status); where.push(`status = $${params.length}`); }
-    // In / not in the chosen batch: decided from the batch roster (Straight or Side Flute)
+    if (text) add(`(l.name ILIKE ? OR l.email ILIKE ? OR l.phone ILIKE ?)`, `%${text.replace(/[\\%_]/g, c => "\\" + c)}%`);
+    if (status !== "all") add(`l.status = ?`, status);
+    if (["India", "Overseas"].includes(qs.region)) add(`${REGION_SQL} = ?`, qs.region);
+    if (qs.region === "Unknown") where.push(`${REGION_SQL} IS NULL`);
+    if (realDate(String(qs.paidFrom || ""))) add(`l.payment_date >= ?::date`, qs.paidFrom);
+    if (realDate(String(qs.paidTo || ""))) add(`l.payment_date <= ?::date`, qs.paidTo);
+    if (qs.called === "yes") where.push(`EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
+    if (qs.called === "no") where.push(`NOT EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
+    // In / not in the chosen batch (from its roster). Filtering needs the batch built; just showing the
+    // column uses it only if it's ready, so the list itself never waits for the heavy batch model.
     const bid = idOf(qs.batchId);
-    const model = bid ? await store.getBatchModel(bid) : null;
-    const phaseOf = new Map((model ? model.learners : []).map(l => [l.id, l.phase]));
     const inBatch = ["yes", "no", "Phase 1", "Phase 2"].includes(qs.inBatch) ? qs.inBatch : "any";
+    const model = !bid ? null : inBatch !== "any" ? await store.getBatchModel(bid) : store.readyBatchModel(bid);
+    const phaseOf = new Map((model ? model.learners : []).map(l => [l.id, l.phase]));
     if (inBatch !== "any" && model) {
       const ids = [...phaseOf].filter(([, ph]) => inBatch === "yes" || inBatch === "no" || ph === inBatch).map(([id]) => id);
-      params.push(ids);
-      where.push(`${inBatch === "no" ? "NOT " : ""}(id = ANY($${params.length}::int[]))`);
+      add(`${inBatch === "no" ? "NOT " : ""}(l.id = ANY(?::int[]))`, ids);
     }
     const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
-    const total = (await q1(`SELECT count(*)::int AS n FROM learners ${w}`, params)).n;
+    const order = { oldest: "l.payment_date ASC NULLS LAST, l.id ASC", name: "lower(l.name) ASC NULLS LAST, l.id ASC" }[qs.sort] || "l.payment_date DESC NULLS LAST, l.id DESC";
+    const total = (await q1(`SELECT count(*)::int AS n FROM learners l ${w}`, params)).n;
     const rows = await q(
-      `SELECT id, name, email, phone, country, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status, platform
-         FROM learners ${w} ORDER BY payment_date DESC NULLS LAST, id DESC LIMIT ${limit} OFFSET ${offset}`, params);
-    res.json({ total, limit, offset, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null })) });
+      `SELECT l.id, l.name, l.email, l.phone, l.country, to_char(l.payment_date, 'YYYY-MM-DD') AS "paymentDate", l.status, l.platform,
+              ${REGION_SQL} AS region,
+              (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
+         FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
+    res.json({ total, limit, offset, batchInfo: !!model, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null })) });
   }));
   app.get("/api/learners/:id", ADMIN, h(async (req, res) => {
     const p = await store.learnerProfile(Number(req.params.id), Number(req.query.batchId));
@@ -565,6 +595,7 @@ async function main() {
   await ensureFirstAdmin();
   const port = Number(process.env.PORT || 3000);
   createApp().listen(port, () => console.log(`Flute Gandharvas CRM on http://localhost:${port}`));
+  store.warmUp();
   scheduleSync();
 }
 

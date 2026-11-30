@@ -163,16 +163,25 @@ test("Viewer cannot log calls or activities; Team member can", async () => {
   assert.equal((await call("POST", "/api/activities", { learnerId: ids.eshan, channel: "whatsapp", action: "Sent a message" }, { asCookie: team })).status, 200);
 });
 
-test("bootstrap hides alerts from Team members and the unmatched count from non-admins", async () => {
-  const a = (await call("GET", "/api/bootstrap")).json;
-  const v = (await call("GET", "/api/bootstrap", null, { asCookie: viewer })).json;
-  const t = (await call("GET", "/api/bootstrap", null, { asCookie: team })).json;
+test("bootstrap extra hides alerts from Team members and the unmatched count from non-admins", async () => {
+  const a = (await call("GET", "/api/bootstrap/extra")).json;
+  const v = (await call("GET", "/api/bootstrap/extra", null, { asCookie: viewer })).json;
+  const t = (await call("GET", "/api/bootstrap/extra", null, { asCookie: team })).json;
   assert.ok(a.unmatchedCount >= 1, "admin sees the Mystery Guest");
   assert.equal(v.unmatchedCount, 0);
   assert.equal(t.unmatchedCount, 0);
-  assert.deepEqual(t.sync.alerts, []);
-  assert.ok(v.sync.alerts.length > 0, "viewer still sees alerts");
-  assert.equal(t.user.role, "Team member");
+  assert.deepEqual(t.alerts, []);
+  assert.ok(v.alerts.length > 0, "viewer still sees alerts");
+  assert.equal((await call("GET", "/api/bootstrap", null, { asCookie: team })).json.user.role, "Team member");
+  assert.equal((await call("GET", "/api/bootstrap/extra", null, { asCookie: "" })).status, 401);
+});
+
+test("bootstrap is the fast first screen: user, batches, rules and sync sources, with no heavy numbers", async () => {
+  const b = (await call("GET", "/api/bootstrap")).json;
+  assert.deepEqual(Object.keys(b).sort(), ["batches", "defaultBatchId", "meta", "rules", "sync", "unmatchedCount", "user"]);
+  assert.deepEqual(b.sync.alerts, []);
+  assert.equal(b.unmatchedCount, 0);
+  assert.ok(b.batches.length >= 1 && b.batches.every(x => x.startDate && x.endDate && x.status));
 });
 
 test("auth/me returns the public user with initials and no password hash", async () => {
@@ -699,7 +708,7 @@ test("review: 'match' with no learner id is a 400, not a server error", async ()
 });
 
 test("review: 'not a learner' removes the guest from the queue and the count; re-deciding as a match counts their minutes", async () => {
-  const count = async () => (await call("GET", "/api/bootstrap")).json.unmatchedCount;
+  const count = async () => (await call("GET", "/api/bootstrap/extra")).json.unmatchedCount;
   const n = await count();
   assert.equal((await call("POST", "/api/review/resolve", { identityKey: ids.guestKey, action: "not_learner" })).status, 200);
   assert.ok(!(await call("GET", `/api/batches/${ids.batch}/review`)).json.items.some(i => i.id === ids.guestKey));

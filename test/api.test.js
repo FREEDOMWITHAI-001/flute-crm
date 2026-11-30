@@ -51,7 +51,10 @@ test("empty system: bootstrap works with no batches", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.json.defaultBatchId, null);
   assert.deepEqual(r.json.batches, []);
-  assert.ok(r.json.sync.alerts.some(a => a.id === "no-learners"));
+  // Alerts come a moment later, from /api/bootstrap/extra
+  const x = await call("GET", "/api/bootstrap/extra");
+  assert.equal(x.status, 200);
+  assert.ok(x.json.alerts.some(a => a.id === "no-learners"));
 });
 
 test("full flow: import learners, create batch + meetings, Zoom data, analytics, review, lists", async () => {
@@ -98,7 +101,7 @@ test("full flow: import learners, create batch + meetings, Zoom data, analytics,
 
   const boot = await call("GET", "/api/bootstrap");
   assert.equal(boot.json.defaultBatchId, batchId);
-  assert.equal(boot.json.unmatchedCount, 1);
+  assert.equal((await call("GET", "/api/bootstrap/extra")).json.unmatchedCount, 1);
 
   const ov = await call("GET", `/api/batches/${batchId}/overview`);
   assert.equal(ov.status, 200);
@@ -225,7 +228,7 @@ test("roles: viewer sees overview only, team member sees lists only", async () =
   assert.equal((await call("GET", `/api/batches/${batchId}/lists`, null, { asCookie: team })).status, 200);
   assert.equal((await call("GET", `/api/batches/${batchId}/overview`, null, { asCookie: team })).status, 403);
   assert.equal((await call("POST", "/api/sync/run", { source: "zoom" }, { asCookie: team })).status, 403);
-  assert.equal((await call("GET", "/api/bootstrap", null, { asCookie: team })).json.unmatchedCount, 0);
+  assert.equal((await call("GET", "/api/bootstrap/extra", null, { asCookie: team })).json.unmatchedCount, 0);
 });
 
 test("TagMango webhook: secret required, order creates learner, refund marks refunded", async () => {
