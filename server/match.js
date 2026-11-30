@@ -29,7 +29,7 @@ export function normName(name) {
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ") // keep Hindi and other scripts, or every such name becomes "unknown"
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -135,7 +135,7 @@ function prepared(learners) {
 }
 
 /** Up to `limit` learner suggestions for an unmatched Zoom identity, best first. */
-export function suggestLearners({ name, email }, learners, { limit = 3, minConfidence = 40 } = {}) {
+export function suggestLearners({ name, email }, learners, { limit = 3, minConfidence = 25 } = {}) {
   const zTokens = nameTokens(name);
   const emailLocal = normEmail(email).split("@")[0] || "";
   const emailTokens = emailLocal.split(/[._\-+0-9]+/).filter(t => t.length > 2);
@@ -149,25 +149,33 @@ export function suggestLearners({ name, email }, learners, { limit = 3, minConfi
     if (zTokens.length) {
       const shared = zTokens.filter(t => lTokens.includes(t));
       if (shared.length) {
-        score += 70 * (shared.length / Math.max(zTokens.length, lTokens.length));
-        if (zTokens[0] === lTokens[0]) { score += 20; reasons.push("first name matches"); }
+        // A name alone tops out at 70: many learners share a name, so only email evidence can push it higher
+        score += 50 * (shared.length / Math.max(zTokens.length, lTokens.length));
+        if (zTokens[0] === lTokens[0]) { score += 10; reasons.push("first name matches"); }
         else reasons.push(`shares "${shared.join(" ")}"`);
-        if (shared.length === lTokens.length && shared.length === zTokens.length) score += 15;
+        if (shared.length === lTokens.length && shared.length === zTokens.length) { score += 10; reasons[reasons.length - 1] = "full name matches"; }
       } else if (zTokens.some(t => t.length >= 4 && lTokens.some(lt => lt.startsWith(t) || t.startsWith(lt)))) {
-        score += 35;
+        score += 30;
         reasons.push("name starts the same");
       }
     }
 
     if (emailTokens.length && lEmailLocal) {
-      const hits = emailTokens.filter(t => lEmailLocal.includes(t) || lTokens.includes(t));
-      if (hits.length) { score += 25 * (hits.length / emailTokens.length); reasons.push("email looks similar"); }
+      const hits = emailTokens.filter(t => lEmailLocal.includes(t)); // their own email, not their name
+      if (hits.length) { score += 29 * (hits.length / emailTokens.length); reasons.push("email looks similar"); }
     }
 
     const confidence = Math.min(99, Math.round(score));
     if (confidence >= minConfidence) {
-      out.push({ learnerId: l.id, name: l.name, email: l.email || "", phone: l.phone || "", confidence, reason: reasons.join(" · ") || "similar name" });
+      out.push({ learnerId: l.id, name: l.name, email: l.email || "", phone: l.phone || "", confidence, reason: reasons.join(" · ") || "similar name", nameKey: lTokens.join(" ") });
     }
   }
-  return out.sort((a, b) => b.confidence - a.confidence).slice(0, limit);
+  out.sort((a, b) => b.confidence - a.confidence);
+  // Several learners with the same name and the same score: the name can't tell them apart, say so
+  const tied = new Map();
+  for (const o of out) { const k = `${o.nameKey}|${o.confidence}`; tied.set(k, (tied.get(k) || 0) + 1); }
+  return out.slice(0, limit).map(({ nameKey, ...o }) => {
+    const n = tied.get(`${nameKey}|${o.confidence}`);
+    return n > 1 ? { ...o, sameName: n, reason: `${o.reason} · ${n} learners have this name, check the email or phone` } : o;
+  });
 }

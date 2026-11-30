@@ -18,6 +18,9 @@ const ADMIN = requireRole("Admin");
 // Wrap async handlers so thrown errors reach the error middleware.
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+// A database id from a path or body: a positive whole number, or null (never NaN sent to Postgres)
+const idOf = v => (/^\d{1,15}$/.test(String(v ?? "").trim()) && Number(v) > 0 ? Number(v) : null);
+const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
 
 export function webhookUrl() {
   const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -131,6 +134,13 @@ export function createApp() {
   }));
 
   app.use("/api", loadUser);
+  // Batch, learner, meeting and user ids are numbers; anything else is "not found", not a server error
+  // (session ids like "1-practice_p1-2026-12-10" are text and are left alone)
+  app.param("id", (req, res, next, id) => {
+    if (req.path.startsWith("/api/sessions/")) return next();
+    if (idOf(id) == null) return res.status(404).json({ error: "Not found" });
+    next();
+  });
   app.post("/api/auth/login", h(login));
   app.post("/api/auth/logout", h(logout));
   app.get("/api/auth/me", requireRole(), (req, res) => res.json({ user: publicUser(req.user) }));
@@ -170,7 +180,8 @@ export function createApp() {
   }));
   app.get("/api/batches/:id/learners", ADMIN, withBatch((req, res, m) => res.json({ learners: m.learners })));
   app.get("/api/learners/search", ADMIN, h(async (req, res) => {
-    const term = `%${String(req.query.q || "").trim()}%`;
+    // % and _ are typed letters here, not wildcards (so "%%" doesn't list everyone)
+    const term = `%${String(req.query.q || "").trim().replace(/[\\%_]/g, c => "\\" + c)}%`;
     if (term.length < 4) return res.json({ results: [] });
     const results = await q(
       `SELECT id, name, email, phone FROM learners
@@ -217,15 +228,16 @@ export function createApp() {
   }));
   app.post("/api/calls", requireRole("Admin", "Team member"), h(async (req, res) => {
     const b = req.body || {};
-    const learner = await q1(`SELECT id, email, phone FROM learners WHERE id = $1`, [Number(b.learnerId)]);
+    if (idOf(b.learnerId) == null) throw bad("Pick a learner");
+    const learner = await q1(`SELECT id, email, phone FROM learners WHERE id = $1`, [idOf(b.learnerId)]);
     if (!learner) throw bad("Learner not found", 404);
     if (!CALL_OUTCOMES.includes(b.outcome)) throw bad("Pick an outcome");
     if (b.reason && !CALL_REASONS.includes(b.reason)) throw bad("Unknown reason");
-    if (b.followUp && !/^\d{4}-\d{2}-\d{2}$/.test(b.followUp)) throw bad("Follow-up date must be YYYY-MM-DD");
+    if (b.followUp && !realDate(String(b.followUp))) throw bad("Follow-up date must be a real date (YYYY-MM-DD)");
     const row = await q1(
       `INSERT INTO call_logs (learner_id, batch_id, phase, caller_id, caller_name, outcome, reason, follow_up, note)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-      [learner.id, b.batchId ? Number(b.batchId) : null, b.phase || null, req.user.id, req.user.name || req.user.email,
+      [learner.id, idOf(b.batchId), b.phase || null, req.user.id, req.user.name || req.user.email,
        b.outcome, b.reason || null, b.followUp || null, String(b.note || "").slice(0, 1000) || null]);
     // "Asked not to be called" goes straight onto the do-not-contact list
     if (b.outcome === "Asked not to be called") {
@@ -246,7 +258,8 @@ export function createApp() {
   app.get("/api/activity/options", requireRole("Admin", "Team member"), (req, res) => res.json({ actions: ACTIVITY_ACTIONS }));
   app.post("/api/activities", requireRole("Admin", "Team member"), h(async (req, res) => {
     const b = req.body || {};
-    const learner = await q1(`SELECT id FROM learners WHERE id = $1`, [Number(b.learnerId)]);
+    if (idOf(b.learnerId) == null) throw bad("Pick a learner");
+    const learner = await q1(`SELECT id FROM learners WHERE id = $1`, [idOf(b.learnerId)]);
     if (!learner) throw bad("Learner not found", 404);
     if (!ACTIVITY_ACTIONS[b.channel]) throw bad("Pick WhatsApp, email, meeting or note");
     if (!ACTIVITY_ACTIONS[b.channel].includes(b.action)) throw bad("Pick what happened");
@@ -255,7 +268,7 @@ export function createApp() {
     const row = await q1(
       `INSERT INTO activity_logs (learner_id, batch_id, channel, action, note, by_id, by_name)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [learner.id, b.batchId ? Number(b.batchId) : null, b.channel, b.action, note || null, req.user.id, req.user.name || req.user.email]);
+      [learner.id, idOf(b.batchId), b.channel, b.action, note || null, req.user.id, req.user.name || req.user.email]);
     res.json({ id: row.id });
   }));
   app.get("/api/learners/:id/journey", requireRole("Admin", "Team member"), h(async (req, res) => {
@@ -320,7 +333,7 @@ export function createApp() {
   app.post("/api/review/resolve", ADMIN, h(async (req, res) => {
     const { identityKey, action, learnerId } = req.body || {};
     if (!identityKey || !["match", "not_learner", "skip"].includes(action)) throw bad("identityKey and a valid action are required");
-    if (action === "match" && !(await q1(`SELECT id FROM learners WHERE id = $1`, [Number(learnerId)]))) throw bad("Unknown learner");
+    if (action === "match" && (idOf(learnerId) == null || !(await q1(`SELECT id FROM learners WHERE id = $1`, [idOf(learnerId)])))) throw bad("Unknown learner");
     await q(
       `INSERT INTO identity_links (identity_key, decision, learner_id, decided_by, decided_at) VALUES ($1, $2, $3, $4, now())
        ON CONFLICT (identity_key) DO UPDATE SET decision = EXCLUDED.decision, learner_id = EXCLUDED.learner_id,
@@ -335,7 +348,11 @@ export function createApp() {
     res.json({ results: await runSync(source) });
   }));
 
-  app.put("/api/settings/rules", ADMIN, h(async (req, res) => res.json({ rules: await store.saveRules(req.body?.rules || {}) })));
+  app.put("/api/settings/rules", ADMIN, h(async (req, res) => {
+    const rules = req.body?.rules;
+    if (rules != null && (typeof rules !== "object" || Array.isArray(rules))) throw bad("rules must be an object of setting: value");
+    res.json({ rules: await store.saveRules(rules || {}) });
+  }));
 
   app.post("/api/batches", ADMIN, h(async (req, res) => {
     const startDate = String(req.body?.startDate || "");
@@ -356,6 +373,7 @@ export function createApp() {
       if (clean.length > 4) throw bad("At most 4 break weeks per batch");
       breaksJson = JSON.stringify(clean);
     }
+    if (startDate && await q1(`SELECT id FROM batches WHERE start_date = $1 AND id <> $2`, [startDate, Number(req.params.id)])) throw bad("A batch already starts on that date");
     await q(`UPDATE batches SET name = COALESCE($2, name), start_date = COALESCE($3::date, start_date), break_weeks = COALESCE($4, break_weeks) WHERE id = $1`,
       [Number(req.params.id), name ?? null, startDate || null, breaksJson]);
     store.invalidate();
@@ -390,10 +408,15 @@ export function createApp() {
       if (body.startTime && !/^\d{2}:\d{2}$/.test(body.startTime)) throw bad("startTime must be HH:MM");
       out.start_time = body.startTime || null;
     }
-    if (body.durationMin !== undefined) out.duration_min = body.durationMin ? Number(body.durationMin) : null;
+    if (body.durationMin !== undefined) {
+      const n = body.durationMin === "" || body.durationMin == null ? null : Number(body.durationMin);
+      if (n != null && (!Number.isFinite(n) || n <= 0 || n > 600)) throw bad("durationMin must be minutes between 1 and 600");
+      out.duration_min = n == null ? null : Math.round(n);
+    }
     return out;
   };
   app.post("/api/batches/:id/meetings", ADMIN, h(async (req, res) => {
+    if (!(await q1(`SELECT id FROM batches WHERE id = $1`, [Number(req.params.id)]))) throw bad("Batch not found", 404);
     const f = meetingFields(req.body || {});
     const cols = ["batch_id", ...Object.keys(f)];
     const vals = [Number(req.params.id), ...Object.values(f)];
@@ -452,7 +475,7 @@ export function createApp() {
       if (!v) continue;
       const key = normEmail(v) ? `email:${normEmail(v)}` : (phoneKey(v).length >= 8 ? `phone:${phoneKey(v)}` : null);
       if (!key) continue;
-      const r = await q(`INSERT INTO dnc (key, note) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING RETURNING key`, [key, req.body?.note || null]);
+      const r = await q(`INSERT INTO dnc (key, note) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING RETURNING key`, [key, String(req.body?.note || "").slice(0, 1000) || null]);
       added += r.length;
     }
     store.invalidate();

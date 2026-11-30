@@ -202,6 +202,22 @@ test("review suggestions rank the closest name first", () => {
   assert.equal(suggestLearners({ name: "Guest 23", email: "" }, learners).length, 0);
 });
 
+test("review suggestions: a name alone stays at 70 or below, email evidence ranks higher, same-name ties are flagged", () => {
+  const ls = [
+    { id: 11, name: "Tushar More", email: "tm.music@x.com", phone: "" },
+    { id: 12, name: "Tushar More", email: "tushar.more88@y.com", phone: "" },
+    { id: 13, name: "Tushar Patil", email: "", phone: "" }
+  ];
+  const byName = suggestLearners({ name: "Tushar More", email: "" }, ls);
+  assert.ok(byName.every(x => x.confidence <= 70));
+  assert.equal(byName[0].sameName, 2);
+  assert.match(byName[0].reason, /2 learners have this name/);
+  const withEmail = suggestLearners({ name: "Tushar More", email: "tushar.more88@gmail.com" }, ls);
+  assert.equal(withEmail[0].learnerId, 12);
+  assert.ok(withEmail[0].confidence > 90);
+  assert.ok(!withEmail[0].sameName);
+});
+
 test("late is measured from the scheduled class time; a host test-start doesn't shift the session", () => {
   // Class at 19:00 IST (13:30Z). Host test-starts 18:30 for 1 minute, then opens the room at 18:45 (13:15Z).
   const inst = [
@@ -220,6 +236,34 @@ test("late is measured from the scheduled class time; a host test-start doesn't 
   assert.equal(d.find(p => p.zoomEmail === "asha@example.com").late, false);
   assert.equal(d.find(p => p.zoomEmail === "dev@example.com").late, true);
   assert.equal(s.pctLate, 50);
+});
+
+test("a room left open after class doesn't stretch the session (Thursday Q&A 'ending' 15 hours later)", () => {
+  // Thu 10 Dec Q&A: room opens 13:55Z, class done ~15:00Z, but Zoom says the meeting ended 05:45Z next day
+  const inst = [{ uuid: "qa", batchMeetingId: 11, startTime: at("2026-12-10", "13:55"), endTime: at("2026-12-11", "05:45") }];
+  const r = [
+    row("qa", "Asha Rao", "asha@example.com", at("2026-12-10", "14:00"), at("2026-12-10", "15:00")),
+    row("qa", "Dev K", "dev@example.com", at("2026-12-10", "14:05"), at("2026-12-10", "15:10"))
+  ];
+  const m = build({ instances: inst, rows: r });
+  const s = m.sessions.find(x => x.date === "2026-12-10" && x.slot === "practice_p1");
+  assert.equal(s.durationMin, 75);  // ends when the last person left (15:10), not 15 hours later
+  assert.equal(s.endCapped, true);
+  // someone who never leaves the open room is counted only up to scheduled length + 90 min
+  const m2 = build({ instances: inst, rows: [row("qa", "Asha Rao", "asha@example.com", at("2026-12-10", "14:00"), at("2026-12-11", "05:40"))] });
+  const s2 = m2.sessions.find(x => x.date === "2026-12-10" && x.slot === "practice_p1");
+  assert.ok(s2.durationMin <= 180);
+  assert.ok(m2.sessionDetail.get(s2.id).participants[0].totalMinutes <= 180);
+});
+
+test("one Zoom link used for Sunday and Tue/Thu classes is flagged as shared; separate links are not", () => {
+  const own = build().sessions.find(x => x.joined != null && x.slot === "practice_p1");
+  assert.equal(own.sharedLinkTypes, null);
+  const sharedMeetings = meetings.map(m => m.slot === "practice_p1" ? { ...m, meetingId: meetings.find(x => x.slot === "learning_p1").meetingId } : m);
+  const m = build({ meetings: sharedMeetings });
+  const tue = m.sessions.find(x => x.joined != null && x.type === "Tuesday Practice" && x.phase === "Phase 1");
+  assert.ok(tue.sharedLinkTypes.includes("Sunday Learning") && tue.sharedLinkTypes.includes("Tuesday Practice"));
+  assert.deepEqual(m.sessionDetail.get(tue.id).sharedLinkTypes, tue.sharedLinkTypes);
 });
 
 test("no double counting: one phase per person, and a no-email second device merges into its owner", () => {

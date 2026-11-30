@@ -279,6 +279,16 @@ export function buildBatchModel(input) {
     // Zoom listed the instance but its participant report hasn't arrived yet
     if (s.hasData && !s.rowCount && !s.endIso) s.hasData = false;
     if (s.hasData && !s.endIso) s.endIso = s.maxLeaveIso;
+    // A room left open after class (e.g. a Q&A "ending" 15 hours later) must not stretch the session:
+    // past its scheduled length + 90 min, it ends when the last person left, and never later than that limit
+    const planned = s.scheduledDuration || (SLOTS[s.slot].kind === "learning" ? 90 : 60);
+    let endCapped = false;
+    if (s.hasData && minutesBetween(s.startIso, s.endIso) > planned + 90) {
+      const limit = new Date(new Date(s.startIso).getTime() + (planned + 90) * 60000);
+      const lastLeave = s.maxLeaveIso ? new Date(s.maxLeaveIso) : limit;
+      s.endIso = (lastLeave < limit ? lastLeave : limit).toISOString();
+      endCapped = true;
+    }
     const durationMin = s.hasData
       ? Math.max(1, Math.round(minutesBetween(s.startIso, s.endIso)))
       : (s.scheduledDuration || (SLOTS[s.slot].kind === "learning" ? 90 : 60));
@@ -352,7 +362,7 @@ export function buildBatchModel(input) {
       cohort: null, // paid learners in this phase; filled in once rosters are known
       avgMinutes: s.hasData && participants.length ? Math.round(participants.reduce((t, p) => t + p.totalMinutes, 0) / participants.length) : null,
       peakConcurrent: s.hasData ? curve.reduce((mx, pt) => Math.max(mx, pt.count), 0) : null,
-      classStartOffset,
+      classStartOffset, endCapped,
       pctLate: s.hasData ? (pct(participants.filter(p => p.late).length, participants.length) ?? 0) : null,
       pctLeftEarly: s.hasData ? (pct(participants.filter(p => p.leftEarly).length, participants.length) ?? 0) : null
     };
@@ -362,6 +372,22 @@ export function buildBatchModel(input) {
   sessionList.sort((a, b) => (a.date === b.date ? a.slot.localeCompare(b.slot) : a.date.localeCompare(b.date)));
 
   // ---------- Phase rosters and learner rows ----------
+  // One Zoom link used for different classes (e.g. Sun, Tue and Thu all on one ID in the first weeks):
+  // say so on each session, so a reader knows the joins were split by date, not by link
+  const slotsByLink = new Map();
+  for (const s of sessionList) if (s.joined != null && s.meetingId) {
+    const k = String(s.meetingId).replace(/\s/g, "");
+    if (!slotsByLink.has(k)) slotsByLink.set(k, new Map());
+    slotsByLink.get(k).set(s.type, (slotsByLink.get(k).get(s.type) || new Set()).add(s.slot));
+  }
+  for (const s of sessionList) {
+    const m = s.meetingId ? slotsByLink.get(String(s.meetingId).replace(/\s/g, "")) : null;
+    const slots = m ? new Set([...m.values()].flatMap(x => [...x])) : new Set();
+    s.sharedLinkTypes = slots.size > 1 ? SESSION_TYPES.filter(t => m.has(t)) : null;
+    const d = sessionDetail.get(s.id);
+    if (d) d.sharedLinkTypes = s.sharedLinkTypes;
+  }
+
   const heldByPhase = { "Phase 1": [], "Phase 2": [] };
   for (const s of sessionList) if (s.status === "Synced" && SESSION_TYPES.includes(s.type)) heldByPhase[s.phase].push(s);
 
@@ -460,9 +486,12 @@ export function buildBatchModel(input) {
       else if (missedStreak >= rules.missedTwiceCount) status = "at_risk";
       else status = "active";
 
+      // Same region the sessions count them under (learner's phone first, else their Zoom registration phone),
+      // so a region's attendance can never exceed its paid learners
+      const region = people.get(personKey)?.region || regionFor(learner) || "Unknown";
       learnerRows.push({
         id: learner.id, rowKey: `${learner.id}:${phase}`, name: learner.name, email: learner.email || "", phone: learner.phone || "",
-        country: learner.country || (regionFor(learner) === "India" ? "India" : ""), region: regionFor(learner) || "Unknown",
+        country: learner.country || (region === "India" ? "India" : ""), region,
         batchId: batch.id, phase, status, doNotContact: isDnc(learner),
         paymentDate: learner.paymentDate || "", paymentPlatform: learner.platform || "TagMango",
         weeksAttended, heldWeeks: heldWeeks.length, currentStreak, totalMinutes: mine.reduce((t, x) => t + x.minutes, 0),
@@ -700,6 +729,9 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
       weeksAttended: att.filter(Boolean).length,
       weeksHeld: weeks.filter(w => w.status !== "upcoming").length,
       reachedW7: att[WEEKS - 1], joinedPhase2: any(WEEKS, 2 * WEEKS), reachedW14: att[2 * WEEKS - 1],
+      // Sunday-only view, the same definition the Overview's retention uses
+      sunW1: !!weeks[0] && weeks[0].status !== "upcoming" && weeks[0].sun >= r.attendedMinMinutes,
+      sunW7: !!weeks[WEEKS - 1] && weeks[WEEKS - 1].status !== "upcoming" && weeks[WEEKS - 1].sun >= r.attendedMinMinutes,
       stage
     };
   });
@@ -730,7 +762,10 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
       joinedPhase2: starters.filter(l => l.joinedPhase2).length,
       reachedW14: starters.filter(l => l.reachedW14).length,
       completedAll: learners.filter(l => l.reachedW14).length, // incl. late starters who still reached week 14
-      completedLateStart: learners.filter(l => l.reachedW14 && !l.startedW1).length
+      completedLateStart: learners.filter(l => l.reachedW14 && !l.startedW1).length,
+      // Sunday-only: came on the week-1 Sunday, and of those, came on the week-7 Sunday (matches the Overview)
+      sundayW1: learners.filter(l => l.sunW1).length,
+      sundayW7: learners.filter(l => l.sunW1 && l.sunW7).length
     },
     weeklyAttended: weekly,
     weekDates,

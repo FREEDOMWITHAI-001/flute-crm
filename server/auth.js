@@ -52,7 +52,9 @@ function parseCookies(header) {
   const out = {};
   for (const part of String(header || "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    // A badly encoded cookie (often not even ours) is skipped, never allowed to break every request
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* ignore */ }
   }
   return out;
 }

@@ -927,6 +927,14 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Wide tables: fade + "swipe" hint while there's more to the right (phones only) */
+    .swipe-hint { display: none; }
+    @media (max-width: 760px) {
+      .can-scroll:not(.at-end) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgba(0,0,0,.25)); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgba(0,0,0,.25)); }
+      .swipe-hint { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 11.5px; color: var(--text-muted); margin: 0 2px 4px; }
+      .swipe-hint:has(+ .at-end) { visibility: hidden; }
+    }
+
     /* Tables */
     .table-wrap {
       width: 100%;
@@ -1235,6 +1243,7 @@
     .jr-step .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .jr-step .l { font-size: 12.5px; color: var(--text-muted); }
     .jr-step .p { font-size: 12px; font-weight: 600; color: var(--accent); }
+    .jr-defn { margin: 12px 0 0; font-size: 12.5px; color: var(--text-secondary); }
     .jr-bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; padding-top: 18px; }
     .jr-bar { position: relative; background: var(--accent); border-radius: 6px 6px 2px 2px; min-height: 2px; }
     .jr-bar.p2 { background: #2563EB; }
@@ -2327,6 +2336,9 @@
     .page-head h1 { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; margin: 0; }
     .page-head p { font-size: 14px; color: var(--text-muted); margin: 6px 0 0; }
     .page-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .scope-sel { display: contents; }
+    .scope-btn { display: none; }
+
     .page-controls .select-control { height: 40px; border-radius: 8px; background-color: #FFFFFF; font-size: 14px; }
     /* cards, tiles, buttons, chips */
     .card, .kpi-card, .simple-card, .empty-state, .lw, .table-wrap, .tcard, .batch-card { border-radius: 18px; box-shadow: 0 1px 2px rgba(16, 32, 25, .04); border-color: var(--border-subtle); }
@@ -2366,6 +2378,21 @@
       .page-controls > select[aria-label="Select batch"] { grid-column: 1 / -1; }
       .page-controls .select-control { width: 100%; height: 44px; font-size: 15px; }
       .app-body .sidebar { position: fixed; top: 56px; bottom: 0; }
+    }
+
+    /* Phone: one compact filter bar (batch + "Phase & region"), pinned while the page scrolls */
+    @media (max-width: 760px) {
+      .page-top { gap: 8px; position: sticky; top: 0; z-index: 30; margin: -18px -16px 0; padding: 12px 16px 10px;
+        background-color: #F7F2E9; background-image: var(--wood-maple-h); border-bottom: 1px solid #E6D9C3; }
+      .page-top .page-head h1 { font-size: 18px; }
+      .page-controls { display: flex; width: 100%; flex-wrap: nowrap; }
+      .page-controls > .select-control { flex: 1 1 auto; min-width: 0; height: 40px; }
+      .scope-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; }
+      .scope-sel { display: none; }
+      .scope-sel.open { display: flex; gap: 8px; width: 100%; }
+      .page-controls:has(.scope-sel.open) { flex-wrap: wrap; }
+      .scope-sel.open .select-control { flex: 1 1 0; min-width: 0; height: 40px; }
+      html[data-theme="dark"] .page-top { background: var(--bg-canvas); border-color: var(--border-subtle); }
     }
 
     /* FG Overview: headline card (light maple), data strip, Also this week, sessions */
@@ -2784,6 +2811,7 @@
       authRequired: false,
       user: null,
       batchId: null,
+      scopeOpen: false,            // phone: Phase & region pickers shown
       phase: "All",
       region: "All",
       theme: safeGet("fg_theme") === "dark" ? "dark" : "light",
@@ -3642,10 +3670,10 @@
             <div class="simple-card clickable" onclick="navigate('${canAccessHash("#/sessions") ? "#/sessions" : "#/journey"}')" title="${canAccessHash("#/sessions") ? "See week 1 and every session" : "See attendance week by week"}">
               <div class="simple-label">Week-1 attendance</div>
               <div class="simple-value">${noW1 ? "–" : fmtPct(agg.w1, den)}</div>
-              <div class="simple-foot">${noW1 ? "Week 1 isn't in Zoom yet" : `${fmtNum(agg.w1)} of ${fmtNum(den)} came`}</div>
+              <div class="simple-foot">${noW1 ? "Week 1 isn't in Zoom yet" : `${fmtNum(agg.w1)} of ${fmtNum(den)} paid learners came`}</div>
             </div>
             <div class="simple-card ${canAccessHash("#/journey") ? "clickable" : ""}" ${canAccessHash("#/journey") ? `onclick="navigate('#/journey')" title="See retention week by week"` : ""}>
-              <div class="simple-label">Retention · goal ${esc(goal ?? 60)}%</div>
+              <div class="simple-label">Sunday retention · goal ${esc(goal ?? 60)}%</div>
               <div class="simple-value ${retClass}" ${splitRet ? `style="font-size:28px;"` : ""}>${splitRet ? `P1 ${fmtRet(retOf(agg.p1))} · P2 ${fmtRet(retOf(agg.p2))}` : fmtRet(retentionPct)}</div>
               <div class="simple-foot">${esc(retFoot)}</div>
             </div>
@@ -3715,7 +3743,7 @@
         html += `
           <section class="fg-tiles" aria-label="This week in numbers">
             ${tile("Came on Sunday", agg.current == null ? "–" : fmtNum(agg.current),
-              agg.current == null ? "No Sunday synced yet" : noW1 ? `of ${fmtNum(den)} paid learners` : `<b>${fmtPct(agg.current, agg.w1)}</b> of week 1 (${fmtNum(agg.w1)})`,
+              agg.current == null ? "No Sunday synced yet" : `of ${fmtNum(den)} paid learners${noW1 ? "" : ` · <b>${fmtPct(agg.current, agg.w1)}</b> of week 1`}`,
               !canSessions ? "" : sunNow.filter(x => x.date === (sunNow[0] || {}).date).length === 1 ? `navigate('#/session/${encodeURIComponent(sunNow[0].id)}')` : "openSessionsType('Sunday Learning')",
               `Paid learners who stayed at least ${rules.attendedMinMinutes} minutes in the latest Sunday learning session.`)}
             ${tile("Came back after a call", cbT.length ? fmtNum(cbT.filter(x => x.came).length) : "0",
@@ -3807,10 +3835,10 @@
             <div class="kpi-label"><span>${agg.currentWeek ? `${esc(wl(1))} → ${esc(wl(agg.currentWeek))} retention` : "Retention"}</span>${goal != null ? `<span class="badge ${retentionBadgeCls}">Goal ${esc(goal)}%</span>` : ""}</div>
             <div class="kpi-value-row">
               <span class="kpi-primary tabular">${splitRet ? `P1 ${fmtRet(retOf(agg.p1))} · P2 ${fmtRet(retOf(agg.p2))}` : fmtRet(retentionPct)}</span>
-              <span class="kpi-counts">${noW1 ? "Needs week-1 data" : splitRet ? "Each phase is its own cohort" : `${fmtNum(retainedNow)} of ${fmtNum(agg.w1)} week-1 attendees still coming`}</span>
+              <span class="kpi-counts">${noW1 ? "Needs week-1 data" : splitRet ? "Each phase is its own cohort" : `${fmtNum(retainedNow)} of ${fmtNum(agg.w1)} week-1 Sunday learners came on the latest Sunday`}</span>
             </div>
-            <div class="kpi-foot">Week-1 learners who attended the latest Sunday${baseline != null && goal != null ? ` · target ${esc(baseline)}% → ${esc(goal)}%` : ""}</div>
-            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>Of the people who attended week 1, how many also attended the latest Sunday. Each phase is its own group, so Phase 1 and Phase 2 are never mixed.</p></details>
+            <div class="kpi-foot">Sundays only · the 14-week Journey also counts Tue/Thu${baseline != null && goal != null ? ` · target ${esc(baseline)}% → ${esc(goal)}%` : ""}</div>
+            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>Of the paid learners who came on the week-1 Sunday (${esc(rules.attendedMinMinutes)}+ min), how many also came on the latest Sunday. Tuesday and Thursday aren't counted here; the 14-week Journey counts any session, so its numbers are a little higher. Each phase is its own group, so Phase 1 and Phase 2 are never mixed.</p></details>
           </div>
 
           <div class="kpi-card clickable" onclick="${canSessions ? "openSessionsType('All')" : "navigate('#/journey')"}" title="See minutes per session">
@@ -4189,11 +4217,12 @@
             </div>
           </div>
           <div class="jr-funnel">
-            <div class="jr-step"><div class="l">Started (attended week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid in this group</div></div>
-            ${step("Still attending in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of starters`)}
+            <div class="jr-step"><div class="l">Started (came to any session in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners in this group</div></div>
+            ${step("Still coming in week 7 (any session)", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of starters`)}
             ${step("Moved on to Phase 2 (weeks 8–14)", f.joinedPhase2, anyP2, `${pct(f.joinedPhase2, f.startedW1)} of starters`)}
             ${step("Completed (attended week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.startedW1)} of starters${f.completedLateStart ? ` · +${fmtNum(f.completedLateStart)} late starters also finished` : ""}`)}
           </div>
+          ${f.sundayW1 != null ? `<p class="jr-defn">"Any session" = Sunday, Tuesday or Thursday. <b>Sundays only</b> (the Overview's retention): ${fmtNum(f.sundayW1)} paid learners came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W14)</h2><p class="card-subtitle">Teal = Phase 1 · Blue = Phase 2 · grey = not held yet</p></div></div>
@@ -4403,7 +4432,7 @@
                       <td class="tabular"><strong>W${esc(s.weekLabel)}</strong> · ${esc(s.day)} ${esc(fmtDate(s.date))}</td>
                       <td>${canOpen ? `<a href="${esc(openHash(s))}" onclick="event.stopPropagation()"><strong>${esc(s.type)}</strong></a>` : `<strong>${esc(s.type)}</strong>`}<div class="sub-cell">${esc(timeOrTbc(s.startTime))}</div></td>
                       <td>${esc(s.phase)}</td>
-                      <td style="font-size:12px;color:var(--text-muted);">${esc(s.host)}<div class="sub-cell">ID ${esc(s.meetingId || "–")}</div></td>
+                      <td style="font-size:12px;color:var(--text-muted);">${esc(s.host)}<div class="sub-cell">ID ${esc(s.meetingId || "–")}</div>${s.sharedLinkTypes ? `<div class="sub-cell" title="This Zoom link was used for ${esc(s.sharedLinkTypes.join(", "))}. Joins are split by date.">Shared link: ${esc(s.sharedLinkTypes.map(t => t.slice(0, 3)).join(" · "))}</div>` : ""}</td>
                       <td><span class="sess-chip" style="padding:2px 8px;"><span class="sess-dot" style="background:${SESS_STATE_DOT[s.view]}"></span>${esc(s.view)}</span></td>
                       <td class="num" title="Registrations for this session's Zoom link">${s.registered != null ? fmtNum(s.registered) : '<span style="color:var(--text-muted);" title="This Zoom link had no registration">–</span>'}</td>
                       <td class="num">${canOpen ? fmtNum(s.joined) : "–"}</td>
@@ -4456,6 +4485,8 @@
               <div style="font-size:12.5px;color:var(--text-muted);">
                 ${esc(s.day)} ${esc(fmtDate(s.date))} · ${hasTime ? `${esc(s.startTime)}–${esc(endTimeStr)} IST` : "Time TBC"} · Meeting ID ${esc(s.meetingId || "–")} · ${esc(s.zoomAccountLabel || accountLabel(boot, s.zoomAccount))}
               </div>
+              ${s.sharedLinkTypes ? `<div style="font-size:12px;color:#B54708;margin-top:2px;">This Zoom link was also used for ${esc(s.sharedLinkTypes.filter(t => t !== s.type).join(" and "))}. Joins are split by date, so this page shows only ${esc(s.day)} ${esc(fmtDate(s.date))}.</div>` : ""}
+              ${s.endCapped ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Zoom kept the room open long after class, so this session ends when the last person left (${esc(fmtNum(s.durationMin))} min).</div>` : ""}
             </div>
           </div>
           ${statusBadge(s.status)}
@@ -5653,7 +5684,8 @@
                 <div class="suggestion-row">
                   <div style="min-width:0;">
                     <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(sg.name)}</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">${fmtNum(sg.confidence)}% confidence · ${esc(sg.reason)}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">${fmtNum(sg.confidence)}% confidence · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}</div>
+                    ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
                     ${sg.email || sg.phone ? `<div style="font-size:11.5px;color:var(--text-muted);">${esc([sg.phone, sg.email].filter(Boolean).join(" · "))}</div>` : ""}
                   </div>
                   <button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>
@@ -6536,6 +6568,8 @@
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
                         : `<option>No batches yet</option>`}
                     </select>
+                    <button class="btn scope-btn" aria-expanded="${state.scopeOpen}" onclick="toggleScope()">Phase &amp; region${(state.phase !== "All") + (state.region !== "All") ? ` <span class="hub-n">${(state.phase !== "All") + (state.region !== "All")}</span>` : ""}</button>
+                    <span class="scope-sel ${state.scopeOpen ? "open" : ""}">
                     <select class="select-control" aria-label="Filter by phase" onchange="changePhase(this.value)">
                       <option value="All" ${state.phase === "All" ? "selected" : ""}>Phase: All</option>
                       <option value="Phase 1" ${state.phase === "Phase 1" ? "selected" : ""}>Phase 1 (Straight)</option>
@@ -6546,6 +6580,7 @@
                       <option value="India" ${state.region === "India" ? "selected" : ""}>India</option>
                       <option value="Overseas" ${state.region === "Overseas" ? "selected" : ""}>Overseas</option>
                     </select>
+                    </span>
                   </div>
                 </div>
                 ${hackTabsHtml(screen, boot)}`}
@@ -6659,7 +6694,25 @@
         if (f) { state.focusAfterRender = null; f.focus(); f.scrollIntoView({ block: "center" }); }
       }
       lastRouteKey = routeKey;
+      markScrollers();
     }
+
+    /** Wide tables on a phone: fade the right edge and say "swipe" until the reader has scrolled to the end. */
+    function markScrollers() {
+      document.querySelectorAll(".table-wrap, .sess-scroll").forEach(el => {
+        const update = () => {
+          const more = el.scrollWidth - el.clientWidth > 4;
+          el.classList.toggle("can-scroll", more);
+          el.classList.toggle("at-end", !more || el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+          if (more && !el.previousElementSibling?.classList.contains("swipe-hint")) {
+            el.insertAdjacentHTML("beforebegin", `<div class="swipe-hint" aria-hidden="true">Swipe sideways to see more ${iconSvg("chevronRight", 12)}</div>`);
+          }
+        };
+        if (!el.dataset.scrollMarked) { el.dataset.scrollMarked = "1"; el.addEventListener("scroll", update, { passive: true }); }
+        update();
+      });
+    }
+    window.addEventListener("resize", () => markScrollers());
 
     /* =========================================================================
        17. INTERACTIVE HANDLERS (exposed on window for inline onclick)
@@ -6672,6 +6725,7 @@
         render();
       },
       dismissBanner() { state.bannerDismissed = true; render(); },
+      toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
       changeBatch(id) {
         state.batchId = Number(id);
         state.learnersFilter.selected.clear();

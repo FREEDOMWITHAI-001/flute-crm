@@ -55,6 +55,12 @@ export function extractLearner(record) {
   };
 }
 
+/** A record whose payment never went through (failed, cancelled, pending…) is not a paid learner. Refunds are handled separately. */
+export function isUnpaid(fields) {
+  const st = String(fields.status || "");
+  return !/refund/i.test(st) && /fail|cancel|declin|pending|initiat|abandon/i.test(st);
+}
+
 export function isRefund(eventName, fields) {
   return /refund/i.test(eventName || "") || /refund/i.test(fields.status || "");
 }
@@ -206,6 +212,8 @@ export async function syncSubscribers({ full = false, sinceDays = 3, apiKey = pr
     saved += await upsertLearnerBatch(data.map(subscriberToLearner));
     if (data.length < PAGE_SIZE) break;
   }
+  // Stopped at maxPages with more to fetch: say so, and where to resume
+  if (page > maxPages) return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page };
   return { full, fetched, saved, total, pages: page - startPage + 1, done: true };
 }
 
@@ -219,6 +227,7 @@ export async function pullLearners({ url = process.env.TAGMANGO_PULL_URL, apiKey
   let inserted = 0, updated = 0, skipped = 0;
   for (const rec of Array.isArray(list) ? list : []) {
     const f = extractLearner(rec);
+    if (isUnpaid(f)) { skipped++; continue; }
     const r = await upsertLearner(f, { refunded: isRefund("", f), raw: rec });
     if (!r) skipped++; else if (r.inserted) inserted++; else updated++;
   }
@@ -259,6 +268,7 @@ export async function importCsv(csvText, { platform = "TagMango" } = {}) {
   for (let i = 1; i < rows.length; i++) {
     const obj = Object.fromEntries(headers.map((h, j) => [h || `col${j}`, (rows[i][j] ?? "").trim()]));
     const f = extractLearner(obj);
+    if (isUnpaid(f)) { skipped++; if (errors.length < 20) errors.push(`Row ${i + 1}: payment ${f.status.toLowerCase()}, not imported`); continue; }
     try {
       const r = await upsertLearner(f, { platform, refunded: isRefund("", f), raw: obj });
       if (!r) { skipped++; if (errors.length < 20) errors.push(`Row ${i + 1}: no email or phone`); }
