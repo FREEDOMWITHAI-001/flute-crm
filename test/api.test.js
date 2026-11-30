@@ -150,6 +150,33 @@ test("full flow: import learners, create batch + meetings, Zoom data, analytics,
   const withCall = await call("GET", `/api/batches/${batchId}/lists`);
   assert.equal(withCall.json.calls[ashaId].outcome, "No answer");
   assert.equal(withCall.json.calls[ashaId].followUp, "2026-12-09");
+  assert.equal(withCall.json.calls[ashaId].calledToday, true);
+  assert.deepEqual(withCall.json.followUpsDue, []); // a call made today clears the queue
+  // A call from an earlier day whose follow-up date has arrived shows up as due
+  const other = await q1(`SELECT id, name FROM learners WHERE id <> $1 AND status = 'paid' ORDER BY id LIMIT 1`, [ashaId]);
+  await q(`INSERT INTO call_logs (learner_id, outcome, follow_up, note, called_at) VALUES ($1, 'Reached – call back later', $2, 'call after 6pm', now() - interval '3 days')`, [other.id, withCall.json.today]);
+  const due = await call("GET", `/api/batches/${batchId}/lists`);
+  assert.deepEqual(due.json.followUpsDue.map(f => [f.id, f.followUp]), [[other.id, withCall.json.today]]);
+  assert.equal(due.json.calls[other.id].note, "call after 6pm");
+  // Lead journey: hand-marked touches are validated, counted and merged with calls and sessions
+  assert.equal((await call("POST", "/api/activities", { learnerId: ashaId, channel: "fax", action: "x" })).status, 400);
+  assert.equal((await call("POST", "/api/activities", { learnerId: ashaId, channel: "email", action: "Made up" })).status, 400);
+  assert.equal((await call("POST", "/api/activities", { learnerId: ashaId, channel: "note", action: "Note", note: "  " })).status, 400);
+  assert.equal((await call("POST", "/api/activities", { learnerId: ashaId, batchId, channel: "whatsapp", action: "They replied", note: "Will join Sunday" })).status, 200);
+  for (let i = 0; i < 2; i++) assert.equal((await call("POST", "/api/activities", { learnerId: ashaId, channel: "email", action: "They opened it" })).status, 200);
+  const jr = await call("GET", `/api/learners/${ashaId}/journey`);
+  assert.equal(jr.status, 200);
+  assert.equal(jr.json.counts.whatsapp, 1);
+  assert.equal(jr.json.counts.emailsOpened, 2);
+  assert.equal(jr.json.counts.calls, 1);
+  assert.ok(jr.json.counts.sessions >= 1, "Asha came to at least one session");
+  assert.ok(jr.json.items.some(x => x.kind === "call") && jr.json.items.some(x => x.kind === "whatsapp") && jr.json.items.some(x => x.kind === "session"));
+  assert.deepEqual(jr.json.items.map(x => x.at), [...jr.json.items.map(x => x.at)].sort().reverse(), "newest first");
+  // the journey runs from payment to today: paid, registered for Zoom, joined the batch
+  assert.ok(jr.json.items.some(x => x.kind === "paid"), "paid event");
+  assert.ok(jr.json.items.some(x => x.kind === "registered"), "Zoom registration event");
+  assert.ok(jr.json.items.some(x => x.kind === "batch" && /Joined the/.test(x.title)), "batch event");
+  assert.equal(jr.json.counts.registrations, jr.json.items.filter(x => x.kind === "registered").length);
   const before = (await call("GET", `/api/batches/${batchId}/overview`)).json.batch.phaseSummary.All.p1.w1Attended;
   assert.equal((await call("POST", "/api/calls", { learnerId: ashaId, batchId, outcome: "Asked not to be called" })).status, 200);
   assert.equal((await call("GET", `/api/learners/${ashaId}/calls`)).json.calls.length, 2);
@@ -163,6 +190,25 @@ test("full flow: import learners, create batch + meetings, Zoom data, analytics,
   assert.equal((await call("PUT", "/api/settings/rules", { rules: { attendedMinMinutes: "abc" } })).status, 400);
   const ov3 = await call("GET", `/api/batches/${batchId}/overview`);
   assert.equal(ov3.json.batch.phaseSummary.All.p1.w1Attended, 1); // only Asha stayed 80+ min
+  // Simple view numbers ride along with the overview
+  assert.ok(Array.isArray(ov3.json.simple.callList));
+  assert.equal(typeof ov3.json.simple.unmatchedCount, "number");
+  // Overview extras: never came, regulars, came back after a call, last and next sessions
+  for (const k of ["neverCame", "regular", "calledBack", "lastSessions", "nextSessions"]) assert.ok(Array.isArray(ov3.json.simple[k]), k);
+  const lastS = ov3.json.simple.lastSessions[0];
+  if (lastS) assert.ok(lastS.id && lastS.date && lastS.type, "a session card has id, date and type");
+  // the "never came" people really have no attendance in this batch
+  const lrn = (await call("GET", `/api/batches/${batchId}/learners`)).json.learners;
+  const neverCameN = lrn.filter(r => r.status !== "refunded" && !r.doNotContact && r.firstJoinedWeek == null && r.status !== "moved").length;
+  assert.equal(ov3.json.simple.neverCame.length, neverCameN);
+  // Alert thresholds are rules: raising the unmatched minimum hides the review alert
+  const hasUnmatchedAlert = async () => (await call("GET", `/api/batches/${batchId}/overview`)).json.alerts.some(a => a.id === "unmatched");
+  if (ov3.json.simple.unmatchedCount) {
+    assert.equal(await hasUnmatchedAlert(), true);
+    assert.equal((await call("PUT", "/api/settings/rules", { rules: { alertUnmatchedMin: ov3.json.simple.unmatchedCount + 1 } })).status, 200);
+    assert.equal(await hasUnmatchedAlert(), false);
+    await call("PUT", "/api/settings/rules", { rules: { alertUnmatchedMin: 1 } });
+  }
 });
 
 test("roles: viewer sees overview only, team member sees lists only", async () => {

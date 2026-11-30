@@ -96,6 +96,24 @@ test("call list: someone who never attended is not 'missed twice'", () => {
 test("call list: raising the threshold to 3 misses removes the 2-miss person", () => {
   assert.deepEqual(callModel({ missedTwiceCount: 3 }).lists.missedTwice.map(r => r.id), [3, 4]);
 });
+test("call list: people who came to a Tue/Thu practice after their last Sunday are listed first", () => {
+  // person 3 (last Sunday = week 2) came to the week-4 Tuesday practice; person 2 didn't
+  const tue = d => new Date(Date.parse(d + "T00:00:00Z") + 2 * 864e5).toISOString().slice(0, 10);
+  const m = buildBatchModel({
+    batch, meetings: [...meetings, { id: 2, slot: "practice_p1", zoomAccount: "zoom1", meetingId: "P", startTime: "19:00", durationMin: 60 }],
+    instances: [
+      ...[1, 2, 3, 4, 5].map(w => ({ uuid: `s${w}`, batchMeetingId: 1, startTime: `${sun(w)}T13:30:00Z`, endTime: `${sun(w)}T15:00:00Z` })),
+      { uuid: "t4", batchMeetingId: 2, startTime: `${tue(sun(4))}T13:30:00Z`, endTime: `${tue(sun(4))}T14:30:00Z` }
+    ],
+    rows: [
+      ...[1, 2, 3].map(w => ({ instanceUuid: `s${w}`, name: "L2 Person", email: "l2@t.in", joinTime: `${sun(w)}T13:30:00Z`, leaveTime: `${sun(w)}T15:00:00Z` })),
+      ...[1, 2].map(w => ({ instanceUuid: `s${w}`, name: "L3 Person", email: "l3@t.in", joinTime: `${sun(w)}T13:30:00Z`, leaveTime: `${sun(w)}T15:00:00Z` })),
+      { instanceUuid: "t4", name: "L3 Person", email: "l3@t.in", joinTime: `${tue(sun(4))}T13:30:00Z`, leaveTime: `${tue(sun(4))}T14:30:00Z` }
+    ],
+    registrants: [], learners: callLearners, links: new Map(), dnc: new Set(), rules: {}, today: "2027-01-08"
+  });
+  assert.deepEqual(m.lists.missedTwice.map(r => [r.id, r.practiceSinceLastSunday]), [[3, true], [2, false]]);
+});
 test("call list: a Sunday with no Zoom report is never counted as a miss", () => {
   // drop the week-5 report: person 2 then has only 1 trailing miss → not on the list
   const m = buildBatchModel({ ...(() => {

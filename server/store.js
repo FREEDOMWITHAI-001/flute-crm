@@ -2,7 +2,7 @@
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
 import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney } from "./model.js";
-import { suggestLearners, regionFor } from "./match.js";
+import { suggestLearners, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
 
@@ -150,7 +150,48 @@ export async function overview(batchId) {
     const p1 = curve(pm.batch.phaseSummary.All.p1), p2 = curve(pm.batch.phaseSummary.All.p2);
     if (p1 || p2) prevBatch = { shortName: pm.batch.shortName, curve: { p1, p2 } };
   }
-  return { batch: m.batch, prevBatch, alerts: await alerts(batchId) };
+  // Small lists carry only phase/region so the page can apply its Phase and Region filters to the counts
+  const pr = r => ({ phase: r.phase, region: r.region });
+  const live = m.learners.filter(r => r.status !== "refunded" && !r.doNotContact);
+  const synced = m.sessions.filter(s => s.status === "Synced");
+  const sundays = synced.filter(s => s.type === "Sunday Learning");
+  const sundayDates = [...new Set(sundays.map(s => s.date))].sort();
+  const latestSun = sundayDates[sundayDates.length - 1] || null;
+  const prevSun = sundayDates[sundayDates.length - 2] || null;
+
+  // Came back after a call: called between the last two Sundays, then came (20+ min) on the latest one
+  let calledBack = [];
+  if (latestSun && prevSun) {
+    const called = await q(
+      `SELECT DISTINCT learner_id AS id FROM call_logs
+        WHERE batch_id = $1 AND (called_at AT TIME ZONE 'Asia/Kolkata')::date >= $2::date AND (called_at AT TIME ZONE 'Asia/Kolkata')::date < $3::date`,
+      [batchId, prevSun, latestSun]);
+    const cameIds = new Set();
+    for (const s of sundays.filter(x => x.date === latestSun)) {
+      for (const p of m.sessionDetail.get(s.id)?.participants || []) {
+        if (p.learnerId != null && p.totalMinutes >= c.rules.attendedMinMinutes) cameIds.add(p.learnerId);
+      }
+    }
+    const byId = new Map(live.map(r => [r.id, r]));
+    calledBack = called.map(x => byId.get(x.id)).filter(Boolean).map(r => ({ ...pr(r), came: cameIds.has(r.id) }));
+  }
+
+  const upcoming = m.sessions.filter(s => s.status === "Upcoming").sort((a, b) => a.date.localeCompare(b.date) || String(a.scheduledTime || "").localeCompare(String(b.scheduledTime || "")));
+  const sessionCard = s => s && ({
+    id: s.id, date: s.date, day: s.day, type: s.type, phase: s.phase, week: s.week, weekLabel: s.weekLabel,
+    time: s.startTime || s.scheduledTime || null, came: s.paidAttended ?? s.attended ?? null, avgMinutes: s.avgMinutes ?? null, cohort: s.cohort ?? null
+  });
+  const simple = {
+    callList: m.lists.missedTwice.map(pr),
+    unmatchedCount: (await reviewItems(batchId)).length,
+    neverCame: live.filter(r => r.firstJoinedWeek == null && r.status !== "moved").map(pr),
+    regular: live.filter(r => r.isRegular).map(pr),
+    calledBack,
+    latestSunday: latestSun,
+    lastSessions: synced.slice(-6).reverse().map(sessionCard),
+    nextSessions: upcoming.slice(0, 4).map(sessionCard)
+  };
+  return { batch: m.batch, prevBatch, alerts: await alerts(batchId), simple };
 }
 
 /** 14-week journey of the group that started in this batch (weeks 8–14 from the next batch's Phase 2). */
@@ -177,7 +218,16 @@ export async function lists(batchId) {
   const since = addDays(c.today, -(c.rules.activeWindowDays + WEEKS * 7));
   const recent = [];
   for (const b of c.batches) if (b.startDate >= since && b.startDate <= c.today) recent.push(await modelFor(b.id));
-  return { ...m.lists, activeOnly: activeLearners(recent, { today: c.today, rules: c.rules }) };
+  // Which weeks each session type actually ran, per phase (so a week with no Tuesday is not shown as a miss)
+  const heldWeeks = {};
+  for (const s of m.sessions) {
+    if (s.status !== "Synced") continue;
+    const k = s.type === "Sunday Learning" ? "sun" : s.type === "Tuesday Practice" ? "tue" : s.type === "Thursday Q&A" ? "thu" : null;
+    if (!k) continue;
+    const ph = (heldWeeks[s.phase] ||= { sun: [], tue: [], thu: [] });
+    if (!ph[k].includes(s.week)) ph[k].push(s.week);
+  }
+  return { ...m.lists, activeOnly: activeLearners(recent, { today: c.today, rules: c.rules }), heldWeeks };
 }
 
 export function reviewItems(batchId) {
@@ -201,6 +251,77 @@ export function reviewItems(batchId) {
 export async function unmatchedCount() {
   const id = await defaultBatchId();
   return id ? (await reviewItems(id)).length : 0;
+}
+
+/**
+ * The learner's story from payment to today, for the lead journey: paid, refunded, Zoom registrations,
+ * each batch they were in (started, late joiner, moved), every Sunday they missed, and do-not-contact.
+ */
+export async function learnerLifeEvents(learnerId) {
+  const c = await loadCommon();
+  const id = Number(learnerId);
+  const learner = c.learners.find(l => l.id === id);
+  if (!learner) return [];
+  const ist = (date, time = "00:00") => new Date(`${date}T${time}:00+05:30`).toISOString();
+  const out = [];
+  const row = await q1(`SELECT status, product, updated_at FROM learners WHERE id = $1`, [id]);
+  if (learner.paymentDate) out.push({ kind: "paid", dateOnly: true, at: ist(learner.paymentDate, "00:01"), title: `Paid on ${learner.platform || "TagMango"}`, detail: String(row?.product || "").split(" · ").slice(0, 2).join(" · ") });
+  if (row?.status === "refunded") out.push({ kind: "refund", at: new Date(row.updated_at).toISOString(), title: "Refunded", dateOnly: true, detail: "Marked refunded in TagMango (date of the last update)" });
+
+  // Zoom registrations, matched by email or phone; one event per Zoom link
+  const email = normEmail(learner.email), pk = phoneKey(learner.phone);
+  if (email || pk) {
+    const regs = await q(
+      `SELECT DISTINCT ON (r.meeting_id) r.meeting_id, r.create_time, bm.topic
+         FROM zoom_registrants r LEFT JOIN batch_meetings bm ON bm.meeting_id = r.meeting_id
+        WHERE ($1 <> '' AND lower(r.email) = $1) OR ($2 <> '' AND right(regexp_replace(coalesce(r.phone, ''), '\\D', '', 'g'), 10) = $2)
+        ORDER BY r.meeting_id, r.create_time`,
+      [email || "", pk ? String(pk).slice(-10) : ""]);
+    for (const r of regs) {
+      out.push({ kind: "registered", at: r.create_time ? new Date(r.create_time).toISOString() : ist(learner.paymentDate || c.today), title: "Registered for Zoom", detail: r.topic || `Meeting ${r.meeting_id}` });
+    }
+  }
+
+  // Each batch they belong to: when it started for them, late joiner / moved, and every Sunday they missed
+  for (const b of c.batches) {
+    const m = await modelFor(b.id);
+    const cal = batchCalendar(b);
+    for (const r of m.learners.filter(x => x.id === id)) {
+      const label = `${fmtShortDate(b.startDate)} batch, ${r.phase}`;
+      out.push({ kind: "batch", dateOnly: true, at: ist(b.startDate, "00:02"), title: `Joined the ${label}`, detail: r.firstAttendedWeek == null ? "never came to a session" : `${r.weeksAttended} of ${r.heldWeeks} Sundays so far` });
+      if (r.status === "late_joiner" || r.status === "moved") {
+        out.push({ kind: "batch", dateOnly: true, at: ist(cal.sundays[(r.firstJoinedWeek || 1) - 1] || b.startDate, "00:03"), title: r.status === "moved" ? "Moved to the next batch" : `Late joiner: first came in week ${r.firstJoinedWeek}`, detail: "Should restart at week 1 of the next batch" });
+      }
+      for (const w of r.weeks || []) {
+        if (w.status !== "missed") continue;
+        const date = cal.sundays[w.week - 1];
+        if (date) out.push({ kind: "missed", at: ist(date, "19:00"), title: `Missed Sunday, week ${r.phase === "Phase 2" ? w.week + WEEKS : w.week}`, detail: label });
+      }
+    }
+  }
+
+  // Do-not-contact
+  const keys = [email && `email:${email}`, pk && `phone:${pk}`].filter(Boolean);
+  if (keys.length) {
+    for (const d of await q(`SELECT note, added_at FROM dnc WHERE key = ANY($1)`, [keys])) {
+      out.push({ kind: "dnc", at: new Date(d.added_at).toISOString(), title: "Added to do-not-contact", detail: d.note || "" });
+    }
+  }
+  return out;
+}
+
+/** Every session a learner joined, across all batches, newest first (for the lead journey). */
+export async function learnerSessions(learnerId) {
+  const c = await loadCommon();
+  const out = [];
+  for (const b of c.batches) {
+    const m = await modelFor(b.id);
+    for (const x of m.personSessions.get(`learner:${Number(learnerId)}`) || []) {
+      if (!x.minutes) continue;
+      out.push({ date: x.date, startTime: x.startTime, type: x.type, phase: x.phase, week: x.phase === "Phase 2" ? x.week + WEEKS : x.week, minutes: x.minutes, batch: fmtShortDate(b.startDate), came: x.minutes >= c.rules.attendedMinMinutes });
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.startTime || "").localeCompare(String(a.startTime || "")));
 }
 
 export async function learnerProfile(learnerId, batchId) {
@@ -303,21 +424,21 @@ export async function alerts(batchId) {
   if (batchId) {
     const m = await modelFor(batchId);
     if (m) {
-      const stale = m.sessions.filter(s => s.status === "Awaiting data" && s.date < addDays(c.today, -1));
+      const stale = m.sessions.filter(s => s.status === "Awaiting data" && s.date < addDays(c.today, -c.rules.alertStaleDays));
       if (stale.length) out.push({ id: "stale", severity: "amber", title: `${stale.length} past session${stale.length > 1 ? "s have" : " has"} no Zoom data yet`, detail: `Oldest: ${stale[0].type} on ${fmtShortDate(stale[0].date)} (${stale[0].phase}). Check the meeting ID in Settings or run a sync.`, actionLabel: "Open Sessions", actionHash: "#/sessions" });
       for (const [key, label] of [["p1", "Phase 1"], ["p2", "Phase 2"]]) {
         const w = m.batch.phaseSummary.All[key].weeklySundayAttended;
         const held = w.map((v, i) => [v, i]).filter(([v]) => v != null);
         if (held.length >= 2) {
           const [[a, ia], [b, ib]] = held.slice(-2);
-          if (a > 0 && b < a * 0.85) {
+          if (a > 0 && b < a * (1 - c.rules.alertDipPct / 100)) {
             const off = key === "p2" ? WEEKS : 0;
             out.push({ id: `dip-${key}`, severity: "amber", title: `${label} Sunday attendance down ${Math.round((1 - b / a) * 100)}%`, detail: `Week ${ib + 1 + off}: ${b} attended vs ${a} in week ${ia + 1 + off}.`, actionLabel: "Open Sessions", actionHash: "#/sessions" });
           }
         }
       }
       const unmatched = (await reviewItems(batchId)).length;
-      if (unmatched) out.push({ id: "unmatched", severity: "amber", title: `${unmatched} Zoom participant${unmatched > 1 ? "s" : ""} not matched to a paid learner`, detail: "Confirm matches by hand in the review queue; confirmed matches are remembered.", actionLabel: "Review Queue", actionHash: "#/review" });
+      if (unmatched && unmatched >= c.rules.alertUnmatchedMin) out.push({ id: "unmatched", severity: "amber", title: `${unmatched} Zoom participant${unmatched > 1 ? "s" : ""} not matched to a paid learner`, detail: "Confirm matches by hand in the review queue; confirmed matches are remembered.", actionLabel: "Review Queue", actionHash: "#/review" });
     }
   }
   return out;

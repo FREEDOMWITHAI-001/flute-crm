@@ -191,12 +191,19 @@ export function createApp() {
     const out = await store.lists(Number(req.params.id));
     if (!out) return res.status(404).json({ error: "Batch not found" });
     // Latest call per learner, so the call list shows who has already been called
+    const today = await store.today();
     const calls = await q(
-      `SELECT DISTINCT ON (learner_id) learner_id AS "learnerId", outcome, reason, follow_up::text AS "followUp",
-              caller_name AS "callerName", called_at AS "calledAt",
+      `SELECT DISTINCT ON (learner_id) learner_id AS "learnerId", outcome, reason, follow_up::text AS "followUp", note,
+              caller_name AS "callerName", caller_id AS "callerId", called_at AS "calledAt",
+              (called_at AT TIME ZONE 'Asia/Kolkata')::date = $1::date AS "calledToday",
               count(*) OVER (PARTITION BY learner_id)::int AS "callCount"
-         FROM call_logs ORDER BY learner_id, called_at DESC`);
-    res.json({ ...out, calls: Object.fromEntries(calls.map(c => [c.learnerId, c])) });
+         FROM call_logs ORDER BY learner_id, called_at DESC`, [today]);
+    // Follow-ups due today or overdue (the latest call's date wins; a call made today clears it)
+    const due = calls.filter(c => c.followUp && c.followUp <= today && !c.calledToday && c.outcome !== "Asked not to be called");
+    const dueLearners = due.length ? await q(`SELECT id, name, phone, email FROM learners WHERE id = ANY($1)`, [due.map(c => c.learnerId)]) : [];
+    const followUpsDue = dueLearners.map(l => ({ ...l, followUp: due.find(c => c.learnerId === l.id).followUp }))
+      .sort((a, b) => a.followUp.localeCompare(b.followUp));
+    res.json({ ...out, today, followUpsDue, calls: Object.fromEntries(calls.map(c => [c.learnerId, c])) });
   }));
 
   // ---------- Call outcomes (a person calls; the reason is logged; attendance is never rewritten) ----------
@@ -229,6 +236,55 @@ export function createApp() {
     }
     res.json({ id: row.id });
   }));
+  // ---------- Lead journey: touches marked by hand + calls + Zoom sessions, with counts ----------
+  const ACTIVITY_ACTIONS = {
+    whatsapp: ["Sent a message", "They replied", "They wrote to us"],
+    email: ["Sent an email", "They opened it", "They clicked a link", "They replied"],
+    meeting: ["Met in person", "Video call"],
+    note: ["Note"]
+  };
+  app.get("/api/activity/options", requireRole("Admin", "Team member"), (req, res) => res.json({ actions: ACTIVITY_ACTIONS }));
+  app.post("/api/activities", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const b = req.body || {};
+    const learner = await q1(`SELECT id FROM learners WHERE id = $1`, [Number(b.learnerId)]);
+    if (!learner) throw bad("Learner not found", 404);
+    if (!ACTIVITY_ACTIONS[b.channel]) throw bad("Pick WhatsApp, email, meeting or note");
+    if (!ACTIVITY_ACTIONS[b.channel].includes(b.action)) throw bad("Pick what happened");
+    const note = String(b.note || "").trim().slice(0, 1000);
+    if (b.channel === "note" && !note) throw bad("Write the note");
+    const row = await q1(
+      `INSERT INTO activity_logs (learner_id, batch_id, channel, action, note, by_id, by_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [learner.id, b.batchId ? Number(b.batchId) : null, b.channel, b.action, note || null, req.user.id, req.user.name || req.user.email]);
+    res.json({ id: row.id });
+  }));
+  app.get("/api/learners/:id/journey", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const id = Number(req.params.id);
+    const learner = await q1(`SELECT id FROM learners WHERE id = $1`, [id]);
+    if (!learner) throw bad("Learner not found", 404);
+    const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
+    const acts = await q(`SELECT id, channel, action, note, by_name AS "by", created_at AS "at" FROM activity_logs WHERE learner_id = $1`, [id]);
+    const sessions = await store.learnerSessions(id);
+    const life = await store.learnerLifeEvents(id);
+    const cnt = (ch, a) => acts.filter(x => x.channel === ch && (!a || x.action === a)).length;
+    const counts = {
+      calls: calls.length,
+      whatsapp: cnt("whatsapp"),
+      emailsSent: cnt("email", "Sent an email"), emailsOpened: cnt("email", "They opened it"), emailsClicked: cnt("email", "They clicked a link"), emailsReplied: cnt("email", "They replied"),
+      meetings: cnt("meeting"), notes: cnt("note"),
+      sessions: sessions.filter(s => s.came).length,
+      missedSundays: life.filter(x => x.kind === "missed").length,
+      registrations: life.filter(x => x.kind === "registered").length
+    };
+    const items = [
+      ...calls.map(x => ({ kind: "call", at: new Date(x.at).toISOString(), title: `Call: ${x.outcome}`, detail: [x.reason, x.followUp ? `follow up ${x.followUp}` : null].filter(Boolean).join(" · "), note: x.note, by: x.by })),
+      ...acts.map(x => ({ kind: x.channel, at: new Date(x.at).toISOString(), title: x.channel === "note" ? "Note" : `${{ whatsapp: "WhatsApp", email: "Email", meeting: "Meeting" }[x.channel]}: ${x.action}`, note: x.note, by: x.by })),
+      ...life,
+      ...sessions.map(s => ({ kind: "session", at: new Date(`${s.date}T${/^\d{1,2}:\d{2}$/.test(s.startTime || "") ? s.startTime.padStart(5, "0") : "00:00"}:00+05:30`).toISOString(), title: `${s.came ? "Came to" : "Joined"} ${s.type}, week ${s.week}`, detail: `${s.minutes} min · ${s.batch} batch`, came: s.came }))
+    ].sort((a, b) => b.at.localeCompare(a.at));
+    res.json({ counts, items: items.slice(0, 150), total: items.length });
+  }));
+
   app.get("/api/batches/:id/review", ADMIN, h(async (req, res) => {
     const items = await store.reviewItems(Number(req.params.id));
     if (!items) return res.status(404).json({ error: "Batch not found" });

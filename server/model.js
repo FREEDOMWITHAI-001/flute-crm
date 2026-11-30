@@ -25,6 +25,10 @@ export const DEFAULT_RULES = {
   regularMinMinutes: 60,
   missedTwiceCount: 2,
   activeWindowDays: 14,
+  // "Needs attention" thresholds
+  alertDipPct: 15, // Sunday attendance drop vs the previous Sunday
+  alertStaleDays: 1, // days after a session before "no Zoom data yet" fires
+  alertUnmatchedMin: 1, // unmatched Zoom participants before the review alert fires
   attendedSessionTypes: ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"],
   regularSessionTypes: ["Sunday Learning"],
   missedTwiceSessionTypes: ["Sunday Learning"]
@@ -594,7 +598,9 @@ export function buildBatchModel(input) {
   const contactable = learnerRows.filter(r => !r.doNotContact && r.status !== "refunded");
   const lists = {
     dncExcludedCount: learnerRows.filter(r => r.doNotContact).length,
-    missedTwice: contactable.filter(r => r.isMissedTwice && r.status !== "moved" && r.status !== "late_joiner"),
+    // Warmest first: people who still came to a Tue/Thu practice after their last Sunday
+    missedTwice: contactable.filter(r => r.isMissedTwice && r.status !== "moved" && r.status !== "late_joiner")
+      .sort((a, b) => (b.practiceSinceLastSunday ? 1 : 0) - (a.practiceSinceLastSunday ? 1 : 0)),
     droppedOff: contactable.filter(r => r.droppedOff && r.status !== "moved" && r.status !== "late_joiner"),
     diamondShowcase: contactable.filter(r => r.isRegular).sort((a, b) => b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes),
     lateJoiners: contactable.filter(r => r.status === "late_joiner" || r.status === "moved"),

@@ -216,7 +216,21 @@ const MIGRATIONS = [
    CREATE INDEX IF NOT EXISTS call_logs_learner ON call_logs(learner_id, called_at DESC);
    ALTER TABLE call_logs ENABLE ROW LEVEL SECURITY`,
   // Break Sundays (JSON array of YYYY-MM-DD) skipped when counting a batch's 7 teaching weeks
-  `ALTER TABLE batches ADD COLUMN IF NOT EXISTS break_weeks TEXT NOT NULL DEFAULT '[]'`
+  `ALTER TABLE batches ADD COLUMN IF NOT EXISTS break_weeks TEXT NOT NULL DEFAULT '[]'`,
+  // Lead journey: touches the team marks by hand (WhatsApp, email, notes, meetings). Calls stay in call_logs.
+  `CREATE TABLE IF NOT EXISTS activity_logs (
+     id SERIAL PRIMARY KEY,
+     learner_id INTEGER NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+     batch_id INTEGER REFERENCES batches(id) ON DELETE SET NULL,
+     channel TEXT NOT NULL CHECK (channel IN ('whatsapp','email','note','meeting')),
+     action TEXT NOT NULL,
+     note TEXT,
+     by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     by_name TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+   CREATE INDEX IF NOT EXISTS activity_logs_learner ON activity_logs(learner_id, created_at DESC);
+   ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {
