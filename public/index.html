@@ -2539,6 +2539,10 @@
     .jr-open { margin-top: 2px; }
     .jr-scope { font-size: 12px; color: var(--text-muted); align-self: center; }
     .jr-hide { margin-left: auto; font-size: 13px; }
+
+    /* Locked modules are shown but do nothing when clicked */
+    .grp-kids .nav-item.is-off { cursor: default; }
+    @media (hover: hover) { .grp-kids .nav-item.is-off:hover { background: none; color: #6E675E; } }
   </style>
 </head>
 <body>
@@ -6508,9 +6512,9 @@
                           <span class="chev">${iconSvg("chevronRight", 14)}</span>
                         </button>
                         ${open ? `<div class="grp-kids">${g.mods.map(m => `
-                          <a class="nav-item locked ${screen === "soon" && state.soonSlug === m[0] ? "here" : ""}" href="#/soon/${m[0]}" aria-disabled="true" onclick="toggleMobileMenu(false)" title="Coming soon. Hackathon is ready now.">
+                          <span class="nav-item locked is-off" aria-disabled="true" title="Coming soon. Hackathon is ready now.">
                             <span class="nav-label">${esc(m[1])}</span><span class="lk">${iconSvg("lock", 13)}</span>
-                          </a>`).join("")}</div>` : ""}`;
+                          </span>`).join("")}</div>` : ""}`;
                     }).join("")}
                   </div>` : ""}
               </div>
