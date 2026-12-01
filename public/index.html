@@ -3850,21 +3850,21 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">${side ? "Side Flute" : "Straight Flute"} <span class="badge ${side ? "badge-blue" : "badge-teal"}">weeks ${side ? "8–14" : "1–7"}</span></h2>
-              <p class="card-subtitle">${side ? "The group that started one batch earlier, now in weeks 8–14" : "The group that started in this batch"}${s.anyWeek ? ` · now in week ${s.anyWeek + off} of 14` : ""}</p>
+              <p class="card-subtitle">${side ? "The group that started one batch earlier" : "The group that started in this batch"}${s.anyWeek ? ` · now in week ${s.anyWeek + off} of 14` : ""}</p>
             </div>
             ${state.phase === "All" ? `<button class="btn btn-sm" onclick="setFlute('${ph}')">Open ${side ? "Side" : "Straight"}</button>` : ""}
           </div>
-          <div class="st-rows">
+          ${!s.paid ? `<p class="muted" style="margin:4px 0 0;">Nobody is in ${side ? "Side" : "Straight"} Flute in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}.</p>` : `<div class="st-rows">
             ${line("Paid learners", fmtNum(s.paid), `${fmtNum(s.refunded)} refunded, not counted${!side && s.repeat ? ` · ${fmtNum(s.repeat)} repeat, ${fmtNum(s.paid - s.repeat)} new` : ""}`, canAccessHash("#/learners") ? `setFlute('${ph}'); openPaidLearners()` : "")}
             ${line(`Came in week ${1 + off}`, fmtNum(s.w1AnyAttended), `${fmtPct(s.w1AnyAttended, s.paid)} of ${fmtNum(s.paid)} paid · any session`)}
             ${line(`Came on Sunday (week ${s.currentWeek ? s.currentWeek + off : "–"})`, sunNow == null ? "–" : fmtNum(sunNow), sunNow == null ? "No Sunday synced yet" : `${fmtPct(sunNow, s.paid)} of ${fmtNum(s.paid)} paid`)}
             ${line(`Still coming since week ${1 + off}`, ret == null ? "–" : `<b class="${goal != null && ret != null && ret >= goal ? "text-green" : "text-amber"}">${ret}%</b>`,
-              ret == null ? "Needs week-1 data" : `${fmtNum(s.retainedNow)} of the ${fmtNum(s.w1AnyAttended)} who came in week ${1 + off} came in week ${s.anyWeek + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}<br>${sundayRetText(s, k)}${prevAt != null ? ` · last batch at this week: ${prevAt}%` : ""}`,
+              ret == null ? `Needs week-${1 + off} data` : `${fmtNum(s.retainedNow)} of the ${fmtNum(s.w1AnyAttended)} who came in week ${1 + off} came in week ${s.anyWeek + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}<br>${sundayRetText(s, k)}${prevAt != null ? ` · last batch at this week: ${prevAt}%` : ""}`,
               canAccessHash("#/journey") ? `setFlute('${ph}'); navigate('#/journey')` : "")}
             ${line("Paid, never came", fmtNum(s.neverCame), `${fmtPct(s.neverCame, s.paid)} of ${fmtNum(s.paid)} paid · no session of ${esc(rules.attendedMinMinutes)}+ min yet`, canAccessHash("#/learners") ? `setFlute('${ph}'); openNeverCame()` : "")}
             ${line(`Finished (came in week ${lastWeekOfStage})`, s.finished == null ? "–" : fmtNum(s.finished), s.finished == null ? `Week ${lastWeekOfStage} has not run yet` : `${fmtPct(s.finished, s.paid)} of ${fmtNum(s.paid)} paid`)}
             ${canAccessHash("#/lists") ? line("To call today", fmtNum(toCall), "Call lists 1 to 5", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
-          </div>
+          </div>`}
           ${unplaced ? `<p class="st-note">Plus <b>${fmtNum(unplaced)}</b> people came to Side sessions but were not in the previous batch's Straight group, so they are not counted above. ${canAccessHash("#/journey") ? `<button class="link-btn" onclick="setFlute('Phase 2'); navigate('#/journey')">See who</button>` : ""}</p>` : ""}
         </div>`;
     }
@@ -5692,8 +5692,8 @@
       const head = `
         <div class="page-head">
           <div>
-            <div class="kicker">${esc(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }))} · Hackathon <span class="badge badge-teal">${esc(fluteLabel())}</span></div>
-            <h1>Calls today</h1>
+            <div class="kicker">${esc(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }))}</div>
+            <h1>Hackathon · Calls today <span class="flute-pill">${esc(fluteLabel())}</span></h1>
             <p class="muted" style="margin:4px 0 0;font-size:13px;">Follow-ups first, then lists 1 to 5 in order. Up to ${DAILY_CALL_CAP} calls a day each.${resting ? ` ${fmtNum(resting)} resting after no-answers (2 in 5 days, or 3 in total: send a message instead).` : ""}</p>
           </div>
           <button class="btn btn-sm" onclick="closeCallQueue()">Back to lists</button>
@@ -5968,7 +5968,7 @@
             <b>${q ? "Nothing matches that search" : `Nothing in ${esc(shortLabel[activeTab.id] || activeTab.label)}`}</b>
             <span>${q ? "Try a shorter search."
               : !(batchById(boot, state.batchId) || {}).hasData && activeTab.id !== "dnc" && !activeTab.crossBatch ? "This batch hasn't had a synced session yet. Lists fill in after the first Sunday's Zoom report is synced; the call list needs at least two Sundays."
-              : "Learners show up here when they match this list (with the current phase and region filters)."}</span>
+              : "Learners show up here when they match this list (with the current flute and region filters)."}</span>
           </div>
         `;
       } else if (activeTab.zoomRows) {

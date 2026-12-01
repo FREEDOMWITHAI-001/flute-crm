@@ -107,6 +107,41 @@ for (const b of batches) {
   check(`${tag} Lists: All leads ≤ Call list + Dropped off + Late joiners`, all.size <= (lists.missedTwice || []).length + (lists.droppedOff || []).length + (lists.lateJoiners || []).length);
   check(`${tag} Lists: nobody refunded on the call lists`, ![...(lists.missedTwice || []), ...(lists.droppedOff || [])].some(r => r.status === "refunded"));
   check(`${tag} Lists: nobody do-not-contact on the call list`, !(lists.missedTwice || []).some(r => r.doNotContact));
+
+  // ---- Review 1 Dec: one number per idea, the same on every screen ----
+  // The 7 call lists: one list per learner, never refunded / do-not-contact / moved
+  { const cl = lists.callLists || {};
+    const keys = Object.values(cl).flatMap(a => a.map(r => `${r.id}|${r.phase}`));
+    check(`${tag} Call lists: each learner on one list only`, new Set(keys).size === keys.length, `${keys.length} rows, ${new Set(keys).size} people`);
+    check(`${tag} Call lists: nobody refunded, do-not-contact or moved`, !Object.values(cl).flat().some(r => r.status === "refunded" || r.doNotContact || r.status === "moved"));
+    check(`${tag} Call lists: every row says why it is there`, Object.values(cl).flat().every(r => r.callWhy && r.callGroup));
+    // Today's calls (headline) = menu badge = Call list tab: all three count lists 1–5 from the same data
+    const today = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
+    const head = today.reduce((t, k) => t + (ov.simple.callLists[k] || []).length, 0), tab = today.reduce((t, k) => t + (cl[k] || []).length, 0);
+    check(`${tag} Today's calls: Overview headline = Call list badge`, head === tab, `${head} vs ${tab}`); }
+  for (const [k, ph, s, jf] of [["Straight", "Phase 1", p1, j.funnel], ["Side", "Phase 2", p2, sj.funnel]]) {
+    if (!s || !s.paid) continue;
+    // Retention: Overview card = Retention page (week-1 starters, still coming in the latest week, any session)
+    if (k === "Straight") {
+      check(`${tag} Straight retention: Overview week-1 starters = Retention page`, s.w1AnyAttended === jf.startedW1, `${s.w1AnyAttended} vs ${jf.startedW1}`);
+      if (s.anyWeek === 7) check(`${tag} Straight retention: Overview still coming = Retention page week 7`, s.retainedNow === jf.reachedW7, `${s.retainedNow} vs ${jf.reachedW7}`);
+    } else {
+      check(`${tag} Side retention: Overview week-8 starters = Retention page`, s.w1AnyAttended === jf.startedSide, `${s.w1AnyAttended} vs ${jf.startedSide}`);
+      if (s.anyWeek) check(`${tag} Side retention: Overview still coming = Retention page`, s.retainedNow === jf.latestSideRetained, `${s.retainedNow} vs ${jf.latestSideRetained}`);
+      if (s.finished != null) check(`${tag} Side finished: Overview = Retention page week 14`, s.finished === jf.reachedW14, `${s.finished} vs ${jf.reachedW14}`);
+    }
+    // Paid, never came: the Overview card = the tile list = recount (no 20+ min session in the stage)
+    const recount = m.learners.filter(l => l.phase === ph && l.status !== "refunded" && l.heldWeeks > 0 && l.weeksAttended === 0 && l.status !== "moved").length;
+    check(`${tag} ${k} paid never came: card = recount`, s.neverCame === recount, `${s.neverCame} vs ${recount}`);
+    check(`${tag} ${k} paid never came: tile = card`, ov.simple.neverCame.filter(x => x.phase === ph).length === s.neverCame);
+    // ...and every one of them is on "Paid, never started" or "Paid after start" unless do-not-contact
+    const zero = m.learners.filter(l => l.phase === ph && l.status !== "refunded" && !l.doNotContact && l.heldWeeks > 0 && l.weeksAttended === 0 && l.status !== "moved").length;
+    const onLists = [...(lists.callLists.never_started || []), ...(lists.callLists.paid_after_start || []), ...(lists.callLists.finish_line || [])].filter(r => r.phase === ph && r.weeksAttended === 0).length;
+    check(`${tag} ${k} paid never came: all on the never-started / paid-after-start lists`, zero === onLists, `${zero} vs ${onLists}`);
+  }
+  // Journey funnel uses the same week-1 number as the Straight card
+  if (ov.funnels?.straight && p1) check(`${tag} Funnel: Straight week 1 = Straight card`, ov.funnels.straight.w1 === p1.w1AnyAttended);
+  if (ov.funnels?.side && p2 && p2.paid) check(`${tag} Funnel: joined Side = Side card week 8`, ov.funnels.side.joinedSide === p2.w1AnyAttended);
 }
 
 // Customers: totals and the region rule
