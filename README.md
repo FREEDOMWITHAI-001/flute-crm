@@ -29,7 +29,7 @@ For production set `DATABASE_URL` to a Postgres owned by Flute Gandharvas (e.g. 
    | Practice & Q&A – Phase 2 (Tue + Thu, same link) | the previous batch |
 3. **Sync & Alerts → TagMango → Import CSV** with the TagMango buyers export (any column order; name, email, phone,
    country, payment date, status are detected). New orders/refunds then arrive by webhook (Settings → TagMango).
-4. **Sync now** on each Zoom card (it also runs automatically every `SYNC_INTERVAL_MINUTES`).
+4. **Sync now** on each Zoom card (in production it runs every hour from Supabase pg_cron calling `/api/cron/sync`; a local server only syncs by itself with `LOCAL_SYNC=1`).
 
 ## How the two Zoom accounts work
 

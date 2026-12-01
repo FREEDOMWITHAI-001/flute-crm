@@ -7,7 +7,7 @@ import { retentionDetail } from "../server/chat.js";
 import { regionFor } from "../server/match.js";
 import { REGION_SQL_EXPR } from "../server/index.js";
 
-await initDb();
+await initDb({ readOnly: true }); // never migrate or write the live database
 let pass = 0, fail = 0;
 const fails = [];
 function check(name, ok, detail = "") {

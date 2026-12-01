@@ -1,7 +1,7 @@
 // Loads rows from Postgres and builds (and caches) the analytics model per batch.
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
-import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney } from "./model.js";
+import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS } from "./model.js";
 import { suggestLearners, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
@@ -135,8 +135,16 @@ async function modelFor(batchId, { shallow = false } = {}) {
         if (pm) for (const l of pm.learners) if (l.phase === "Phase 1") prevBatchPhase1People.add(`learner:${l.id}`);
       }
     }
+    // Repeat students: came (20+ min) to the Straight Flute of an earlier batch. Latest earlier batch wins.
+    const earlierStraightCame = new Map();
+    if (!shallow) {
+      for (const b of c.batches.filter(x => x.startDate < batch.startDate)) {
+        const pm = cache.get(`${b.id}:full`)?.ready || await modelFor(b.id, { shallow: true });
+        if (pm) for (const l of pm.learners) if (l.phase === "Phase 1" && l.weeksAttended > 0) earlierStraightCame.set(l.id, b.startDate);
+      }
+    }
     const inputs = await loadBatchInputs(batch);
-    return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, prevBatchPhase1People, syncErrors: c.syncErrors });
+    return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, prevBatchPhase1People, earlierStraightCame, syncErrors: c.syncErrors });
   })();
   promise.then(m => { promise.ready = m; }, () => {});
   cache.set(key, promise);
@@ -225,8 +233,12 @@ export async function overview(batchId) {
   });
   const simple = {
     callList: m.lists.missedTwice.map(pr),
+    // Today's calls: each call list's people (phase + region only), so the page can count them per view
+    callLists: Object.fromEntries(CALL_LISTS.map(l => [l.key, (m.lists.callLists[l.key] || []).map(pr)])),
     unmatchedCount: (await reviewItems(batchId)).length,
-    neverCame: live.filter(r => r.firstJoinedWeek == null && r.status !== "moved").map(pr),
+    sideUnplaced: m.sideUnmatched.filter(x => !x.refunded).length,
+    // Paid, never came: no session of 20+ min in this stage so far (same rule as the "Paid, never started" list)
+    neverCame: m.learners.filter(r => r.status !== "refunded" && r.heldWeeks > 0 && r.weeksAttended === 0 && r.status !== "moved").map(pr),
     regular: live.filter(r => r.isRegular).map(pr),
     calledBack,
     latestSunday: latestSun,
@@ -234,6 +246,66 @@ export async function overview(batchId) {
     nextSessions: upcoming.slice(0, 4).map(sessionCard)
   };
   return { batch: m.batch, prevBatch, alerts: await alerts(batchId), simple };
+}
+
+/**
+ * The weekly call strip and the next-level view.
+ * thisWeek = calls since the latest synced Sunday (for the coming Sunday).
+ * lastWeek = calls between the two latest Sundays, and how many of those people came (20+ min) on the latest Sunday.
+ * nextLevel = per flute: finished the stage (came in its last week), and the callers' next-level answers.
+ */
+export async function callStats(batchId) {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  const c = await loadCommon();
+  const sundays = [...new Set(m.sessions.filter(s => s.status === "Synced" && s.type === "Sunday Learning").map(s => s.date))].sort();
+  const latest = sundays[sundays.length - 1] || null, before = sundays[sundays.length - 2] || null;
+  const istDay = `(called_at AT TIME ZONE 'Asia/Kolkata')::date`;
+  let rows = [];
+  try {
+    rows = await q(`SELECT learner_id AS "learnerId", phase, outcome, reason, next_level AS "nextLevel", wants_repeat AS "wantsRepeat", ${istDay}::text AS day
+                      FROM call_logs WHERE batch_id = $1`, [batchId]);
+  } catch {
+    // Database not migrated yet (read-only check against an older schema): same numbers without the new answers
+    rows = (await q(`SELECT learner_id AS "learnerId", phase, outcome, reason, ${istDay}::text AS day FROM call_logs WHERE batch_id = $1`, [batchId]));
+  }
+  const cameLatest = new Set();
+  for (const s of m.sessions.filter(x => x.status === "Synced" && x.type === "Sunday Learning" && x.date === latest)) {
+    for (const p of m.sessionDetail.get(s.id)?.participants || []) if (p.learnerId != null && p.totalMinutes >= c.rules.attendedMinMinutes) cameLatest.add(p.learnerId);
+  }
+  const reached = r => r.outcome.startsWith("Reached");
+  const summarize = list => ({
+    made: list.length,
+    people: new Set(list.map(r => r.learnerId)).size,
+    reached: list.filter(reached).length,
+    willRejoin: list.filter(r => r.outcome === "Reached – will rejoin").length
+  });
+  const thisWeek = rows.filter(r => latest && r.day > latest);
+  const lastWeek = rows.filter(r => latest && before && r.day > before && r.day <= latest);
+  const lastPeople = [...new Set(lastWeek.map(r => r.learnerId))];
+  const reasons = new Map();
+  for (const r of [...thisWeek, ...lastWeek]) if (r.reason) reasons.set(r.reason, (reasons.get(r.reason) || 0) + 1);
+  // The latest answer per learner counts for next level
+  const latestAnswer = new Map();
+  for (const r of rows) if (r.nextLevel) latestAnswer.set(`${r.learnerId}|${r.phase}`, r.nextLevel);
+  const nextLevel = {};
+  for (const [key, phase] of [["p1", "Phase 1"], ["p2", "Phase 2"]]) {
+    const s = m.batch.phaseSummary.All[key];
+    const answers = [...latestAnswer].filter(([k]) => k.endsWith(`|${phase}`)).map(([, v]) => v);
+    nextLevel[key] = {
+      flute: FLUTE_NAME[phase], paid: s.paid, finished: s.finished, lastWeek: s.anyWeek ? s.anyWeek + s.weekOffset : null,
+      interested: answers.filter(a => a === "Interested").length, notNow: answers.filter(a => a === "Not now").length,
+      notInterested: answers.filter(a => a === "Not interested").length,
+      bought: null // TagMango gives only each buyer's latest product name, so "bought the next level" isn't known yet
+    };
+  }
+  return {
+    latestSunday: latest, sundayBefore: before,
+    thisWeek: summarize(thisWeek),
+    lastWeek: { ...summarize(lastWeek), cameOnSunday: lastPeople.filter(id => cameLatest.has(id)).length },
+    topReasons: [...reasons].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([reason, n]) => ({ reason, n })),
+    nextLevel
+  };
 }
 
 /** 14-week journey of the group that started in this batch (weeks 8–14 from the next batch's Phase 2). */
@@ -478,15 +550,17 @@ export async function alerts(batchId) {
     const m = await modelFor(batchId);
     if (m) {
       const stale = m.sessions.filter(s => s.status === "Awaiting data" && s.date < addDays(c.today, -c.rules.alertStaleDays));
-      if (stale.length) out.push({ id: "stale", severity: "amber", title: `${stale.length} past session${stale.length > 1 ? "s have" : " has"} no Zoom data yet`, detail: `Oldest: ${stale[0].type} on ${fmtShortDate(stale[0].date)} (${stale[0].phase}). Check the meeting ID in Settings or run a sync.`, actionLabel: "Open Sessions", actionHash: "#/sessions" });
-      for (const [key, label] of [["p1", "Phase 1"], ["p2", "Phase 2"]]) {
+      if (stale.length) out.push({ id: "stale", severity: "amber", title: `${stale.length} past session${stale.length > 1 ? "s have" : " has"} no Zoom data yet`, detail: `Oldest: ${stale[0].type} on ${fmtShortDate(stale[0].date)} (${FLUTE_NAME[stale[0].phase]}). Check the meeting ID in Settings or run a sync.`, actionLabel: "Open Sessions", actionHash: "#/sessions", phases: [...new Set(stale.map(s => s.phase))] });
+      // An alert says which flute it is about, so the Straight / Side views only show their own
+      for (const [key, phase] of [["p1", "Phase 1"], ["p2", "Phase 2"]]) {
+        const label = FLUTE_NAME[phase];
         const w = m.batch.phaseSummary.All[key].weeklySundayAttended;
         const held = w.map((v, i) => [v, i]).filter(([v]) => v != null);
         if (held.length >= 2) {
           const [[a, ia], [b, ib]] = held.slice(-2);
           if (a > 0 && b < a * (1 - c.rules.alertDipPct / 100)) {
             const off = key === "p2" ? WEEKS : 0;
-            out.push({ id: `dip-${key}`, severity: "amber", title: `${label} Sunday attendance down ${Math.round((1 - b / a) * 100)}%`, detail: `Week ${ib + 1 + off}: ${b} attended vs ${a} in week ${ia + 1 + off}.`, actionLabel: "Open Sessions", actionHash: "#/sessions" });
+            out.push({ id: `dip-${key}`, severity: "amber", title: `${label} Sunday attendance down ${Math.round((1 - b / a) * 100)}%`, detail: `Week ${ib + 1 + off}: ${b} attended vs ${a} in week ${ia + 1 + off}.`, actionLabel: "Open Sessions", actionHash: "#/sessions", phases: [phase] });
           }
         }
       }

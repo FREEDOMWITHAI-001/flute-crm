@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { callGroupFor, weekCame, DEFAULT_RULES, CALL_LISTS } from "../server/model.js";
+
+const row = o => ({ phase: "Phase 1", weeksAttended: 3, attendedLastWeek: true, attendedWeekBefore: true, bestWeekStreak: 3, paidAfterStart: false, isRegular: false, ...o });
+
+test("call lists: seven lists in calling order, each with when to call and what to ask", () => {
+  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "finish_line", "early_drop", "never_started", "paid_after_start", "steady"]);
+  for (const l of CALL_LISTS) assert.ok(l.label && l.when && l.ask, l.key);
+});
+
+test("call lists: one list per learner, by the rules in the 1 Dec review", () => {
+  // Came the week before, missed the latest week
+  assert.equal(callGroupFor(row({ attendedLastWeek: false, attendedWeekBefore: true, weeksAttended: 1 })), "just_slipped");
+  // Came 3+ weeks, missed the last 2
+  assert.equal(callGroupFor(row({ attendedLastWeek: false, attendedWeekBefore: false, weeksAttended: 4 })), "slipping");
+  // Came 1–2 weeks, then missed 2+
+  assert.equal(callGroupFor(row({ attendedLastWeek: false, attendedWeekBefore: false, weeksAttended: 2 })), "early_drop");
+  // Never came 20+ min
+  assert.equal(callGroupFor(row({ weeksAttended: 0, attendedLastWeek: false, attendedWeekBefore: false })), "never_started");
+  // Paid after the start with 0–1 weeks: move to the next batch (wins over "never started")
+  assert.equal(callGroupFor(row({ weeksAttended: 0, attendedLastWeek: false, paidAfterStart: true })), "paid_after_start");
+  assert.equal(callGroupFor(row({ weeksAttended: 2, attendedLastWeek: false, attendedWeekBefore: false, paidAfterStart: true })), "early_drop");
+  // Regular and still coming: the Showcase / next-level list
+  assert.equal(callGroupFor(row({ isRegular: true })), "steady");
+  // Coming fine and not regular: no call
+  assert.equal(callGroupFor(row({})), null);
+});
+
+test("call lists: finish-line risk is Side Flute, journey weeks 12–14 only, and wins over the others", () => {
+  const side = row({ phase: "Phase 2", attendedLastWeek: false, attendedWeekBefore: true, bestWeekStreak: 4, weeksAttended: 5 });
+  assert.equal(callGroupFor(side, { sideWeekNow: 5 }), "finish_line");
+  assert.equal(callGroupFor(side, { sideWeekNow: 4 }), "just_slipped", "week 11 is not the finish line yet");
+  assert.equal(callGroupFor({ ...side, phase: "Phase 1" }, { sideWeekNow: 6 }), "just_slipped", "Straight is never finish-line");
+  assert.equal(callGroupFor({ ...side, bestWeekStreak: 2 }, { sideWeekNow: 6 }), "just_slipped", "needs a 3-week run at some point");
+});
+
+test("weekCame: 20+ min in any counted session, never for upcoming or not-in-group weeks", () => {
+  const r = DEFAULT_RULES;
+  assert.equal(weekCame({ status: "missed", sun: 0, tue: 25, thu: 0 }, r), true);
+  assert.equal(weekCame({ status: "partial", sun: 19, tue: 0, thu: 0 }, r), false);
+  assert.equal(weekCame({ status: "upcoming", sun: null }, r), false);
+  assert.equal(weekCame({ status: "none", sun: 90 }, r), false);
+  assert.equal(weekCame({ status: "attended", sun: 25, tue: 0, thu: 0 }, { ...r, attendedSessionTypes: ["Tuesday Practice"] }), false);
+});

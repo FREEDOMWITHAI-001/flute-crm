@@ -7,7 +7,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let driver = null;
 
-export async function initDb({ url = process.env.DATABASE_URL, dataDir = process.env.PGLITE_DIR } = {}) {
+// readOnly: don't run migrations (for read-only checks against the live database)
+export async function initDb({ url = process.env.DATABASE_URL, dataDir = process.env.PGLITE_DIR, readOnly = false } = {}) {
   if (url) {
     if (!/^postgres(ql)?:\/\//.test(url)) {
       throw new Error("DATABASE_URL must be a postgresql:// connection string (Supabase: Connect → Session pooler), not the project https:// URL");
@@ -49,7 +50,7 @@ export async function initDb({ url = process.env.DATABASE_URL, dataDir = process
       close: () => db.close()
     };
   }
-  await migrate();
+  if (!readOnly) await migrate();
   return driver;
 }
 
@@ -230,7 +231,21 @@ const MIGRATIONS = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    );
    CREATE INDEX IF NOT EXISTS activity_logs_learner ON activity_logs(learner_id, created_at DESC);
-   ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY`,
+  // Review 1 Dec: what a call learned beyond the outcome, which call list it came from, and who exported what
+  `ALTER TABLE call_logs ADD COLUMN IF NOT EXISTS wants_repeat TEXT;
+   ALTER TABLE call_logs ADD COLUMN IF NOT EXISTS next_level TEXT;
+   ALTER TABLE call_logs ADD COLUMN IF NOT EXISTS call_list TEXT;
+   CREATE TABLE IF NOT EXISTS export_logs (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     user_name TEXT,
+     kind TEXT NOT NULL,
+     what TEXT,
+     rows INTEGER,
+     at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+   ALTER TABLE export_logs ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

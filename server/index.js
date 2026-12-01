@@ -10,11 +10,21 @@ import { syncZoom } from "./sync.js";
 import { handleWebhook, importCsv, registerWebhooks, pullLearners, syncSubscribers } from "./tagmango.js";
 import { normEmail, phoneKey } from "./match.js";
 import { weekday } from "./time.js";
-import { SLOTS } from "./model.js";
+import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
+
+// ---------- Call log choices: fixed lists, so answers can be counted ----------
+export const CALL_OUTCOMES = ["Reached – will rejoin", "Reached – call back later", "Reached – not continuing", "No answer", "Wrong or invalid number", "Asked not to be called"];
+export const CALL_REASONS = [
+  "Busy / schedule clash", "Health or personal", "Zoom / technical trouble", "Did not get the link", "Finds it too hard", "Lost interest",
+  "Joins with another email", "Watching recordings instead", "Finished or no longer needs it", "Money / price", "Wants a different time or teacher",
+  "Wants to repeat the next batch", "Interested in the next level", "Other"
+];
+export const WANTS_REPEAT = ["Yes", "No"];
+export const NEXT_LEVEL = ["Interested", "Not now", "Not interested"];
 
 // Wrap async handlers so thrown errors reach the error middleware.
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -168,6 +178,9 @@ export function createApp() {
       user: publicUser(req.user),
       meta: { today: await store.today(), lastSyncedIso, goalRetentionPct: 60, baselineRetentionPct: 48 },
       rules,
+      // The only copy of the rule defaults is on the server; "Reset defaults" uses these
+      defaultRules: DEFAULT_RULES,
+      callLists: CALL_LISTS,
       batches,
       defaultBatchId,
       sync: { sources, alerts: [] },
@@ -270,7 +283,10 @@ export function createApp() {
       `SELECT DISTINCT ON (learner_id) learner_id AS "learnerId", outcome, reason, follow_up::text AS "followUp", note,
               caller_name AS "callerName", caller_id AS "callerId", called_at AS "calledAt",
               (called_at AT TIME ZONE 'Asia/Kolkata')::date = $1::date AS "calledToday",
-              count(*) OVER (PARTITION BY learner_id)::int AS "callCount"
+              count(*) OVER (PARTITION BY learner_id)::int AS "callCount",
+              -- Two no-answers in 5 days: stop for that week. Three in total: send a message instead.
+              count(*) FILTER (WHERE outcome = 'No answer' AND called_at > now() - interval '5 days') OVER (PARTITION BY learner_id)::int AS "noAnswer5d",
+              count(*) FILTER (WHERE outcome = 'No answer') OVER (PARTITION BY learner_id)::int AS "noAnswerTotal"
          FROM call_logs ORDER BY learner_id, called_at DESC`, [today]);
     // Follow-ups due today or overdue (the latest call's date wins; a call made today clears it)
     const due = calls.filter(c => c.followUp && c.followUp <= today && !c.calledToday && c.outcome !== "Asked not to be called");
@@ -281,9 +297,13 @@ export function createApp() {
   }));
 
   // ---------- Call outcomes (a person calls; the reason is logged; attendance is never rewritten) ----------
-  const CALL_OUTCOMES = ["Reached – will rejoin", "Reached – call back later", "Reached – not continuing", "No answer", "Wrong or invalid number", "Asked not to be called"];
-  const CALL_REASONS = ["Busy / schedule clash", "Health or personal", "Zoom / technical trouble", "Finds it too hard", "Lost interest", "Joins with another email", "Other"];
-  app.get("/api/calls/options", requireRole("Admin", "Team member"), (req, res) => res.json({ outcomes: CALL_OUTCOMES, reasons: CALL_REASONS }));
+  app.get("/api/calls/options", requireRole("Admin", "Team member"), (req, res) => res.json({ outcomes: CALL_OUTCOMES, reasons: CALL_REASONS, wantsRepeat: WANTS_REPEAT, nextLevel: NEXT_LEVEL, lists: CALL_LISTS }));
+  // This week's calls and last week's calls → who came back on Sunday, top reasons, next-level answers
+  app.get("/api/batches/:id/call-stats", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const out = await store.callStats(Number(req.params.id));
+    if (!out) return res.status(404).json({ error: "Batch not found" });
+    res.json(out);
+  }));
   app.get("/api/learners/:id/calls", requireRole("Admin", "Team member"), h(async (req, res) => {
     res.json({ calls: await q(
       `SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "callerName", called_at AS "calledAt", phase, batch_id AS "batchId"
@@ -297,11 +317,17 @@ export function createApp() {
     if (!CALL_OUTCOMES.includes(b.outcome)) throw bad("Pick an outcome");
     if (b.reason && !CALL_REASONS.includes(b.reason)) throw bad("Unknown reason");
     if (b.followUp && !realDate(String(b.followUp))) throw bad("Follow-up date must be a real date (YYYY-MM-DD)");
+    // "Will rejoin" needs a date to check on, otherwise "came back after a call" can never be measured
+    if (b.outcome === "Reached – will rejoin" && !b.followUp) throw bad("Set a follow-up date: the Sunday they said they will come");
+    if (b.wantsRepeat && !WANTS_REPEAT.includes(b.wantsRepeat)) throw bad("Wants to repeat must be Yes or No");
+    if (b.nextLevel && !NEXT_LEVEL.includes(b.nextLevel)) throw bad("Unknown next-level answer");
+    const callList = CALL_LISTS.some(l => l.key === b.callList) ? b.callList : null;
     const row = await q1(
-      `INSERT INTO call_logs (learner_id, batch_id, phase, caller_id, caller_name, outcome, reason, follow_up, note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      `INSERT INTO call_logs (learner_id, batch_id, phase, caller_id, caller_name, outcome, reason, follow_up, note, wants_repeat, next_level, call_list)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
       [learner.id, idOf(b.batchId), b.phase || null, req.user.id, req.user.name || req.user.email,
-       b.outcome, b.reason || null, b.followUp || null, String(b.note || "").slice(0, 1000) || null]);
+       b.outcome, b.reason || null, b.followUp || null, String(b.note || "").slice(0, 1000) || null,
+       b.wantsRepeat || null, b.nextLevel || null, callList]);
     // "Asked not to be called" goes straight onto the do-not-contact list
     if (b.outcome === "Asked not to be called") {
       for (const key of [normEmail(learner.email) && `email:${normEmail(learner.email)}`, phoneKey(learner.phone) && `phone:${phoneKey(learner.phone)}`].filter(Boolean)) {
@@ -393,6 +419,19 @@ export function createApp() {
   }));
 
   // ---------- Write ----------
+  // Export CSV and Copy numbers are Admin-only; every one is logged (who, what, how many rows, when)
+  app.post("/api/exports", ADMIN, h(async (req, res) => {
+    const b = req.body || {};
+    const kind = ["csv", "copy_numbers"].includes(b.kind) ? b.kind : null;
+    if (!kind) throw bad("kind must be csv or copy_numbers");
+    await q(`INSERT INTO export_logs (user_id, user_name, kind, what, rows) VALUES ($1, $2, $3, $4, $5)`,
+      [req.user.id, req.user.name || req.user.email, kind, String(b.what || "").slice(0, 200) || null, Number.isInteger(b.rows) ? b.rows : null]);
+    res.json({ ok: true });
+  }));
+  app.get("/api/exports", ADMIN, h(async (req, res) => {
+    res.json({ exports: await q(`SELECT id, user_name AS "userName", kind, what, rows, at FROM export_logs ORDER BY at DESC LIMIT 100`) });
+  }));
+
   app.post("/api/review/resolve", ADMIN, h(async (req, res) => {
     const { identityKey, action, learnerId } = req.body || {};
     if (!identityKey || !["match", "not_learner", "skip"].includes(action)) throw bad("identityKey and a valid action are required");
@@ -579,7 +618,11 @@ export function createApp() {
   return app;
 }
 
+// The hourly sync in production is Supabase pg_cron calling /api/cron/sync. A server started on a laptop
+// (npm start) used to sync too, so two laptops + pg_cron ran it three times an hour against the same
+// database. Now a local server only syncs on its own when LOCAL_SYNC=1 is set (e.g. a laptop-only database).
 function scheduleSync() {
+  if (process.env.LOCAL_SYNC !== "1") return;
   const minutes = Number(process.env.SYNC_INTERVAL_MINUTES || 60);
   if (!minutes) return;
   const tick = async () => {

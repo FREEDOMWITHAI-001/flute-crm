@@ -200,9 +200,9 @@ test("full flow: import learners, create batch + meetings, Zoom data, analytics,
   for (const k of ["neverCame", "regular", "calledBack", "lastSessions", "nextSessions"]) assert.ok(Array.isArray(ov3.json.simple[k]), k);
   const lastS = ov3.json.simple.lastSessions[0];
   if (lastS) assert.ok(lastS.id && lastS.date && lastS.type, "a session card has id, date and type");
-  // the "never came" people really have no attendance in this batch
+  // the "never came" people have no session of 20+ min in this stage (one rule with the "Paid, never started" list)
   const lrn = (await call("GET", `/api/batches/${batchId}/learners`)).json.learners;
-  const neverCameN = lrn.filter(r => r.status !== "refunded" && !r.doNotContact && r.firstJoinedWeek == null && r.status !== "moved").length;
+  const neverCameN = lrn.filter(r => r.status !== "refunded" && r.heldWeeks > 0 && r.weeksAttended === 0 && r.status !== "moved").length;
   assert.equal(ov3.json.simple.neverCame.length, neverCameN);
   // Alert thresholds are rules: raising the unmatched minimum hides the review alert
   const hasUnmatchedAlert = async () => (await call("GET", `/api/batches/${batchId}/overview`)).json.alerts.some(a => a.id === "unmatched");

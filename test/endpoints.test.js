@@ -178,7 +178,7 @@ test("bootstrap extra hides alerts from Team members and the unmatched count fro
 
 test("bootstrap is the fast first screen: user, batches, rules and sync sources, with no heavy numbers", async () => {
   const b = (await call("GET", "/api/bootstrap")).json;
-  assert.deepEqual(Object.keys(b).sort(), ["batches", "defaultBatchId", "meta", "rules", "sync", "unmatchedCount", "user"]);
+  assert.deepEqual(Object.keys(b).sort(), ["batches", "callLists", "defaultBatchId", "defaultRules", "meta", "rules", "sync", "unmatchedCount", "user"]);
   assert.deepEqual(b.sync.alerts, []);
   assert.equal(b.unmatchedCount, 0);
   assert.ok(b.batches.length >= 1 && b.batches.every(x => x.startDate && x.endDate && x.status));
@@ -538,7 +538,9 @@ test("lists: latest call per learner with calledToday and callCount; a call toda
   assert.ok(l.followUpsDue.some(f => f.id === ids.bala && f.followUp === addDays(today, -1)), "overdue follow-up shows");
   assert.ok(!l.followUpsDue.some(f => f.id === ids.deepa), "a future follow-up is not due yet");
   const n = l.calls[ids.bala].callCount;
-  await call("POST", "/api/calls", { learnerId: ids.bala, outcome: "Reached – will rejoin" }, { asCookie: team });
+  // "Will rejoin" without a follow-up date is refused: there would be nothing to check on Sunday
+  assert.equal((await call("POST", "/api/calls", { learnerId: ids.bala, outcome: "Reached – will rejoin" }, { asCookie: team })).status, 400);
+  await call("POST", "/api/calls", { learnerId: ids.bala, outcome: "Reached – will rejoin", followUp: addDays(today, 3) }, { asCookie: team });
   l = await lists();
   assert.equal(l.calls[ids.bala].calledToday, true);
   assert.equal(l.calls[ids.bala].callCount, n + 1);
