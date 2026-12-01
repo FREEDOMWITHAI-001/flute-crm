@@ -192,9 +192,11 @@ test("ui: the learner page shows the minutes grid first, then the lead journey",
   assert.ok(grid > 0 && journey > 0 && grid < journey, "grid comes before the journey");
 });
 
-test("ui: Customers has filters for status, region, flute, calls, paid dates and sort", () => {
+test("ui: Customers has filters for status, region, in this batch, flute, new/repeat, calls, paid dates and sort (one question each)", () => {
   const block = script.slice(script.indexOf("function renderAllCustomers("), script.indexOf("function renderLearners("));
-  for (const f of ['sel("status"', 'sel("region"', 'sel("inBatch"', 'sel("called"', 'sel("sort"', "setCust('paidFrom'", "setCust('paidTo'"]) assert.ok(block.includes(f), f);
+  for (const f of ['sel("status"', 'sel("region"', "setCustInBatch(this.value)", "setCustFlute(this.value)", 'sel("type"', 'sel("called"', 'sel("sort"', "setCust('paidFrom'", "setCust('paidTo'"]) assert.ok(block.includes(f), f);
+  assert.match(block, /toggleCustFilters\(\)/, "phones fold the filters behind one button");
+  assert.match(block, /class="cust-cards"/, "phones get cards, not a wide table");
   assert.match(block, /Clear filters/);
 });
 

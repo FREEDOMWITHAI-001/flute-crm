@@ -545,7 +545,7 @@ export async function syncSources() {
   const lastEvent = await q1(`SELECT max(received_at) AS last FROM tagmango_events`);
   const tmRun = bySource.get("TagMango");
   sources.push({
-    id: "tagmango", name: "TagMango", account: `${tm.n} paid learners`, type: process.env.TAGMANGO_API_KEY && process.env.TAGMANGO_HOST ? "Subscribers API (recent on every sync, full refresh daily)" : "Order & refund webhooks · CSV import",
+    id: "tagmango", name: "TagMango", account: `${Number(tm.n).toLocaleString("en-US")} paid learners`, type: process.env.TAGMANGO_API_KEY && process.env.TAGMANGO_HOST ? "Subscribers API (recent on every sync, full refresh daily)" : "Order & refund webhooks · CSV import",
     connected: !!(process.env.TAGMANGO_API_KEY && process.env.TAGMANGO_HOST) || tm.n > 0,
     status: tmRun?.status || (tm.n > 0 ? "Synced" : "Never synced"),
     lastSyncIso: (lastEvent?.last || tm.last) ? new Date(lastEvent?.last || tm.last).toISOString() : null,

@@ -81,7 +81,7 @@ test("customers: lists every learner, newest payment first, 50 per page by defau
   assert.equal(r.json.offset, 0);
   const dates = r.json.rows.map(x => x.paymentDate);
   assert.deepEqual(dates, [...dates].sort().reverse());
-  assert.deepEqual(Object.keys(r.json.rows[0]).sort(), ["batchPhase", "callCount", "country", "email", "id", "name", "paymentDate", "phone", "platform", "region", "status"].sort());
+  assert.deepEqual(Object.keys(r.json.rows[0]).sort(), ["batchPhase", "batchType", "callCount", "country", "email", "id", "name", "paymentDate", "phone", "platform", "region", "status"].sort());
 });
 
 test("customers: paging returns the rest and never overlaps", async () => {

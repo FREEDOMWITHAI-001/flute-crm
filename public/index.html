@@ -11,7 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@600&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Chart.js pinned to one version with an integrity hash: a new release or a CDN problem can't change or break the charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous"></script>
   <style>
     :root {
       /* Palette — Light Theme */
@@ -1275,6 +1276,17 @@
     .sess-grid { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
     .sess-grid th { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-align: left; padding: 0 4px 2px; text-transform: uppercase; letter-spacing: .04em; }
     .sess-grid th.wk { width: 92px; }
+    /* Phones: one card per week (Sunday, Tuesday, Thursday) instead of a grid wider than the screen */
+    .sess-weeks { display: none; }
+    @media (max-width: 760px) {
+      .sess-scroll { display: none; }
+      .sess-weeks { display: flex; flex-direction: column; gap: 8px; }
+      .sw-card { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 4px 12px; }
+      .sw-head { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 4px; }
+      .sw-head span { color: var(--text-muted); font-size: 13px; }
+      .sw-row { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--border-subtle); background: none; font: inherit; color: inherit; padding: 0; text-align: left; }
+      .sw-row.open { cursor: pointer; }
+    }
     .sess-wk { font-size: 13px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
     .sess-wk small { display: block; font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
     .sess-cell { border-radius: 10px; padding: 10px 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); vertical-align: top; height: 74px; transition: border-color .15s, box-shadow .15s; }
@@ -2449,6 +2461,87 @@
       .also-i { flex-wrap: wrap; }
     }
 
+    /* Customers: filters behind one button on phones, and cards instead of a wide table */
+    .cust-cards { display: none; }
+    .cust-fbtn { display: none; }
+    @media (max-width: 760px) {
+      .cust-fbtn { display: inline-flex; min-height: 44px; }
+      .cust-filters:not(.open) { display: none; }
+      .cust-tools { display: flex; gap: 8px; align-items: center; }
+      .cust-tools .input-control { flex: 1; min-height: 44px; }
+      section.card > .table-wrap:has(+ .cust-cards) { display: none; }
+      .cust-cards { display: flex; flex-direction: column; }
+      .cust-card { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+      .cc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .cc-main b { font-size: 15px; }
+      .cc-main small { color: var(--text-muted); font-size: 12.5px; }
+      .cc-call { min-height: 44px; flex: none; }
+      /* Tap targets: at least 44 px on phones */
+      .btn, .btn-sm, .select-control, .input-control, .chip, .link-btn, .icon-btn, .seg-btn { min-height: 44px; }
+      .icon-btn { min-width: 44px; }
+    }
+    .lp-journey { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+    .rules-confirm { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #F3E2C2; background: #FFF8EC; border-radius: 12px; font-size: 13.5px; }
+    .rules-confirm p { margin: 4px 0 6px; color: var(--text-secondary); }
+    .rules-confirm ul { margin: 0 0 10px; padding-left: 18px; }
+    .rules-confirm-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+    html[data-theme="dark"] .rules-confirm { background: var(--bg-surface-hover); border-color: var(--border-subtle); }
+    /* Review 1 Dec: Today's calls (lists 1–5) inside the headline */
+    .tc-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+    .tc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: 12px; text-align: left;
+      background: rgba(255, 248, 238, .10); border: 1px solid rgba(255, 240, 220, .22); color: #F4EDE1; font: inherit; cursor: pointer; }
+    .tc:disabled { cursor: default; }
+    @media (hover: hover) { .tc:not(:disabled):hover { background: rgba(255, 248, 238, .18); } }
+    .tc b { font-size: 22px; font-weight: 600; color: #FFFFFF; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .tc span { font-size: 13px; font-weight: 600; }
+    .tc small { font-size: 11.5px; color: #D8C9B4; }
+    html[data-theme="dark"] .tc { background: var(--bg-surface-hover); border-color: var(--border-subtle); color: var(--text-primary); }
+    html[data-theme="dark"] .tc b { color: var(--text-primary); }
+    /* One card per flute */
+    .stage-cards { align-items: start; }
+    .stage-card.straight { border-top: 3px solid #13808C; }
+    .stage-card.side { border-top: 3px solid #2a78d6; }
+    .st-rows { display: flex; flex-direction: column; }
+    .st-row { display: grid; grid-template-columns: minmax(130px, 1fr) auto; grid-template-areas: "l v" "s s"; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--border-subtle); }
+    .st-row:last-child { border-bottom: 0; }
+    .st-row.clickable { cursor: pointer; }
+    @media (hover: hover) { .st-row.clickable:hover { background: var(--bg-surface-hover); } }
+    .st-l { grid-area: l; font-size: 14px; font-weight: 600; }
+    .st-v { grid-area: v; font-size: 20px; font-weight: 600; text-align: right; }
+    .st-s { grid-area: s; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+    .st-note { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); background: #FFF8EC; border: 1px solid #F3E2C2; border-radius: 10px; padding: 8px 10px; }
+    html[data-theme="dark"] .st-note { background: var(--bg-surface-hover); border-color: var(--border-subtle); }
+    /* Calls strip and Next level */
+    .call-strip-wrap { align-items: stretch; }
+    .cs-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .cs-i { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 12px; }
+    .cs-i b { font-size: 22px; font-weight: 600; }
+    .cs-i span { font-size: 13px; }
+    .cs-i small { font-size: 12px; color: var(--text-muted); }
+    .cs-reasons { margin: 10px 0 0; font-size: 13px; }
+    .nl-rows { display: flex; flex-direction: column; gap: 8px; }
+    .nl-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 12px; font-size: 13px; }
+    .nl-row > b { font-size: 14px; }
+    /* 14-week journey funnel */
+    .fn-row { padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+    .fn-row:first-of-type { border-top: 0; }
+    .fn-label { font-weight: 600; font-size: 14px; margin-bottom: 8px; display: flex; gap: 8px; align-items: baseline; }
+    .fn-label small { font-weight: 400; color: var(--text-muted); font-size: 12.5px; }
+    .fn-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .fn-step { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #F0F7F3; }
+    .fn-step b { font-size: 18px; font-weight: 600; }
+    .fn-step span { font-size: 12.5px; }
+    .fn-step small { font-size: 11.5px; color: var(--text-muted); }
+    .fn-step.dim { background: #F3F4F6; color: var(--text-muted); }
+    html[data-theme="dark"] .fn-step, html[data-theme="dark"] .fn-step.dim { background: var(--bg-surface-hover); }
+    .fn-note { margin: 8px 0 0; font-size: 13px; }
+    @media (max-width: 1100px) { .tc-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fn-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 760px) {
+      .tc-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cs-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fn-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     :root {
       --wood-walnut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0012 0.014' numOctaves='2' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.07 0 0 0 0 0.04 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0 0 0 0 0.133 0.38 0.133 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='120'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.07 0 0 0 0 0.04 0.7 0 0 0 -0.33'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='260'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0008 0.01' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.78 0 0 0 0 0.52 0 0 0 0 0.32 0.3 0 0 0 -0.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
     }
@@ -2639,9 +2732,11 @@
     .chat-form textarea { flex: 1; resize: none; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; max-height: 120px; outline: 0; }
     .chat-form textarea:focus { border-color: var(--accent); }
     .chat-form .btn { height: 40px; width: 44px; padding: 0; justify-content: center; }
-    @media (max-width: 820px) {
+    @media (max-width: 860px) {
+      /* Phones: "Ask" lives in the bottom bar, so no floating button sits over cards, tables or the Phone column */
+      body:has(.tabbar) .chat-fab { display: none; }
       .chat-fab { bottom: 76px; right: 14px; }
-      .chat-card { right: 8px; left: 8px; width: auto; max-width: none; bottom: 136px; height: min(560px, calc(100dvh - 200px)); }
+      .chat-card { right: 8px; left: 8px; width: auto; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom)); height: min(560px, calc(100dvh - 140px)); }
     }
 
     body:has(dialog[open]) #chat-root, body:has(.sidebar.mobile-open) #chat-root { display: none; }
@@ -2733,22 +2828,9 @@
     /* =========================================================================
        1. CONSTANTS (structure of the programme, not data)
        ========================================================================= */
-    // Mirrors DEFAULT_RULES in server/model.js — used only by "Reset defaults".
-    const DEFAULT_RULES = {
-      attendedMinMinutes: 20,
-      lateThresholdMinutes: 10,
-      leftEarlyMinutes: 15,
-      regularStreakWeeks: 3,
-      regularMinMinutes: 60,
-      missedTwiceCount: 2,
-      activeWindowDays: 14,
-      alertDipPct: 15,
-      alertStaleDays: 1,
-      alertUnmatchedMin: 1,
-      attendedSessionTypes: ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"],
-      regularSessionTypes: ["Sunday Learning"],
-      missedTwiceSessionTypes: ["Sunday Learning"]
-    };
+    // Rule defaults live only on the server (/api/bootstrap → defaultRules), so "Reset defaults" can never
+    // use an old copy. Until the bootstrap arrives, the saved rules are used as they are.
+    const serverDefaultRules = () => (store.data.get("bootstrap") || {}).defaultRules || null;
     const SESSION_TYPES = ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"];
     const SLOT_DEFS = [
       { key: "learning_p1", label: "Learning · Straight Flute", hint: "Sunday learning, weeks 1–7" },
@@ -2936,7 +3018,7 @@
       const f = FLUTES.find(x => x.phase === state.phase) || FLUTES[0];
       return `
         <div class="page-head">
-          <h1>Hackathon <span class="flute-pill" title="${esc(f.hint)}">${esc(f.label)}</span></h1>
+          <h1>Hackathon ${SETUP_SCREENS_GLOBAL.includes(screen) ? "" : `<span class="flute-pill" title="${esc(f.hint)}">${esc(f.label)}</span>`}</h1>
           <p>${esc(tab ? tab.desc : "")}</p>
         </div>`;
     }
@@ -3001,7 +3083,7 @@
       overviewFunnelWeek: null,
       // Learners
       custScope: "all",            // Customers: "all" (every paid learner) or "batch" (this batch's detailed view)
-      cust: { q: "", status: "all", inBatch: "any", region: "all", called: "all", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
+      cust: { q: "", status: "all", inBatch: "any", type: "all", region: "all", called: "all", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
       learnersFilter: { search: "", status: "All", regular: "All", missedTwice: "All", sortKey: "regularityScore", sortDir: "desc", selected: new Set() },
       learnersLimit: LEARNER_PAGE,
       // Lists
@@ -3337,7 +3419,14 @@
       setTimeout(() => { el.remove(); }, kind === "error" ? 6000 : 2800);
     }
 
+    /** Every export and bulk copy is logged on the server (who, what, how many rows, when). Admin only. */
+    function logExport(kind, what, rows) {
+      apiFetch("POST", "/api/exports", { kind, what, rows }).catch(() => { /* the export itself already happened */ });
+    }
+
     function exportCSV(filename, headers, rows) {
+      if (!isAdmin()) { showToast("Only an admin can export lists.", "error"); return; }
+      logExport("csv", filename, rows.length);
       const cell = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
       const csvLines = [headers.map(cell).join(",")];
       rows.forEach(r => { csvLines.push(r.map(cell).join(",")); });
@@ -3363,11 +3452,16 @@
       }
     }
 
-    function copyNumbers(numbers) {
+    function copyNumbers(numbers, what) {
       const clean = [...new Set((numbers || []).map(n => String(n || "").trim()).filter(Boolean))];
       if (!clean.length) {
         showToast("No phone numbers to copy");
         return;
+      }
+      // One number (to dial) is fine for anyone; copying a whole list is Admin only and logged
+      if (clean.length > 1) {
+        if (!isAdmin()) { showToast("Only an admin can copy a whole list of numbers.", "error"); return; }
+        logExport("copy_numbers", what || "numbers", clean.length);
       }
       copyText(clean.join("\n"), `Copied ${clean.length} phone number${clean.length === 1 ? "" : "s"}`);
     }
@@ -4579,13 +4673,14 @@
             ${side ? `
               <div class="jr-step"><div class="l">Did Straight Flute first (weeks 1–7)</div><div class="n">${fmtNum(f.cameToStraight)}</div><div class="p">${pct(f.cameToStraight, f.learners)} of ${fmtNum(f.learners)} Side learners</div></div>
               ${step("Came in week 8 (first Side week)", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of Side learners`)}
-              ${step(`Latest Side week${f.latestSideWeek ? ` (W${f.latestSideWeek})` : ""}`, f.latestSideAttended, f.latestSideWeek != null, `${pct(f.latestSideAttended, f.startedSide)} of week-8 people`)}
-              ${step("Completed (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of Side learners`)}`
+              ${step(`Still coming in week ${f.latestSideWeek || "–"}`, f.latestSideRetained, f.latestSideWeek != null, `${pct(f.latestSideRetained, f.startedSide)} of the ${fmtNum(f.startedSide)} who came in week 8 · ${fmtNum(f.latestSideAttended)} came in all`)}
+              ${step("Finished (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of ${fmtNum(f.learners)} paid Side learners`)}`
             : `
               <div class="jr-step"><div class="l">Started (came in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners</div></div>
-              ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of starters`)}`}
+              ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of the ${fmtNum(f.startedW1)} who came in week 1`)}`}
           </div>
-          ${!side && f.sundayW1 != null ? `<p class="jr-defn"><b>Sundays only</b> (the Overview's number): ${fmtNum(f.sundayW1)} came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
+          <p class="jr-defn">${esc(RETENTION_RULE)}</p>
+          ${!side && f.sundayW1 != null ? `<p class="jr-defn"><b>Sunday only</b> (second line on the Overview): ${fmtNum(f.sundayW1)} came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
@@ -4778,9 +4873,9 @@
               <div class="sess-phase-head">
                 <div>
                   <h2 class="card-title">${p1 ? "Straight Flute · weeks 1–7" : "Side Flute · weeks 8–14"}
-                    <span class="badge ${p1 ? "badge-teal" : "badge-blue"}" style="margin-left:6px;">${p1 ? "Weeks 1–7 · new cohort" : "Weeks 8–14 · previous cohort"}</span>
+                    <span class="badge ${p1 ? "badge-teal" : "badge-blue"}" style="margin-left:6px;">${p1 ? "started in this batch" : "started one batch earlier"}</span>
                   </h2>
-                  <p class="card-subtitle">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · big number = paid learners attending ${esc(rules.attendedMinMinutes)}+ min · % of the phase's paid learners</p>
+                  <p class="card-subtitle">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · big number = paid learners attending ${esc(rules.attendedMinMinutes)}+ min · % of this flute's paid learners</p>
                 </div>
                 <span class="sess-host">${iconSvg("video", 13)} ${esc([...new Set(ps.map(s => s.host))].join(", "))}</span>
               </div>
@@ -4798,6 +4893,24 @@
                     }).join("")}
                   </tbody>
                 </table>
+              </div>
+              <div class="sess-weeks" role="list" aria-label="Weeks">
+                ${weeks.map(w => {
+                  const row = ps.filter(s => s.week === w);
+                  const sun = row.find(s => s.type === "Sunday Learning") || row[0];
+                  return `
+                    <div class="sw-card" role="listitem">
+                      <div class="sw-head"><b>Week ${esc(sun.weekLabel)}</b><span>${esc(fmtDate(sun.date))}</span></div>
+                      ${types.map(t => {
+                        const x = row.find(s => s.type === t);
+                        const short = { "Sunday Learning": "Sunday", "Tuesday Practice": "Tuesday", "Thursday Q&A": "Thursday" }[t] || t;
+                        if (!x) return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">–</span></div>`;
+                        if (x.view !== "Synced") return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">${esc(x.view)}</span></div>`;
+                        const n = x.paidAttended ?? x.attended;
+                        return `<button class="sw-row open" data-hash="${esc(openHash(x))}" onclick="navigate(this.dataset.hash)"><span>${esc(short)}</span><span><b>${fmtNum(n)}</b>${x.cohort ? ` · ${Math.round((n / x.cohort) * 100)}%` : ""} ${iconSvg("chevronRight", 12)}</span></button>`;
+                      }).join("")}
+                    </div>`;
+                }).join("")}
               </div>
             </section>`;
         }
@@ -5071,7 +5184,7 @@
     }
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
-      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, region: c.region, called: c.called, paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
       const key = "customers:" + params.toString();
       const res = need(key, () => getJSON(`/api/customers?${params}`));
       const bInfo = batchById(ctx.boot, state.batchId) || {};
@@ -5081,18 +5194,31 @@
             ${opts.map(([v, t]) => `<option value="${esc(v)}" ${c[field] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </label>`;
-      const nOn = ["status", "inBatch", "region", "called"].filter(k => c[k] !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0);
+      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0);
+      // One question per dropdown (review 1 Dec): are they in this batch? which flute? new or repeat?
+      const inBatchVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? "yes" : c.inBatch;
+      const fluteVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? c.inBatch : "any";
+      const plainSel = (label, value, onchange, opts) => `
+        <label class="cf"><span>${esc(label)}</span>
+          <select class="select-control" onchange="${onchange}">
+            ${opts.map(([v, t]) => `<option value="${esc(v)}" ${value === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
+          </select>
+        </label>`;
+      const open = state.custFiltersOpen || nOn > 0;
       const head = `
         ${customersSwitchHtml()}
         <section class="card">
           <div class="cust-tools">
             <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
-            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
+            <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("list", 14)} Filters${nOn ? ` · ${nOn}` : ""}</button>
           </div>
-          <div class="cust-filters" role="group" aria-label="Filters">
+          <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
+            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
             ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
             ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
-            ${sel("inBatch", `In ${bInfo.shortName || "this"} batch`, [["any", "Anyone"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+            ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+            ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
+            ${sel("type", "New or repeat", [["all", "All"], ["New", "New"], ["Repeat", "Repeat (came to an earlier Straight)"]])}
             ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
             <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
             <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
@@ -5107,7 +5233,7 @@
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th class="num">Calls</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
                   <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
@@ -5118,10 +5244,22 @@
                     <td class="tabular">${r.paymentDate ? esc(fmtDate(r.paymentDate)) : "–"}</td>
                     <td>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
                     <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : d.batchInfo ? '<span class="muted">–</span>' : '<span class="muted" title="Still preparing this batch; reopen in a moment">…</span>'}</td>
+                    <td>${r.batchType ? esc(r.batchType) : '<span class="muted">–</span>'}</td>
                     <td class="num">${r.callCount ? fmtNum(r.callCount) : '<span class="muted">0</span>'}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
+          </div>
+          <div class="cust-cards" role="list">
+            ${d.rows.map(r => { const tel = String(r.phone || "").replace(/[^\d+]/g, ""); return `
+              <div class="cust-card" role="listitem" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
+                <div class="cc-main">
+                  <b>${esc(r.name || "Unnamed")}</b>
+                  <span>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'} ${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : ""} ${r.batchType === "Repeat" ? '<span class="tag-soft">repeat</span>' : ""}</span>
+                  <small>${r.paymentDate ? `Paid ${esc(fmtDate(r.paymentDate))}` : ""}${r.callCount ? ` · ${fmtNum(r.callCount)} call${r.callCount === 1 ? "" : "s"}` : ""}</small>
+                </div>
+                ${tel ? `<a class="btn btn-primary cc-call" href="tel:${esc(tel)}" onclick="event.stopPropagation()" aria-label="Call ${esc(r.name || "")}">${iconSvg("phone", 16)} Call</a>` : ""}
+              </div>`; }).join("")}
           </div>
           <div class="cust-pager">
             <button class="btn btn-sm" ${d.offset ? "" : "disabled"} onclick="custPage(-1)">${iconSvg("chevronLeft", 14)} Previous</button>
@@ -5369,6 +5507,14 @@
                 ${statusBadge(l.status)}
                 ${l.doNotContact ? `<span class="badge badge-red">Do-not-contact</span>` : ""}
               </div>
+              ${l.phase === "Phase 1" || l.phase === "Phase 2" ? `
+              <div class="lp-journey">
+                <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(fluteLabel(l.phase))}</span>
+                ${l.heldWeeks ? `<b>Week ${fmtNum(l.heldWeeks + (l.phase === "Phase 2" ? 7 : 0))} of 14</b>` : ""}
+                <span>${l.phase === "Phase 2" ? "Started one batch earlier" : shownBatch ? `Started ${esc(fmtDate(shownBatch.startDate))}` : ""}</span>
+                ${l.type === "Repeat" ? `<span class="tag-soft" title="Came to an earlier batch's Straight Flute">Repeat${l.repeatOf ? ` · first came ${esc(fmtDate(l.repeatOf))}` : ""}</span>` : l.phase === "Phase 1" ? `<span class="tag-soft">New</span>` : ""}
+                ${l.callGroup ? `<span class="tag-soft" title="${esc(l.callWhy || "")}">On call list ${esc(callListMeta(l.callGroup).n)}: ${esc(callListMeta(l.callGroup).short)}</span>` : ""}
+              </div>` : ""}
               <div style="font-size:13px;color:var(--text-secondary);display:flex;gap:12px;flex-wrap:wrap;">
                 <span class="tabular">${esc(l.phone || "No phone")}</span>
                 <span>·</span>
@@ -5790,8 +5936,8 @@
               ${activeTab.id === "diamond" ? `
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
               ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("list", 14)} Filters${nFilters ? ` · ${nFilters}` : ""}</button>` : ""}
-              <button class="btn btn-sm" onclick="copyCurrentListNumbers()">${iconSvg("copy", 14)} Copy numbers</button>
-              <button class="btn btn-sm" onclick="exportCurrentListCSV()">${iconSvg("download", 14)} Export CSV</button>
+              ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} Copy numbers</button>
+              <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} Export CSV</button>` : ""}
             </div>
             ${filterable && (state.listsFiltersOpen || nFilters) ? `
               <div class="lw-fp" role="group" aria-label="Filters">
@@ -6473,6 +6619,23 @@
       `;
     }
 
+    /** Inline "are you sure" for Save rules / Reset defaults: lists exactly what changes. Kept outside render so typed values stay. */
+    function showRulesConfirm(title, changes, onYes, yesLabel) {
+      const box = document.getElementById("rules-confirm");
+      if (!box) return;
+      box.innerHTML = `
+        <b>${esc(title)}</b>
+        <p>This recalculates every attendance count, list, badge, alert and percentage on every screen.</p>
+        <ul>${changes.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
+        <div class="rules-confirm-acts">
+          <button class="btn btn-primary btn-sm" onclick="${onYes}">${esc(yesLabel)}</button>
+          <button class="btn btn-sm" onclick="hideRulesConfirm()">Cancel</button>
+        </div>`;
+      box.hidden = false;
+      box.scrollIntoView({ block: "nearest" });
+    }
+    function hideRulesConfirm() { const box = document.getElementById("rules-confirm"); if (box) { box.hidden = true; box.innerHTML = ""; } }
+
     function confirmButtons(confirmKey, label, onConfirm, busyKey) {
       if (state.confirm === confirmKey) {
         return `
@@ -6490,7 +6653,7 @@
       const res = need(key, () => getJSON("/api/settings"));
       if (gate(el, res, key)) return;
       const settings = res.data;
-      const r = { ...DEFAULT_RULES, ...(settings.rules || {}) };
+      const r = { ...(serverDefaultRules() || {}), ...(settings.rules || {}) };
       const accounts = settings.zoomAccounts || [];
       const batches = settings.batches || [];
       const team = settings.team || [];
@@ -6512,6 +6675,7 @@
             </div>
           </div>
 
+          <div id="rules-confirm" class="rules-confirm" role="alertdialog" aria-live="polite" hidden></div>
           <form id="rules-form" onsubmit="event.preventDefault(); saveRulesFromForm();" style="display:flex;flex-direction:column;gap:20px;">
             <div class="form-grid">
               ${RULE_FIELDS.map(f => `
@@ -7112,6 +7276,7 @@
       return `
         <nav class="tabbar" aria-label="Main pages">
           ${items.map(t => tab(t.label, icons[t.id], t.go, t.id === "learners" ? CUSTOMER_SCREENS.includes(screen) : !!(cur && cur.id === t.id))).join("")}
+          ${tab("Ask", "message", "chatToggle()", chat.open)}
           ${more ? tab("More", "menu", "toggleMobileMenu(true)", !CUSTOMER_SCREENS.includes(screen) && (!cur || !want.includes(cur.id))) : ""}
         </nav>`;
     }
@@ -7322,7 +7487,7 @@
       toggleListHelp() { state.listHelpOpen = !state.listHelpOpen; render(); },
       toggleRetDetail(fl) { state.retDetailOpen[fl] = !state.retDetailOpen[fl]; render(); },
       setJourneyFilter(id, k) { state.journeyFilter[Number(id)] = k; render(); },
-      chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); },
+      chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); if (document.querySelector(".tabbar")) render(); },
       chatClear() { chat.msgs = []; saveChat(); renderChat(); },
       chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chat.msgs.push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
       chatSend() { const inp = document.getElementById("chat-input"); const v = inp ? inp.value : ""; if (inp) inp.value = ""; window.chatAsk(v); },
@@ -7340,7 +7505,11 @@
       // Menu: Combined / Straight Flute / Side Flute. Stay on the same Hackathon tab; from elsewhere go to Overview.
       setCustScope(v) { state.custScope = v === "batch" ? "batch" : "all"; render(); },
       setCust(field, val) { state.cust[field] = val; state.cust.offset = 0; render(); },
-      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", region: "all", called: "all", paidFrom: "", paidTo: "", offset: 0 }); render(); },
+      // Two separate questions, one server filter: a flute means "in this batch, in that flute"
+      setCustInBatch(v) { state.cust.inBatch = v; state.cust.offset = 0; render(); },
+      setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
+      toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
+      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
       custSearch(v) {
         clearTimeout(window.__custT);
@@ -7697,7 +7866,7 @@
       copySelectedLearnerNumbers() {
         const list = window.__learnersFiltered || [];
         const sel = list.filter(l => state.learnersFilter.selected.has(l.rowKey));
-        copyNumbers((sel.length ? sel : list).filter(l => !l.doNotContact).map(l => l.phone));
+        copyNumbers((sel.length ? sel : list).filter(l => !l.doNotContact).map(l => l.phone), `learners batch ${state.batchId}`);
       },
       exportFilteredLearners() {
         const list = window.__learnersFiltered || [];
@@ -7706,8 +7875,8 @@
         const b = state.batchId;
         exportCSV(
           `learners-batch-${b}.csv`,
-          ["Name", "Phone", "Email", "Country", "Region", "Phase", "Status", "Weeks Attended", "Weeks Held", "Streak", "Total Minutes", "Regularity Score (0-100)", "Regular", "Missed Twice", "Last Attended", "Do Not Contact"],
-          rows.map(l => [l.name, l.phone, l.email, l.country, l.region, l.phase, l.status, l.weeksAttended, l.heldWeeks, l.currentStreak, l.totalMinutes, l.regularityScore, l.isRegular ? "Yes" : "No", l.isMissedTwice ? "Yes" : "No", l.lastAttended, l.doNotContact ? "Yes" : "No"])
+          ["Name", "Phone", "Email", "Country", "Region", "Flute", "Status", "Weeks Attended", "Weeks Held", "Streak", "Total Minutes", "Regularity Score (0-100)", "Regular", "Missed Twice", "Last Attended", "Do Not Contact"],
+          rows.map(l => [l.name, l.phone, l.email, l.country, l.region, fluteLabel(l.phase), l.status, l.weeksAttended, l.heldWeeks, l.currentStreak, l.totalMinutes, l.regularityScore, l.isRegular ? "Yes" : "No", l.isMissedTwice ? "Yes" : "No", l.lastAttended, l.doNotContact ? "Yes" : "No"])
         );
       },
 
@@ -7751,7 +7920,7 @@
       copyCurrentListNumbers() {
         const d = window.__currentListData;
         if (!d) return;
-        copyNumbers(d.rows.map(r => r.phone));
+        copyNumbers(d.rows.map(r => r.phone), `list ${d.tab.id} batch ${state.batchId}`);
       },
       exportCurrentListCSV() {
         const d = window.__currentListData;
@@ -7763,8 +7932,8 @@
             d.rows.map(r => [r.zoomName, r.zoomEmail, r.phone, r.phase, r.sessionsAttended, r.totalMinutes, r.lastSeen, r.note]));
         } else {
           exportCSV(file,
-            ["Name", "Phone", "Email", "Country", "Region", "Phase", "Status", "Regularity Score (0-100)", "Total Minutes", "Last Attended"],
-            d.rows.map(l => [l.name, l.phone, l.email, l.country, l.region, l.phase, l.status, l.regularityScore, l.totalMinutes, l.lastAttended]));
+            ["Name", "Phone", "Email", "Country", "Region", "Flute", "Type", "Call list", "Why on this list", "Weeks attended", "Weeks held", "Status", "Regularity Score (0-100)", "Total Minutes", "Last Attended"],
+            d.rows.map(l => [l.name, l.phone, l.email, l.country, l.region, fluteLabel(l.phase), l.type || "", l.leadGroup ? callListMeta(l.leadGroup).label : "", l.callWhy || "", l.weeksAttended, l.heldWeeks, l.status, l.regularityScore, l.totalMinutes, l.lastAttended]));
         }
       },
 
@@ -7868,7 +8037,7 @@
       },
 
       // ----- Settings: rules -----
-      saveRulesFromForm() {
+      saveRulesFromForm(confirmed) {
         const rules = {};
         for (const f of RULE_FIELDS) {
           const elx = document.getElementById(f.id);
@@ -7889,18 +8058,38 @@
           }
         }
         setFormMsg("rules", null, "");
+        if (!confirmed) {
+          // Show what changes before saving: every attendance badge, list, alert and % is recalculated
+          const cur = (store.data.get("settings") || {}).rules || {};
+          const changes = [...RULE_FIELDS.filter(f => Number(cur[f.key]) !== rules[f.key]).map(f => `${f.label}: ${cur[f.key] ?? "–"} → ${rules[f.key]}`),
+            ...RULE_TYPE_GROUPS.filter(g => (cur[g.key] || []).join("|") !== rules[g.key].join("|")).map(g => `${g.label}: ${rules[g.key].join(", ")}`)];
+          if (!changes.length) { setFormMsg("rules", "ok", "Nothing changed, so nothing was saved."); return; }
+          showRulesConfirm("Save these rules?", changes, "saveRulesFromForm(true)", "Yes, save and recalculate");
+          return;
+        }
+        hideRulesConfirm();
         runWrite("rules", () => apiFetch("PUT", "/api/settings/rules", { rules }), {
           after: () => setFormMsg("rules", "ok", "Rules saved. Every screen now uses the new rules."),
           onError: msg => setFormMsg("rules", "error", msg),
           invalidates: ALL_DATA_KEYS
         });
       },
-      resetDefaultRules() {
-        RULE_FIELDS.forEach(f => { const elx = document.getElementById(f.id); if (elx) elx.value = DEFAULT_RULES[f.key]; });
+      resetDefaultRules(confirmed) {
+        const defs = serverDefaultRules();
+        if (!defs) { setFormMsg("rules", "error", "The defaults haven't loaded from the server yet. Reload the page and try again."); return; }
+        const cur = (store.data.get("settings") || {}).rules || {};
+        if (!confirmed) {
+          const changes = [...RULE_FIELDS.filter(f => Number(cur[f.key]) !== Number(defs[f.key])).map(f => `${f.label}: ${cur[f.key] ?? "–"} → ${defs[f.key]}`),
+            ...RULE_TYPE_GROUPS.filter(g => (cur[g.key] || []).join("|") !== (defs[g.key] || []).join("|")).map(g => `${g.label}: ${(defs[g.key] || []).join(", ")}`)];
+          if (!changes.length) { setFormMsg("rules", "ok", "The rules are already the defaults."); return; }
+          showRulesConfirm("Reset to the defaults?", changes, "resetDefaultRules(true)", "Yes, reset and recalculate");
+          return;
+        }
+        RULE_FIELDS.forEach(f => { const elx = document.getElementById(f.id); if (elx) elx.value = defs[f.key]; });
         RULE_TYPE_GROUPS.forEach(g => {
-          document.querySelectorAll(`input[name="${g.name}"]`).forEach(cb => { cb.checked = DEFAULT_RULES[g.key].includes(cb.value); });
+          document.querySelectorAll(`input[name="${g.name}"]`).forEach(cb => { cb.checked = (defs[g.key] || []).includes(cb.value); });
         });
-        window.saveRulesFromForm();
+        window.saveRulesFromForm(true);
       },
 
       // ----- Settings: batches & meetings -----

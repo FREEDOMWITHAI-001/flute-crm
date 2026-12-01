@@ -962,6 +962,8 @@ export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
       startedSide: learners.filter(l => l.weeks[WEEKS]?.status === "attended").length, // came in week 8
       latestSideWeek: lastSide == null ? null : lastSide + 1,
       latestSideAttended: lastSide == null ? null : weekly[lastSide],
+      // Retention (the one rule): of the people who came in week 8, how many came in the latest Side week
+      latestSideRetained: lastSide == null ? null : learners.filter(l => l.weeks[WEEKS]?.status === "attended" && l.weeks[lastSide]?.status === "attended").length,
       reachedW14: learners.filter(l => l.reachedW14).length
     },
     weeklyAttended: weekly,

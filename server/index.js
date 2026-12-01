@@ -16,6 +16,10 @@ import { aiRoutes } from "./ai-routes.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
 
+// Content-Security-Policy: scripts only from here and the pinned Chart.js on jsDelivr; fonts from Google Fonts.
+// 'unsafe-inline' stays until the inline onclick handlers are moved out of public/index.html.
+export const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
 // ---------- Call log choices: fixed lists, so answers can be counted ----------
 export const CALL_OUTCOMES = ["Reached – will rejoin", "Reached – call back later", "Reached – not continuing", "No answer", "Wrong or invalid number", "Asked not to be called"];
 export const CALL_REASONS = [
@@ -130,6 +134,11 @@ export async function runSync(source = "all", opts = {}) {
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  // Same security headers as vercel.json (production serves the page from Vercel's static hosting)
+  app.use((req, res, next) => {
+    res.set({ "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
+    next();
+  });
   app.use(express.json({ limit: "25mb" }));
 
   // Scheduled sync (Vercel Cron / Supabase pg_cron). Vercel functions stop at 300 s, so the
@@ -247,12 +256,16 @@ export function createApp() {
     // column uses it only if it's ready, so the list itself never waits for the heavy batch model.
     const bid = idOf(qs.batchId);
     const inBatch = ["yes", "no", "Phase 1", "Phase 2"].includes(qs.inBatch) ? qs.inBatch : "any";
-    const model = !bid ? null : inBatch !== "any" ? await store.getBatchModel(bid) : store.readyBatchModel(bid);
+    // New or repeat (in the chosen batch's Straight Flute): Repeat = came to an earlier batch's Straight before
+    const type = ["New", "Repeat"].includes(qs.type) ? qs.type : "all";
+    const model = !bid ? null : inBatch !== "any" || type !== "all" ? await store.getBatchModel(bid) : store.readyBatchModel(bid);
     const phaseOf = new Map((model ? model.learners : []).map(l => [l.id, l.phase]));
+    const typeOf = new Map((model ? model.learners.filter(l => l.phase === "Phase 1") : []).map(l => [l.id, l.type]));
     if (inBatch !== "any" && model) {
       const ids = [...phaseOf].filter(([, ph]) => inBatch === "yes" || inBatch === "no" || ph === inBatch).map(([id]) => id);
       add(`${inBatch === "no" ? "NOT " : ""}(l.id = ANY(?::int[]))`, ids);
     }
+    if (type !== "all" && model) add(`l.id = ANY(?::int[])`, [...typeOf].filter(([, t]) => t === type).map(([id]) => id));
     const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const order = { oldest: "l.payment_date ASC NULLS LAST, l.id ASC", name: "lower(l.name) ASC NULLS LAST, l.id ASC" }[qs.sort] || "l.payment_date DESC NULLS LAST, l.id DESC";
     const total = (await q1(`SELECT count(*)::int AS n FROM learners l ${w}`, params)).n;
@@ -261,7 +274,7 @@ export function createApp() {
               ${REGION_SQL} AS region,
               (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
          FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
-    res.json({ total, limit, offset, batchInfo: !!model, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null })) });
+    res.json({ total, limit, offset, batchInfo: !!model, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
   }));
   app.get("/api/learners/:id", ADMIN, h(async (req, res) => {
     const p = await store.learnerProfile(Number(req.params.id), Number(req.query.batchId));
