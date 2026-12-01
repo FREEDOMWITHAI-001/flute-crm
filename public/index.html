@@ -4390,9 +4390,38 @@
       const detail = state.phase !== "All";
       el.innerHTML = parts.map(p => p.fl === "side" && !p.J.r.data.learners.length ? `
         <section class="card"><h2 class="card-title">Side Flute</h2>
-          <p class="card-subtitle">Nobody is in Side Flute (Phase 2) in this batch yet.</p></section>`
-        : retentionSection(p, boot, detail)).join("") + (state.phase === "All" ? `
+          <p class="card-subtitle">Nobody in Side Flute (Phase 2) in this batch could be matched to the previous batch's Straight Flute group.</p></section>${sideUnmatchedHtml(p.J.r.data)}`
+        : retentionSection(p, boot, detail) + (p.fl === "side" ? sideUnmatchedHtml(p.J.r.data) : "")).join("") + (state.phase === "All" ? `
         <p class="muted" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
+    }
+
+    /** People at the Side sessions who weren't in the previous batch's Straight group: shown, never counted in a flute. */
+    function sideUnmatchedHtml(j) {
+      const u = j.unmatched || [];
+      if (j.checkedAgainst === undefined) return "";
+      const from = j.checkedAgainst ? `the ${esc(j.checkedAgainst)} Straight Flute group` : "an earlier batch (the batch before this one isn't in the CRM)";
+      if (!u.length) return `<p class="muted" style="font-size:13px;margin:0 0 16px;">Everyone in Side Flute was matched to ${from}.</p>`;
+      const open = state.sideUnmatchedOpen;
+      const came = u.filter(x => x.sideMinutes > 0).length;
+      return `
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title" style="margin:0;">Not matched to a batch · ${fmtNum(u.length)}</h2>
+              <p class="card-subtitle" style="margin:4px 0 0;">${fmtNum(came)} came to Side Flute sessions${u.length > came ? ` and ${fmtNum(u.length - came)} only registered` : ""}, but weren't in ${from}. They are <b>not counted</b> in the Side Flute numbers above, so those numbers stay real. Check them in Customers.</p>
+            </div>
+            <button class="btn btn-sm" onclick="state.sideUnmatchedOpen=!state.sideUnmatchedOpen;scheduleRender()">${open ? "Hide people" : "Show people"}</button>
+          </div>
+          ${open ? `
+            <div class="table-wrap" style="margin-top:12px;"><table class="data-table">
+              <thead><tr><th>Name</th><th>Paid on</th><th style="text-align:right;">Side Flute min</th><th style="text-align:right;">Straight Flute min</th></tr></thead>
+              <tbody>${u.map(x => `<tr>
+                <td class="name-cell" title="${esc(x.name)}">${isAdmin() ? `<a class="nm" href="#/learner/${Number(x.id)}">${esc(x.name)}</a>` : esc(x.name)}</td>
+                <td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>
+                <td style="text-align:right;">${fmtNum(x.sideMinutes)}</td>
+                <td style="text-align:right;">${fmtNum(x.straightMinutes)}</td></tr>`).join("")}</tbody>
+            </table></div>` : ""}
+        </section>`;
     }
 
     /** Two short lines anyone can read: how many came, how many different people, how many never missed. */
@@ -4426,7 +4455,7 @@
       const max = Math.max(1, ...weeks.map(w => w.attended || 0));
       const title = side ? "Side Flute" : "Straight Flute";
       const sub = side
-        ? `The people in Side Flute (Phase 2) now. Weeks 8–14: ${fmtDate(c.sideStart)} – ${fmtDate(c.sideEnd)}. Weeks 1–7 are their Straight Flute weeks${c.startDate ? ` in the batch that started ${fmtDate(c.startDate)}` : ""} (grey = they weren't in that group).`
+        ? `The people in Side Flute (Phase 2) now. Weeks 8–14: ${fmtDate(c.sideStart)} – ${fmtDate(c.sideEnd)}. Weeks 1–7 are their Straight Flute weeks${c.startDate ? ` in the batch that started ${fmtDate(c.startDate)}` : ""}. Only people from that group are counted here.`
         : `The new group, started ${fmtDate(c.startDate)} · weeks 1–7 · ${fmtDate(c.startDate)} – ${fmtDate(c.phase1End)}.`;
       const combosHtml = w => {
         const e = Object.entries(w.combos || {}).sort((x, y) => x[0].split("+").length - y[0].split("+").length || x[0].localeCompare(y[0]));

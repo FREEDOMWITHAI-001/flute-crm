@@ -187,3 +187,26 @@ test("ui: Customers has filters for status, region, flute, calls, paid dates and
 test("ui: the first screen doesn't wait for the heavy numbers (alerts and unmatched load after)", () => {
   assert.match(script, /need\("bootextra", \(\) => getJSON\("\/api\/bootstrap\/extra"\)\)/);
 });
+
+test("ui: Side Flute lists people it couldn't match, says they aren't counted, and hides the list until asked", () => {
+  const sideUnmatchedHtml = lift("sideUnmatchedHtml");
+  Object.assign(globalThis, {
+    state: { sideUnmatchedOpen: false }, isAdmin: () => true,
+    esc: s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
+    fmtNum: n => Number(n).toLocaleString("en-IN"), fmtDate: d => d
+  });
+  const j = { checkedAgainst: "23 Aug 2026 batch", unmatched: [
+    { id: 8, name: "New Neha", paymentDate: "2026-10-10", sideMinutes: 180, straightMinutes: 0 },
+    { id: 9, name: "Reg Ravi", paymentDate: "2026-05-01", sideMinutes: 0, straightMinutes: 0 }] };
+  const closed = sideUnmatchedHtml(j);
+  assert.match(closed, /Not matched to a batch · 2/);
+  assert.match(closed, /1 came to Side Flute sessions and 1 only registered/);
+  assert.match(closed, /the 23 Aug 2026 batch Straight Flute group/);
+  assert.match(closed, /not counted/);
+  assert.doesNotMatch(closed, /New Neha/);
+  globalThis.state.sideUnmatchedOpen = true;
+  assert.match(sideUnmatchedHtml(j), /New Neha[\s\S]*180/);
+  assert.match(sideUnmatchedHtml({ checkedAgainst: null, unmatched: [] }), /batch before this one isn't in the CRM/);
+  assert.equal(sideUnmatchedHtml({ unmatched: [] }), ""); // not checked: say nothing
+  delete globalThis.state;
+});

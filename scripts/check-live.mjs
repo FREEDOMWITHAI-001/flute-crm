@@ -59,6 +59,20 @@ for (const b of batches) {
     check(`${tag} ${k}: retained-from-week-1 never above week 1`, (s.weeklyRetainedFromW1 || []).filter(v => v != null).every(v => v <= (s.w1Attended || 0)));
   }
 
+  // Side Flute = the previous batch's Straight group continuing: same people, same week 8–14 numbers
+  if (sj.cohort.prevBatchId) {
+    const pj = await store.journey(sj.cohort.prevBatchId);
+    for (let i = 7; i < 14; i++) if (sj.weeklyAttended[i] != null)
+      check(`${tag} Side W${i + 1} = previous batch's own journey W${i + 1}`, sj.weeklyAttended[i] === pj.weeklyAttended[i], `${sj.weeklyAttended[i]} vs ${pj.weeklyAttended[i]}`);
+    const prevP1 = new Set(pj.learners.map(l => l.id));
+    check(`${tag} Side: every Side learner was in the previous batch's Straight group`, sj.learners.every(l => prevP1.has(l.id)));
+  }
+  const inFlute = new Set(m.learners.map(l => l.id));
+  check(`${tag} Not-matched people are in neither flute`, (m.sideUnmatched || []).every(x => !inFlute.has(x.id)));
+  // The work-queue lists never share a person (All leads = their sum)
+  { const ids = [lists.missedTwice, lists.droppedOff, lists.lateJoiners].flatMap(a => a.map(r => r.id));
+    check(`${tag} Call list, Dropped off and Late joiners never share a person`, new Set(ids).size === ids.length, `${ids.length} rows, ${new Set(ids).size} people`); }
+
   // Straight Flute retention
   const rs = await retentionDetail(b.id, "straight");
   check(`${tag} Straight: 7 weeks`, rs.weeks.length === 7);

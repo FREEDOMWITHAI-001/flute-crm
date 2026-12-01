@@ -114,12 +114,17 @@ const mostCommon = arr => {
  * @param {object} input.rules
  * @param {string} input.today  IST date
  * @param {Set<string>} [input.nextBatchPhase1People]  personKeys seen in the next batch's Phase 1
+ * @param {Set<string>|null} [input.prevBatchPhase1People]  personKeys in the previous batch's Straight Flute (Phase 1)
+ *   group. Side Flute (Phase 2) is that group continuing, so only they count in Phase 2; anyone else at the Side
+ *   sessions goes to `sideUnmatched`. An empty Set = no previous batch in the CRM, nobody can be matched.
+ *   Omitted/null = don't check (unit tests of one batch on its own).
  * @param {Map<string,string>} [input.syncErrors]  zoomAccount -> error message
  */
 export function buildBatchModel(input) {
   const { batch, meetings, instances, rows, registrants, learners, links, dnc, today } = input;
   const rules = { ...DEFAULT_RULES, ...(input.rules || {}) };
   const nextP1 = input.nextBatchPhase1People || new Set();
+  const prevP1 = input.prevBatchPhase1People ?? null;
   const index = buildLearnerIndex(learners);
   const meetingById = new Map(meetings.map(m => [m.id, m]));
   const slotsConfigured = new Set(meetings.map(m => m.slot));
@@ -421,6 +426,23 @@ export function buildBatchModel(input) {
       (reg.size === 1 ? [...reg][0] : null) ||
       (pm && pm.last ? pm.last.phase : "Phase 1"));
   }
+  // Side Flute = the previous batch's Straight Flute group continuing. Someone at the Side sessions who wasn't in
+  // that group can't be matched to a cohort: keep them out of both flutes and list them, never guess.
+  const sideUnmatched = [];
+  if (prevP1) for (const [key, phase] of memberPhase) {
+    if (phase !== "Phase 2") continue;
+    const learner = index.byId.get(people.get(key)?.learnerId ?? Number(key.split(":")[1]));
+    if (learner && prevP1.has(`learner:${learner.id}`)) continue;
+    memberPhase.delete(key);
+    if (!learner) continue;
+    const pm = phaseMinutes.get(key);
+    sideUnmatched.push({
+      id: learner.id, name: learner.name, email: learner.email || "", phone: learner.phone || "",
+      paymentDate: learner.paymentDate || "", refunded: learner.status === "refunded",
+      sideMinutes: pm ? pm.all["Phase 2"] : 0, straightMinutes: pm ? pm.all["Phase 1"] : 0
+    });
+  }
+  sideUnmatched.sort((a, b) => b.sideMinutes - a.sideMinutes || String(a.name).localeCompare(String(b.name)));
   const rosters = { "Phase 1": new Set(), "Phase 2": new Set() };
   for (const [key, phase] of memberPhase) rosters[phase].add(key);
 
@@ -653,6 +675,7 @@ export function buildBatchModel(input) {
     sessions: sessionList,
     sessionDetail,
     learners: learnerRows,
+    sideUnmatched, sideChecked: prevP1 != null,
     personSessions,
     people,
     unmatched,
@@ -833,6 +856,9 @@ export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
     weekDates,
     weekDatesPlanned: false,
     stages: learners.reduce((o, l) => ((o[l.stage] = (o[l.stage] || 0) + 1), o), {}),
-    learners: learners.sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)))
+    learners: learners.sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name))),
+    // At the Side sessions but not in the previous batch's Straight group: not counted above (no cohort to match)
+    unmatched: (cur.sideUnmatched || []).filter(x => !x.refunded),
+    checkedAgainst: cur.sideChecked ? (prev ? prev.batch.name : null) : undefined
   };
 }

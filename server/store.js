@@ -119,15 +119,24 @@ async function modelFor(batchId, { shallow = false } = {}) {
     const batch = c.batches.find(b => b.id === Number(batchId));
     if (!batch) return null;
     let nextBatchPhase1People = new Set();
+    let prevBatchPhase1People = null; // shallow models don't check Side Flute (their Straight group doesn't depend on it)
     if (!shallow) {
       const next = c.batches.find(b => b.startDate > batch.startDate);
       if (next) {
         const nm = await modelFor(next.id, { shallow: true });
         if (nm) nextBatchPhase1People = phase1Attendees(nm);
       }
+      // Side Flute = the previous batch's Straight group continuing. No previous batch in the CRM = nobody can be matched.
+      prevBatchPhase1People = new Set();
+      const prev = [...c.batches].reverse().find(b => b.startDate < batch.startDate);
+      if (prev) {
+        const full = cache.get(`${prev.id}:full`)?.ready; // same Straight group, reuse if already built
+        const pm = full || await modelFor(prev.id, { shallow: true });
+        if (pm) for (const l of pm.learners) if (l.phase === "Phase 1") prevBatchPhase1People.add(`learner:${l.id}`);
+      }
     }
     const inputs = await loadBatchInputs(batch);
-    return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, syncErrors: c.syncErrors });
+    return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, prevBatchPhase1People, syncErrors: c.syncErrors });
   })();
   promise.then(m => { promise.ready = m; }, () => {});
   cache.set(key, promise);
