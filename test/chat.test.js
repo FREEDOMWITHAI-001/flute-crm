@@ -270,7 +270,7 @@ test("chat: week_query any / new / side flute numbers", async () => {
   assert.equal(any.count, 3); // a1, a2, a3
   assert.equal(nw.count, 1);
   assert.equal(side.count, 2);
-  assert.match(side.group, /Side Flute \(Phase 2\) people/);
+  assert.match(side.group, /Side Flute people/);
   assert.equal(sideRel.count, 2); // Side Flute week 2 = their Straight week 2 (b1 and b2)
   assert.match(sideRel.note, /Straight Flute weeks in the previous batch/);
   assert.match(bad.error, /weeks 1–7/);
@@ -292,7 +292,9 @@ test("chat: Admin tools — retention_detail, list_counts, batch_overview, sessi
   assert.deepEqual(r.json.tools.sort(), ["app_help", "batch_overview", "find_learner", "learner_details", "list_batches", "list_counts", "retention_detail", "session_summary"]);
   const [ret, counts, ov, sess, batches, found, details, help] = toolMsgs(reqs[1]);
   assert.equal(ret.weeks[2].cumulativeUnique, 4);
-  assert.equal(typeof counts.groups["Call list · missed 2 Sundays"], "number");
+  assert.equal(typeof counts.groups["1. Just slipped"], "number");
+  assert.equal(typeof counts.groups["7. Steady and strong (Showcase, next level)"], "number");
+  assert.ok(ov.straight.todaysCalls && typeof ov.straight.todaysCalls.just_slipped === "number", "overview has today's calls per list");
   assert.equal(ov.straight.paidLearners, 4);
   assert.equal(ov.straight.week1SundayAttended, 3);
   assert.ok(sess.sessions.length >= 3 && sess.sessions.every(s => s.type === "Sunday Learning"));
@@ -305,7 +307,7 @@ test("chat: Admin tools — retention_detail, list_counts, batch_overview, sessi
   assert.equal(details.calls.last[0].outcome, "No answer");
   assert.ok(details.lastEvents.length > 0 && details.lastEvents.length <= 10);
   assert.ok(details.minutesByWeek.length === 7);
-  assert.match(help.help, /Call list · missed 2 Sundays/);
+  assert.match(help.help, /1 Just slipped: came the week before last/);
 });
 
 // ---------------------------------------------------------------- role scoping

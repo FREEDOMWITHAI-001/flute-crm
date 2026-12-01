@@ -853,10 +853,10 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
     let stage;
     if (att[2 * WEEKS - 1]) stage = "Completed";
     else if (restarted.has(x.id) && !any(WEEKS, 2 * WEEKS)) stage = "Restarted next batch";
-    else if (any(WEEKS, 2 * WEEKS)) stage = phase2Done ? "Stopped in Phase 2" : "In Phase 2";
-    else if (!phase1Done) stage = "In Phase 1";
+    else if (any(WEEKS, 2 * WEEKS)) stage = phase2Done ? "Stopped in Side Flute" : "In Side Flute";
+    else if (!phase1Done) stage = "In Straight Flute";
     else if (next && (nextStatus === "Active" || phase2Done)) stage = "Did not continue";
-    else stage = "Finished Phase 1";
+    else stage = "Finished Straight Flute";
     return {
       id: x.id, name: x.name, email: x.email, phone: x.phone, region: x.region, doNotContact: x.doNotContact,
       startedW1, lateStart: !startedW1 && att.some(Boolean),

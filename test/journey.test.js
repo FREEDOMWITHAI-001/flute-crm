@@ -73,9 +73,9 @@ test("journey: a learner who attends all 14 weeks is Completed with 14/14", () =
   assert.deepEqual(l.weeks.map(w => w.label), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
 });
 
-test("journey: stopping during weeks 8–14 (after Phase 2 ended) is 'Stopped in Phase 2'", () => {
+test("journey: stopping during weeks 8–14 (after Phase 2 ended) is 'Stopped in Side Flute'", () => {
   const l = byName(journey(), "Stopper Sunil");
-  assert.equal(l.stage, "Stopped in Phase 2");
+  assert.equal(l.stage, "Stopped in Side Flute");
   assert.equal(l.weeksAttended, 10);
   assert.equal(l.reachedW7, true);
   assert.equal(l.joinedPhase2, true);
@@ -140,18 +140,18 @@ test("journey: weekly attended counts per week across all 14 weeks", () => {
   assert.equal(w[13], 2); // week 14: Chitra, Lata
 });
 
-test("journey: while the next batch is still running, people are 'In Phase 2' (not 'Stopped')", () => {
+test("journey: while the next batch is still running, people are 'In Side Flute' (not 'Stopped')", () => {
   const today = addDays(sunday(B, 3), 1); // B week 3 → group A in week 10
   const j = journey(today);
-  assert.equal(byName(j, "Stopper Sunil").stage, "In Phase 2");
-  assert.equal(byName(j, "Complete Chitra").stage, "In Phase 2");
+  assert.equal(byName(j, "Stopper Sunil").stage, "In Side Flute");
+  assert.equal(byName(j, "Complete Chitra").stage, "In Side Flute");
   assert.equal(j.weeklyAttended[13], null); // week 14 not held yet
   assert.equal(byName(j, "Complete Chitra").weeks[13].status, "upcoming");
 });
 
-test("journey: during Phase 1 everyone is 'In Phase 1' and weeks 8–14 are upcoming", () => {
+test("journey: during Phase 1 everyone is 'In Straight Flute' and weeks 8–14 are upcoming", () => {
   const j = journey(addDays(sunday(A, 4), 1), {}, { noNext: true });
-  assert.ok(j.learners.every(l => l.stage === "In Phase 1"));
+  assert.ok(j.learners.every(l => l.stage === "In Straight Flute"));
   assert.equal(j.cohort.phase2Status, "Not set up");
   assert.ok(j.learners.every(l => l.weeks.slice(7).every(w => w.status === "upcoming")));
 });

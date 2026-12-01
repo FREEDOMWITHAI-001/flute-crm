@@ -50,8 +50,8 @@ export function stripPii(v) {
 // ---------------------------------------------------------------- Shared helpers
 
 const FLUTES = {
-  straight: { label: "Straight Flute (Phase 1, weeks 1–7)", phase: "Phase 1", key: "p1", idxs: STRAIGHT_IDXS },
-  side: { label: "Side Flute (Phase 2: weeks 1–7 were their Straight Flute, 8–14 are Side)", phase: "Phase 2", key: "p2", idxs: [...STRAIGHT_IDXS, ...SIDE_IDXS] }
+  straight: { label: "Straight Flute (weeks 1–7)", phase: "Phase 1", key: "p1", idxs: STRAIGHT_IDXS },
+  side: { label: "Side Flute (weeks 8–14; weeks 1–7 were their Straight Flute)", phase: "Phase 2", key: "p2", idxs: [...STRAIGHT_IDXS, ...SIDE_IDXS] }
 };
 const fluteOf = (v, { optional = false } = {}) => {
   const s = String(v ?? "").toLowerCase();
@@ -96,7 +96,7 @@ export async function retentionDetail(batchId, flute = "straight") {
       cohort: { batchId: batch.id, name: batchLabel(batch), startDate: prev ? prev.startDate : null, straightBatchId: prev ? prev.id : null },
       learners: j.learners.length,
       weeks,
-      ...(j.learners.length ? {} : { note: "Nobody is in Side Flute (Phase 2) in this batch." })
+      ...(j.learners.length ? {} : { note: "Nobody is in Side Flute in this batch." })
     };
   }
   const j = await store.journey(batch.id);
@@ -118,12 +118,12 @@ async function journeyFor(batch, batches, flute) {
 
 const P = (props, required = []) => ({ type: "object", properties: props, required, additionalProperties: false });
 const batchProp = { type: "integer", description: "Batch id from list_batches. Leave out for the current (default) batch." };
-const fluteProp = { type: "string", enum: ["straight", "side"], description: "straight = Straight Flute / Phase 1, this batch's new group (weeks 1–7); side = Side Flute / Phase 2, this batch's second-stage group (weeks 8–14, plus their Straight weeks 1–7 from the previous batch)." };
+const fluteProp = { type: "string", enum: ["straight", "side"], description: "straight = Straight Flute, the group that started in this batch (weeks 1–7); side = Side Flute, the group that started one batch earlier (weeks 8–14, plus their Straight weeks 1–7 from the previous batch)." };
 
 export const TOOL_DEFS = {
   list_batches: { description: "List all batches (id, name, start/end date, status) and which one is the current default.", parameters: P({}) },
-  batch_overview: { description: "Overview numbers for a batch: paid learners, Sunday attendance per week (Sundays only), retention from week 1, call list size, never came, regular, came back after a call, last/next sessions.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
-  list_counts: { description: "Sizes of each Call list group: missed 2 Sundays (call list), dropped off, late joiners, attended but not paid, Diamond showcase, active only, do-not-contact, follow-ups due.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
+  batch_overview: { description: "Overview numbers for a batch, per flute (never added together): paid learners, came in week 1, retention (of week-1 starters, any session, still coming in the latest week) plus the Sunday-only line, today's calls per call list, paid never came, finished, repeat students, came back after a call, last/next sessions.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
+  list_counts: { description: "Sizes of the 7 call lists (1 Just slipped, 2 Slipping after a real start, 3 Finish-line risk, 4 Early drop, 5 Paid never started, 6 Paid after start, 7 Steady and strong), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
   week_query: {
     description: "Count people by weeks attended (any session, 20+ min). mode all = came every listed week (\"week 2 and 5\"); any = unique people who came to at least one; none = came to none; new = first-timers in those weeks; exactly = came to exactly those weeks and no other.",
     parameters: P({ batchId: batchProp, flute: fluteProp, weeks: { type: "array", items: { type: "integer" }, description: "Week numbers. straight: 1–7. side: 1–14 (1–7 = their Straight weeks in the previous batch, 8–14 = Side weeks). If a user says 'side flute week 2' they usually mean the 2nd Side week = 9." }, mode: { type: "string", enum: ["all", "any", "none", "new", "exactly"] } }, ["flute", "weeks", "mode"])
@@ -153,19 +153,23 @@ const IMPL = {
       const n = arr => arr.filter(x => x.phase === ph).length;
       return {
         flute: key === "p1" ? FLUTES.straight.label : FLUTES.side.label,
-        paidLearners: s.paid, refunded: s.refunded, lateJoiners: s.lateJoiners,
+        paidLearners: s.paid, refunded: s.refunded, paidAfterStart: s.paidAfterStart, repeatStudents: s.repeat,
+        cameInFirstWeekAnySession: s.w1AnyAttended,
+        retention: s.w1AnyAttended && s.anyWeek ? { stillComing: s.retainedNow, ofWeek1Starters: s.w1AnyAttended, pct: Math.round((s.retainedNow / s.w1AnyAttended) * 100), latestWeek: s.anyWeek + s.weekOffset } : null,
+        finishedCameInLastWeek: s.finished,
         week1SundayAttended: s.w1Synced ? s.w1Attended : null,
         currentWeek: s.currentWeek ? s.currentWeek + s.weekOffset : null, currentWeekSundayAttended: s.currentWeekAttended,
         sundayByWeek: s.weeklySundayAttended.map((v, i) => v == null ? null : { week: i + 1 + s.weekOffset, attended: v, ofWeek1Starters: s.weeklyRetainedFromW1[i] }).filter(Boolean),
         avgMinutes: s.avgMinutes, stayed60PlusPct: s.stayed60Pct,
-        callList: n(ov.simple.callList), neverCame: n(ov.simple.neverCame), regular: n(ov.simple.regular),
+        todaysCalls: Object.fromEntries(Object.entries(ov.simple.callLists || {}).map(([k, arr]) => [k, n(arr)])),
+        neverCame: n(ov.simple.neverCame), regular: n(ov.simple.regular),
         calledBack: { called: n(ov.simple.calledBack), cameBack: ov.simple.calledBack.filter(x => x.phase === ph && x.came).length }
       };
     };
     const card = s => s && { date: s.date, type: s.type, flute: s.phase === "Phase 2" ? "side" : "straight", week: s.weekLabel, came: s.came, avgMinutes: s.avgMinutes };
     return {
       batch: { id: ov.batch.id, name: ov.batch.name, startDate: ov.batch.startDate, endDate: ov.batch.endDate, status: ov.batch.status },
-      definition: `Sundays only: came ${rules.attendedMinMinutes}+ minutes to the Sunday Learning session (the Overview's retention). "ofWeek1Starters" = of the week-1 Sunday attendees, how many came that Sunday.`,
+      definition: `Retention = of the paid learners who came in the flute's first week (any session, ${rules.attendedMinMinutes}+ min), how many came in the latest week. sundayByWeek is the Sunday-only line: "ofWeek1Starters" = of the week-1 Sunday attendees, how many came that Sunday. Paid never came = no session of ${rules.attendedMinMinutes}+ min in the flute so far.`,
       ...(f ? { [f]: phaseBlock(FLUTES[f].key) } : { straight: phaseBlock("p1"), side: phaseBlock("p2") }),
       unmatchedZoomPeople: ov.simple.unmatchedCount,
       latestSunday: ov.simple.latestSunday,
@@ -191,9 +195,13 @@ const IMPL = {
       batch: { id: batch.id, name: batchLabel(batch) },
       flute: f ? FLUTES[f].label : "both flutes",
       groups: {
-        "Call list · missed 2 Sundays": pick(l.missedTwice),
-        "Dropped off (4+ missed)": pick(l.droppedOff),
-        "Late joiners → next batch": pick(l.lateJoiners),
+        "1. Just slipped": pick(l.callLists?.just_slipped),
+        "2. Slipping after a real start": pick(l.callLists?.slipping),
+        "3. Finish-line risk (Side, weeks 12–14)": pick(l.callLists?.finish_line),
+        "4. Early drop": pick(l.callLists?.early_drop),
+        "5. Paid, never started": pick(l.callLists?.never_started),
+        "6. Paid after start (move to next batch)": pick(l.callLists?.paid_after_start),
+        "7. Steady and strong (Showcase, next level)": pick(l.callLists?.steady),
         "Attended but not paid": pick(l.notPaid),
         "Diamond Showcase": pick(l.diamondShowcase),
         "Active only (all batches, last 14 days)": pick(l.activeOnly),
@@ -219,7 +227,7 @@ const IMPL = {
     const byId = new Map(learners.map(l => [l.id, l]));
     const out = {
       batch: { id: batch.id, name: batchLabel(batch) },
-      group: fl === "side" ? `Side Flute (Phase 2) people in ${batchLabel(cohortBatch)}` : `Straight Flute group that started in ${batchLabel(cohortBatch)}`,
+      group: fl === "side" ? `Side Flute people in ${batchLabel(cohortBatch)}` : `Straight Flute group that started in ${batchLabel(cohortBatch)}`,
       flute: FLUTES[fl].label,
       mode: r.mode, weeksCounted: r.weeks, weeksNotHeldYet: r.ignored,
       count: r.count, outOf: r.outOf,
@@ -326,6 +334,7 @@ async function teamVisibleIds() {
   const l = await store.lists(await store.defaultBatchId());
   const ids = new Set();
   for (const k of ["missedTwice", "droppedOff", "lateJoiners", "diamondShowcase", "activeOnly", "doNotContact"]) for (const r of l[k] || []) if (r.id != null) ids.add(Number(r.id));
+  for (const arr of Object.values(l.callLists || {})) for (const r of arr) if (r.id != null) ids.add(Number(r.id));
   return ids;
 }
 
@@ -360,7 +369,7 @@ export async function systemPrompt(user, context = {}) {
     "You are the Flute Gandharvas CRM assistant, inside the Hackathon attendance app (Zoom attendance + TagMango paid learners).",
     "Write in plain, simple English. Keep answers short: a sentence or two, or a few bullets.",
     "Always use the tools for any number. Never invent or guess numbers, names or dates. If a tool returns an error or no data, say so plainly.",
-    "When you give a number, say which batch and which flute it is for and the definition used: attended = 20+ minutes; Sundays only (Overview) or any session (Retention); Straight Flute = Phase 1 (weeks 1–7), Side Flute = Phase 2 (weeks 8–14).",
+    "When you give a number, say which batch and which flute it is for and the definition used: attended = 20+ minutes; retention = of the week-1 starters (any session), still coming in the latest week, with the Sunday-only line as a second number; Straight Flute = weeks 1–7, Side Flute = weeks 8–14. Never add Straight and Side into one percentage.",
     "Name the page (and tab or group) where the user can see it, e.g. \"Overview\", \"Call list → Dropped off\", \"Retention\", \"Setup → Check names\".",
     viewingLine(context),
     "If the user doesn't name a batch, use the current batch and say so. If a tool says \"not allowed for your role\", tell the user their role can't see that.",
@@ -421,7 +430,7 @@ async function callOpenAI({ fetchImpl, apiKey, model, messages, tools, timeoutMs
 // What the user is looking at right now (sent by the page); only trusted for ids and fixed words
 function viewingLine(ctx = {}) {
   const bid = /^\d{1,9}$/.test(String(ctx.batchId ?? "")) ? Number(ctx.batchId) : null;
-  const flute = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute", All: "both flutes (Combined)" }[ctx.flute] || null;
+  const flute = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute", All: "both flutes" }[ctx.flute] || null;
   const page = /^[a-z]{2,20}$/.test(String(ctx.page || "")) ? ctx.page : null;
   if (!bid && !flute && !page) return "";
   return `The user is looking at${bid ? ` batch id ${bid}` : ""}${flute ? `, ${flute}` : ""}${page ? `, page "${page}"` : ""}. Use that batch and flute when they don't say otherwise.`;

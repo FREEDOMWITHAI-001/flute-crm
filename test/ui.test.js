@@ -37,8 +37,8 @@ test("ui: the header says Flute Gandharvas without 'Office'", () => {
   assert.match(script, /<span class="ab-name">Flute Gandharvas<\/span>/);
 });
 
-test("ui: Hackathon menu has Combined, Straight Flute and Side Flute, then Customers", () => {
-  for (const label of ["Combined", "Straight Flute", "Side Flute"]) assert.match(script, new RegExp(`label: "${label}"`));
+test("ui: Hackathon menu has Both flutes, Straight Flute and Side Flute, then Customers", () => {
+  for (const label of ["Both flutes", "Straight Flute", "Side Flute"]) assert.match(script, new RegExp(`label: "${label}"`));
   assert.match(script, /<span class="nav-label">Customers<\/span>/);
   // Learners is no longer a Hackathon tab
   assert.doesNotMatch(script, /\{ id: "learners", label: "Learners", go:/);
@@ -53,12 +53,22 @@ test("ui: Coming soon modules are plain, non-clickable items with a 'Coming soon
   assert.match(html, /\.soon-item \.nav-icon, \.soon-item \.nav-label \{ filter: blur/);
 });
 
-test("ui: Call list opens on 'All leads', and every list explains itself in bullets + 'What this tells you'", () => {
-  assert.match(script, /listsTab: "all_leads",/);
-  assert.match(script, /go: "openListTab\('all_leads'\)"/);
+test("ui: Call list opens on list 1 'Just slipped', and every list explains itself in bullets + 'What this tells you'", () => {
+  assert.match(script, /listsTab: "just_slipped",/);
+  assert.match(script, /go: "openListTab\('just_slipped'\)"/);
   assert.match(script, /<h4>How this list is built<\/h4>/);
   assert.match(script, /<h4>What this tells you<\/h4>/);
-  const ids = ["all_leads", "missed_twice", "dropped_off", "diamond", "active_only", "late_joiners", "not_paid", "dnc"];
+  assert.doesNotMatch(script, /id: "all_leads"/, "the All leads pile is gone (review 1 Dec)");
+  // The 7 call lists come from CALL_LIST_META, each with bullets, when to call and what to find out
+  for (const key of ["just_slipped", "slipping", "finish_line", "early_drop", "never_started", "paid_after_start", "steady"]) {
+    const at = script.indexOf(`{ key: "${key}", n:`);
+    assert.ok(at > 0, key);
+    const chunk = script.slice(at, at + 900);
+    assert.match(chunk, /how: \[/, `${key} has bullets`);
+    assert.match(chunk, /when: "/, `${key} says when to call`);
+    assert.match(chunk, /ask: "/, `${key} says what to find out`);
+  }
+  const ids = ["diamond", "active_only", "not_paid", "dnc"];
   for (const id of ids) {
     const at = script.indexOf(`id: "${id}", label:`);
     assert.ok(at > 0, id);
@@ -68,17 +78,21 @@ test("ui: Call list opens on 'All leads', and every list explains itself in bull
   }
 });
 
-test("ui: All leads = Call list, then Dropped off, then Late joiners; each person once, first list wins", () => {
-  const allLeadsOf = lift("allLeadsOf");
-  const out = allLeadsOf({
-    missedTwice: [{ id: 1, phase: "Phase 1" }, { id: 2, phase: "Phase 2" }],
-    droppedOff: [{ id: 3, phase: "Phase 1" }, { id: 1, phase: "Phase 1" }],
-    lateJoiners: [{ id: 4, phase: "Phase 1" }, { id: 3, phase: "Phase 1" }, { id: 1, phase: "Phase 2" }]
-  });
-  assert.deepEqual(out.map(r => [r.id, r.phase, r.leadGroup]), [
-    [1, "Phase 1", "Call list"], [2, "Phase 2", "Call list"], [3, "Phase 1", "Dropped off"], [4, "Phase 1", "Late joiner"], [1, "Phase 2", "Late joiner"]
-  ]);
-  assert.deepEqual(allLeadsOf({}), []);
+test("ui: Today's calls = call lists 1–5 in order (the headline, badge and tab count); lists 6–7 are not in it", () => {
+  const src = `const TODAY_CALL_KEYS = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
+    ${script.slice(script.indexOf("function callListRows("), script.indexOf("function callListMeta("))}
+    return todayCallsOf;`;
+  const todayCallsOf = new Function(src)();
+  const out = todayCallsOf({ callLists: {
+    slipping: [{ id: 2, phase: "Phase 1" }], just_slipped: [{ id: 1, phase: "Phase 2" }],
+    never_started: [{ id: 5, phase: "Phase 1" }], paid_after_start: [{ id: 6, phase: "Phase 1" }], steady: [{ id: 7, phase: "Phase 1" }]
+  } });
+  assert.deepEqual(out.map(r => [r.id, r.leadGroup]), [[1, "just_slipped"], [2, "slipping"], [5, "never_started"]]);
+  assert.deepEqual(todayCallsOf({}), []);
+  // The menu badge, the Call list tab and the Overview headline all count the same thing
+  assert.match(script, /const toCall = lsRes && lsRes\.data \? todayCallsOf\(lsRes\.data\)/);
+  assert.match(script, /const toCallMenu = lsCache \? todayCallsOf\(lsCache\)/);
+  assert.match(script, /const toCallN = TODAY_CALL_KEYS\.reduce/);
 });
 
 test("ui: the lead journey shows straight away (no 'View lead journey' step) with WhatsApp/Email locked as coming soon", () => {

@@ -1,7 +1,7 @@
 // Loads rows from Postgres and builds (and caches) the analytics model per batch.
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
-import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS } from "./model.js";
+import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS, weekCame } from "./model.js";
 import { suggestLearners, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
@@ -194,8 +194,27 @@ export async function overview(batchId) {
   const c = await loadCommon();
   const prev = [...c.batches].reverse().find(b => b.startDate < m.batch.startDate);
   let prevBatch = null;
+  // Journey funnel per group (paid → week 1 → week 4 → week 7 → joined Side (week 8) → finished Side (week 14)).
+  // The Straight group of this batch has only its first 7 weeks so far; the Side group's weeks 1–7 are in the previous batch.
+  const came = (row, w) => weekCame(row?.weeks?.[w - 1], c.rules);
+  const stageOne = s => ({ paid: s.paid, w1: s.w1AnyAttended, w4: s.weeklyAnyAttended[3], w7: s.weeklyAnyAttended[6] });
+  const funnels = {
+    straight: { cohort: m.batch.startDate, ...stageOne(m.batch.phaseSummary.All.p1), joinedSide: null, finishedSide: null }
+  };
   if (prev) {
     const pm = await modelFor(prev.id);
+    const sideRow = new Map(m.learners.filter(r => r.phase === "Phase 2" && r.status !== "refunded").map(r => [r.id, r]));
+    const prevStraight = pm.learners.filter(r => r.phase === "Phase 1" && r.status !== "refunded");
+    const cameW7 = prevStraight.filter(r => came(r, 7));
+    funnels.side = {
+      cohort: prev.startDate, ...stageOne(pm.batch.phaseSummary.All.p1),
+      joinedSide: m.batch.phaseSummary.All.p2.w1AnyAttended,
+      // Stage 1 → Stage 2, the first real sale: of the people who came in week 7, how many came in week 8
+      w7ToW8: { of: cameW7.length, came: cameW7.filter(r => came(sideRow.get(r.id), 1)).length },
+      finishedSide: m.batch.phaseSummary.All.p2.finished,
+      sideWeekNow: m.batch.phaseSummary.All.p2.anyWeek ? m.batch.phaseSummary.All.p2.anyWeek + WEEKS : null,
+      sideNow: m.batch.phaseSummary.All.p2.anyWeek ? m.batch.phaseSummary.All.p2.weeklyAnyAttended[m.batch.phaseSummary.All.p2.anyWeek - 1] : null
+    };
     const curve = s => (s.w1Attended && s.weeklyRetainedFromW1 ? s.weeklyRetainedFromW1.map(v => (v == null ? null : Math.round((v / s.w1Attended) * 100))) : null);
     const p1 = curve(pm.batch.phaseSummary.All.p1), p2 = curve(pm.batch.phaseSummary.All.p2);
     if (p1 || p2) prevBatch = { shortName: pm.batch.shortName, curve: { p1, p2 } };
@@ -245,7 +264,7 @@ export async function overview(batchId) {
     lastSessions: synced.slice(-6).reverse().map(sessionCard),
     nextSessions: upcoming.slice(0, 4).map(sessionCard)
   };
-  return { batch: m.batch, prevBatch, alerts: await alerts(batchId), simple };
+  return { batch: m.batch, prevBatch, alerts: await alerts(batchId), simple, funnels };
 }
 
 /**

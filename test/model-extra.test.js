@@ -611,11 +611,11 @@ test("journey: refunded and Phase 2 learners of the current batch are not in the
   assert.deepEqual(buildJourney(cur, null).learners.map(l => l.id), [1]);
 });
 
-test("journey: Phase 1 finished with no next batch (or one not yet started) is 'Finished Phase 1'", () => {
+test("journey: Phase 1 finished with no next batch (or one not yet started) is 'Finished Straight Flute'", () => {
   const cur = jModel(1, START, "Completed", [jRow(1, "Phase 1", FULL)]);
-  assert.equal(buildJourney(cur, null).learners[0].stage, "Finished Phase 1");
+  assert.equal(buildJourney(cur, null).learners[0].stage, "Finished Straight Flute");
   const next = jModel(2, "2027-01-24", "Upcoming", []);
-  assert.equal(buildJourney(cur, next).learners[0].stage, "Finished Phase 1");
+  assert.equal(buildJourney(cur, next).learners[0].stage, "Finished Straight Flute");
   const started = jModel(2, "2027-01-24", "Active", []);
   assert.equal(buildJourney(cur, started).learners[0].stage, "Did not continue");
 });
@@ -627,7 +627,7 @@ test("journey: stage counts always add up to the number of learners", () => {
   const next = jModel(2, "2027-01-24", "Completed", [jRow(1, "Phase 2", FULL), jRow(3, "Phase 2", [90, 90, 0, 0, 0, 0, 0]), jRow(2, "Phase 1", FULL)]);
   const j = buildJourney(cur, next);
   assert.equal(Object.values(j.stages).reduce((t, n) => t + n, 0), j.learners.length);
-  assert.deepEqual(j.stages, { Completed: 1, "Restarted next batch": 1, "Stopped in Phase 2": 1, "Did not continue": 1 });
+  assert.deepEqual(j.stages, { Completed: 1, "Restarted next batch": 1, "Stopped in Side Flute": 1, "Did not continue": 1 });
 });
 
 test("journey: learners are sorted by weeks attended, then by name", () => {
