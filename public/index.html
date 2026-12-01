@@ -4924,7 +4924,7 @@
                 <tr>
                   <th class="sortable" ${sortAttr("date")} onclick="sortSessions('date')">Date</th>
                   <th>Session</th>
-                  <th>Phase</th>
+                  <th>Flute</th>
                   <th>Zoom account</th>
                   <th>Status</th>
                   <th class="num sortable" ${sortAttr("registered")} onclick="sortSessions('registered')">Registered</th>
@@ -4943,7 +4943,7 @@
                     <tr class="${canOpen ? "clickable-row" : ""}" ${canOpen ? `data-hash="${esc(openHash(s))}" onclick="navigate(this.dataset.hash)"` : ""}>
                       <td class="tabular"><strong>W${esc(s.weekLabel)}</strong> · ${esc(s.day)} ${esc(fmtDate(s.date))}</td>
                       <td>${canOpen ? `<a href="${esc(openHash(s))}" onclick="event.stopPropagation()"><strong>${esc(s.type)}</strong></a>` : `<strong>${esc(s.type)}</strong>`}<div class="sub-cell">${esc(timeOrTbc(s.startTime))}</div></td>
-                      <td>${esc(s.phase)}</td>
+                      <td>${esc(fluteLabel(s.phase))}</td>
                       <td style="font-size:12px;color:var(--text-muted);">${esc(s.host)}<div class="sub-cell">ID ${esc(s.meetingId || "–")}</div>${s.sharedLinkTypes ? `<div class="sub-cell" title="This Zoom link was used for ${esc(s.sharedLinkTypes.join(", "))}. Joins are split by date.">Shared link: ${esc(s.sharedLinkTypes.map(t => t.slice(0, 3)).join(" · "))}</div>` : ""}</td>
                       <td><span class="sess-chip" style="padding:2px 8px;"><span class="sess-dot" style="background:${SESS_STATE_DOT[s.view]}"></span>${esc(s.view)}</span></td>
                       <td class="num" title="Registrations for this session's Zoom link">${s.registered != null ? fmtNum(s.registered) : '<span style="color:var(--text-muted);" title="This Zoom link had no registration">–</span>'}</td>
@@ -4993,7 +4993,7 @@
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             <button class="btn btn-sm" onclick="navigate('#/sessions')">${iconSvg("chevronLeft", 14)} Sessions</button>
             <div>
-              <h2 style="margin:0;font-size:17px;">Week ${esc(s.weekLabel)} · ${esc(s.type)} (${esc(s.phase)})</h2>
+              <h2 style="margin:0;font-size:17px;">Week ${esc(s.weekLabel)} · ${esc(s.type)} (${esc(fluteLabel(s.phase))})</h2>
               <div style="font-size:12.5px;color:var(--text-muted);">
                 ${esc(s.day)} ${esc(fmtDate(s.date))} · ${hasTime ? `${esc(s.startTime)}–${esc(endTimeStr)} IST` : "Time TBC"} · Meeting ID ${esc(s.meetingId || "–")} · ${esc(s.zoomAccountLabel || accountLabel(boot, s.zoomAccount))}
               </div>
@@ -5377,7 +5377,7 @@
                   <th style="width:36px;"><input type="checkbox" aria-label="Select all ${fmtNum(filtered.length)} filtered rows" ${selectedRows.length === filtered.length ? "checked" : ""} onchange="toggleAllLearners(this.checked)" /></th>
                   <th class="sortable" ${sortAttr("name")} onclick="sortLearners('name')">Learner</th>
                   <th>Phone &amp; Region</th>
-                  <th>Phase</th>
+                  <th>Flute</th>
                   <th>Status</th>
                   <th class="num sortable" ${sortAttr("weeksAttended")} onclick="sortLearners('weeksAttended')">Weeks</th>
                   <th>${esc(stripHead)}</th>
@@ -5404,7 +5404,7 @@
                         <div class="tabular" style="font-size:12.5px;">${esc(l.phone || "–")}</div>
                         <div class="sub-cell">${esc(l.country || "–")} (${esc(l.region)})</div>
                       </td>
-                      <td>${esc(l.phase)}</td>
+                      <td>${esc(fluteLabel(l.phase))}</td>
                       <td>${statusBadge(l.status)}</td>
                       <td class="num" title="Weeks attended out of the weeks held so far in this phase (7 per phase)"><strong>${fmtNum(l.weeksAttended)}</strong> / ${fmtNum(l.heldWeeks)}<div class="sub-cell">held so far · of 7</div></td>
                       <td>${renderHeatStrip(l.weeks)}</td>
@@ -5432,7 +5432,7 @@
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div style="min-width:0;">
                   <div style="font-weight:600;word-break:break-word;">${esc(l.name)}</div>
-                  <div style="font-size:12px;color:var(--text-muted);">${esc(l.phone || "–")} · ${esc(l.country || l.region)} · ${esc(l.phase)}</div>
+                  <div style="font-size:12px;color:var(--text-muted);">${esc(l.phone || "–")} · ${esc(l.country || l.region)} · ${esc(fluteLabel(l.phase))}</div>
                 </div>
                 ${statusBadge(l.status)}
               </div>
@@ -5980,7 +5980,7 @@
                   <th>Zoom Display Name</th>
                   <th>Zoom Email</th>
                   <th>Phone</th>
-                  <th>Phase</th>
+                  <th>Flute</th>
                   <th class="num">Sessions Attended</th>
                   <th class="num">Total Minutes</th>
                   <th>Last Seen</th>
@@ -6015,7 +6015,7 @@
                   <th class="col-mid">Email</th>
                   <th class="col-lo">Country</th>
                   ${activeTab.crossBatch ? "<th>Batch</th>" : ""}
-                  <th class="pv-hide">Phase</th>
+                  <th class="pv-hide">Flute</th>
                   <th class="pv-hide">Status</th>
                   <th class="num" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
                   <th class="num col-lo">Total Min</th>
