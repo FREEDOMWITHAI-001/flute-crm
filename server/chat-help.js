@@ -21,14 +21,14 @@ export const HELP_SECTIONS = {
 
   calls: `CALL LIST (tab "Call list", groups on the left)
 - Seven call lists, each learner on one list only, called in this order ("came" in a week = 20+ min in any session):
-  1 Just slipped: came the week before last, missed the latest week. Call within 48 hours.
-  2 Slipping after a real start: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
-  3 Finish-line risk: Side Flute in weeks 12–14, was regular (3+ weeks in a row), missed the latest week. Same day. Wins over the other lists.
-  4 Early drop: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
-  5 Paid, never started: no session of 20+ min yet. Check they have the Zoom link.
-  6 Paid after start: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
-  7 Steady and strong: regular and still coming. Showcase invite and next level.
-- Lists 1–5 are "Today's calls". "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
+  1 Missed last week: came the week before last, missed the latest week. Call within 48 hours.
+  2 Stopped after 3+ weeks: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
+  3 Side: missed near the end: Side Flute in weeks 12–14, was regular (3+ weeks in a row), missed the latest week. Same day. Wins over the other lists.
+  4 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
+  5 Paid, never came: no session of 20+ min yet. Check they have the Zoom link.
+  6 Paid late: move to next batch: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
+  7 Coming every week: regular and still coming. Showcase invite and next level.
+- Lists 1–5 are "Call today" (the Overview headline counts them). "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
 - Also: "Diamond Showcase", "Active only" (any session in the last 14 days, all batches), "Attended but not paid" (Zoom people who attended 20+ min but match no paid learner).
 - Excluded — "Do-not-contact": always left out of every list.
 - Each list shows "How this list is built" (3 bullets) and "What this tells you". "Exact rule" has the full rule.

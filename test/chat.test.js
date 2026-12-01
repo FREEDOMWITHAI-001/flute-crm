@@ -292,8 +292,8 @@ test("chat: Admin tools — retention_detail, list_counts, batch_overview, sessi
   assert.deepEqual(r.json.tools.sort(), ["app_help", "batch_overview", "find_learner", "learner_details", "list_batches", "list_counts", "retention_detail", "session_summary"]);
   const [ret, counts, ov, sess, batches, found, details, help] = toolMsgs(reqs[1]);
   assert.equal(ret.weeks[2].cumulativeUnique, 4);
-  assert.equal(typeof counts.groups["1. Just slipped"], "number");
-  assert.equal(typeof counts.groups["7. Steady and strong (Showcase, next level)"], "number");
+  assert.equal(typeof counts.groups["1. Missed last week"], "number");
+  assert.equal(typeof counts.groups["7. Coming every week (Showcase, next level)"], "number");
   assert.ok(ov.straight.todaysCalls && typeof ov.straight.todaysCalls.just_slipped === "number", "overview has today's calls per list");
   assert.equal(ov.straight.paidLearners, 4);
   assert.equal(ov.straight.week1SundayAttended, 3);
@@ -307,7 +307,7 @@ test("chat: Admin tools — retention_detail, list_counts, batch_overview, sessi
   assert.equal(details.calls.last[0].outcome, "No answer");
   assert.ok(details.lastEvents.length > 0 && details.lastEvents.length <= 10);
   assert.ok(details.minutesByWeek.length === 7);
-  assert.match(help.help, /1 Just slipped: came the week before last/);
+  assert.match(help.help, /1 Missed last week: came the week before last/);
 });
 
 // ---------------------------------------------------------------- role scoping

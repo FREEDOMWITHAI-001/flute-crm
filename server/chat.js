@@ -123,7 +123,7 @@ const fluteProp = { type: "string", enum: ["straight", "side"], description: "st
 export const TOOL_DEFS = {
   list_batches: { description: "List all batches (id, name, start/end date, status) and which one is the current default.", parameters: P({}) },
   batch_overview: { description: "Overview numbers for a batch, per flute (never added together): paid learners, came in week 1, retention (of week-1 starters, any session, still coming in the latest week) plus the Sunday-only line, today's calls per call list, paid never came, finished, repeat students, came back after a call, last/next sessions.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
-  list_counts: { description: "Sizes of the 7 call lists (1 Just slipped, 2 Slipping after a real start, 3 Finish-line risk, 4 Early drop, 5 Paid never started, 6 Paid after start, 7 Steady and strong), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
+  list_counts: { description: "Sizes of the 7 call lists (1 Missed last week, 2 Stopped after 3+ weeks, 3 Side: missed near the end, 4 Stopped after 1–2 weeks, 5 Paid, never came, 6 Paid late: move to next batch, 7 Coming every week), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
   week_query: {
     description: "Count people by weeks attended (any session, 20+ min). mode all = came every listed week (\"week 2 and 5\"); any = unique people who came to at least one; none = came to none; new = first-timers in those weeks; exactly = came to exactly those weeks and no other.",
     parameters: P({ batchId: batchProp, flute: fluteProp, weeks: { type: "array", items: { type: "integer" }, description: "Week numbers. straight: 1–7. side: 1–14 (1–7 = their Straight weeks in the previous batch, 8–14 = Side weeks). If a user says 'side flute week 2' they usually mean the 2nd Side week = 9." }, mode: { type: "string", enum: ["all", "any", "none", "new", "exactly"] } }, ["flute", "weeks", "mode"])
@@ -195,13 +195,13 @@ const IMPL = {
       batch: { id: batch.id, name: batchLabel(batch) },
       flute: f ? FLUTES[f].label : "both flutes",
       groups: {
-        "1. Just slipped": pick(l.callLists?.just_slipped),
-        "2. Slipping after a real start": pick(l.callLists?.slipping),
-        "3. Finish-line risk (Side, weeks 12–14)": pick(l.callLists?.finish_line),
-        "4. Early drop": pick(l.callLists?.early_drop),
-        "5. Paid, never started": pick(l.callLists?.never_started),
-        "6. Paid after start (move to next batch)": pick(l.callLists?.paid_after_start),
-        "7. Steady and strong (Showcase, next level)": pick(l.callLists?.steady),
+        "1. Missed last week": pick(l.callLists?.just_slipped),
+        "2. Stopped after 3+ weeks": pick(l.callLists?.slipping),
+        "3. Side: missed near the end (weeks 12–14)": pick(l.callLists?.finish_line),
+        "4. Stopped after 1–2 weeks": pick(l.callLists?.early_drop),
+        "5. Paid, never came": pick(l.callLists?.never_started),
+        "6. Paid late: move to next batch": pick(l.callLists?.paid_after_start),
+        "7. Coming every week (Showcase, next level)": pick(l.callLists?.steady),
         "Attended but not paid": pick(l.notPaid),
         "Diamond Showcase": pick(l.diamondShowcase),
         "Active only (all batches, last 14 days)": pick(l.activeOnly),

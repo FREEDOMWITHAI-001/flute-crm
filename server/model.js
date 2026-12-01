@@ -19,13 +19,13 @@ export const FLUTE_NAME = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute"
  * finish-line risk wins (it is the most urgent), then this order.
  */
 export const CALL_LISTS = [
-  { key: "just_slipped", label: "Just slipped", when: "Within 48 hours, before the next Sunday", ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?" },
-  { key: "slipping", label: "Slipping after a real start", when: "Within 3 days", ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date." },
-  { key: "finish_line", label: "Finish-line risk", when: "Same day", ask: "Make sure they reach the last session and the certificate. Ask what they plan to do after." },
-  { key: "early_drop", label: "Early drop", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
-  { key: "never_started", label: "Paid, never started", when: "In the first week after payment", ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email?" },
-  { key: "paid_after_start", label: "Paid after start", when: "Move to the next batch", ask: "Offer to join the next batch from week 1. They are not counted against retention." },
-  { key: "steady", label: "Steady and strong", when: "Not a rescue call: Showcase and next level", ask: "Share the Diamond Showcase invite, ask what they want next, and offer the next level." }
+  { key: "just_slipped", label: "Missed last week", when: "Within 48 hours, before the next Sunday", ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?" },
+  { key: "slipping", label: "Stopped after 3+ weeks", when: "Within 3 days", ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date." },
+  { key: "finish_line", label: "Side: missed near the end", when: "Same day", ask: "Make sure they reach the last session and the certificate. Ask what they plan to do after." },
+  { key: "early_drop", label: "Stopped after 1–2 weeks", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
+  { key: "never_started", label: "Paid, never came", when: "In the first week after payment", ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email?" },
+  { key: "paid_after_start", label: "Paid late: move to next batch", when: "Move to the next batch", ask: "Offer to join the next batch from week 1. They are not counted against retention." },
+  { key: "steady", label: "Coming every week", when: "Not a rescue call: Showcase and next level", ask: "Share the Diamond Showcase invite, ask what they want next, and offer the next level." }
 ];
 export const SESSION_TYPES = ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"];
 export const WEEKS = 7;
@@ -661,7 +661,7 @@ export function buildBatchModel(input) {
         weeklyAnyRetainedFromW1: weeklyAnyRetained,
         anyWeek,
         retainedNow: anyWeek ? weeklyAnyRetained[anyWeek - 1] : null,
-        // Paid, never came: no session of 20+ min in this stage so far (the same rule as the "Paid, never started" list)
+        // Paid, never came: no session of 20+ min in this stage so far (the same rule as the "Paid, never came" list)
         neverCame: counted.filter(r => r.heldWeeks > 0 && r.weeksAttended === 0 && r.status !== "moved").length,
         // Finished the stage: came (any session) in its last week, once that week has run
         finished: anyHeld(WEEKS) ? counted.filter(r => weekCame(r.weeks[WEEKS - 1], rules)).length : null,

@@ -256,7 +256,7 @@ export async function overview(batchId) {
     callLists: Object.fromEntries(CALL_LISTS.map(l => [l.key, (m.lists.callLists[l.key] || []).map(pr)])),
     unmatchedCount: (await reviewItems(batchId)).length,
     sideUnplaced: m.sideUnmatched.filter(x => !x.refunded).length,
-    // Paid, never came: no session of 20+ min in this stage so far (same rule as the "Paid, never started" list)
+    // Paid, never came: no session of 20+ min in this stage so far (same rule as the "Paid, never came" list)
     neverCame: m.learners.filter(r => r.status !== "refunded" && r.heldWeeks > 0 && r.weeksAttended === 0 && r.status !== "moved").map(pr),
     regular: live.filter(r => r.isRegular).map(pr),
     calledBack,
