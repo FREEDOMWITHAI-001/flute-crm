@@ -5,7 +5,7 @@ import { callGroupFor, weekCame, DEFAULT_RULES, CALL_LISTS } from "../server/mod
 const row = o => ({ phase: "Phase 1", weeksAttended: 3, attendedLastWeek: true, attendedWeekBefore: true, bestWeekStreak: 3, paidAfterStart: false, isRegular: false, ...o });
 
 test("call lists: seven lists in calling order, each with when to call and what to ask", () => {
-  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "finish_line", "early_drop", "never_started", "paid_after_start", "steady"]);
+  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started", "paid_after_start", "steady"]);
   for (const l of CALL_LISTS) assert.ok(l.label && l.when && l.ask, l.key);
 });
 
@@ -27,12 +27,14 @@ test("call lists: one list per learner, by the rules in the 1 Dec review", () =>
   assert.equal(callGroupFor(row({})), null);
 });
 
-test("call lists: finish-line risk is Side Flute, journey weeks 12–14 only, and wins over the others", () => {
-  const side = row({ phase: "Phase 2", attendedLastWeek: false, attendedWeekBefore: true, bestWeekStreak: 4, weeksAttended: 5 });
-  assert.equal(callGroupFor(side, { sideWeekNow: 5 }), "finish_line");
-  assert.equal(callGroupFor(side, { sideWeekNow: 4 }), "just_slipped", "week 11 is not the finish line yet");
-  assert.equal(callGroupFor({ ...side, phase: "Phase 1" }, { sideWeekNow: 6 }), "just_slipped", "Straight is never finish-line");
-  assert.equal(callGroupFor({ ...side, bestWeekStreak: 2 }, { sideWeekNow: 6 }), "just_slipped", "needs a 3-week run at some point");
+test("call lists (2 Dec): list 3 = dropped off from a class in the latest week; paid late and never came are decided first", () => {
+  const left = { type: "Sunday Learning", date: "2026-12-20", week: 3, leftAt: "19:45", minutesBeforeEnd: 45, stayedMinutes: 45 };
+  assert.equal(callGroupFor(row({ leftClassEarly: left })), "dropped_class", "a regular who left in the middle");
+  assert.equal(callGroupFor(row({ leftClassEarly: left, attendedLastWeek: false, attendedWeekBefore: true })), "dropped_class", "left before 20 min: still dropped off");
+  assert.equal(callGroupFor(row({ leftClassEarly: left, weeksAttended: 0, attendedLastWeek: false })), "never_started");
+  assert.equal(callGroupFor(row({ leftClassEarly: left, weeksAttended: 0, attendedLastWeek: false, paidAfterStart: true })), "paid_after_start");
+  // the Side weeks 12–14 rule is gone: a Side learner who missed is on the usual lists
+  assert.equal(callGroupFor(row({ phase: "Phase 2", attendedLastWeek: false, attendedWeekBefore: true, bestWeekStreak: 4, weeksAttended: 5 }), { sideWeekNow: 6 }), "just_slipped");
 });
 
 test("weekCame: 20+ min in any counted session, never for upcoming or not-in-group weeks", () => {

@@ -60,7 +60,7 @@ test("ui: Call list opens on list 1 'Just slipped', and every list explains itse
   assert.match(script, /<h4>What this tells you<\/h4>/);
   assert.doesNotMatch(script, /id: "all_leads"/, "the All leads pile is gone (review 1 Dec)");
   // The 7 call lists come from CALL_LIST_META, each with bullets, when to call and what to find out
-  for (const key of ["just_slipped", "slipping", "finish_line", "early_drop", "never_started", "paid_after_start", "steady"]) {
+  for (const key of ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started", "paid_after_start", "steady"]) {
     const at = script.indexOf(`{ key: "${key}", n:`);
     assert.ok(at > 0, key);
     const chunk = script.slice(at, at + 900);
@@ -79,7 +79,7 @@ test("ui: Call list opens on list 1 'Just slipped', and every list explains itse
 });
 
 test("ui: Today's calls = call lists 1–5 in order (the headline, badge and tab count); lists 6–7 are not in it", () => {
-  const src = `const TODAY_CALL_KEYS = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
+  const src = `const TODAY_CALL_KEYS = ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started"];
     ${script.slice(script.indexOf("function callListRows("), script.indexOf("function callListMeta("))}
     return todayCallsOf;`;
   const todayCallsOf = new Function(src)();
@@ -257,7 +257,7 @@ test("ui (2 Dec): the week box on the Retention graph waits 1 second before clos
 test("ui (review 2 Dec): Overview graph is % of paid; call lists start with Priority calls", () => {
   assert.match(script, /Who came each week \(% of paid learners\)/);
   assert.match(script, /line\("Straight Flute \(% of paid, any session\)", agg\.p1, "weeklyAnyAttended"/);
-  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "finish_line"\];/);
+  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "dropped_class"\];/);
   assert.match(script, /\{ label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS \}/);
 });
 

@@ -128,7 +128,7 @@ for (const b of batches) {
     check(`${tag} Call lists: nobody refunded, do-not-contact or moved`, !Object.values(cl).flat().some(r => r.status === "refunded" || r.doNotContact || r.status === "moved"));
     check(`${tag} Call lists: every row says why it is there`, Object.values(cl).flat().every(r => r.callWhy && r.callGroup));
     // Today's calls (headline) = menu badge = Call list tab: all three count lists 1–5 from the same data
-    const today = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
+    const today = ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started"];
     const head = today.reduce((t, k) => t + (ov.simple.callLists[k] || []).length, 0), tab = today.reduce((t, k) => t + (cl[k] || []).length, 0);
     check(`${tag} Today's calls: Overview headline = Call list badge`, head === tab, `${head} vs ${tab}`); }
   for (const [k, ph, s, jf] of [["Straight", "Phase 1", p1, j.funnel], ["Side", "Phase 2", p2, sj.funnel]]) {
@@ -148,7 +148,7 @@ for (const b of batches) {
     check(`${tag} ${k} paid never came: tile = card`, ov.simple.neverCame.filter(x => x.phase === ph).length === s.neverCame);
     // ...and every one of them is on "Paid, never started" or "Paid after start" unless do-not-contact
     const zero = m.learners.filter(l => l.phase === ph && l.status !== "refunded" && !l.doNotContact && l.heldWeeks > 0 && l.weeksAttended === 0 && l.status !== "moved").length;
-    const onLists = [...(lists.callLists.never_started || []), ...(lists.callLists.paid_after_start || []), ...(lists.callLists.finish_line || [])].filter(r => r.phase === ph && r.weeksAttended === 0).length;
+    const onLists = [...(lists.callLists.never_started || []), ...(lists.callLists.paid_after_start || []), ...(lists.callLists.dropped_class || [])].filter(r => r.phase === ph && r.weeksAttended === 0).length;
     check(`${tag} ${k} paid never came: all on the never-started / paid-after-start lists`, zero === onLists, `${zero} vs ${onLists}`);
   }
   // Journey funnel uses the same week-1 number as the Straight card

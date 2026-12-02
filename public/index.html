@@ -5801,9 +5801,9 @@
     // Outcomes that close a learner out of the daily queue (unless a follow-up date brings them back)
     const QUEUE_CLOSED = ["Reached – will rejoin", "Reached – not continuing", "Wrong or invalid number", "Asked not to be called"];
     // The call lists (server/model.js CALL_LISTS), in calling order. Lists 1–5 are today's rescue calls.
-    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
-    // Review 2 Dec (Kundan): call these first: missed last week, and stopped after 3+ weeks (Side near the end too)
-    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "finish_line"];
+    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started"];
+    // Review 2 Dec (Kundan): call these first: missed last week, stopped after 3+ weeks, dropped off from a class
+    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "dropped_class"];
     const CALL_LIST_META = [
       { key: "just_slipped", n: 1, label: "Missed last week", short: "Missed last week", when: "Within 48 hours, before the next Sunday",
         how: ["Came the week before last", "Missed the latest week (no session of 20+ min)", "The cheapest group to win back"],
@@ -5813,10 +5813,10 @@
         how: ["Came 3 or more weeks in total", "Then missed the last 2 weeks or more in a row"],
         ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date.",
         open: "Say who you are, say they did well in the first weeks, then ask what is keeping them away." },
-      { key: "finish_line", n: 3, label: "Side: missed near the end", short: "Side: missed near the end", when: "Same day",
-        how: ["Side Flute, journey weeks 12–14 only", "Was regular at some point (3+ weeks in a row)", "Missed the latest week", "Wins over the other lists: it is the most urgent"],
-        ask: "Make sure they reach the last session and the certificate. Ask what they plan to do after (next level).",
-        open: "Say who you are, say they are nearly at the end, then ask what would help them reach the last session." },
+      { key: "dropped_class", n: 3, label: "Dropped off from class", short: "Dropped off from class", when: "Same day or the next day",
+        how: ["Joined a class in the latest week (Sun, Tue or Thu)", "Left in the middle and did not join that class again", "Leaving in the last minutes doesn't count (Setup › Rules)", "Each row says which class, when they left and how long they stayed"],
+        ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed.",
+        open: "Say who you are, say you saw they had to leave the class early, then ask what happened." },
       { key: "early_drop", n: 4, label: "Stopped after 1–2 weeks", short: "Stopped after 1–2 weeks", when: "Weekly, lower priority",
         how: ["Came only 1 or 2 weeks", "Then missed the last 2 weeks or more"],
         ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch and log 'wants to repeat'.",
@@ -5988,13 +5988,6 @@
         </section>`;
     }
 
-    /** "Left Sunday Learning (W5 · 30 Nov) at 20:05, 35 min before the end. Stayed 50 min, did not come back." */
-    function leftEarlyWhy(x) {
-      if (!x) return "";
-      const when = `${x.type} (W${x.week} · ${fmtDate(x.date)}${x.startTime && x.endsAt ? `, ${x.startTime}–${x.endsAt}` : ""})`;
-      return `Left ${when}${x.leftAt ? ` at ${x.leftAt}` : ""}, ${fmtNum(x.minutesBeforeEnd)} min before the end. Stayed ${fmtNum(x.stayedMinutes)} min${x.timesLeft > 1 ? ` (left ${x.timesLeft} times)` : ""}, did not come back.`;
-    }
-
     /** Rows of one call list (the server puts each learner on one list only). */
     function callListRows(lists, key) {
       return (((lists && lists.callLists) || {})[key] || []).map(r => ({ ...r, leadGroup: key }));
@@ -6048,14 +6041,6 @@
       }));
       const tabs = [
         ...callTabs,
-        {
-          // Review 2 Dec: left a class in the latest week and didn't come back to it
-          id: "left_early", label: "Left the class early", whyRows: true,
-          rows: pick(lists.leftEarly).map(r => ({ ...r, callWhy: leftEarlyWhy(r.leftClassEarly), leadGroup: r.callGroup || null })),
-          how: ["Joined a class in the latest week, then left", `Left more than ${rules.leftEarlyMinutes} min before the class ended (leaving in the last ${rules.leftEarlyMinutes} min doesn't count)`, "Did not join that class again", "Can also be on another call list"],
-          why: "Call while the class is fresh: was it the time, the connection, the pace or something at home? Offer the recording of the part they missed.",
-          ruleText: `Their last leave in a class of the latest week was more than ${rules.leftEarlyMinutes} minutes before that class ended, and they did not rejoin it. "Left early" is the same rule as on the Sessions page (Setup › Rules). Latest class first, then who left earliest. Refunded and do-not-contact are never on this list.`
-        },
         {
           id: "diamond", label: "Diamond Showcase", rows: diamondAll.slice(0, Math.max(1, state.diamondInviteLimit)), totalBeforeLimit: diamondAll.length,
           how: [`${rules.regularStreakWeeks}+ Sundays in a row`, `${rules.regularMinMinutes}+ minutes each time`, "Ranked by how regular they are"],
@@ -6118,14 +6103,14 @@
       const queue = buildCallQueue(lists);
       const LIST_GROUPS = [
         { label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS },
-        { label: "Also call today", ids: [...TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)), "left_early"] },
+        { label: "Also call today", ids: TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)) },
         { label: "Next batch and invites", ids: ["paid_after_start", "steady"] },
         { label: "Other lists", ids: ["diamond", "active_only", "not_paid"] },
         { label: "Do not call", ids: ["dnc"] }
       ];
       const allMode = false;
       const tabCount = t => (t.id === "diamond" ? t.totalBeforeLimit : t.rows.length);
-      const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), left_early: "Left the class early", diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
+      const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
       const pvRow = state.listsPreview != null && !activeTab.zoomRows ? activeTab.rows.find(r => Number(r.id) === Number(state.listsPreview)) : null;
       const lastIsoL = boot.meta && boot.meta.lastSyncedIso;
       let html = `
@@ -6255,7 +6240,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${(activeTab.callList || activeTab.whyRows) && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}</td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}</td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -6816,6 +6801,7 @@
       { key: "attendedMinMinutes", id: "rule-attended-min", label: "Attended minimum minutes", min: 1, max: 600, help: "Rejoins inside the same session are summed together." },
       { key: "lateThresholdMinutes", id: "rule-late-min", label: "Late arrival threshold (minutes)", min: 0, max: 240, help: "First join after this many minutes counts as late." },
       { key: "leftEarlyMinutes", id: "rule-left-early", label: "Left-early threshold (minutes before end)", min: 0, max: 240, help: "Last leave more than this many minutes before the end counts as left early." },
+      { key: "dropOffMinutes", id: "rule-drop-off", label: "Dropped off from class: ignore the last (minutes)", min: 0, max: 240, help: "Call list 3. Someone who leaves a class earlier than this many minutes before its end, and doesn't come back, is on 'Dropped off from class'." },
       { key: "regularStreakWeeks", id: "rule-reg-weeks", label: "Regular learner streak (sessions in a row)", min: 1, max: 30, help: "Consecutive qualifying sessions needed for Diamond Showcase." },
       { key: "regularMinMinutes", id: "rule-reg-min", label: "Regular learner min minutes / session", min: 1, max: 600, help: "Must stay at least this long in each streak session." },
       { key: "missedTwiceCount", id: "rule-missed-count", label: "Missed-twice threshold (in a row)", min: 1, max: 30, help: "Triggers inclusion in the \"Missed twice\" list." },

@@ -16,12 +16,12 @@ export const FLUTE_NAME = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute"
 /**
  * The call lists, in calling order (review 1 Dec, "Who to call and why"). Each learner is on one list only.
  * key, short label, when to call, and what the call must find out. Shown in this order; when someone fits two,
- * finish-line risk wins (it is the most urgent), then this order.
+ * paid late and never came are decided first, then dropped off from class, then this order.
  */
 export const CALL_LISTS = [
   { key: "just_slipped", label: "Missed last week", when: "Within 48 hours, before the next Sunday", ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?" },
   { key: "slipping", label: "Stopped after 3+ weeks", when: "Within 3 days", ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date." },
-  { key: "finish_line", label: "Side: missed near the end", when: "Same day", ask: "Make sure they reach the last session and the certificate. Ask what they plan to do after." },
+  { key: "dropped_class", label: "Dropped off from class", when: "Same day or the next day", ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed." },
   { key: "early_drop", label: "Stopped after 1–2 weeks", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
   { key: "never_started", label: "Paid, never came", when: "In the first week after payment", ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email?" },
   { key: "paid_after_start", label: "Paid late: move to next batch", when: "Move to the next batch", ask: "Offer to join the next batch from week 1. They are not counted against retention." },
@@ -38,6 +38,7 @@ export const DEFAULT_RULES = {
   attendedMinMinutes: 20,
   lateThresholdMinutes: 10,
   leftEarlyMinutes: 15,
+  dropOffMinutes: 10, // "Dropped off from class": leaving in the last N minutes of a class doesn't count (review 2 Dec)
   regularStreakWeeks: 3,
   regularMinMinutes: 60,
   missedTwiceCount: 2,
@@ -112,9 +113,10 @@ export function unionIntervals(intervals) {
  */
 export function callGroupFor(r, { sideWeekNow = 0 } = {}) {
   const missedNow = r.attendedLastWeek === false;
-  if (r.phase === "Phase 2" && sideWeekNow >= 5 && r.bestWeekStreak >= 3 && missedNow) return "finish_line";
   if (r.paidAfterStart && r.weeksAttended <= 1) return "paid_after_start";
   if (r.weeksAttended === 0) return "never_started";
+  // Review 2 Dec: left a class of the latest week in the middle and didn't come back (the last minutes don't count)
+  if (r.leftClassEarly) return "dropped_class";
   if (missedNow && r.attendedWeekBefore) return "just_slipped";
   if (missedNow && r.weeksAttended >= 3) return "slipping";
   if (missedNow) return "early_drop";
@@ -559,10 +561,10 @@ export function buildBatchModel(input) {
       const lastAttended = attendedSessions.length ? attendedSessions[attendedSessions.length - 1] : null;
       const lastSunday = attendedSessions.filter(x => x.type === "Sunday Learning").pop();
       // Left a class in the latest week and didn't come back to it (review 2 Dec): their last leave is more than
-      // leftEarlyMinutes before the class ended (leaving in the last minutes doesn't count). The latest such class.
+      // dropOffMinutes before the class ended (leaving in the last minutes doesn't count). The latest such class.
       const latestWeek = heldWeeks.length ? heldWeeks[heldWeeks.length - 1].week : null;
       const leftEarlyClass = mine
-        .filter(x => x.week === latestWeek && x.segments.length && x.segments[x.segments.length - 1].endMin < x.durationMin - rules.leftEarlyMinutes)
+        .filter(x => x.week === latestWeek && x.segments.length && x.segments[x.segments.length - 1].endMin < x.durationMin - rules.dropOffMinutes)
         .sort((a, b) => b.date.localeCompare(a.date) || String(b.startTime).localeCompare(String(a.startTime)))[0] || null;
       let leftClassEarly = null;
       if (leftEarlyClass) {
@@ -776,7 +778,7 @@ export function buildBatchModel(input) {
     r.callWhy = {
       just_slipped: `${came}${last}. Missed the latest week (${wk(r.heldWeeks)}).`,
       slipping: `${came}${last}. Missed the last ${r.missedWeeksRun} weeks.`,
-      finish_line: `Was regular (${r.bestWeekStreak} weeks in a row). Missed ${wk(r.heldWeeks)}, near the end.`,
+      dropped_class: r.leftClassEarly ? `Left ${r.leftClassEarly.type} (week ${r.leftClassEarly.week}, ${fmtShortDate(r.leftClassEarly.date)}${r.leftClassEarly.startTime && r.leftClassEarly.endsAt ? `, ${r.leftClassEarly.startTime}–${r.leftClassEarly.endsAt}` : ""})${r.leftClassEarly.leftAt ? ` at ${r.leftClassEarly.leftAt}` : ""}, ${r.leftClassEarly.minutesBeforeEnd} min before the end. Stayed ${r.leftClassEarly.stayedMinutes} min, did not come back.` : "",
       early_drop: `${came}${last}, then stopped (${r.missedWeeksRun} weeks missed).`,
       never_started: r.firstJoinedWeek != null ? "Paid, joined briefly but never stayed 20+ min." : "Paid, never joined a session.",
       paid_after_start: `Paid ${r.paymentDate ? fmtShortDate(r.paymentDate) : "late"}, after the batch started. ${r.weeksAttended ? "Came 1 week." : "Never came."}`,

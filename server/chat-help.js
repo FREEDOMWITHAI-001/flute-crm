@@ -25,12 +25,12 @@ export const HELP_SECTIONS = {
 - Seven call lists, each learner on one list only, called in this order ("came" in a week = 20+ min in any session):
   1 Missed last week: came the week before last, missed the latest week. Call within 48 hours.
   2 Stopped after 3+ weeks: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
-  3 Side: missed near the end: Side Flute in weeks 12–14, was regular (3+ weeks in a row), missed the latest week. Same day. Wins over the other lists.
+  3 Dropped off from class: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; leaving in the last 10 minutes doesn't count (Setup › Rules). Same day or the next day.
   4 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
   5 Paid, never came: no session of 20+ min yet. Check they have the Zoom link.
   6 Paid late: move to next batch: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
   7 Coming every week: regular and still coming. Showcase invite and next level.
-- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks and 3 Side: missed near the end; then "Also call today" = 4 and 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
+- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks and 3 Dropped off from class; then "Also call today" = 4 and 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
 - Also: "Diamond Showcase", "Active only" (any session in the last 14 days, all batches), "Attended but not paid" (Zoom people who attended 20+ min but match no paid learner).
 - Excluded — "Do-not-contact": always left out of every list.
 - Each list shows "How this list is built" (3 bullets) and "What this tells you". "Exact rule" has the full rule.

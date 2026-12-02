@@ -35,12 +35,12 @@ const STRAIGHT = { // this batch, Straight Flute (Phase 1)
   ed: [30, 0, 0, 0, 0], // 1 week then stopped -> Early drop
   pa: [0, 0, 0, 0, 30], // paid after the start, came once -> Paid after start
   st: [90, 90, 90, 90, 90], // regular, still coming -> Steady and strong
-  ok: [30, 30, 0, 30, 30], // coming, not regular -> no list
-  rp: [30, 30, 30, 30, 30], // came to the previous batch's Straight too -> Repeat, no list
+  ok: [30, 30, 0, 30, 90], // coming, not regular, stayed to the end of the latest class -> no list
+  rp: [30, 30, 30, 30, 90], // came to the previous batch's Straight too -> Repeat, no list
   dn: [30, 30, 30, 30, 0] // like Just slipped, but do-not-contact -> never on a list
 };
 const SIDE = { // this batch, Side Flute (Phase 2): weeks 8–12 so far
-  fl: [30, 30, 30, 30, 0], // regular, missed week 12 (the finish line)
+  fl: [30, 30, 30, 30, 0], // regular, missed week 12 -> Missed last week
   sx: [30, 0, 0, 0, 0], // came week 8 only -> Early drop
   un: [30, 30, 30, 30, 30] // never in the previous batch's Straight -> not placed, not counted
 };
@@ -101,13 +101,14 @@ const groupOf = (lists, who) => Object.entries(lists.callLists).find(([, arr]) =
 
 test("every learner lands on the one call list their pattern says, or none", async () => {
   const l = await listsB();
-  const expected = { js: "just_slipped", sl: "slipping", ed: "early_drop", ns: "never_started", pa: "paid_after_start", st: "steady", ok: null, rp: null, dn: null, fl: "finish_line", sx: "early_drop", un: null };
+  const expected = { js: "just_slipped", sl: "slipping", ed: "early_drop", ns: "never_started", pa: "paid_after_start", st: "steady", ok: null, rp: null, dn: null, fl: "just_slipped", sx: "early_drop", un: null };
   for (const [who, want] of Object.entries(expected)) assert.equal(groupOf(l, who), want, who);
   const all = Object.values(l.callLists).flat();
   assert.equal(new Set(all.map(r => `${r.id}|${r.phase}`)).size, all.length, "nobody is on two lists");
   assert.ok(all.every(r => r.callWhy), "every row says why it is there");
   assert.match(l.callLists.just_slipped[0].callWhy, /Came 4 of 5 weeks.*Missed the latest week \(week 5\)/);
-  assert.match(l.callLists.finish_line[0].callWhy, /week 12/, "Side weeks are numbered 8–14");
+  const flRow = Object.values(l.callLists).flat().find(r => r.id === ids.fl);
+  assert.match(flRow.callWhy, /week 1[2-4]/, "Side weeks are numbered 8–14");
 });
 
 test("repeat students: came to an earlier batch's Straight Flute", async () => {
@@ -159,7 +160,7 @@ test("journey funnel: the Side group's weeks 1–7 come from the previous batch,
 test("Today's calls in the overview = lists 1–5 in the Call list (badge and headline match)", async () => {
   const ov = (await call("GET", `/api/batches/${ids.batchB}/overview`)).json;
   const l = await listsB();
-  for (const k of ["just_slipped", "slipping", "finish_line", "early_drop", "never_started", "paid_after_start", "steady"]) {
+  for (const k of ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started", "paid_after_start", "steady"]) {
     assert.equal(ov.simple.callLists[k].length, l.callLists[k].length, k);
   }
 });
@@ -174,7 +175,7 @@ test("call log: new answers are saved and counted; bad answers and 'will rejoin'
   assert.equal(bad3.status, 400);
   const ok = await call("POST", "/api/calls", { learnerId: ids.js, batchId: ids.batchB, phase: "Phase 1", outcome: "Reached – will rejoin", reason: "Did not get the link", followUp: addDays(today, 3), wantsRepeat: "No", nextLevel: "Interested", callList: "just_slipped" }, { asCookie: team });
   assert.equal(ok.status, 200);
-  await call("POST", "/api/calls", { learnerId: ids.fl, batchId: ids.batchB, phase: "Phase 2", outcome: "Reached – call back later", reason: "Money / price", nextLevel: "Not now", callList: "finish_line" }, { asCookie: team });
+  await call("POST", "/api/calls", { learnerId: ids.fl, batchId: ids.batchB, phase: "Phase 2", outcome: "Reached – call back later", reason: "Money / price", nextLevel: "Not now", callList: "just_slipped" }, { asCookie: team });
   const row = (await q(`SELECT wants_repeat, next_level, call_list FROM call_logs WHERE learner_id = $1`, [ids.js]))[0];
   assert.deepEqual(row, { wants_repeat: "No", next_level: "Interested", call_list: "just_slipped" });
   const cs = (await call("GET", `/api/batches/${ids.batchB}/call-stats`, null, { asCookie: team })).json;
