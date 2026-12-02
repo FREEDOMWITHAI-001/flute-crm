@@ -350,14 +350,14 @@ test("left the class early (review 2 Dec): left in the latest week and didn't re
     row("w3sun", "Chitra", "chitra@example.com", at("2026-12-20", "14:20"), at("2026-12-20", "15:00")), // came back
     row("w3sun", "Farah", "farah@example.com", at("2026-12-20", "13:30"), at("2026-12-20", "14:50")) // Phase 2 person in a Phase 1 class: not her flute
   ];
-  const m = build({ rows: [...rows, ...more], rules: { leftEarlyMinutes: 10 } });
+  const m = build({ rows: [...rows, ...more], rules: { dropOffMinutes: 30 } });
   const byName = Object.fromEntries(m.learners.filter(r => r.phase === "Phase 1").map(r => [r.name, r]));
   const dev = byName["Dev Kumar"].leftClassEarly;
   assert.deepEqual({ ...dev }, { type: "Sunday Learning", date: "2026-12-20", week: 3, startTime: "19:00", leftAt: "19:45", endsAt: "20:30", stayedMinutes: 45, minutesBeforeEnd: 45, timesLeft: 1 });
   assert.equal(byName["Chitra Nair"].leftClassEarly, null, "rejoined and stayed to the end");
   assert.equal(byName["Asha Rao"].leftClassEarly, null, "stayed to the end");
   assert.deepEqual(m.lists.leftEarly.map(r => r.name), ["Dev Kumar"]);
-  // Leaving inside the last leftEarlyMinutes doesn't count
-  const late = build({ rows: [...rows, row("w3sun", "Dev K", "dev@example.com", at("2026-12-20", "13:30"), at("2026-12-20", "14:52"))], rules: { leftEarlyMinutes: 10 } });
+  // Leaving later than dropOffMinutes before the end doesn't count (left 20 min early, the rule is 30)
+  const late = build({ rows: [...rows, row("w3sun", "Dev K", "dev@example.com", at("2026-12-20", "13:30"), at("2026-12-20", "14:40"))], rules: { dropOffMinutes: 30 } });
   assert.equal(late.learners.find(r => r.name === "Dev Kumar" && r.phase === "Phase 1").leftClassEarly, null);
 });

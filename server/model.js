@@ -38,7 +38,7 @@ export const DEFAULT_RULES = {
   attendedMinMinutes: 20,
   lateThresholdMinutes: 10,
   leftEarlyMinutes: 15,
-  dropOffMinutes: 10, // "Dropped off from class": leaving in the last N minutes of a class doesn't count (review 2 Dec)
+  dropOffMinutes: 30, // "Dropped off from class": left 30+ min before the end (review 2 Dec: 10–29 min early after most of the class isn't a drop-off)
   regularStreakWeeks: 3,
   regularMinMinutes: 60,
   missedTwiceCount: 2,

@@ -25,7 +25,7 @@ export const HELP_SECTIONS = {
 - Seven call lists, each learner on one list only, called in this order ("came" in a week = 20+ min in any session):
   1 Missed last week: came the week before last, missed the latest week. Call within 48 hours.
   2 Stopped after 3+ weeks: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
-  3 Dropped off from class: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; leaving in the last 10 minutes doesn't count (Setup › Rules). Same day or the next day.
+  3 Dropped off from class: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; only if they left 30+ minutes before the end (Setup › Rules); leaving later than that doesn't count. Same day or the next day.
   4 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
   5 Paid, never came: no session of 20+ min yet. Check they have the Zoom link.
   6 Paid late: move to next batch: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
