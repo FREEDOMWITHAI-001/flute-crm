@@ -261,7 +261,29 @@ const MIGRATIONS = [
      at TIMESTAMPTZ NOT NULL DEFAULT now()
    );
    CREATE INDEX IF NOT EXISTS chat_logs_at ON chat_logs(at);
-   ALTER TABLE chat_logs ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE chat_logs ENABLE ROW LEVEL SECURITY`,
+  // WhatsApp nudges (2 Dec): one AiSensy template message per learner per missed Sunday, sent when the team presses Send
+  `CREATE TABLE IF NOT EXISTS nudges (
+     id SERIAL PRIMARY KEY,
+     learner_id INTEGER NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+     batch_id INTEGER REFERENCES batches(id) ON DELETE SET NULL,
+     phase TEXT,
+     call_list TEXT,
+     for_sunday DATE NOT NULL,
+     phone TEXT,
+     link TEXT,
+     campaign TEXT,
+     status TEXT NOT NULL CHECK (status IN ('sending','sent','failed')),
+     error TEXT,
+     provider_ref TEXT,
+     by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     by_name TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     sent_at TIMESTAMPTZ
+   );
+   CREATE UNIQUE INDEX IF NOT EXISTS nudges_once ON nudges(learner_id, for_sunday) WHERE status IN ('sending','sent');
+   CREATE INDEX IF NOT EXISTS nudges_learner ON nudges(learner_id, created_at DESC);
+   ALTER TABLE nudges ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {
