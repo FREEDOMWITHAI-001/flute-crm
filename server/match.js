@@ -93,8 +93,17 @@ export function sameEmailLetters(a, b) {
   return [...x].sort().join("") === [...y].sort().join("") || textSimilarity(x, y, 0.8) >= 0.8;
 }
 
-/** Index learners for O(1) email / phone / unique-full-name lookups. */
+/**
+ * Index learners for O(1) email / phone / unique-full-name lookups. Built once per learner list: opening one batch
+ * builds 3–4 batch models (the batches around it too), and they share this index and its matching caches.
+ */
+const indexCache = new WeakMap();
 export function buildLearnerIndex(learners) {
+  let ix = indexCache.get(learners);
+  if (!ix) { ix = makeLearnerIndex(learners); indexCache.set(learners, ix); }
+  return ix;
+}
+function makeLearnerIndex(learners) {
   const byEmail = new Map();
   const byPhone = new Map();
   const byId = new Map();
@@ -232,6 +241,18 @@ function fuzzyIndex(index) {
   fuzzyCache.set(index, f);
   return f;
 }
+/**
+ * [entry index, shared bigram count] for entries sharing at least `need` bigrams. A reused number array instead of a
+ * Map: the common pairs ("an", "ra"…) touch thousands of learners on every lookup (review 2 Dec: loading time).
+ */
+function sharedGrams(f, grams, need) {
+  if (!f.counts || f.counts.length < f.entries.length) f.counts = new Int32Array(f.entries.length);
+  const counts = f.counts, touched = [];
+  for (const g of grams) for (const k of f.byGram.get(g) || []) { if (counts[k]++ === 0) touched.push(k); }
+  const out = [];
+  for (const k of touched) { if (counts[k] >= need) out.push([k, counts[k]]); counts[k] = 0; }
+  return out;
+}
 const bigrams = s => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2));
 const lettersOnly = s => s.replace(/\d/g, "");
 const digitsOnly = s => s.replace(/\D/g, "");
@@ -252,8 +273,7 @@ export function fuzzyEmailMatch(email, index) {
   const maxLen = Math.floor(core.length / FUZZY_EMAIL_MIN);
   const maxEdits = Math.floor(maxLen * (1 - FUZZY_EMAIL_MIN) + 1e-9);
   const need = Math.max(1, grams.size - 2 * maxEdits);
-  const shared = new Map();
-  for (const g of grams) for (const k of f.byGram.get(g) || []) shared.set(k, (shared.get(k) || 0) + 1);
+  const shared = sharedGrams(f, grams, need);
   const hits = [];
   for (const [k, n] of shared) {
     if (n < need) continue;
@@ -331,8 +351,7 @@ export function nameEmailCandidates({ name, email }, learners) {
   const grams = new Set(bigrams(zn));
   const maxEdits = Math.floor(Math.floor(zn.length / NAME_EMAIL_MIN) * (1 - NAME_EMAIL_MIN) + 1e-9);
   const need = Math.max(1, grams.size - 2 * maxEdits);
-  const shared = new Map();
-  for (const g of grams) for (const k of f.byGram.get(g) || []) shared.set(k, (shared.get(k) || 0) + 1);
+  const shared = sharedGrams(f, grams, need);
   const out = [];
   const seen = new Set();
   for (const [k, n] of shared) {
