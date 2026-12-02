@@ -6590,7 +6590,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <h2 class="card-title" style="margin:0;">Linked by a similar email or name · ${fmtNum(links.length)}</h2>
-              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (Seema Verma = SeemaVerma), so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
+              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (a space in the name or different numbers in the email don't count), so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
             </div>
             <button class="btn btn-sm" onclick="state.fuzzyOpen=!state.fuzzyOpen;scheduleRender()">${open ? "Hide" : "Check them"}</button>
           </div>
