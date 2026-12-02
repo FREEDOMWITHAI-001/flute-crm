@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildBatchModel, isStaffEmail } from "../server/model.js";
-import { resolveIdentity, buildLearnerIndex, fixEmailTypos, fullNameKey, phoneKey, normPhone } from "../server/match.js";
+import { resolveIdentity, buildLearnerIndex, fixEmailTypos, fullNameKey, phoneKey, normPhone, exactNameKey } from "../server/match.js";
 
 // ---------- matching ----------
 const L = [
@@ -31,8 +31,16 @@ test("match: unique full name matches when the email doesn't", () => {
 });
 test("match: a full name shared by two learners is never auto-matched", () =>
   assert.equal(resolveIdentity({ name: "Vinod Kumar", email: "x@y.com" }, idx, none).learnerId, null));
-test("match: a single-word name is never auto-matched", () =>
-  assert.equal(resolveIdentity({ name: "Preeti", email: "zz@y.com" }, idx, none).learnerId, null));
+test("match (2 Dec): a whole name only one learner has links (with undo); a shared name never does", () => {
+  const r = resolveIdentity({ name: "Preeti", email: "zz@y.com" }, idx, none);
+  assert.equal(r.learnerId, 4);
+  assert.equal(r.via, "name_exact");
+  assert.equal(resolveIdentity({ name: "Preeti", email: "zz@y.com" }, idx, new Map([["email:zz@y.com", { decision: "no_fuzzy" }]])).learnerId, null);
+  assert.equal(resolveIdentity({ name: "VinodKumar", email: "vk@y.com" }, idx, none).learnerId, null); // two Vinod Kumars
+  assert.equal(resolveIdentity({ name: "S Sawant", email: "ss@y.com" }, idx, none).learnerId, null); // initials count
+  assert.equal(exactNameKey("Dr. R N Rao"), exactNameKey("RN Rao")); // a title first is dropped
+  assert.notEqual(exactNameKey("Chandrashekar DR"), exactNameKey("Chandrashekar")); // "DR" at the end is initials
+});
 test("match: device words don't make a name ('Asha iPhone' ≠ 2 words)", () => assert.equal(fullNameKey("Preeti iPhone"), ""));
 test("match: phone keys compare the last 10 digits", () => {
   assert.equal(phoneKey("+91 99693 09580"), phoneKey("09969309580"));

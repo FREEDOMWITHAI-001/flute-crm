@@ -53,7 +53,7 @@ test("name + email: two learners fit = not counted, both offered (two Tarun Mehr
 });
 
 test("name + email: no Zoom email = never matched this way; 'Not this person' undoes it", () => {
-  assert.equal(resolveIdentity({ name: "Seema Verma", email: "" }, idx(), links).learnerId, null);
+  assert.notEqual(resolveIdentity({ name: "Seema Verma", email: "" }, idx(), links).via, "name_email");
   const undone = new Map([["email:seemaverma2007.sv@example.com", { decision: "no_fuzzy" }]]);
   assert.equal(resolveIdentity({ name: "Seema Verma", email: "seemaverma2007.sv@example.com" }, idx(), undone).learnerId, null);
 });

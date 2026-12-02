@@ -2,7 +2,7 @@
 // Order of trust: a decision someone made by hand → email (typos fixed) → phone → a full name that only one learner has
 // → an email 80%+ the same as exactly one learner's email (review 2 Dec)
 // → name 90%+ and email letters 80%+ the same as exactly one learner's (Kundan, 2 Dec).
-// Partial or shared names are never auto-matched; they only produce suggestions for the review queue.
+// → a whole name only one learner has (2 Dec). Shared names are never auto-matched; they only produce suggestions.
 
 export function normEmail(email) {
   if (!email) return "";
@@ -44,6 +44,8 @@ const NOISE_TOKENS = new Set([
   "lifetime", "diamond", "member"
 ]);
 
+const TITLES = new Set(["mr", "mrs", "ms", "dr"]);
+
 export function nameTokens(name) {
   return normName(name).split(" ").filter(t => t.length > 1 && !NOISE_TOKENS.has(t) && !/^\d+$/.test(t));
 }
@@ -79,6 +81,16 @@ export function anyOrderNameKey(name) {
   return t.length >= 2 && t.join("").length >= 6 ? [...t].sort().join(" ") : "";
 }
 
+/** The whole name as letters only, initials kept, no titles or device words: 5+ letters ("Madhurya S" → "madhuryas"). */
+export function exactNameKey(name) {
+  // "Ravi's iPhone" → "ravi"; every other single letter is an initial and counts ("Raguraman S" ≠ "Raguraman")
+  const words = normName(String(name || "").replace(/['’]s\b/gi, "")).split(" ")
+    // a title only as the first word ("Dr. RN Yashodakrishna"); "Chandrashekar DR" keeps its initials
+    .filter((w, i) => w && !(w.length > 1 && NOISE_TOKENS.has(w) && (i === 0 || !TITLES.has(w))) && !/^\d+$/.test(w));
+  const k = words.join("").replace(/[^\p{L}]/gu, "");
+  return k.length >= 5 ? k : "";
+}
+
 /** Email parts (split at . _ -) sorted: "kiran.patelkar" and "patelkar.kiran" give the same key. 2+ parts, 10+ letters. */
 export function emailPartsKey(email) {
   const local = normEmail(email).split("@")[0].replace(/\+.*$/, "");
@@ -110,10 +122,12 @@ function makeLearnerIndex(learners) {
   const byName = new Map(); // full name → learner, or null when two different learners share it
   const byNameAnyOrder = new Map(); // the same words in any order ("KB Vijayakumar" = "Vijayakumar KB"), null when shared
   const byEmailParts = new Map(); // email parts in any order ("vaibhav.cuse" = "cuse.vaibhav"), null when shared
+  const byExactName = new Map(); // the whole name, letters only, initials kept ("Madhurya S"), null when two learners share it
   const putOnce = (map, k, l) => { if (k) map.set(k, map.has(k) && map.get(k)?.id !== l.id ? null : l); };
   for (const l of learners) {
     putOnce(byNameAnyOrder, anyOrderNameKey(l.name), l);
     putOnce(byEmailParts, emailPartsKey(l.email), l);
+    putOnce(byExactName, exactNameKey(l.name), l);
     byId.set(l.id, l);
     const e = normEmail(l.email);
     if (e && !byEmail.has(e)) byEmail.set(e, l);
@@ -122,7 +136,7 @@ function makeLearnerIndex(learners) {
     const n = fullNameKey(l.name);
     if (n) byName.set(n, byName.has(n) && byName.get(n)?.id !== l.id ? null : l);
   }
-  return { byEmail, byPhone, byName, byNameAnyOrder, byEmailParts, byId, all: learners };
+  return { byEmail, byPhone, byName, byNameAnyOrder, byEmailParts, byExactName, byId, all: learners };
 }
 
 /**
@@ -174,6 +188,12 @@ export function resolveIdentity({ name, email, phone }, index, links) {
   // Then (Kundan, 2 Dec): the name is 90%+ the same AND the email letters 80%+ the same, for one learner only
   const ne = e && !(link && link.decision === "no_fuzzy") ? nameEmailMatch({ name, email: e }, index.all) : null;
   if (ne) return { personKey: `learner:${ne.learner.id}`, learnerId: ne.learner.id, via: "name_email", similarity: ne.emailSimilarity, nameSimilarity: ne.nameSimilarity, excluded: false, identityKey };
+  // Then (2 Dec, "the most matched we can confirm"): the whole Zoom name is exactly one paid learner's name and no
+  // other learner of all of them has it ("Bromio", "Madhurya S"). Initials count, so "S Vaidya" is not "A vaidya".
+  if (!(link && link.decision === "no_fuzzy")) {
+    const byExact = index.byExactName?.get(exactNameKey(name));
+    if (byExact) return { personKey: `learner:${byExact.id}`, learnerId: byExact.id, via: "name_exact", similarity: 1, nameSimilarity: 1, excluded: false, identityKey };
+  }
   return { personKey: identityKey, learnerId: null, via: "none", excluded: false, identityKey };
 }
 

@@ -291,7 +291,7 @@ export function buildBatchModel(input) {
   // Zoom identities linked only by an 80%+ similar email, or a similar name + email (review 2 Dec), so an admin can check and undo them
   const fuzzyLinks = new Map(); // identityKey -> link
   for (const { row, s, email, id } of resolved) {
-    if (!["email_fuzzy", "name_email", "email_parts", "name_order"].includes(id.via)) continue;
+    if (!["email_fuzzy", "name_email", "email_parts", "name_order", "name_exact"].includes(id.via)) continue;
     let f = fuzzyLinks.get(id.identityKey);
     if (!f) {
       const l = index.byId.get(id.learnerId);
