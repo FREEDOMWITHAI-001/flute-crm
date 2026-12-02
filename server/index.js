@@ -403,7 +403,7 @@ export function createApp() {
   app.get("/api/batches/:id/review", ADMIN, h(async (req, res) => {
     const items = await store.reviewItems(Number(req.params.id));
     if (!items) return res.status(404).json({ error: "Batch not found" });
-    res.json({ items });
+    res.json({ items, fuzzyLinks: await store.fuzzyLinks(Number(req.params.id)) });
   }));
   app.get("/api/sync", ADMIN, h(async (req, res) => {
     res.json({ sources: await store.syncSources(), alerts: await store.alerts(await store.defaultBatchId()), logs: await store.syncLogs() });
@@ -447,7 +447,7 @@ export function createApp() {
 
   app.post("/api/review/resolve", ADMIN, h(async (req, res) => {
     const { identityKey, action, learnerId } = req.body || {};
-    if (!identityKey || !["match", "not_learner", "skip"].includes(action)) throw bad("identityKey and a valid action are required");
+    if (!identityKey || !["match", "not_learner", "skip", "no_fuzzy"].includes(action)) throw bad("identityKey and a valid action are required");
     if (action === "match" && (idOf(learnerId) == null || !(await q1(`SELECT id FROM learners WHERE id = $1`, [idOf(learnerId)])))) throw bad("Unknown learner");
     await q(
       `INSERT INTO identity_links (identity_key, decision, learner_id, decided_by, decided_at) VALUES ($1, $2, $3, $4, now())

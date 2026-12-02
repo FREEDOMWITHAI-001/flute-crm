@@ -2367,6 +2367,10 @@
     .chip { border-radius: 8px; height: 34px; }
     .select-control, .input-control, .search-input, .lw-q input { border-radius: 8px !important; }
     .lw-views { border-radius: 18px 0 0 18px; background: #FBFAF7; }
+    /* Desktop: the list menu stays in place while the leads scroll (it used to scroll away with them) */
+    @media (min-width: 861px) {
+      .lw-views { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; }
+    }
     .lw-v { height: 36px; border-radius: 10px; font-size: 14px; }
     /* List names are plain sentences ("Paid late: move to next batch"): let them wrap instead of cutting them off */
     .lw-v { height: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
@@ -2704,41 +2708,68 @@
 
     .btn.is-soon { opacity: .55; cursor: not-allowed; gap: 5px; }
 
-    /* Chat assistant */
-    .chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; height: 52px; min-width: 52px; padding: 0 16px 0 14px; border-radius: 999px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      background: var(--accent); color: #fff; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 8px 24px -8px rgba(16, 32, 25, .45); }
-    .chat-fab.on { padding: 0; width: 52px; }
-    .chat-card { position: fixed; right: 20px; bottom: 84px; z-index: 60; width: 380px; max-width: calc(100vw - 32px); height: min(580px, calc(100dvh - 120px)); display: flex; flex-direction: column;
-      background: #FFFFFF; border: 1px solid #E3D8C6; border-radius: 18px; box-shadow: 0 20px 48px -16px rgba(16, 32, 25, .35); overflow: hidden; }
-    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; background-color: #3A2A1F; background-image: var(--wood-walnut); color: #F4EDE1; }
+    /* Chat assistant: the FG wooden-robot mascot (Kundan's pack, 2 Dec). One round bubble bottom right, 24 px from the
+       edges; it can be folded to a small tab (remembered); never opens by itself. Opens as a 400 px right panel
+       (desktop) or a full-height sheet (phone). Walnut header, white chat paper, deep green send button. */
+    .chat-fab { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid #F3EEE4; background: #F3EEE4; cursor: pointer;
+      box-shadow: 0 8px 24px -8px rgba(16, 32, 25, .5); overflow: visible; }
+    .chat-fab img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+    .chat-fab:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .chat-fab-wrap { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: 56px; height: 56px; }
+    .chat-fab-wrap .chat-fab { position: absolute; inset: 0; right: auto; bottom: auto; }
+    .chat-min { position: absolute; top: -6px; left: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #E3D8C6; background: #fff; color: var(--text-secondary); font: 600 14px/1 inherit; cursor: pointer;
+      display: none; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(16, 32, 25, .2); }
+    .chat-fab-wrap:hover .chat-min, .chat-fab-wrap:focus-within .chat-min { display: inline-flex; }
+    @media (hover: none) { .chat-min { display: inline-flex; } }
+    .chat-tab { position: fixed; right: 0; bottom: 96px; z-index: 60; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 5px; border: 1px solid #E3D8C6; border-right: 0;
+      border-radius: 999px 0 0 999px; background: #F3EEE4; color: #3A2A1F; font: 600 12.5px/1 inherit; cursor: pointer; box-shadow: 0 4px 14px -6px rgba(16, 32, 25, .45); }
+    .chat-tab img { width: 26px; height: 26px; border-radius: 50%; }
+    .chat-card { position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; width: 400px; max-width: 100vw; display: flex; flex-direction: column;
+      background: #FFFFFF; border-left: 1px solid #E3D8C6; box-shadow: -18px 0 48px -24px rgba(16, 32, 25, .45); overflow: hidden; }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background-color: #3A2A1F; background-image: var(--wood-walnut); color: #F4EDE1; }
+    .chat-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .chat-who img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(243, 238, 228, .7); background: #F3EEE4; flex: none; }
     .chat-head b { display: block; font-size: 15px; }
     .chat-head span { font-size: 11.5px; color: #D9CBB4; }
     .chat-head .icon-btn { color: #F4EDE1; background: transparent; border-color: rgba(244, 237, 225, .35); }
     @media (hover: hover) { .chat-head .icon-btn:hover { background: rgba(255, 255, 255, .12); } }
-    .chat-head-acts { display: flex; gap: 2px; }
-    .chat-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #FBF8F3; }
-    .chat-msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; word-wrap: break-word; }
+    .chat-head-acts { display: flex; gap: 2px; flex: none; }
+    .chat-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF; }
+    .chat-row { display: flex; gap: 8px; align-items: flex-end; max-width: 92%; }
+    .chat-row.me { align-self: flex-end; }
+    .chat-row > img { width: 28px; height: 28px; border-radius: 50%; flex: none; background: #F3EEE4; }
+    .chat-msg { min-width: 0; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; word-wrap: break-word; }
     .chat-msg p { margin: 0 0 6px; } .chat-msg p:last-child { margin: 0; }
     .chat-msg ul { margin: 4px 0; padding-left: 18px; }
-    .chat-msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-    .chat-msg.bot { align-self: flex-start; background: #FFFFFF; border: 1px solid #ECE3D4; border-bottom-left-radius: 4px; }
+    .chat-msg.me { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .chat-msg.bot { background: #FBF8F3; border: 1px solid #ECE3D4; border-bottom-left-radius: 4px; }
     .chat-msg.err { background: #FEF3F2; border-color: #FECDCA; color: #912018; }
+    .chat-how { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #E3D8C6; font-size: 12px; color: var(--text-muted); }
+    .chat-how summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
+    .chat-how ul { margin: 6px 0 0; padding-left: 16px; }
+    .chat-how li small { display: block; color: var(--text-muted); }
+    .chat-think { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .chat-think img { width: 84px; height: 84px; object-fit: cover; border-radius: 14px; background: #F3EEE4; }
     .chat-msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
     .chat-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: #B9AE9C; animation: chatdot 1s infinite ease-in-out; }
     .chat-msg.typing i:nth-child(2) { animation-delay: .15s; } .chat-msg.typing i:nth-child(3) { animation-delay: .3s; }
     @keyframes chatdot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-    .chat-hello p { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); }
-    .chat-sugg { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chat-sugg .chip { height: auto; min-height: 30px; padding: 5px 10px; text-align: left; white-space: normal; }
+    @media (prefers-reduced-motion: reduce) { .chat-msg.typing i { animation: none; opacity: .7; } }
+    .chat-hello { background: #F3EEE4; border-radius: 16px; padding: 14px; text-align: center; }
+    .chat-hello img { width: 100%; max-width: 230px; border-radius: 12px; display: block; margin: 0 auto 8px; }
+    .chat-hello h3 { margin: 0 0 4px; font-size: 15px; color: #3A2A1F; }
+    .chat-hello p { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+    .chat-sugg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .chat-sugg .chip { height: auto; min-height: 30px; padding: 5px 10px; text-align: left; white-space: normal; background: #fff; }
     .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #ECE3D4; background: #fff; }
     .chat-form textarea { flex: 1; resize: none; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; max-height: 120px; outline: 0; }
     .chat-form textarea:focus { border-color: var(--accent); }
-    .chat-form .btn { height: 40px; width: 44px; padding: 0; justify-content: center; }
+    .chat-form .btn { height: 40px; width: 44px; padding: 0; justify-content: center; background: #0F5B45; border-color: #0F5B45; }
     @media (max-width: 860px) {
-      /* Phones: "Ask" lives in the bottom bar, so no floating button sits over cards, tables or the Phone column */
-      body:has(.tabbar) .chat-fab { display: none; }
-      .chat-fab { bottom: 76px; right: 14px; }
-      .chat-card { right: 8px; left: 8px; width: auto; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom)); height: min(560px, calc(100dvh - 140px)); }
+      /* Phones: "Ask" lives in the bottom bar, so no floating bubble sits over cards, tables or the Phone column */
+      body:has(.tabbar) .chat-fab-wrap, body:has(.tabbar) .chat-tab { display: none; }
+      .chat-fab-wrap { bottom: 76px; right: 14px; }
+      .chat-card { width: 100vw; border-left: 0; padding-bottom: env(safe-area-inset-bottom); }
     }
 
     body:has(dialog[open]) #chat-root, body:has(.sidebar.mobile-open) #chat-root { display: none; }
@@ -2757,8 +2788,10 @@
     .jr-barw { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; outline: 0; }
     .jr-barw .jr-bar { width: 100%; }
     .jr-split { width: 10px; flex: none; border-left: 1px dashed #CDBFA8; margin: 0 2px; }
-    .jr-pop { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 20; width: 230px; background: #fff; border: 1px solid #E3D8C6; border-radius: 12px; box-shadow: 0 12px 28px -10px rgba(16, 32, 25, .35); padding: 10px 12px; font-size: 12.5px; text-align: left; }
-    .jr-barw:hover .jr-pop, .jr-barw:focus .jr-pop, .jr-barw:focus-within .jr-pop { display: block; }
+    /* The week box stays 1 s after the mouse leaves, so it can be reached; hovering another bar swaps at once */
+    .jr-pop { visibility: hidden; opacity: 0; transition: opacity .15s ease 1s, visibility 0s linear 1.15s; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 20; width: 230px; background: #fff; border: 1px solid #E3D8C6; border-radius: 12px; box-shadow: 0 12px 28px -10px rgba(16, 32, 25, .35); padding: 10px 12px; font-size: 12.5px; text-align: left; }
+    .jr-barw:hover .jr-pop, .jr-barw:focus .jr-pop, .jr-barw:focus-within .jr-pop { visibility: visible; opacity: 1; z-index: 21; transition: none; }
+    .jr-bars:has(.jr-barw:hover) .jr-barw:not(:hover) .jr-pop { visibility: hidden; opacity: 0; transition: none; }
     .jr-barw:first-child .jr-pop, .jr-barw:nth-child(2) .jr-pop { left: 0; transform: none; }
     .jr-barw:last-child .jr-pop, .jr-barw:nth-last-child(2) .jr-pop { left: auto; right: 0; transform: none; }
     .pop-h { font-weight: 600; margin-bottom: 6px; }
@@ -2768,6 +2801,25 @@
     .pop-combos b { font-weight: 600; font-size: 12px; color: var(--text-muted); }
     .pop-combos span { display: flex; justify-content: space-between; gap: 10px; }
     .pop-combos em { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+    /* Review 2 Dec: % of paid on the bars, clickable numbers, week combiner, people panel */
+    .jr-bars.paid { height: 170px; padding-top: 30px; position: relative; border-top: 1px dashed #D8CCB8; margin-top: 18px; }
+    .jr-100 { position: absolute; top: -17px; left: 0; font-size: 11px; color: var(--text-muted); }
+    .jr-bars.paid .jr-bar span { top: -29px; line-height: 1.15; text-align: center; }
+    .jr-bars.paid .jr-bar span em { display: block; font-style: normal; font-weight: 700; color: var(--text-primary); }
+    .jr-bar.pickable { cursor: pointer; }
+    .jr-bar.pickable:hover { filter: brightness(1.08); }
+    .jr-axis .jr-new { color: #13808C; font-weight: 600; }
+    button.pop-r, button.pop-c { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+    button.pop-r:hover, button.pop-c:hover { background: #F2F8F4; }
+    button.pop-c { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; color: inherit; }
+    .ret-n { background: none; border: 0; padding: 2px 6px; margin: -2px -6px; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; border-radius: 6px; text-decoration: underline dotted; text-underline-offset: 3px; font-variant-numeric: tabular-nums; }
+    .ret-n:hover, .ret-n.on { background: #E8F3EC; text-decoration: none; }
+    .ret-table tr.r-sub th b { font-weight: 500; }
+    .ret-comb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle); font-size: 13px; }
+    .ret-comb .wk { min-width: 38px; padding: 4px 8px; border: 1px solid var(--border-subtle); background: #fff; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer; }
+    .ret-comb .wk.on { border-color: var(--accent); background: #E8F3EC; color: var(--accent); font-weight: 600; }
+    .ret-comb .wk:disabled { opacity: .45; cursor: default; }
+    .ret-people .rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
     .ret-table th, .ret-table td { white-space: nowrap; }
     .ret-table tbody th { text-align: left; font-weight: 500; color: var(--text-secondary); }
     .ret-table .gap { width: 8px; padding: 0; border-left: 1px dashed #CDBFA8; }
@@ -3061,6 +3113,9 @@
       hackMenuOpen: safeGet("fg_hack_menu") !== "closed", // Hackathon's Combined / Straight / Side group in the menu
       listHelpOpen: false,         // Call list: "How this list is built" + "What this tells you"
       retDetailOpen: {},           // Retention: week-detail table open, per flute
+      retPick: null,               // Retention: the number that was clicked {fl, kind, i, combo, weeks} → its people
+      retPickLimit: 50,
+      retCombine: {},              // Retention: weeks picked in "Combine weeks", per flute (week indexes)
       phase: "All",
       region: "All",
       theme: "light",              // light only (30 Nov review: no dark mode)
@@ -3100,6 +3155,7 @@
       gsearch: { q: "", results: [], loading: false, seq: 0 },
       navOpen: new Set(),
       reviewFilter: { q: "", sugg: "All" },
+      fuzzyOpen: false,
       syncLogFilter: { source: "All", status: "All" },
       sessionPartFilter: "All",          // Coming soon groups opened in the menu
       soonSlug: null,              // the Coming soon page on screen
@@ -3838,6 +3894,7 @@
       const side = k === "p2", ph = side ? "Phase 2" : "Phase 1", off = side ? 7 : 0;
       const mine = arr => (arr || []).filter(x => x.phase === ph && (state.region === "All" || x.region === state.region));
       const toCall = TODAY_CALL_KEYS.reduce((t, key) => t + mine((ovS.callLists || {})[key]).length, 0);
+      const prio = PRIORITY_CALL_KEYS.reduce((t, key) => t + mine((ovS.callLists || {})[key]).length, 0);
       const ret = s.w1AnyAttended && s.anyWeek ? Math.round((s.retainedNow / s.w1AnyAttended) * 100) : null;
       const sunNow = s.currentWeek ? s.currentWeekAttended : null;
       const prevAt = prevBatch && prevBatch.curve && s.currentWeek ? ((prevBatch.curve[k] || [])[s.currentWeek - 1] ?? null) : null;
@@ -3865,7 +3922,8 @@
               canAccessHash("#/journey") ? `setFlute('${ph}'); navigate('#/journey')` : "")}
             ${line("Paid, never came", fmtNum(s.neverCame), `${fmtPct(s.neverCame, s.paid)} of ${fmtNum(s.paid)} paid · no session of ${esc(rules.attendedMinMinutes)}+ min yet`, canAccessHash("#/learners") ? `setFlute('${ph}'); openNeverCame()` : "")}
             ${line(`Finished (came in week ${lastWeekOfStage})`, s.finished == null ? "–" : fmtNum(s.finished), s.finished == null ? `Week ${lastWeekOfStage} has not run yet` : `${fmtPct(s.finished, s.paid)} of ${fmtNum(s.paid)} paid`)}
-            ${canAccessHash("#/lists") ? line("To call today", fmtNum(toCall), "Call lists 1 to 5", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
+            ${canAccessHash("#/lists") ? line("Priority calls", `<b>${fmtNum(prio)}</b>`, "Missed last week · stopped after 3+ weeks", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
+            ${canAccessHash("#/lists") ? line("To call today", fmtNum(toCall), "Call lists 1 to 5 (priority included)", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
           </div>`}
           ${unplaced ? `<p class="st-note">Plus <b>${fmtNum(unplaced)}</b> people came to Side sessions but were not in the previous batch's Straight group, so they are not counted above. ${canAccessHash("#/journey") ? `<button class="link-btn" onclick="setFlute('Phase 2'); navigate('#/journey')">See who</button>` : ""}</p>` : ""}
         </div>`;
@@ -4265,8 +4323,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Sunday retention, week by week (% of the week-1 Sunday)</h2>
-                <p class="card-subtitle">${goal != null ? `Goal: ${esc(goal)}% by the last week` : ""}${prevBatch ? ` · Faded line: ${esc(prevBatch.shortName)} batch${state.region !== "All" ? " (all regions)" : ""}` : " · No previous batch to compare"}</p>
+                <h2 class="card-title">Who came each week (% of paid learners)</h2>
+                <p class="card-subtitle">Paid learners = 100%. Each week: how many of them came 20+ min to any class (Sunday, Tuesday or Thursday).${goal != null ? ` Goal: ${esc(goal)}% by the last week.` : ""}${prevBatch ? ` Faded line: ${esc(prevBatch.shortName)} batch${state.region !== "All" ? " (all regions)" : ""}.` : " No previous batch to compare."}</p>
                 ${canAccessHash("#/journey") ? `<button class="link-btn card-link" onclick="navigate('#/journey')">Open 14-week journey →</button>` : ""}
               </div>
               ${goal != null ? `<span class="badge badge-teal">Goal ${esc(goal)}%</span>` : ""}
@@ -4406,22 +4464,19 @@
       const labels = Array.from({ length: agg.weeks }, (_, i) => phaseWeekLabel(i + 1, agg.offset2));
       const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } };
 
-      // Sunday retention per flute (% of that flute's week-1 Sunday). Both flutes = two lines, never one blended line.
-      const curveOf = p => (p && p.w1Attended ? (p.weeklyRetainedFromW1 || []).slice(0, agg.weeks).map(v => (v == null ? null : Math.round((v / p.w1Attended) * 100))) : []);
+      // Review 2 Dec: every week as a % of the PAID learners (paid = 100%), any session (Sun, Tue or Thu, 20+ min).
+      // Both flutes = two lines, never one blended line. One flute: a dashed second line for the Sunday class only.
+      const ofPaid = (p, key) => (p && p.paid ? (p[key] || []).slice(0, agg.weeks).map(v => (v == null ? null : Math.round((v / p.paid) * 100))) : []);
+      const countsOf = (p, key) => (p ? (p[key] || []).slice(0, agg.weeks) : []);
+      const line = (label, p, key, color, extra = {}) => ({ label, data: ofPaid(p, key), counts: countsOf(p, key), paid: p ? p.paid : 0, borderColor: color, backgroundColor: "transparent", fill: false, tension: 0.3, borderWidth: 2.5, pointRadius: 4, spanGaps: false, ...extra });
+      const one = agg.useP1 ? agg.p1 : agg.p2;
       const datasets = agg.useP1 && agg.useP2 ? [
-        { label: "Straight Flute (% of week-1 Sunday)", data: curveOf(agg.p1), borderColor: accentColor, backgroundColor: "transparent", fill: false, tension: 0.3, borderWidth: 2.5, pointRadius: 4, spanGaps: false },
-        { label: "Side Flute (% of week-8 Sunday)", data: curveOf(agg.p2), borderColor: "#13808C", backgroundColor: "transparent", fill: false, tension: 0.3, borderWidth: 2.5, pointRadius: 4, spanGaps: false }
-      ] : [{
-        label: `${fluteLabel()} (% of week-${agg.useP2 ? 8 : 1} Sunday)`,
-        data: curveOf(agg.useP1 ? agg.p1 : agg.p2),
-        borderColor: accentColor,
-        backgroundColor: accentSoft,
-        fill: true,
-        tension: 0.3,
-        borderWidth: 2.5,
-        pointRadius: 4,
-        spanGaps: false
-      }];
+        line("Straight Flute (% of paid, any session)", agg.p1, "weeklyAnyAttended", accentColor),
+        line("Side Flute (% of paid, any session)", agg.p2, "weeklyAnyAttended", "#13808C")
+      ] : [
+        line(`${fluteLabel()} (% of paid, any session)`, one, "weeklyAnyAttended", accentColor, { backgroundColor: accentSoft, fill: true }),
+        line("Sunday class only (% of paid)", one, "weeklySundayAttended", "#653cbd", { borderDash: [5, 4], borderWidth: 1.8, pointRadius: 3 })
+      ];
       if (meta.goalRetentionPct != null) {
         datasets.push({
           label: `Goal (${meta.goalRetentionPct}%)`,
@@ -4438,11 +4493,12 @@
           if (!Array.isArray(arr) || !arr.some(v => v != null)) return;
           datasets.push({ label, data: arr.slice(0, agg.weeks), borderColor: prevColor, borderDash: dash, borderWidth: 1.5, pointRadius: 2, fill: false, tension: 0.3, spanGaps: false });
         };
+        const pc = prevBatch.paidCurve || {};
         if (agg.useP1 && agg.useP2) {
-          addPrev(prevBatch.curve.p1, `${prevBatch.shortName} · Straight`, [3, 3]);
-          addPrev(prevBatch.curve.p2, `${prevBatch.shortName} · Side`, [8, 4]);
+          addPrev(pc.p1, `${prevBatch.shortName} · Straight`, [3, 3]);
+          addPrev(pc.p2, `${prevBatch.shortName} · Side`, [8, 4]);
         } else {
-          addPrev(agg.useP1 ? prevBatch.curve.p1 : prevBatch.curve.p2, `Previous batch (${prevBatch.shortName})`, [3, 3]);
+          addPrev(agg.useP1 ? pc.p1 : pc.p2, `Previous batch (${prevBatch.shortName})`, [3, 3]);
         }
       }
 
@@ -4455,9 +4511,12 @@
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
-            plugins: { legend, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y == null ? "–" : c.parsed.y + "%"}` } } },
+            plugins: { legend, tooltip: { callbacks: { label: c => {
+              const n = c.dataset.counts ? c.dataset.counts[c.dataIndex] : null;
+              return `${c.dataset.label}: ${c.parsed.y == null ? "–" : c.parsed.y + "%"}${n != null && c.dataset.paid ? ` (${fmtNum(n)} of ${fmtNum(c.dataset.paid)} paid)` : ""}`;
+            } } } },
             scales: {
-              y: { min: 0, suggestedMax: 105, grid: { color: gridColor }, ticks: { color: tickColor, callback: v => v + "%" } },
+              y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, callback: v => v + "%" } },
               x: { grid: { display: false }, ticks: { color: tickColor } }
             }
           }
@@ -4555,7 +4614,10 @@
       const prev = [...(boot.batches || [])].filter(b => cur && b.startDate < cur.startDate).sort((x, y) => (x.startDate < y.startDate ? 1 : -1))[0] || null;
       const getJ = (id, side) => { const k = side ? `journey:${id}:side` : "journey:" + id; return { k, r: need(k, () => getJSON(`/api/batches/${id}/journey${side ? "?flute=side" : ""}`)) }; };
       const getD = (id, fl) => { const k = `journeydet:${id}:${fl}`; return { k, r: need(k, () => getJSON(`/api/batches/${id}/retention-detail?flute=${fl}`)) }; };
-      const want = state.phase === "Phase 1" ? ["straight"] : state.phase === "Phase 2" ? ["side"] : ["straight", "side"];
+      // A clicked number opens its people on their own page (#/journey/p:…)
+      const pick = retPickFromParam(getRoute().param);
+      state.retPick = pick;
+      const want = pick ? [pick.fl] : state.phase === "Phase 1" ? ["straight"] : state.phase === "Phase 2" ? ["side"] : ["straight", "side"];
       const parts = [];
       for (const fl of want) {
         if (fl === "straight") {
@@ -4572,6 +4634,9 @@
       const failed = all.find(x => x.r.error);
       if (failed) { if (gate(el, failed.r, failed.k)) return; }
       if (all.some(x => !x.r.data)) { el.innerHTML = renderSkeleton(); return; }
+      const scrollTo = state.retScrollTo;
+      if (scrollTo != null) { state.retScrollTo = null; requestAnimationFrame(() => { pageScroller().scrollTop = scrollTo; }); }
+      if (pick) { el.innerHTML = retentionSection(parts[0], boot, false, true); return; }
       const detail = state.phase !== "All";
       el.innerHTML = parts.map(p => p.fl === "side" && !p.J.r.data.learners.length ? `
         <section class="card"><h2 class="card-title">Side Flute</h2>
@@ -4610,24 +4675,137 @@
     }
 
     /** Two short lines anyone can read: how many came, how many different people, how many never missed. */
-    function retSummaryHtml(weeks, side) {
+    function retSummaryHtml(weeks, side, paidN) {
       const held = weeks.filter(w => w.held);
       if (!held.length) return "";
       const last = held[held.length - 1];
       const first = held[0];
+      const ofPaid = n => (paidN ? ` (${Math.round((n / paidN) * 100)}% of ${fmtNum(paidN)} paid)` : "");
       const lines = [];
       if (side) {
         const w8 = weeks[7] && weeks[7].held ? weeks[7] : null;
-        if (w8) lines.push(`Week 8 (first Side week): <b>${fmtNum(w8.attended)}</b> came, ${fmtNum(w8.newThisWeek)} of them for the first time.`);
-        lines.push(`Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came.`);
+        if (w8) lines.push(`Week 8 (first Side week): <b>${fmtNum(w8.attended)}</b> came${ofPaid(w8.attended)}, ${fmtNum(w8.newThisWeek)} of them for the first time.`);
+        lines.push(`Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came${ofPaid(last.attended)}, ${fmtNum(last.newThisWeek)} new this week.`);
       } else {
-        lines.push(`Week ${first.week}: <b>${fmtNum(first.attended)}</b> came. Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came.`);
+        lines.push(`Week ${first.week}: <b>${fmtNum(first.attended)}</b> came${ofPaid(first.attended)}. Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came${ofPaid(last.attended)}, ${fmtNum(last.newThisWeek)} new this week.`);
       }
       lines.push(`<b>${fmtNum(last.cumulativeUnique)}</b> different people came at least once · <b>${fmtNum(last.allSoFar)}</b> never missed a week.`);
       return `<div class="ret-sum">${lines.map(l => `<p>${l}</p>`).join("")}</div>`;
     }
 
-    function retentionSection(p, boot, withPeople) {
+    // ---------- Retention drill-down (review 2 Dec): every number opens its people ----------
+    // Same rules as server/overlap.js on the same journey learners, so a list always has as many people as its number.
+    const RET_KINDS = {
+      attended: "Came in week {w}",
+      newThisWeek: "New in week {w} (first time they came)",
+      returning: "Came back in week {w} (also came before)",
+      cumulativeUnique: "Came at least once, {r}",
+      allSoFar: "Came every week, {r}",
+      sun: "Came to the Sunday class in week {w}",
+      tue: "Came to Tuesday practice in week {w}",
+      thu: "Came to Thursday Q&A in week {w}"
+    };
+    function retPeopleOf(pick, weeks, learners) {
+      const came = (l, k) => !!l.weeks[k] && l.weeks[k].status === "attended";
+      const held = k => !!weeks[k] && weeks[k].held;
+      const i = pick.i;
+      const before = Array.from({ length: i }, (_, k) => k).filter(held);
+      const upTo = [...before, i];
+      const letter = { sun: "S", tue: "T", thu: "H" }[pick.kind];
+      const comboIdx = pick.kind === "combo" ? String(pick.combo || "").split("+").map(x => Number(x.slice(1)) - 1) : (pick.weeks || []).filter(held);
+      const test = {
+        attended: l => came(l, i),
+        newThisWeek: l => came(l, i) && !before.some(k => came(l, k)),
+        returning: l => came(l, i) && before.some(k => came(l, k)),
+        cumulativeUnique: l => upTo.some(k => came(l, k)),
+        allSoFar: l => upTo.every(k => came(l, k)),
+        sun: l => String(l.weeks[i]?.d || "").includes(letter),
+        tue: l => String(l.weeks[i]?.d || "").includes(letter),
+        thu: l => String(l.weeks[i]?.d || "").includes(letter),
+        combo: l => comboIdx.length > 0 && comboIdx.every(k => came(l, k)),
+        all: l => comboIdx.length > 0 && comboIdx.every(k => came(l, k)),
+        any: l => comboIdx.some(k => came(l, k))
+      }[pick.kind];
+      return test ? learners.filter(test) : [];
+    }
+    function retPickTitle(pick) {
+      const w = pick.i + 1;
+      const r = `W1 to W${w}`;
+      if (pick.kind === "combo") return `Came to all of ${String(pick.combo).replace(/\+/g, " + ")}`;
+      if (pick.kind === "all" || pick.kind === "any") return `${pick.kind === "all" ? "Came to all of" : "Came to at least one of"} ${(pick.weeks || []).map(k => "W" + (k + 1)).join(" + ")}`;
+      return (RET_KINDS[pick.kind] || "").replace("{w}", w).replace("{r}", r);
+    }
+    // The people list is its own page (#/journey/p:straight:attended:2::), so Back and reload keep it
+    function retPickParam(pick) {
+      return ["p", pick.fl, pick.kind, Number(pick.i), pick.combo || "", (pick.weeks || []).join(",")].join(":");
+    }
+    function retPickFromParam(param) {
+      const [p, fl, kind, i, combo, weeks] = String(param || "").split(":");
+      if (p !== "p" || !["straight", "side"].includes(fl) || !(kind in RET_KINDS || ["combo", "all", "any"].includes(kind)) || !/^\d+$/.test(i || "")) return null;
+      const wk = weeks ? weeks.split(",").filter(x => /^\d+$/.test(x)).map(Number) : [];
+      return { fl, kind, i: Number(i), combo: combo || "", weeks: wk.length ? wk : null };
+    }
+    /** The number the page showed for this pick (null when the page shows none, e.g. the combiner). */
+    function retPickExpected(pick, weeks) {
+      const w = weeks[pick.i];
+      if (!w || !w.held) return null;
+      if (pick.kind === "combo") return (w.combos || {})[pick.combo] ?? null;
+      return w[pick.kind] ?? null;
+    }
+    function retCombineHtml(fl, weeks, n) {
+      const sel = (state.retCombine[fl] || []).filter(k => weeks[k] && weeks[k].held);
+      const chips = weeks.map((w, k) => `${n === 14 && k === 7 ? '<span class="muted" aria-hidden="true">·</span>' : ""}<button class="wk ${sel.includes(k) ? "on" : ""}" ${w.held ? "" : "disabled"} aria-pressed="${sel.includes(k)}" onclick="retCombineToggle('${fl}',${k})">W${k + 1}</button>`).join("");
+      let out = "";
+      if (sel.length) {
+        const ls = (state.retCombineLearners || {})[fl] || [];
+        const all = retPeopleOf({ kind: "all", i: Math.max(...sel), weeks: sel }, weeks, ls).length;
+        const any = retPeopleOf({ kind: "any", i: Math.max(...sel), weeks: sel }, weeks, ls).length;
+        const at = Math.max(...sel);
+        out = `<span style="margin-left:6px;">Came to all of them: <button class="ret-n" onclick="retPick('${fl}','all',${at},null,[${sel.join(",")}])">${fmtNum(all)}</button>
+          ${sel.length > 1 ? ` · at least one of them: <button class="ret-n" onclick="retPick('${fl}','any',${at},null,[${sel.join(",")}])">${fmtNum(any)}</button>` : ""}
+          · <button class="link-btn" onclick="retCombineClear('${fl}')">Clear</button></span>`;
+      }
+      return `<div class="ret-comb" role="group" aria-label="Combine weeks"><b style="margin-right:4px;">Combine weeks</b><span class="muted" style="margin-right:4px;">pick any weeks (W1 + W3, W2 + W4…):</span>${chips}${out}</div>`;
+    }
+    function retPeopleHtml(pick, weeks, learners, n, dates, paidN) {
+      const rows = retPeopleOf(pick, weeks, learners);
+      const expected = pick.kind === "all" || pick.kind === "any" ? null : retPickExpected(pick, weeks);
+      const pg = pageOf(rows, state.retPickLimit, 50);
+      const strip = l => `<span class="jr-strip">${l.weeks.slice(0, n).map((w, k) => `${k === 7 ? '<i class="gap"></i>' : ""}<i class="${w.status}" title="Week ${w.label}${dates[k] ? " · " + fmtDate(dates[k]) : ""}: ${w.status}${w.d ? " (" + w.d.replace("S", "Sun ").replace("T", "Tue ").replace("H", "Thu").trim() + ")" : ""}"></i>`).join("")}</span>`;
+      return `
+        <section class="card ret-people" id="ret-people">
+          <div class="rp-head">
+            <div>
+              <button class="link-btn" style="margin:0 0 6px;" onclick="retPickClose()">← Back to Retention</button>
+              <h2 class="card-title" style="margin:0;">${pick.fl === "side" ? "Side Flute" : "Straight Flute"} · ${esc(retPickTitle(pick))} · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}</h2>
+              <p class="card-subtitle" style="margin:4px 0 0;">${paidN ? `${Math.round((rows.length / paidN) * 100)}% of ${fmtNum(paidN)} paid. ` : ""}Each square is a week: filled = came 20+ min that week.${isAdmin() ? " Tap a name to open the learner." : ""}</p>
+              ${expected != null && expected !== rows.length ? `<p class="text-amber" style="margin:4px 0 0;font-size:12.5px;">This list has ${fmtNum(rows.length)} people but the number shown was ${fmtNum(expected)}. Reload the page; if it stays, please tell the team.</p>` : ""}
+            </div>
+          </div>
+          ${pagerHtml(rows.length, pg, 50, "gotoRetPickPage")}
+          <div class="table-wrap" style="margin-top:10px;">
+            <table class="data-table">
+              <thead><tr><th>Learner</th><th>Phone</th><th>Region</th><th>${n === 14 ? "W1 ······ W7 · W8 ······ W14" : "W1 ······ W7"}</th><th class="num">Weeks</th></tr></thead>
+              <tbody>
+                ${pg.rows.map(l => {
+                  const att = l.weeks.slice(0, n).filter(w => w.status === "attended").length;
+                  const held = l.weeks.slice(0, n).filter(w => !["upcoming", "none"].includes(w.status)).length;
+                  return `<tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="navigate('#/learner/${Number(l.id)}')"` : ""}>
+                    <td class="name-cell" title="${esc(l.name)}">${esc(l.name)}</td>
+                    <td class="tabular" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
+                    <td>${esc(l.region || "–")}</td>
+                    <td>${strip(l)}</td>
+                    <td class="num"><strong>${fmtNum(att)}</strong> / ${fmtNum(held)}</td></tr>`;
+                }).join("")}
+                ${!rows.length ? `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:16px;">Nobody</td></tr>` : ""}
+              </tbody>
+            </table>
+          </div>
+          ${pagerHtml(rows.length, pg, 50, "gotoRetPickPage")}
+        </section>`;
+    }
+
+    function retentionSection(p, boot, withPeople, peopleOnly) {
       const j = p.J.r.data, c = j.cohort, f = j.funnel;
       const side = p.fl === "side";
       const n = side ? 14 : 7;
@@ -4637,33 +4815,46 @@
       const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
       const heldW = i => weeks[i] && weeks[i].held;
       const step = (label, v, held, note) => `<div class="jr-step"><div class="l">${label}</div><div class="n">${held ? fmtNum(v) : "–"}</div><div class="p" style="${held ? "" : "color:var(--text-muted);"}">${held ? note : "not reached yet"}</div></div>`;
-      const max = Math.max(1, ...weeks.map(w => w.attended || 0));
+      const paidN = f.learners; // review 2 Dec: the paid group is 100%
+      const fl = p.fl;
+      (state.retCombineLearners ||= {})[fl] = j.learners;
+      const pick = state.retPick && state.retPick.fl === fl ? state.retPick : null;
+      if (peopleOnly) return pick ? retPeopleHtml(pick, weeks, j.learners, n, dates, paidN) : "";
+      const isOn = (kind, i, combo) => pick && pick.kind === kind && pick.i === i && (pick.combo || "") === (combo || "");
+      const nBtn = (v, kind, i, combo) => `<button class="ret-n ${isOn(kind, i, combo) ? "on" : ""}" onclick="event.stopPropagation(); retPick('${fl}','${kind}',${i}${combo ? `,'${esc(combo)}'` : ""})" title="Show these people">${fmtNum(v)}</button>`;
       const title = side ? "Side Flute" : "Straight Flute";
       const sub = side
         ? `The people in Side Flute now. Weeks 8–14: ${fmtDate(c.sideStart)} – ${fmtDate(c.sideEnd)}. Weeks 1–7 are their Straight Flute weeks${c.startDate ? ` in the batch that started ${fmtDate(c.startDate)}` : ""}. Only people from that group are counted here.`
         : `The new group, started ${fmtDate(c.startDate)} · weeks 1–7 · ${fmtDate(c.startDate)} – ${fmtDate(c.phase1End)}.`;
       const combosHtml = w => {
         const e = Object.entries(w.combos || {}).sort((x, y) => x[0].split("+").length - y[0].split("+").length || x[0].localeCompare(y[0]));
-        return e.length ? `<div class="pop-combos"><b>Came to all of</b>${e.map(([k, v]) => `<span>${esc(k.replace(/\+/g, " + "))}<em>${fmtNum(v)}</em></span>`).join("")}</div>` : "";
+        return e.length ? `<div class="pop-combos"><b>Came to all of</b>${e.map(([k, v]) => `<button class="pop-c" onclick="retPick('${fl}','combo',${w.week - 1},'${esc(k)}')"><span>${esc(k.replace(/\+/g, " + "))}</span><em>${fmtNum(v)}</em></button>`).join("")}</div>` : "";
       };
       const uniqLabel = i => `W1${i ? `–W${i + 1}` : ""}`;
       const bar = (w, i) => {
         if (!w.held) return `<div class="jr-barw"><div class="jr-bar none" style="height:2px"></div></div>`;
         return `
-          <div class="jr-barw" tabindex="0" aria-label="Week ${i + 1}: ${fmtNum(w.attended)} came">
-            <div class="jr-bar ${i >= 7 ? "p2" : ""}" style="height:${Math.max(4, Math.round((w.attended / max) * 130))}px"><span>${fmtNum(w.attended)}</span></div>
+          <div class="jr-barw" tabindex="0" aria-label="Week ${i + 1}: ${fmtNum(w.attended)} came, ${pct(w.attended, paidN)} of ${fmtNum(paidN)} paid">
+            <div class="jr-bar pickable ${i >= 7 ? "p2" : ""}" style="height:${Math.max(4, Math.round((w.attended / Math.max(1, paidN)) * 130))}px" onclick="retPick('${fl}','attended',${i})" title="Show who came in week ${i + 1}"><span><em>${pct(w.attended, paidN)}</em>${fmtNum(w.attended)}</span></div>
             <div class="jr-pop" role="tooltip">
               <div class="pop-h">Week ${i + 1}${dates[i] ? ` · ${esc(fmtDate(dates[i]))}` : ""}</div>
-              <div class="pop-r"><span>Came</span><b>${fmtNum(w.attended)}</b></div>
-              <div class="pop-r"><span>New this week</span><b>${fmtNum(w.newThisWeek)}</b></div>
-              <div class="pop-r"><span>Came back</span><b>${fmtNum(w.returning)}</b></div>
-              <div class="pop-r"><span>Unique so far (${uniqLabel(i)})</span><b>${fmtNum(w.cumulativeUnique)}</b></div>
-              <div class="pop-r"><span>Came every week ${uniqLabel(i)}</span><b>${fmtNum(w.allSoFar)}</b></div>
+              <div class="pop-r"><span>Of ${fmtNum(paidN)} paid</span><b>${pct(w.attended, paidN)}</b></div>
+              ${[["Came", "attended"], ["New this week", "newThisWeek"], ["Came back", "returning"], [`Unique so far (${uniqLabel(i)})`, "cumulativeUnique"], [`Came every week ${uniqLabel(i)}`, "allSoFar"]]
+                .map(([lb, k]) => `<button class="pop-r" onclick="retPick('${fl}','${k}',${i})"><span>${lb}</span><b>${fmtNum(w[k])}</b></button>`).join("")}
+              ${w.sun != null ? `<div class="pop-r" style="font-size:11.5px;"><span>Sun · Tue · Thu</span><b>${fmtNum(w.sun)} · ${fmtNum(w.tue)} · ${fmtNum(w.thu)}</b></div>` : ""}
               ${combosHtml(w)}
             </div>
           </div>`;
       };
-      const row = (label, key, hint) => `<tr class="r-${key}"><th><b>${esc(label)}</b><small>${esc(hint)}</small></th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held ? fmtNum(w[key]) : '<span class="muted">–</span>'}</td>`).join("")}</tr>`;
+      const row = (label, key, hint, cls = "") => `<tr class="r-${key} ${cls}"><th><b>${esc(label)}</b><small>${esc(hint)}</small></th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held && w[key] != null && !(["sun", "tue", "thu"].includes(key) && w[key] === 0) ? nBtn(w[key], key, i) : `<span class="muted" ${["sun", "tue", "thu"].includes(key) && w.held ? 'title="Nobody yet: this class has not run, or had no data"' : ""}>–</span>`}</td>`).join("")}</tr>`;
+      const pctRow = `<tr class="r-pct"><th><b>% of paid</b><small>Came ÷ ${esc(fmtNum(paidN))} paid learners (paid = 100%)</small></th>${weeks.map((w, i) => `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${w.held ? `<b>${pct(w.attended, paidN)}</b>` : '<span class="muted">–</span>'}</td>`).join("")}</tr>`;
+      // "Week 1 + 2", "Week 2 + 3"…: came this week AND the week before (each person once)
+      const prevHeld = i => { for (let k = i - 1; k >= 0; k--) if (weeks[k].held) return k; return -1; };
+      const pairRow = `<tr class="r-pair"><th><b>Came this week and the week before</b><small>W1 + W2, W2 + W3 … each person counted once</small></th>${weeks.map((w, i) => {
+        const k = prevHeld(i), key = k >= 0 ? `W${k + 1}+W${i + 1}` : "";
+        const v = w.held && key ? (w.combos || {})[key] : null;
+        return `${side && i === 7 ? '<td class="gap"></td>' : ""}<td class="num">${v != null ? nBtn(v, "combo", i, key) : '<span class="muted">–</span>'}</td>`;
+      }).join("")}</tr>`;
 
       let html = `
         <section class="card">
@@ -4686,10 +4877,10 @@
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
-            <p class="card-subtitle">Tap a week for its details.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
-          ${retSummaryHtml(weeks, side)}
-          <div class="jr-bars n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}${bar(w, i)}`).join("")}</div>
-          <div class="jr-axis n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}<span>W${i + 1}<small>${esc(shortDay(dates[i]))}</small></span>`).join("")}</div>
+            <p class="card-subtitle">Paid learners = 100% (${fmtNum(paidN)} paid). Each bar: % of them who came that week, and how many. Tap a bar or any number to see the people.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
+          ${retSummaryHtml(weeks, side, paidN)}
+          <div class="jr-bars paid n${n}"><span class="jr-100" aria-hidden="true">100% = ${fmtNum(paidN)} paid</span>${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}${bar(w, i)}`).join("")}</div>
+          <div class="jr-axis n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}<span>W${i + 1}<small>${esc(shortDay(dates[i]))}</small>${w.held ? `<small class="jr-new" title="New this week: came for the first time">+${fmtNum(w.newThisWeek)} new</small>` : ""}</span>`).join("")}</div>
           <button class="ret-toggle" onclick="toggleRetDetail('${p.fl}')" aria-expanded="${!!state.retDetailOpen[p.fl]}">
             ${iconSvg("list", 14)} ${state.retDetailOpen[p.fl] ? "Hide week details" : "Show week details"} <span class="chev ${state.retDetailOpen[p.fl] ? "up" : ""}">${iconSvg("chevronRight", 12)}</span>
           </button>
@@ -4702,13 +4893,19 @@
               </thead>
               <tbody>
                 ${row("Came", "attended", "Came 20+ min to any session that week")}
+                ${pctRow}
                 ${row("New this week", "newThisWeek", "First time they came")}
                 ${row("Came back", "returning", "Also came in an earlier week")}
+                ${pairRow}
                 ${row("Unique so far", "cumulativeUnique", "Different people from W1 up to this week")}
                 ${row("Came every week so far", "allSoFar", "Never missed a week up to here")}
+                ${row("· on Sunday", "sun", "Came 20+ min to the Sunday class", "r-sub")}
+                ${row("· on Tuesday", "tue", "Came 20+ min to Tuesday practice", "r-sub")}
+                ${row("· on Thursday", "thu", "Came 20+ min to Thursday Q&A", "r-sub")}
               </tbody>
             </table>
           </div>` : ""}
+          ${retCombineHtml(fl, weeks, n)}
 
         </section>`;
       if (!withPeople) return html;
@@ -5598,6 +5795,8 @@
     const QUEUE_CLOSED = ["Reached – will rejoin", "Reached – not continuing", "Wrong or invalid number", "Asked not to be called"];
     // The call lists (server/model.js CALL_LISTS), in calling order. Lists 1–5 are today's rescue calls.
     const TODAY_CALL_KEYS = ["just_slipped", "slipping", "finish_line", "early_drop", "never_started"];
+    // Review 2 Dec (Kundan): call these first: missed last week, and stopped after 3+ weeks (Side near the end too)
+    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "finish_line"];
     const CALL_LIST_META = [
       { key: "just_slipped", n: 1, label: "Missed last week", short: "Missed last week", when: "Within 48 hours, before the next Sunday",
         how: ["Came the week before last", "Missed the latest week (no session of 20+ min)", "The cheapest group to win back"],
@@ -5896,7 +6095,8 @@
 
       const queue = buildCallQueue(lists);
       const LIST_GROUPS = [
-        { label: "Call today", ids: TODAY_CALL_KEYS },
+        { label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS },
+        { label: "Also call today", ids: TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)) },
         { label: "Next batch and invites", ids: ["paid_after_start", "steady"] },
         { label: "Other lists", ids: ["diamond", "active_only", "not_paid"] },
         { label: "Do not call", ids: ["dnc"] }
@@ -6283,7 +6483,7 @@
         <div class="alert-banner info">
           <div class="alert-banner-left">
             ${iconSvg("inbox", 18)}
-            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, or a full name only one learner has). Confirm once and it's remembered for every future sync.</span>
+            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, or a name 90%+ and email 80%+ the same). Zoom gives no phone, so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
           </div>
           <span class="badge badge-amber">${fmtNum(allItems.length)} awaiting review</span>
         </div>
@@ -6295,6 +6495,7 @@
           ${rq || rf.sugg !== "All" ? `<span class="muted" style="font-size:13px;">${fmtNum(queue.length)} of ${fmtNum(allItems.length)} shown · <button class="link-btn" onclick="setReviewFilter('clear')">Clear filters</button></span>` : ""}
         </div></div>
       `;
+      html += fuzzyLinksHtml(res.data.fuzzyLinks || []);
 
       if (!queue.length) {
         html += `
@@ -6320,7 +6521,7 @@
           <div class="review-card" ${busy ? `aria-busy="true"` : ""}>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
               <div style="min-width:0;">
-                <h3 style="margin:0;font-size:15px;word-break:break-word;">${esc(item.zoomName)}</h3>
+                <h3 style="margin:0;font-size:15px;word-break:break-word;">${esc(item.zoomName)}${item.likelyMatch ? ' <span class="badge badge-green" style="vertical-align:middle;">Likely match</span>' : ""}</h3>
                 <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">
                   ${esc(item.zoomEmail || "No Zoom email")}${item.phone ? ` · ${esc(item.phone)}` : ""} · ${esc(item.phase)} · ${esc(item.region || "Unknown")}
                 </div>
@@ -6335,7 +6536,7 @@
                 <div class="suggestion-row">
                   <div style="min-width:0;">
                     <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(sg.name)}</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">${fmtNum(sg.confidence)}% confidence · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}</div>
+                    <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? esc(sg.reason) : `${fmtNum(sg.confidence)}% confidence · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}`}</div>
                     ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
                     ${sg.email || sg.phone ? `<div style="font-size:11.5px;color:var(--text-muted);">${esc([sg.phone, sg.email].filter(Boolean).join(" · "))}</div>` : ""}
                   </div>
@@ -6378,6 +6579,36 @@
       el.innerHTML = html;
     }
 
+
+    /** Review 2 Dec: Zoom emails linked to a learner only because they are 80%+ the same. Check, undo if wrong. */
+    function fuzzyLinksHtml(links) {
+      window.__fuzzyLinks = links;
+      if (!links.length) return "";
+      const open = state.fuzzyOpen;
+      return `
+        <section class="card" style="margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <h2 class="card-title" style="margin:0;">Linked by a similar email or name · ${fmtNum(links.length)}</h2>
+              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (Seema Verma = SeemaVerma), so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
+            </div>
+            <button class="btn btn-sm" onclick="state.fuzzyOpen=!state.fuzzyOpen;scheduleRender()">${open ? "Hide" : "Check them"}</button>
+          </div>
+          ${open ? `
+            <div class="table-wrap" style="margin-top:12px;"><table class="data-table">
+              <thead><tr><th>Zoom name · email</th><th>Linked to (paid)</th><th class="num">Same</th><th class="num">Sessions</th><th></th></tr></thead>
+              <tbody>${links.map((f, i) => {
+                const busy = state.reviewBusy.has(f.id);
+                return `<tr>
+                <td class="name-cell"><b>${esc(f.zoomName)}</b><div class="muted" style="font-size:12px;">${esc(f.zoomEmail)}</div></td>
+                <td class="name-cell"><a class="nm" href="#/learner/${Number(f.learnerId)}">${esc(f.learnerName)}</a><div class="muted" style="font-size:12px;">${esc(f.learnerEmail)}</div></td>
+                <td class="num">${f.via === "name_email" ? `<span title="Name ${Math.round(f.nameSimilarity * 100)}% the same, email ${Math.round(f.similarity * 100)}% the same">name ${Math.round(f.nameSimilarity * 100)}% · email ${Math.round(f.similarity * 100)}%</span>` : `${Math.round(f.similarity * 100)}%`}</td>
+                <td class="num">${fmtNum(f.sessionsSeen)}</td>
+                <td style="text-align:right;"><button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="undoFuzzy(${i})">${busy ? "Saving…" : "Not this person"}</button></td></tr>`;
+              }).join("")}</tbody>
+            </table></div>` : ""}
+        </section>`;
+    }
 
     /* =========================================================================
        13. SCREEN: SYNC & ALERTS (#/sync) — Admin
@@ -7288,14 +7519,17 @@
        CHAT: floating "Ask the CRM" assistant. Lives outside #app so a page re-render never wipes it.
        The server answers from live CRM data and only shows what the asker's role may see.
        ========================================================================= */
-    const chat = { open: false, busy: false, msgs: [] };
+    const chat = { open: false, busy: false, msgs: [], min: false };
+    try { chat.min = localStorage.getItem("fg_chat_min") === "1"; } catch (_) { chat.min = false; }
+    const MASCOT = { s: "/mascot/avatar-56.png", s2: "/mascot/avatar-112.png", idle: "/mascot/idle.jpg", think: "/mascot/thinking.jpg" };
+    const avatarImg = (cls = "", size = 28) => `<img class="${cls}" src="${MASCOT.s}" srcset="${MASCOT.s} 1x, ${MASCOT.s2} 2x" width="${size}" height="${size}" alt="" />`;
     try { chat.msgs = JSON.parse(sessionStorage.getItem("fg_chat") || "[]").slice(-30); } catch (_) { chat.msgs = []; }
     const saveChat = () => { try { sessionStorage.setItem("fg_chat", JSON.stringify(chat.msgs.slice(-30))); } catch (_) { /* storage off */ } };
     function chatSuggestions() {
       const role = (state.user || {}).role;
-      if (role === "Viewer") return ["How many came last Sunday?", "How many unique people came in weeks 2 and 5?", "What is retention for Straight Flute?", "What does Side Flute mean?"];
-      if (role === "Team member") return ["Who should I call first?", "How many are on the call list?", "What should I say on a call?", "Find a learner by phone"];
-      return ["How many came last Sunday?", "How many unique people came in weeks 2 and 5?", "How many new people came in week 3?", "Tell me about a learner"];
+      if (role === "Viewer") return ["How did last Sunday go?", "What % of paid learners came each week?", "Who paid but never came?", "Compare with the last batch"];
+      if (role === "Team member") return ["My call list for today", "My callbacks due", "Find a learner by phone", "What should I say on a call?"];
+      return ["How did last Sunday go?", "Who should we call today?", "Who paid but never came?", "Compare with the last batch"];
     }
     // Plain text in, safe HTML out: **bold**, "- " bullets, line breaks, and #/page links
     function chatFormat(t) {
@@ -7316,11 +7550,17 @@
       if (!root) { root = document.createElement("div"); root.id = "chat-root"; document.body.appendChild(root); }
       const draft = document.getElementById("chat-input")?.value || "";
       const hadFocus = document.activeElement?.id === "chat-input";
+      const howHtml = m => (m.steps && m.steps.length) || m.checked === false ? `
+        <details class="chat-how"><summary>How I worked this out</summary>
+          <ul>${(m.steps || []).map(st => `<li>${esc(st.label)}${st.detail ? `<small>${esc(st.detail)}</small>` : ""}</li>`).join("") || "<li>No data was looked up</li>"}</ul>
+          ${m.checked === false ? `<p style="margin:6px 0 0;">My first answer had a number I couldn't find in the data, so you see the data itself instead.</p>` : ""}
+        </details>` : "";
+      const firstName = state.user && state.user.name ? " " + esc(String(state.user.name).split(" ")[0]) : "";
       root.innerHTML = `
         ${chat.open ? `
-          <section class="chat-card" role="dialog" aria-label="Ask the CRM">
+          <section class="chat-card" role="dialog" aria-label="FG Assistant">
             <header class="chat-head">
-              <div><b>Ask the CRM</b><span>Answers from live data · only what your role can see</span></div>
+              <div class="chat-who"><img src="${MASCOT.s2}" width="40" height="40" alt="" /><div><b>FG Assistant</b><span>Live data · only what your role can see</span></div></div>
               <div class="chat-head-acts">
                 ${chat.msgs.length ? `<button class="icon-btn" onclick="chatClear()" title="Start a new chat" aria-label="Start a new chat">${iconSvg("refresh", 15)}</button>` : ""}
                 <button class="icon-btn" onclick="chatToggle(false)" aria-label="Close chat">${iconSvg("x", 16)}</button>
@@ -7329,20 +7569,25 @@
             <div class="chat-body" id="chat-body">
               ${!chat.msgs.length ? `
                 <div class="chat-hello">
-                  <p>Hi${state.user && state.user.name ? " " + esc(String(state.user.name).split(" ")[0]) : ""}! Ask me anything about the Hackathon: numbers, a learner, or how to use a page.</p>
+                  <img src="${MASCOT.idle}" alt="The FG Assistant, a wooden robot playing a bansuri on a swing" loading="lazy" />
+                  <h3>Ask me anything about FG</h3>
+                  <p>Hi${firstName}! Numbers, a learner, or how to use a page. Every number comes from the live data.</p>
                   <div class="chat-sugg">${chatSuggestions().map(q => `<button class="chip" data-q="${esc(q)}" onclick="chatAsk(this.dataset.q)">${esc(q)}</button>`).join("")}</div>
-                </div>` : chat.msgs.map(m => `
-                <div class="chat-msg ${m.role === "user" ? "me" : "bot"} ${m.error ? "err" : ""}">${m.role === "user" ? `<p>${esc(m.content)}</p>` : chatFormat(m.content)}</div>`).join("")}
-              ${chat.busy ? `<div class="chat-msg bot typing" aria-label="Thinking"><i></i><i></i><i></i></div>` : ""}
+                </div>` : chat.msgs.map(m => m.role === "user" ? `
+                <div class="chat-row me"><div class="chat-msg me"><p>${esc(m.content)}</p></div></div>` : `
+                <div class="chat-row bot">${avatarImg()}<div class="chat-msg bot ${m.error ? "err" : ""}">${chatFormat(m.content)}${howHtml(m)}</div></div>`).join("")}
+              ${chat.busy ? `<div class="chat-row bot chat-think" aria-label="Thinking"><img src="${MASCOT.think}" alt="" /><div class="chat-msg bot typing"><i></i><i></i><i></i></div></div>` : ""}
             </div>
             <form class="chat-form" onsubmit="event.preventDefault(); chatSend();">
-              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Type a question…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}" ${chat.busy ? "disabled" : ""}></textarea>
+              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Type a question, in English or Hindi…" aria-label="Your question" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}" ${chat.busy ? "disabled" : ""}></textarea>
               <button class="btn btn-primary" type="submit" ${chat.busy ? "disabled" : ""} aria-label="Send">${iconSvg("chevronRight", 16)}</button>
             </form>
-          </section>` : ""}
-        <button class="chat-fab ${chat.open ? "on" : ""}" onclick="chatToggle()" aria-label="${chat.open ? "Close" : "Open"} Ask the CRM" aria-expanded="${chat.open}">
-          ${chat.open ? iconSvg("x", 22) : iconSvg("message", 22)}${!chat.open ? `<span class="chat-fab-label">Ask</span>` : ""}
-        </button>`;
+          </section>` : chat.min ? `
+        <button class="chat-tab" onclick="chatMinimise(false)" aria-label="Show the FG Assistant">${avatarImg("", 26)}Ask</button>` : `
+        <div class="chat-fab-wrap">
+          <button class="chat-fab" onclick="chatToggle(true)" aria-label="Open the FG Assistant" aria-expanded="false" title="Ask the FG Assistant">${avatarImg("", 56)}</button>
+          <button class="chat-min" onclick="chatMinimise(true)" aria-label="Fold the assistant to a small tab" title="Fold away">–</button>
+        </div>`}`;
       const inp = document.getElementById("chat-input");
       // Only take the cursor when the chat was just opened or already had it (never from a page input)
       if (inp) { inp.value = draft; if (hadFocus || chat.focusNext) inp.focus(); }
@@ -7357,7 +7602,7 @@
           messages: chat.msgs.filter(m => !m.error).slice(-12).map(m => ({ role: m.role, content: m.content })),
           context: { batchId: state.batchId, flute: state.phase, page: getRoute().screen }
         });
-        chat.msgs.push({ role: "assistant", content: out.reply || "Sorry, I have no answer for that." });
+        chat.msgs.push({ role: "assistant", content: out.reply || "Sorry, I have no answer for that.", steps: Array.isArray(out.steps) ? out.steps.slice(0, 8) : [], checked: out.checked });
       } catch (e) {
         chat.msgs.push({ role: "assistant", content: e.message || "Couldn't reach the assistant. Please try again.", error: true });
       } finally {
@@ -7488,9 +7733,31 @@
       toggleHackMenu() { state.hackMenuOpen = !state.hackMenuOpen; safeSet("fg_hack_menu", state.hackMenuOpen ? "open" : "closed"); render(); },
       toggleListHelp() { state.listHelpOpen = !state.listHelpOpen; render(); },
       toggleRetDetail(fl) { state.retDetailOpen[fl] = !state.retDetailOpen[fl]; render(); },
+      // Opens the people behind a Retention number on their own page; Back returns to the same spot
+      retPick(fl, kind, i, combo, weeks) {
+        state.retPickLimit = 50;
+        state.retBackY = pageScroller().scrollTop;
+        state.retScrollTo = 0;
+        navigate("#/journey/" + encodeURIComponent(retPickParam({ fl, kind, i: Number(i), combo: combo || "", weeks: weeks || null })));
+      },
+      retPickClose() {
+        const y = state.retBackY;
+        state.retBackY = null;
+        state.retScrollTo = y ?? 0;
+        if (y != null) history.back(); else navigate("#/journey");
+      },
+      gotoRetPickPage(n) { state.retPickLimit = n * 50; render(); document.getElementById("ret-people")?.scrollIntoView({ block: "start" }); },
+      retCombineToggle(fl, k) {
+        const cur = new Set(state.retCombine[fl] || []);
+        cur.has(k) ? cur.delete(k) : cur.add(k);
+        state.retCombine[fl] = [...cur].sort((a, b) => a - b);
+        render();
+      },
+      retCombineClear(fl) { state.retCombine[fl] = []; render(); },
       setJourneyFilter(id, k) { state.journeyFilter[Number(id)] = k; render(); },
       chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); if (document.querySelector(".tabbar")) render(); },
       chatClear() { chat.msgs = []; saveChat(); renderChat(); },
+      chatMinimise(v) { chat.min = !!v; try { localStorage.setItem("fg_chat_min", v ? "1" : "0"); } catch (_) { /* storage off */ } renderChat(); },
       chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chat.msgs.push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
       chatSend() { const inp = document.getElementById("chat-input"); const v = inp ? inp.value : ""; if (inp) inp.value = ""; window.chatAsk(v); },
       toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
@@ -7990,6 +8257,23 @@
           if (e.status !== 401) showToast(e.message || "Couldn't save that decision", "error");
         } finally {
           state.reviewBusy.delete(item.id);
+          render();
+        }
+      },
+
+      async undoFuzzy(i) {
+        const f = (window.__fuzzyLinks || [])[i];
+        if (!f || state.reviewBusy.has(f.id)) return;
+        state.reviewBusy.add(f.id);
+        render();
+        try {
+          await apiFetch("POST", "/api/review/resolve", { identityKey: f.id, action: "no_fuzzy" });
+          showToast(`"${f.zoomEmail}" is no longer linked to ${f.learnerName}. It is back in the review queue.`);
+          invalidate("review", "overview", "learners", "learner", "lists", "bootstrap", "sessions", "session", "journey", "journeydet");
+        } catch (e) {
+          if (e.status !== 401) showToast(e.message || "Couldn't save that decision", "error");
+        } finally {
+          state.reviewBusy.delete(f.id);
           render();
         }
       },

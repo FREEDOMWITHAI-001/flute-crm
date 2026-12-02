@@ -245,7 +245,23 @@ const MIGRATIONS = [
      rows INTEGER,
      at TIMESTAMPTZ NOT NULL DEFAULT now()
    );
-   ALTER TABLE export_logs ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE export_logs ENABLE ROW LEVEL SECURITY`,
+  // Review 2 Dec: "no_fuzzy" = an admin said a similar-email (80%+) link was the wrong person
+  `ALTER TABLE identity_links DROP CONSTRAINT IF EXISTS identity_links_decision_check;
+   ALTER TABLE identity_links ADD CONSTRAINT identity_links_decision_check CHECK (decision IN ('match','not_learner','skip','no_fuzzy'))`,
+  // Chat audit (Kundan's pack): who asked what and which look-ups ran; rows older than 30 days are removed
+  `CREATE TABLE IF NOT EXISTS chat_logs (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     user_name TEXT,
+     question TEXT,
+     reply TEXT,
+     tools TEXT,
+     checked BOOLEAN NOT NULL DEFAULT true,
+     at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+   CREATE INDEX IF NOT EXISTS chat_logs_at ON chat_logs(at);
+   ALTER TABLE chat_logs ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

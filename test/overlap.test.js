@@ -33,9 +33,17 @@ test("heldIdxs: only weeks someone has a non-upcoming entry for", () => {
 test("weekStats: attended, new, returning, cumulative unique, all so far", () => {
   const s = weekStats(group(), STRAIGHT_IDXS);
   assert.equal(s.length, 7);
-  assert.deepEqual(s[0], { idx: 0, label: "W1", held: true, attended: 3, newThisWeek: 3, returning: 0, cumulativeUnique: 3, allSoFar: 3 });
-  assert.deepEqual(s[1], { idx: 1, label: "W2", held: true, attended: 2, newThisWeek: 1, returning: 1, cumulativeUnique: 4, allSoFar: 1 });
-  assert.deepEqual(s[2], { idx: 2, label: "W3", held: true, attended: 4, newThisWeek: 1, returning: 3, cumulativeUnique: 5, allSoFar: 1 });
+  const core = w => { const { sun, tue, thu, ...rest } = w; return rest; };
+  assert.deepEqual(core(s[0]), { idx: 0, label: "W1", held: true, attended: 3, newThisWeek: 3, returning: 0, cumulativeUnique: 3, allSoFar: 3 });
+  assert.deepEqual(core(s[1]), { idx: 1, label: "W2", held: true, attended: 2, newThisWeek: 1, returning: 1, cumulativeUnique: 4, allSoFar: 1 });
+  assert.deepEqual(core(s[2]), { idx: 2, label: "W3", held: true, attended: 4, newThisWeek: 1, returning: 3, cumulativeUnique: 5, allSoFar: 1 });
+});
+
+test("weekStats: sun / tue / thu count who came to each class (review 2 Dec); two classes count in both", () => {
+  const mk = (id, d) => ({ id, status: "active", weeks: [{ label: 1, status: d ? "attended" : "missed", d }, ...Array.from({ length: 6 }, (_, i) => ({ label: i + 2, status: "upcoming", d: "" }))] });
+  const s = weekStats([mk(1, "S"), mk(2, "ST"), mk(3, "H"), mk(4, "")], STRAIGHT_IDXS);
+  assert.deepEqual([s[0].sun, s[0].tue, s[0].thu, s[0].attended], [2, 1, 1, 3]);
+  assert.equal(s[1].sun, null);
 });
 
 test("weekStats: upcoming weeks are not held and have null numbers", () => {

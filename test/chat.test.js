@@ -8,6 +8,7 @@ import { createApp } from "../server/index.js";
 import { invalidate } from "../server/store.js";
 import { setChatFetch, runChat, runTool, stripPii, cleanMessages, toolsForRole, MAX_CHARS, MAX_MESSAGES, NO_KEY_MESSAGE, OPENAI_URL } from "../server/chat.js";
 import { todayIst, addDays, weekday } from "../server/time.js";
+import { resetChatLimits } from "../server/ai-routes.js";
 
 let server, base, admin = "", viewer = "", team = "";
 const ids = {};
@@ -120,6 +121,7 @@ after(async () => {
 });
 
 beforeEach(() => {
+  resetChatLimits(); // each test is its own conversation (the hourly cap is tested in chat-limit.test.js)
   process.env.OPENAI_API_KEY = KEY;
   delete process.env.OPENAI_MODEL;
   setChatFetch(async () => { throw new Error("unexpected OpenAI call"); });
@@ -217,13 +219,15 @@ test("chat: plain answer, model and key used server-side only", async () => {
   const reqs = mockOpenAI(text("Hello! Ask me about attendance."));
   const r = await ask("hi");
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(r.json, { reply: "Hello! Ask me about attendance.", tools: [] });
+  assert.deepEqual(r.json, { reply: "Hello! Ask me about attendance.", tools: [], steps: [], checked: true });
   assert.equal(reqs.length, 1);
   assert.equal(reqs[0].url, OPENAI_URL);
   assert.equal(reqs[0].init.headers.Authorization, `Bearer ${KEY}`);
   assert.equal(reqs[0].body.model, "gpt-test-model");
   assert.equal(reqs[0].body.messages[0].role, "system");
-  assert.match(reqs[0].body.messages[0].content, /Flute Gandharvas CRM assistant/);
+  assert.match(reqs[0].body.messages[0].content, /FG Office assistant for Flute Gandharvas/);
+  // Kundan's pack (2 Dec): number first, one rule for numbers, locked modules, Hindi, no em dashes
+  for (const re of [/THE ONE RULE/, /line 1 the answer, number first/, /That part of FG Office opens soon/, /simple Hindi/, /no em dashes/, /"% of paid"/]) assert.match(reqs[0].body.messages[0].content, re);
   assert.match(reqs[0].body.messages[0].content, /Call list/);
   assert.match(reqs[0].body.messages[0].content, /Current batch/);
   assert.ok(!r.text.includes(KEY), "key never reaches the browser");
@@ -449,4 +453,37 @@ test("Team member: learner lookups only cover people on their call lists (same a
   // An Admin still finds and opens him
   assert.equal((await runTool("find_learner", { query: "ravi" }, { role: "Admin" })).matches.length, 1);
   assert.ok(!(await runTool("learner_details", { learnerId: ids.a5 }, { role: "Admin" })).error);
+});
+
+
+test("chat (2 Dec): every answer says how it was worked out, in plain words (no tool names)", async () => {
+  mockOpenAI(toolCalls(["week_query", { flute: "straight", weeks: [1, 3], mode: "all" }]), text("2 people came in both week 1 and week 3."));
+  const r = await ask("How many attended week 1 and 3?");
+  assert.equal(r.json.checked, true);
+  assert.deepEqual(r.json.steps, [{ label: "Counted people by weeks attended", detail: "Straight Flute · weeks 1, 3 · came to all", ok: true }]);
+});
+
+test("chat (2 Dec): an answer with a number that isn't in the data is held back; the data is shown instead", async () => {
+  mockOpenAI(toolCalls(["week_query", { flute: "straight", weeks: [1, 3], mode: "all" }]), text("57 people came in both week 1 and week 3."));
+  const r = await ask("How many attended week 1 and 3?");
+  assert.equal(r.status, 200);
+  assert.equal(r.json.checked, false);
+  assert.doesNotMatch(r.json.reply, /57/);
+  assert.match(r.json.reply, /^I couldn't double-check every number/);
+  assert.match(r.json.reply, /Counted people by weeks attended: .*count 2/);
+});
+
+test("chat (2 Dec): no numbers and no data = no claim; em dashes become commas", async () => {
+  mockOpenAI(text("I can help with that — ask about a week."));
+  const r = await ask("hello");
+  assert.equal(r.json.reply, "I can help with that, ask about a week.");
+});
+
+test("chat (2 Dec): each question is logged for audit (who, question, tools, checked)", async () => {
+  mockOpenAI(toolCalls(["week_query", { flute: "straight", weeks: [1], mode: "any" }]), text("Ok."));
+  await ask("audit me please");
+  const row = await q1(`SELECT user_name, question, tools, checked FROM chat_logs WHERE question = 'audit me please'`);
+  assert.ok(row);
+  assert.deepEqual(JSON.parse(row.tools), ["week_query"]);
+  assert.equal(row.checked, true);
 });

@@ -96,7 +96,7 @@ test("full flow: import learners, create batch + meetings, Zoom data, analytics,
     ["w1", "Ravi's iPhone", "", null, "2026-12-06T13:35:00Z", "2026-12-06T14:30:00Z"]
   ]);
   await q(`INSERT INTO zoom_registrants (meeting_id, registrant_id, email, first_name, phone) VALUES
-           ('84291043312', 'rA', 'asha@example.com', 'Asha', ''), ('84291043312', 'rB', 'b.other@gmail.com', 'Bala', '+919820000002')`);
+           ('84291043312', 'rA', 'asha@example.com', 'Asha', ''), ('84291043312', 'rB', 'b.other@example.com', 'Bala', '+919820000002')`);
   invalidate();
 
   const boot = await call("GET", "/api/bootstrap");
@@ -234,7 +234,7 @@ test("roles: viewer sees overview only, team member sees lists only", async () =
 test("TagMango webhook: secret required, order creates learner, refund marks refunded", async () => {
   const hook = (body, secret = "s3cret-value") => call("POST", `/api/webhooks/tagmango?secret=${secret}`, body, { asCookie: "" });
   assert.equal((await hook({ event: "order.created.completed" }, "wrong")).status, 401);
-  const r = await hook({ event: "order.created.completed", data: { fan: { name: "Gita Menon", email: "Gita@Example.com", phone: "9820000077", country: "India" }, createdAt: "2026-12-03T10:00:00Z", mango: { title: "Flute Hackathon" } } });
+  const r = await hook({ event: "order.created.completed", data: { fan: { name: "Gita Menon", email: "Gita@Example.com", phone: "9800000077", country: "India" }, createdAt: "2026-12-03T10:00:00Z", mango: { title: "Flute Hackathon" } } });
   assert.equal(r.status, 200);
   assert.ok(r.json.learner);
   const l = await q1(`SELECT * FROM learners WHERE email = 'gita@example.com'`);
@@ -249,4 +249,37 @@ test("sync run with no Zoom credentials skips cleanly", async () => {
   assert.equal(r.status, 200);
   const sync = await call("GET", "/api/sync");
   assert.equal(sync.json.sources.find(s => s.id === "zoom1").status, "Not connected");
+});
+
+test("review 2 Dec: a Zoom email 80%+ like a paid learner's is linked, listed for review, and can be undone", async () => {
+  const csv = ["Customer Name,Email,Phone,Country,Payment Date,Status", "Kiran Patelkar,patelkarkiran@example.com,9800000077,India,2027-01-01,Completed"].join("\n");
+  assert.equal((await call("POST", "/api/learners/import", { csv })).status, 200);
+  const b = await call("POST", "/api/batches", { startDate: "2027-01-03" });
+  assert.equal(b.status, 200);
+  const m = await call("POST", `/api/batches/${b.json.id}/meetings`, { slot: "learning_p1", zoomAccount: "zoom1", ref: "811 2222 3333" });
+  assert.equal(m.status, 200, JSON.stringify(m.json));
+  await q(`INSERT INTO zoom_instances (uuid, batch_meeting_id, meeting_id, zoom_account, start_time, end_time, report_synced_at)
+           VALUES ('fz1', $1, '81122223333', 'zoom1', '2027-01-03T13:30:00Z', '2027-01-03T15:00:00Z', now())`, [m.json.id]);
+  await insertMany(db(), "zoom_participants", ["instance_uuid", "name", "email", "registrant_id", "join_time", "leave_time"], [
+    ["fz1", "Samsung SM-A556E", "patelkar.kiran@example.org", null, "2027-01-03T13:30:00Z", "2027-01-03T15:00:00Z"]
+  ]);
+  invalidate();
+
+  const rv = await call("GET", `/api/batches/${b.json.id}/review`);
+  assert.equal(rv.status, 200);
+  assert.equal(rv.json.items.length, 0); // linked, so nothing to review
+  assert.equal(rv.json.fuzzyLinks.length, 1);
+  const f = rv.json.fuzzyLinks[0];
+  assert.equal(f.zoomEmail, "patelkar.kiran@example.org");
+  assert.equal(f.learnerName, "Kiran Patelkar");
+  assert.equal(f.similarity, 1);
+  const ln = await call("GET", `/api/batches/${b.json.id}/learners`);
+  assert.equal(ln.json.learners.find(l => l.name === "Kiran Patelkar").matchMethod, "email_fuzzy");
+
+  // "Not this person": the link is dropped (needs the migration's new decision) and they are back in the queue
+  assert.equal((await call("POST", "/api/review/resolve", { identityKey: f.id, action: "no_fuzzy" })).status, 200);
+  const rv2 = await call("GET", `/api/batches/${b.json.id}/review`);
+  assert.equal(rv2.json.fuzzyLinks.length, 0);
+  assert.equal(rv2.json.items.length, 1);
+  assert.equal(rv2.json.items[0].zoomEmail, "patelkar.kiran@example.org");
 });

@@ -2,7 +2,7 @@
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
 import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS, weekCame } from "./model.js";
-import { suggestLearners, regionFor, normEmail, phoneKey } from "./match.js";
+import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
 
@@ -217,7 +217,9 @@ export async function overview(batchId) {
     };
     const curve = s => (s.w1Attended && s.weeklyRetainedFromW1 ? s.weeklyRetainedFromW1.map(v => (v == null ? null : Math.round((v / s.w1Attended) * 100))) : null);
     const p1 = curve(pm.batch.phaseSummary.All.p1), p2 = curve(pm.batch.phaseSummary.All.p2);
-    if (p1 || p2) prevBatch = { shortName: pm.batch.shortName, curve: { p1, p2 } };
+    // Review 2 Dec: the Overview graph is "% of paid learners who came that week (any session)"
+    const paidCurve = s => (s.paid ? s.weeklyAnyAttended.map(v => (v == null ? null : Math.round((v / s.paid) * 100))) : null);
+    if (p1 || p2) prevBatch = { shortName: pm.batch.shortName, curve: { p1, p2 }, paidCurve: { p1: paidCurve(pm.batch.phaseSummary.All.p1), p2: paidCurve(pm.batch.phaseSummary.All.p2) } };
   }
   // Small lists carry only phase/region so the page can apply its Phase and Region filters to the counts
   const pr = r => ({ phase: r.phase, region: r.region });
@@ -385,11 +387,32 @@ export function reviewItems(batchId) {
       const link = c.links.get(u.id);
       return !(link && link.decision === "skip" && new Date(link.decidedAt).toISOString().slice(0, 10) >= u.lastSeen);
     });
-    return visible.map((u, i) => ({ ...u, suggestions: i < 200 ? suggestLearners({ name: u.zoomName, email: u.zoomEmail }, c.learners) : [] }));
+    // "Likely match" (Kundan, 2 Dec): name and email letters both 80%+ the same as a learner's, but not sure enough
+    // to count on its own (two learners fit, or the name is only 80–89% the same). These come first, for one tap.
+    const items = visible.map(u => {
+      const likely = nameEmailCandidates({ name: u.zoomName, email: u.zoomEmail }, c.learners).slice(0, 3).map(x => ({
+        learnerId: x.learner.id, name: x.learner.name, email: x.learner.email || "", phone: x.learner.phone || "",
+        confidence: Math.round(((x.nameSimilarity + x.emailSimilarity) / 2) * 100), likely: true,
+        reason: `Likely match: name ${Math.round(x.nameSimilarity * 100)}% and email ${Math.round(x.emailSimilarity * 100)}% the same`
+      }));
+      return { ...u, likely };
+    });
+    items.sort((a, b) => (b.likely.length > 0) - (a.likely.length > 0));
+    return items.map((u, i) => {
+      const { likely, ...rest } = u;
+      const more = i < 200 ? suggestLearners({ name: u.zoomName, email: u.zoomEmail }, c.learners) : [];
+      return { ...rest, likelyMatch: likely.length > 0, suggestions: [...likely, ...more.filter(s => !likely.some(x => x.learnerId === s.learnerId))].slice(0, Math.max(3, likely.length)) };
+    });
   })();
   cache.set(key, promise);
   promise.catch(() => cache.delete(key));
   return promise;
+}
+
+/** Zoom emails linked to a learner only because they are 80%+ the same (review 2 Dec), for an admin to check. */
+export async function fuzzyLinks(batchId) {
+  const m = await modelFor(batchId);
+  return m ? m.fuzzyLinks || [] : [];
 }
 
 export async function unmatchedCount() {

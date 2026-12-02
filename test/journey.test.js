@@ -201,3 +201,12 @@ test("journey: each of the 14 weeks has its Sunday date (8–14 from the next ba
   assert.equal(solo.weekDates[7], "2027-01-24"); // estimated: the Sunday after week 7
   assert.equal(solo.weekDatesPlanned, true);
 });
+
+test("dayLetters (review 2 Dec): S/T/H for each class with 20+ min; nothing for weeks not run", async () => {
+  const { dayLetters, DEFAULT_RULES } = await import("../server/model.js");
+  assert.equal(dayLetters({ status: "attended", sun: 45, tue: 20, thu: 19 }, DEFAULT_RULES), "ST");
+  assert.equal(dayLetters({ status: "attended", sun: 0, tue: null, thu: 60 }, DEFAULT_RULES), "H");
+  assert.equal(dayLetters({ status: "missed", sun: 5, tue: 0, thu: 0 }, DEFAULT_RULES), "");
+  assert.equal(dayLetters({ status: "upcoming", sun: 90 }, DEFAULT_RULES), "");
+  assert.equal(dayLetters({ status: "none" }, DEFAULT_RULES), "");
+});

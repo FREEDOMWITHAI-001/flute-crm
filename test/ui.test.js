@@ -166,7 +166,7 @@ test("ui: the Hackathon menu group opens and closes, and remembers it", () => {
 });
 
 test("ui: Retention shows a plain summary and folds the week table behind a toggle", () => {
-  assert.match(script, /\$\{retSummaryHtml\(weeks, side\)\}/);
+  assert.match(script, /\$\{retSummaryHtml\(weeks, side, paidN\)\}/);
   assert.match(script, /\$\{state\.retDetailOpen\[p\.fl\] \? "Hide week details" : "Show week details"\}/);
   assert.match(script, /\$\{state\.retDetailOpen\[p\.fl\] \? `\s*<div class="table-wrap ret-wrap">/);
 });
@@ -180,9 +180,90 @@ test("ui: the summary line reads plainly from the week numbers", () => {
     { week: 3, held: false }
   ];
   const html = retSummaryHtml(weeks, false);
-  assert.match(html, /Week 1: <b>970<\/b> came\. Latest week \(W2\): <b>768<\/b> came\./);
+  assert.match(html, /Week 1: <b>970<\/b> came\. Latest week \(W2\): <b>768<\/b> came, 142 new this week\./);
+  // Review 2 Dec: with the paid count, each line says what % of the paid learners came
+  assert.match(retSummaryHtml(weeks, false, 1000), /Week 1: <b>970<\/b> came \(97% of 1,000 paid\)\. Latest week \(W2\): <b>768<\/b> came \(77% of 1,000 paid\), 142 new this week\./);
   assert.match(html, /<b>1,112<\/b> different people came at least once · <b>626<\/b> never missed a week\./);
   assert.equal(retSummaryHtml([{ week: 1, held: false }], false), "");
+});
+
+test("ui (review 2 Dec): every Retention number opens a people list with exactly that many people", async () => {
+  const { weekStats, combos, STRAIGHT_IDXS, SIDE_IDXS } = await import("../server/overlap.js");
+  const retPeopleOf = lift("retPeopleOf");
+  // A random group: 300 people over 14 weeks, weeks 1–10 held, with Sun/Tue/Thu letters
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const learners = Array.from({ length: 300 }, (_, id) => ({
+    id, status: "active",
+    weeks: Array.from({ length: 14 }, (_, i) => {
+      if (i >= 10) return { label: i + 1, status: "upcoming", d: "" };
+      const d = (rnd() < 0.5 ? "S" : "") + (rnd() < 0.25 ? "T" : "") + (rnd() < 0.2 ? "H" : "");
+      return { label: i + 1, status: d ? "attended" : rnd() < 0.3 ? "partial" : "missed", d };
+    })
+  }));
+  for (const idxs of [STRAIGHT_IDXS, [...STRAIGHT_IDXS, ...SIDE_IDXS]]) {
+    const stats = weekStats(learners, idxs);
+    const weeks = stats.map(w => ({ ...w, week: w.idx + 1, combos: w.held ? combos(learners, idxs, w.idx) : {} }));
+    for (const w of weeks) {
+      if (!w.held) continue;
+      for (const kind of ["attended", "newThisWeek", "returning", "cumulativeUnique", "allSoFar", "sun", "tue", "thu"]) {
+        assert.equal(retPeopleOf({ kind, i: w.idx }, weeks, learners).length, w[kind], `W${w.week} ${kind}`);
+      }
+      for (const [combo, n] of Object.entries(w.combos)) {
+        assert.equal(retPeopleOf({ kind: "combo", i: w.idx, combo }, weeks, learners).length, n, `W${w.week} ${combo}`);
+      }
+    }
+  }
+  // The week combiner: all = came every picked week, any = came at least one
+  const weeks = weekStats(learners, STRAIGHT_IDXS).map(w => ({ ...w, week: w.idx + 1 }));
+  const all = retPeopleOf({ kind: "all", i: 2, weeks: [0, 2] }, weeks, learners);
+  assert.ok(all.every(l => l.weeks[0].status === "attended" && l.weeks[2].status === "attended"));
+  assert.equal(all.length, learners.filter(l => l.weeks[0].status === "attended" && l.weeks[2].status === "attended").length);
+  assert.equal(retPeopleOf({ kind: "any", i: 2, weeks: [0, 2] }, weeks, learners).length, learners.filter(l => l.weeks[0].status === "attended" || l.weeks[2].status === "attended").length);
+});
+
+test("ui (review 2 Dec): Retention bars are % of paid, numbers are clickable, weeks can be combined", () => {
+  assert.match(script, /const paidN = f\.learners; \/\/ review 2 Dec: the paid group is 100%/);
+  assert.match(script, /onclick="retPick\('\$\{fl\}','attended',\$\{i\}\)"/);
+  assert.match(script, /\+\$\{fmtNum\(w\.newThisWeek\)\} new/);
+  assert.match(script, /\$\{retCombineHtml\(fl, weeks, n\)\}/);
+  assert.match(script, /Came this week and the week before/);
+  for (const r of ['row("· on Sunday", "sun"', 'row("· on Tuesday", "tue"', 'row("· on Thursday", "thu"']) assert.ok(script.includes(r), r);
+});
+
+test("ui (2 Dec): a Retention number opens its people on their own page, and Back returns", () => {
+  const src = script.slice(script.indexOf("const RET_KINDS = {"), script.indexOf("/** The number the page showed for this pick"));
+  const { retPickParam, retPickFromParam } = new Function(`${src}; return { retPickParam, retPickFromParam };`)();
+  for (const pick of [
+    { fl: "straight", kind: "attended", i: 2, combo: "", weeks: null },
+    { fl: "side", kind: "combo", i: 9, combo: "W1+W3+W10", weeks: null },
+    { fl: "straight", kind: "any", i: 4, combo: "", weeks: [0, 2, 4] }
+  ]) {
+    const hash = "#/journey/" + encodeURIComponent(retPickParam(pick));
+    assert.deepEqual(retPickFromParam(decodeURIComponent(hash.split("/")[2])), pick);
+  }
+  for (const bad of [null, "", "p", "p:other:attended:1::", "p:straight:nope:1::", "p:straight:attended:x::"]) assert.equal(retPickFromParam(bad), null, String(bad));
+  assert.match(script, /navigate\("#\/journey\/" \+ encodeURIComponent\(retPickParam\(/);
+  assert.match(script, /if \(pick\) \{ el\.innerHTML = retentionSection\(parts\[0\], boot, false, true\); return; \}/);
+  assert.match(script, /← Back to Retention/);
+  assert.ok(!script.includes("if (pick) html += retPeopleHtml("), "the list no longer opens under the graph");
+});
+
+test("ui (2 Dec): the week box on the Retention graph waits 1 second before closing", () => {
+  assert.match(html, /\.jr-pop \{ visibility: hidden; opacity: 0; transition: opacity \.15s ease 1s, visibility 0s linear 1\.15s;/);
+  assert.match(html, /\.jr-bars:has\(\.jr-barw:hover\) \.jr-barw:not\(:hover\) \.jr-pop \{ visibility: hidden;/);
+});
+
+test("ui (review 2 Dec): Overview graph is % of paid; call lists start with Priority calls", () => {
+  assert.match(script, /Who came each week \(% of paid learners\)/);
+  assert.match(script, /line\("Straight Flute \(% of paid, any session\)", agg\.p1, "weeklyAnyAttended"/);
+  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "finish_line"\];/);
+  assert.match(script, /\{ label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS \}/);
+});
+
+test("ui (review 2 Dec): Review shows similar-email links with an undo", () => {
+  assert.match(script, /html \+= fuzzyLinksHtml\(res\.data\.fuzzyLinks \|\| \[\]\);/);
+  assert.match(script, /action: "no_fuzzy"/);
 });
 
 test("ui: the learner page shows the minutes grid first, then the lead journey", () => {
@@ -225,4 +306,17 @@ test("ui: Side Flute lists people it couldn't match, says they aren't counted, a
   assert.match(sideUnmatchedHtml({ checkedAgainst: null, unmatched: [] }), /batch before this one isn't in the CRM/);
   assert.equal(sideUnmatchedHtml({ unmatched: [] }), ""); // not checked: say nothing
   delete globalThis.state;
+});
+
+test("ui (2 Dec, Kundan's chatbot pack): mascot bubble, fold-away tab, right panel, thinking image, how-I-worked-it-out", () => {
+  for (const f of ["avatar-56.png", "avatar-112.png", "idle.jpg", "thinking.jpg"]) assert.ok(fs.existsSync(path.join(ROOT, "public", "mascot", f)), f);
+  assert.match(html, /\.chat-fab \{ position: fixed; right: 24px; bottom: 24px;[^}]*width: 56px; height: 56px;/);
+  assert.match(html, /\.chat-card \{ position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; width: 400px;/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{ \.chat-msg\.typing i \{ animation: none;/);
+  assert.match(script, /localStorage\.setItem\("fg_chat_min"/); // the folded tab is remembered
+  assert.match(script, /<h3>Ask me anything about FG<\/h3>/);
+  assert.match(script, /src="\$\{MASCOT\.think\}"/);
+  assert.match(script, /<summary>How I worked this out<\/summary>/);
+  // It never opens by itself: only a click on the bubble, the tab or the bottom-bar "Ask" opens it
+  assert.equal((script.match(/chatToggle\(true\)/g) || []).length, 1);
 });

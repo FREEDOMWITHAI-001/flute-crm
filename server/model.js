@@ -288,6 +288,20 @@ export function buildBatchModel(input) {
     const twin = knownNameInSession.get(r.s.id)?.get(fullNameKey(r.row.name));
     if (twin) r.id = twin;
   }
+  // Zoom identities linked only by an 80%+ similar email, or a similar name + email (review 2 Dec), so an admin can check and undo them
+  const fuzzyLinks = new Map(); // identityKey -> link
+  for (const { row, s, email, id } of resolved) {
+    if (id.via !== "email_fuzzy" && id.via !== "name_email") continue;
+    let f = fuzzyLinks.get(id.identityKey);
+    if (!f) {
+      const l = index.byId.get(id.learnerId);
+      f = { id: id.identityKey, zoomEmail: normEmail(email) || email, zoomNames: [], learnerId: id.learnerId, learnerName: l?.name || "", learnerEmail: l?.email || "", similarity: id.similarity, nameSimilarity: id.nameSimilarity ?? null, via: id.via, sessions: new Set(), lastSeen: "" };
+      fuzzyLinks.set(id.identityKey, f);
+    }
+    f.zoomNames.push(row.name);
+    f.sessions.add(s.id);
+    if (s.date > f.lastSeen) f.lastSeen = s.date;
+  }
   for (const { row, s, email, phone, id } of resolved) {
     s.rowCount++;
     if (!s.maxLeaveIso || new Date(row.leaveTime) > new Date(s.maxLeaveIso)) s.maxLeaveIso = row.leaveTime;
@@ -791,6 +805,8 @@ export function buildBatchModel(input) {
     personSessions,
     people,
     unmatched,
+    fuzzyLinks: [...fuzzyLinks.values()].map(({ zoomNames, sessions, ...f }) => ({ ...f, zoomName: mostCommon(zoomNames) || "Unknown", sessionsSeen: sessions.size }))
+      .sort((a, b) => a.similarity - b.similarity || b.sessionsSeen - a.sessionsSeen),
     lists
   };
 }
@@ -822,6 +838,13 @@ export function activeLearners(models, { today, rules }) {
 
 export { normName };
 
+
+/** Which classes of a week someone came to for 20+ min (the rule): "S" Sunday, "T" Tuesday, "H" Thursday. */
+export function dayLetters(wk, rules = DEFAULT_RULES) {
+  if (!wk || ["upcoming", "none"].includes(wk.status)) return "";
+  const min = rules.attendedMinMinutes;
+  return (wk.sun >= min ? "S" : "") + (wk.tue >= min ? "T" : "") + (wk.thu >= min ? "H" : "");
+}
 
 /**
  * The 14-week journey of the group that STARTED in `cur` (its Phase 1 members):
@@ -860,7 +883,7 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
     return {
       id: x.id, name: x.name, email: x.email, phone: x.phone, region: x.region, doNotContact: x.doNotContact,
       startedW1, lateStart: !startedW1 && att.some(Boolean),
-      weeks: weeks.map((w, i) => ({ label: w.label, status: w.status === "upcoming" ? "upcoming" : att[i] ? "attended" : (w.sun || w.tue || w.thu) ? "partial" : "missed" })),
+      weeks: weeks.map((w, i) => ({ label: w.label, status: w.status === "upcoming" ? "upcoming" : att[i] ? "attended" : (w.sun || w.tue || w.thu) ? "partial" : "missed", d: dayLetters(w, r) })),
       weeksAttended: att.filter(Boolean).length,
       weeksHeld: weeks.filter(w => w.status !== "upcoming").length,
       reachedW7: att[WEEKS - 1], joinedPhase2: any(WEEKS, 2 * WEEKS), reachedW14: att[2 * WEEKS - 1],
@@ -935,7 +958,7 @@ export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
     return {
       id: x.id, name: x.name, email: x.email, phone: x.phone, region: x.region, doNotContact: x.doNotContact,
       startedW1: att[0], lateStart: false,
-      weeks: weeks.map((w, i) => ({ label: w.label, status: ["upcoming", "none"].includes(w.status) ? w.status : att[i] ? "attended" : (w.sun || w.tue || w.thu) ? "partial" : "missed" })),
+      weeks: weeks.map((w, i) => ({ label: w.label, status: ["upcoming", "none"].includes(w.status) ? w.status : att[i] ? "attended" : (w.sun || w.tue || w.thu) ? "partial" : "missed", d: dayLetters(w, r) })),
       weeksAttended: att.filter(Boolean).length,
       weeksHeld: weeks.filter(w => !["upcoming", "none"].includes(w.status)).length,
       reachedW7: att[WEEKS - 1], joinedPhase2: att.slice(WEEKS).some(Boolean), reachedW14: att[2 * WEEKS - 1],

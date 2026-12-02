@@ -10,6 +10,7 @@ export const SIDE_IDXS = [7, 8, 9, 10, 11, 12, 13];
 
 const live = learners => (learners || []).filter(l => l && l.status !== "refunded" && Array.isArray(l.weeks));
 const came = (l, i) => l.weeks[i]?.status === "attended";
+const onDay = (l, i, letter) => String(l.weeks[i]?.d || "").includes(letter);
 const labelOf = (learners, i) => `W${learners.find(l => l.weeks[i]?.label != null)?.weeks[i].label ?? i + 1}`;
 
 /** Indexes (in the given order) of the weeks that have been held. */
@@ -22,7 +23,8 @@ export function heldIdxs(learners, weekIdxs) {
 /**
  * Per week: attended, newThisWeek (first attended week within weekIdxs), returning (attended an earlier
  * week in weekIdxs too), cumulativeUnique (attended any held week up to and including this one) and
- * allSoFar (attended every held week from the first in weekIdxs to this one). Unheld weeks: held:false, numbers null.
+ * allSoFar (attended every held week from the first in weekIdxs to this one), and sun / tue / thu (came 20+ min to
+ * that class, from weeks[i].d). Unheld weeks: held:false, numbers null.
  */
 export function weekStats(learners, weekIdxs) {
   const ls = live(learners);
@@ -31,7 +33,7 @@ export function weekStats(learners, weekIdxs) {
   const heldSoFar = [];
   return (weekIdxs || []).map(i => {
     const label = labelOf(ls, i);
-    if (!held.has(i)) return { idx: i, label, held: false, attended: null, newThisWeek: null, returning: null, cumulativeUnique: null, allSoFar: null };
+    if (!held.has(i)) return { idx: i, label, held: false, attended: null, newThisWeek: null, returning: null, cumulativeUnique: null, allSoFar: null, sun: null, tue: null, thu: null };
     heldSoFar.push(i);
     const here = ls.filter(l => came(l, i));
     const newOnes = here.filter(l => !seen.has(l));
@@ -42,7 +44,11 @@ export function weekStats(learners, weekIdxs) {
       newThisWeek: newOnes.length,
       returning: here.length - newOnes.length,
       cumulativeUnique: seen.size,
-      allSoFar: ls.filter(l => heldSoFar.every(j => came(l, j))).length
+      allSoFar: ls.filter(l => heldSoFar.every(j => came(l, j))).length,
+      // Review 2 Dec: which class they came to (20+ min); someone at two classes counts in both
+      sun: ls.filter(l => onDay(l, i, "S")).length,
+      tue: ls.filter(l => onDay(l, i, "T")).length,
+      thu: ls.filter(l => onDay(l, i, "H")).length
     };
   });
 }

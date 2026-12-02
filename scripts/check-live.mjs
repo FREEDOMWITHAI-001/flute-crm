@@ -33,6 +33,8 @@ function weekRules(label, weeks, journeyWeekly, offset = 0) {
       if (v > minCame) { check(`${t}: combo ${k} ≤ smallest week in it`, false, `${v} > ${minCame}`); }
     }
     if (journeyWeekly) check(`${t}: came = journey bar`, w.attended === journeyWeekly[w.week - 1 - offset], `${w.attended} vs ${journeyWeekly[w.week - 1 - offset]}`);
+    // Review 2 Dec: Sun / Tue / Thu each ≤ came, and together they cover everyone who came
+    check(`${t}: Sun, Tue, Thu each ≤ came ≤ Sun + Tue + Thu`, [w.sun, w.tue, w.thu].every(v => v <= w.attended) && w.attended <= w.sun + w.tue + w.thu, `${w.sun}/${w.tue}/${w.thu} vs ${w.attended}`);
     prevUnique = w.cumulativeUnique;
     prevAll = w.allSoFar;
   }
@@ -72,6 +74,16 @@ for (const b of batches) {
   // The work-queue lists never share a person (All leads = their sum)
   { const ids = [lists.missedTwice, lists.droppedOff, lists.lateJoiners].flatMap(a => a.map(r => r.id));
     check(`${tag} Call list, Dropped off and Late joiners never share a person`, new Set(ids).size === ids.length, `${ids.length} rows, ${new Set(ids).size} people`); }
+
+  // Review 2 Dec: the graphs' 100% (paid) is the same number on the Overview and the Retention page
+  if (p1 && p1.paid) check(`${tag} Straight: Retention page paid (100%) = Overview paid`, j.learners.length === p1.paid, `${j.learners.length} vs ${p1.paid}`);
+  if (p1) check(`${tag} Straight: Overview graph weeks (any session) = Retention page bars`, p1.weeklyAnyAttended.every((v, i) => v == null || v === j.weeklyAttended[i]), `${JSON.stringify(p1.weeklyAnyAttended)} vs ${JSON.stringify(j.weeklyAttended.slice(0, 7))}`);
+  // Similar-email links (80%+): each one points at a real learner
+  { const fl = await store.fuzzyLinks(b.id);
+    check(`${tag} Similar-email links: all 80%+ and linked to a learner`, fl.every(f => f.similarity >= 0.8 && f.learnerId != null && f.learnerEmail), `${fl.length} links`);
+    const ne = fl.filter(f => f.via === "name_email");
+    check(`${tag} Name + email links: name 90%+ and email 80%+ the same`, ne.every(f => f.nameSimilarity >= 0.9 && f.similarity >= 0.8), `${ne.length} links`);
+    console.log(`      ${tag} similar-email links: ${fl.length - ne.length}, name + email links: ${ne.length}`); }
 
   // Straight Flute retention
   const rs = await retentionDetail(b.id, "straight");
