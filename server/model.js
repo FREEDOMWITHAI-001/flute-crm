@@ -1,6 +1,6 @@
 // Pure analytics: Zoom join/leave rows + learners + rules  →  everything the dashboard shows.
 // No I/O here, so every number on screen can be unit-tested from plain objects.
-import { istDate, istTime, istInstant, weekday, addDays, daysBetween, fmtShortDate } from "./time.js";
+import { istDate, istTime, istInstant, weekday, addDays, daysBetween, fmtShortDate, addClock } from "./time.js";
 import { buildLearnerIndex, resolveIdentity, normEmail, phoneKey, regionFor, normName, fullNameKey } from "./match.js";
 
 export const SLOTS = {
@@ -291,7 +291,7 @@ export function buildBatchModel(input) {
   // Zoom identities linked only by an 80%+ similar email, or a similar name + email (review 2 Dec), so an admin can check and undo them
   const fuzzyLinks = new Map(); // identityKey -> link
   for (const { row, s, email, id } of resolved) {
-    if (id.via !== "email_fuzzy" && id.via !== "name_email") continue;
+    if (!["email_fuzzy", "name_email", "email_parts", "name_order"].includes(id.via)) continue;
     let f = fuzzyLinks.get(id.identityKey);
     if (!f) {
       const l = index.byId.get(id.learnerId);
@@ -558,6 +558,21 @@ export function buildBatchModel(input) {
       const firstJoinedWeek = joined.length ? joined[0].week : null;
       const lastAttended = attendedSessions.length ? attendedSessions[attendedSessions.length - 1] : null;
       const lastSunday = attendedSessions.filter(x => x.type === "Sunday Learning").pop();
+      // Left a class in the latest week and didn't come back to it (review 2 Dec): their last leave is more than
+      // leftEarlyMinutes before the class ended (leaving in the last minutes doesn't count). The latest such class.
+      const latestWeek = heldWeeks.length ? heldWeeks[heldWeeks.length - 1].week : null;
+      const leftEarlyClass = mine
+        .filter(x => x.week === latestWeek && x.segments.length && x.segments[x.segments.length - 1].endMin < x.durationMin - rules.leftEarlyMinutes)
+        .sort((a, b) => b.date.localeCompare(a.date) || String(b.startTime).localeCompare(String(a.startTime)))[0] || null;
+      let leftClassEarly = null;
+      if (leftEarlyClass) {
+        const leftMin = leftEarlyClass.segments[leftEarlyClass.segments.length - 1].endMin;
+        leftClassEarly = {
+          type: leftEarlyClass.type, date: leftEarlyClass.date, week: phase === "Phase 2" ? leftEarlyClass.week + WEEKS : leftEarlyClass.week,
+          startTime: leftEarlyClass.startTime || null, leftAt: addClock(leftEarlyClass.startTime, leftMin), endsAt: addClock(leftEarlyClass.startTime, leftEarlyClass.durationMin),
+          stayedMinutes: leftEarlyClass.minutes, minutesBeforeEnd: leftEarlyClass.durationMin - leftMin, timesLeft: leftEarlyClass.segments.length
+        };
+      }
       // Came to a Tue/Thu practice (20+ min) after their last attended Sunday
       const practiceSinceLastSunday = attendedSessions.some(x => x.type !== "Sunday Learning" && (!lastSunday || x.date > lastSunday.date));
 
@@ -597,6 +612,7 @@ export function buildBatchModel(input) {
         isMissedTwice: firstAttendedWeek != null && missedStreak >= rules.missedTwiceCount && missedStreak < rules.missedTwiceCount + 2,
         droppedOff: firstAttendedWeek != null && missedStreak >= rules.missedTwiceCount + 2,
         practiceSinceLastSunday,
+        leftClassEarly,
         firstAttendedWeek, firstJoinedWeek, lastAttendedDate: lastAttended?.date || null,
         lastAttended: lastAttended ? `Week ${phase === "Phase 2" ? lastAttended.week + WEEKS : lastAttended.week} · ${fmtShortDate(lastAttended.date)}` : "Never",
         matchMethod: people.get(personKey)?.via || "none",
@@ -779,6 +795,9 @@ export function buildBatchModel(input) {
     missedTwice: contactable.filter(r => r.isMissedTwice && r.status !== "moved" && r.status !== "late_joiner")
       .sort((a, b) => (b.practiceSinceLastSunday ? 1 : 0) - (a.practiceSinceLastSunday ? 1 : 0)),
     droppedOff: contactable.filter(r => r.droppedOff && r.status !== "moved" && r.status !== "late_joiner"),
+    // Left a class in the latest week and didn't rejoin it; the latest class first, then who left earliest
+    leftEarly: contactable.filter(r => r.leftClassEarly && r.status !== "moved")
+      .sort((a, b) => b.leftClassEarly.date.localeCompare(a.leftClassEarly.date) || b.leftClassEarly.minutesBeforeEnd - a.leftClassEarly.minutesBeforeEnd),
     diamondShowcase: contactable.filter(r => r.isRegular).sort((a, b) => b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes),
     lateJoiners: contactable.filter(r => r.status === "late_joiner" || r.status === "moved"),
     notPaid: unmatched.filter(u => u.sessionsAttended > 0).map(u => ({ ...u, note: "No TagMango match" })),

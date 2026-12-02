@@ -3845,15 +3845,6 @@
         const vals = parts.map(p => (p.weeklyRetainedFromW1 || [])[i]);
         retained.push(vals.every(v => v == null) ? null : vals.reduce((t, v) => t + (v || 0), 0));
       }
-      const newRet = [];
-      for (let w = 1; w <= weeks; w++) {
-        const entries = parts.map(p => (p.weeklyNewVsReturning || []).find(x => Number(x.week) === w)).filter(Boolean);
-        newRet.push(entries.length ? {
-          week: w,
-          newCount: entries.reduce((t, e) => t + (e.newCount || 0), 0),
-          returningCount: entries.reduce((t, e) => t + (e.returningCount || 0), 0)
-        } : null);
-      }
       const heldIdx = weekly.map((v, i) => (v == null ? -1 : i)).filter(i => i >= 0);
       const currentWeek = heldIdx.length ? heldIdx[heldIdx.length - 1] + 1 : 0;
       const withData = parts.filter(p => (p.currentWeek || 0) > 0);
@@ -3872,7 +3863,6 @@
         firstSyncedWeek: Math.min(...parts.map(p => p.firstSyncedWeek || 99)),
         weekly,
         retained,
-        newRet,
         currentWeek,
         current: currentWeek ? weekly[currentWeek - 1] : null,
         avgMinutes: avgOf("avgMinutes"),
@@ -4335,12 +4325,13 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">New vs Returning Attendees per Week</h2>
-                <p class="card-subtitle">First-time Sunday attendees vs people who attended an earlier week</p>
-                ${canSessions ? `<button class="link-btn card-link" onclick="openSessionsType('Sunday Learning')">Open Sunday sessions →</button>` : ""}
+                <h2 class="card-title">New and returning learners each week · ${esc(newRetFlute() === "side" ? "Side Flute" : "Straight Flute")}</h2>
+                <p class="card-subtitle">Paid learners who came 20+ min to any class that week. <b>New</b> = the first week they came. <b>Came back</b> = they also came in an earlier week. Same numbers as the Retention page${state.region !== "All" ? " (all regions)" : ""}. Tap a bar to see the people.</p>
+                ${state.phase === "All" ? `<div class="sess-chips" role="group" aria-label="Flute" style="margin-top:6px;">${[["straight", "Straight Flute (W1–7)"], ["side", "Side Flute (W8–14)"]].map(([k, t]) => `<button class="sess-chip" aria-pressed="${newRetFlute() === k}" style="${newRetFlute() === k ? "border-color:var(--accent);color:var(--accent);" : ""}" onclick="setNewRetFlute('${k}')">${t}</button>`).join("")}</div>` : ""}
+                ${canAccessHash("#/journey") ? `<button class="link-btn card-link" onclick="navigate('#/journey')">Open Retention →</button>` : ""}
               </div>
             </div>
-            <div class="chart-box"><canvas id="chart-new-ret" aria-label="New versus returning chart" role="img"></canvas></div>
+            <div class="chart-box">${newRetDetail().data ? '<canvas id="chart-new-ret" aria-label="New and returning learners each week" role="img"></canvas>' : `<p class="muted" style="margin:0;padding:24px 0;text-align:center;font-size:13px;">${newRetDetail().error ? "Couldn't load these numbers. Reload the page." : "Loading…"}</p>`}</div>
           </div>
         </section>
       `;
@@ -4454,6 +4445,15 @@
       renderOverviewCharts(batch, agg, prevBatch, meta);
     }
 
+    // Overview "New and returning" (review 2 Dec): one flute at a time, the Retention page's own numbers (any class, 20+ min)
+    function newRetFlute() {
+      return state.phase === "Phase 1" ? "straight" : state.phase === "Phase 2" ? "side" : (state.newRetFlute || "straight");
+    }
+    function newRetDetail() {
+      const fl = newRetFlute();
+      return need(`journeydet:${state.batchId}:${fl}`, () => getJSON(`/api/batches/${state.batchId}/retention-detail?flute=${fl}`));
+    }
+
     function renderOverviewCharts(batch, agg, prevBatch, meta) {
       if (typeof window.Chart === "undefined") return;
       const gridColor = getCssVar("--chart-grid");
@@ -4524,20 +4524,27 @@
       }
 
       const ctxNewRet = document.getElementById("chart-new-ret");
-      if (ctxNewRet) {
+      const nr = newRetDetail().data;
+      if (ctxNewRet && nr) {
+        const fl = newRetFlute();
+        const idxs = fl === "side" ? [7, 8, 9, 10, 11, 12, 13] : [0, 1, 2, 3, 4, 5, 6];
+        const wk = i => (nr.weeks || []).find(w => w.week === i + 1) || { held: false };
+        const val = (i, k) => (wk(i).held ? wk(i)[k] ?? null : null);
         state.charts.newRet = new Chart(ctxNewRet, {
           type: "bar",
           data: {
-            labels,
+            labels: idxs.map(i => `W${i + 1}`),
             datasets: [
-              { label: "Returning", data: agg.newRet.map(x => (x ? x.returningCount : null)), backgroundColor: accentColor, borderRadius: 2 },
-              { label: "New (first-time)", data: agg.newRet.map(x => (x ? x.newCount : null)), backgroundColor: "#cde2fb", borderRadius: 2 }
+              { label: "Came back", kind: "returning", data: idxs.map(i => val(i, "returning")), backgroundColor: accentColor, borderRadius: 2 },
+              { label: "New this week", kind: "newThisWeek", data: idxs.map(i => val(i, "newThisWeek")), backgroundColor: "#cde2fb", borderRadius: 2 }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend },
+            plugins: { legend, tooltip: { callbacks: { footer: items => { const i = idxs[items[0].dataIndex]; return wk(i).held ? `${fmtNum(wk(i).attended)} came in W${i + 1}` : ""; } } } },
+            onClick: (e, els) => { if (!els.length || !canAccessHash("#/journey")) return; const d = els[0]; window.retPick(fl, state.charts.newRet.data.datasets[d.datasetIndex].kind, idxs[d.index]); },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && canAccessHash("#/journey") ? "pointer" : "default"; },
             scales: {
               x: { stacked: true, grid: { display: false }, ticks: { color: tickColor } },
               y: { stacked: true, beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, precision: 0 } }
@@ -5981,6 +5988,13 @@
         </section>`;
     }
 
+    /** "Left Sunday Learning (W5 · 30 Nov) at 20:05, 35 min before the end. Stayed 50 min, did not come back." */
+    function leftEarlyWhy(x) {
+      if (!x) return "";
+      const when = `${x.type} (W${x.week} · ${fmtDate(x.date)}${x.startTime && x.endsAt ? `, ${x.startTime}–${x.endsAt}` : ""})`;
+      return `Left ${when}${x.leftAt ? ` at ${x.leftAt}` : ""}, ${fmtNum(x.minutesBeforeEnd)} min before the end. Stayed ${fmtNum(x.stayedMinutes)} min${x.timesLeft > 1 ? ` (left ${x.timesLeft} times)` : ""}, did not come back.`;
+    }
+
     /** Rows of one call list (the server puts each learner on one list only). */
     function callListRows(lists, key) {
       return (((lists && lists.callLists) || {})[key] || []).map(r => ({ ...r, leadGroup: key }));
@@ -6034,6 +6048,14 @@
       }));
       const tabs = [
         ...callTabs,
+        {
+          // Review 2 Dec: left a class in the latest week and didn't come back to it
+          id: "left_early", label: "Left the class early", whyRows: true,
+          rows: pick(lists.leftEarly).map(r => ({ ...r, callWhy: leftEarlyWhy(r.leftClassEarly), leadGroup: r.callGroup || null })),
+          how: ["Joined a class in the latest week, then left", `Left more than ${rules.leftEarlyMinutes} min before the class ended (leaving in the last ${rules.leftEarlyMinutes} min doesn't count)`, "Did not join that class again", "Can also be on another call list"],
+          why: "Call while the class is fresh: was it the time, the connection, the pace or something at home? Offer the recording of the part they missed.",
+          ruleText: `Their last leave in a class of the latest week was more than ${rules.leftEarlyMinutes} minutes before that class ended, and they did not rejoin it. "Left early" is the same rule as on the Sessions page (Setup › Rules). Latest class first, then who left earliest. Refunded and do-not-contact are never on this list.`
+        },
         {
           id: "diamond", label: "Diamond Showcase", rows: diamondAll.slice(0, Math.max(1, state.diamondInviteLimit)), totalBeforeLimit: diamondAll.length,
           how: [`${rules.regularStreakWeeks}+ Sundays in a row`, `${rules.regularMinMinutes}+ minutes each time`, "Ranked by how regular they are"],
@@ -6096,14 +6118,14 @@
       const queue = buildCallQueue(lists);
       const LIST_GROUPS = [
         { label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS },
-        { label: "Also call today", ids: TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)) },
+        { label: "Also call today", ids: [...TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)), "left_early"] },
         { label: "Next batch and invites", ids: ["paid_after_start", "steady"] },
         { label: "Other lists", ids: ["diamond", "active_only", "not_paid"] },
         { label: "Do not call", ids: ["dnc"] }
       ];
       const allMode = false;
       const tabCount = t => (t.id === "diamond" ? t.totalBeforeLimit : t.rows.length);
-      const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
+      const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), left_early: "Left the class early", diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
       const pvRow = state.listsPreview != null && !activeTab.zoomRows ? activeTab.rows.find(r => Number(r.id) === Number(state.listsPreview)) : null;
       const lastIsoL = boot.meta && boot.meta.lastSyncedIso;
       let html = `
@@ -6233,7 +6255,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}</td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${(activeTab.callList || activeTab.whyRows) && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}</td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -6483,7 +6505,7 @@
         <div class="alert-banner info">
           <div class="alert-banner-left">
             ${iconSvg("inbox", 18)}
-            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, or a name 90%+ and email 80%+ the same). Zoom gives no phone, so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
+            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, the same email parts swapped, the same name in another order with the same email letters, or a name 90%+ and email 80%+ the same). Zoom gives no phone (not even on the registration form), so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
           </div>
           <span class="badge badge-amber">${fmtNum(allItems.length)} awaiting review</span>
         </div>
@@ -6590,7 +6612,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <h2 class="card-title" style="margin:0;">Linked by a similar email or name · ${fmtNum(links.length)}</h2>
-              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (a space in the name or different numbers in the email don't count), so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
+              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (a space in the name or different numbers in the email don't count), or the same email parts swapped (first.last = last.first), or the same name words in another order with the same email letters, so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
             </div>
             <button class="btn btn-sm" onclick="state.fuzzyOpen=!state.fuzzyOpen;scheduleRender()">${open ? "Hide" : "Check them"}</button>
           </div>
@@ -6602,7 +6624,7 @@
                 return `<tr>
                 <td class="name-cell"><b>${esc(f.zoomName)}</b><div class="muted" style="font-size:12px;">${esc(f.zoomEmail)}</div></td>
                 <td class="name-cell"><a class="nm" href="#/learner/${Number(f.learnerId)}">${esc(f.learnerName)}</a><div class="muted" style="font-size:12px;">${esc(f.learnerEmail)}</div></td>
-                <td class="num">${f.via === "name_email" ? `<span title="Name ${Math.round(f.nameSimilarity * 100)}% the same, email ${Math.round(f.similarity * 100)}% the same">name ${Math.round(f.nameSimilarity * 100)}% · email ${Math.round(f.similarity * 100)}%</span>` : `${Math.round(f.similarity * 100)}%`}</td>
+                <td class="num">${f.via === "email_parts" ? "email parts swapped" : f.via === "name_order" ? "same name, other order" : f.via === "name_email" ? `<span title="Name ${Math.round(f.nameSimilarity * 100)}% the same, email ${Math.round(f.similarity * 100)}% the same">name ${Math.round(f.nameSimilarity * 100)}% · email ${Math.round(f.similarity * 100)}%</span>` : `${Math.round(f.similarity * 100)}%`}</td>
                 <td class="num">${fmtNum(f.sessionsSeen)}</td>
                 <td style="text-align:right;"><button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="undoFuzzy(${i})">${busy ? "Saving…" : "Not this person"}</button></td></tr>`;
               }).join("")}</tbody>
@@ -7732,6 +7754,7 @@
       dismissBanner() { state.bannerDismissed = true; render(); },
       toggleHackMenu() { state.hackMenuOpen = !state.hackMenuOpen; safeSet("fg_hack_menu", state.hackMenuOpen ? "open" : "closed"); render(); },
       toggleListHelp() { state.listHelpOpen = !state.listHelpOpen; render(); },
+      setNewRetFlute(fl) { state.newRetFlute = fl; render(); },
       toggleRetDetail(fl) { state.retDetailOpen[fl] = !state.retDetailOpen[fl]; render(); },
       // Opens the people behind a Retention number on their own page; Back returns to the same spot
       retPick(fl, kind, i, combo, weeks) {

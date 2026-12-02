@@ -320,3 +320,13 @@ test("ui (2 Dec, Kundan's chatbot pack): mascot bubble, fold-away tab, right pan
   // It never opens by itself: only a click on the bubble, the tab or the bottom-bar "Ask" opens it
   assert.equal((script.match(/chatToggle\(true\)/g) || []).length, 1);
 });
+
+test("ui (2 Dec): Overview 'New and returning' = the Retention page's numbers, one flute at a time, bars open the people", () => {
+  assert.ok(!script.includes("New vs Returning Attendees per Week"), "old Sunday-only chart is gone");
+  assert.match(script, /New and returning learners each week · /);
+  assert.match(script, /need\(`journeydet:\$\{state\.batchId\}:\$\{fl\}`, \(\) => getJSON\(`\/api\/batches\/\$\{state\.batchId\}\/retention-detail\?flute=\$\{fl\}`\)\)/);
+  assert.match(script, /const idxs = fl === "side" \? \[7, 8, 9, 10, 11, 12, 13\] : \[0, 1, 2, 3, 4, 5, 6\];/);
+  assert.match(script, /\{ label: "Came back", kind: "returning", data: idxs\.map\(i => val\(i, "returning"\)\)/);
+  assert.match(script, /\{ label: "New this week", kind: "newThisWeek", data: idxs\.map\(i => val\(i, "newThisWeek"\)\)/);
+  assert.match(script, /window\.retPick\(fl, state\.charts\.newRet\.data\.datasets\[d\.datasetIndex\]\.kind, idxs\[d\.index\]\)/);
+});

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLearnerIndex, resolveIdentity, nameEmailCandidates, nameEmailMatch, nameLetters, emailLetters } from "../server/match.js";
+import { buildLearnerIndex, resolveIdentity, nameEmailCandidates, nameEmailMatch, nameLetters, emailLetters, emailPartsKey, fixEmailTypos } from "../server/match.js";
 
 // Kundan, 2 Dec: "if the name matches 80% with the mail, consider them". Made-up people shaped like the real review queue.
 const L = [
@@ -56,4 +56,37 @@ test("name + email: no Zoom email = never matched this way; 'Not this person' un
   assert.equal(resolveIdentity({ name: "Seema Verma", email: "" }, idx(), links).learnerId, null);
   const undone = new Map([["email:seemaverma2007.sv@example.com", { decision: "no_fuzzy" }]]);
   assert.equal(resolveIdentity({ name: "Seema Verma", email: "seemaverma2007.sv@example.com" }, idx(), undone).learnerId, null);
+});
+
+// 2 Dec, from the real review queue (made-up people of the same shape)
+const L2 = [
+  { id: 21, name: "Kiran Patelkar", email: "patelkar.kiran@example.com" },
+  { id: 22, name: "KB Ravikumar", email: "kbravikumar12@example.com" },
+  { id: 23, name: "Leela Mohanty", email: "leelamohanty77@example.com" },
+  { id: 24, name: "Ravi Kumar", email: "ravi.kumar@example.com" }
+];
+const idx2 = () => buildLearnerIndex(L2);
+
+test("swapped email parts = the same learner (kiran.patelkar = patelkar.kiran)", () => {
+  const r = resolveIdentity({ name: "KP", email: "kiran.patelkar@example.org" }, idx2(), links);
+  assert.equal(r.learnerId, 21);
+  assert.equal(r.via, "email_parts");
+  assert.equal(emailPartsKey("kiran.patelkar@x.com"), emailPartsKey("patelkar_kiran@y.com"));
+  // too short to tell people apart: kumar.ravi is not linked to ravi.kumar
+  assert.equal(resolveIdentity({ name: "x", email: "kumar.ravi@example.org" }, idx2(), links).learnerId, null);
+  // the same parts in the same order on another email service is not a swap: left for a person
+  assert.notEqual(resolveIdentity({ name: "x", email: "patelkar-kiran@example.org" }, idx2(), links).via, "email_parts");
+});
+
+test("same name words in another order + same email letters = the same learner", () => {
+  const r = resolveIdentity({ name: "Ravikumar KB", email: "ravikumarkb128@example.com" }, idx2(), links);
+  assert.equal(r.learnerId, 22);
+  assert.equal(r.via, "name_order");
+  // same words but a different email: not linked
+  assert.equal(resolveIdentity({ name: "Mohanty Leela", email: "flowers.home@example.com" }, idx2(), links).learnerId, null);
+});
+
+test("email typos gmil.com and .comis are fixed", () => {
+  assert.equal(fixEmailTypos("someone1967@gmil.com"), "someone1967@gmail.com");
+  assert.equal(fixEmailTypos("someone@gmail.comis"), "someone@gmail.com");
 });

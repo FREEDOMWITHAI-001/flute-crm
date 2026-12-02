@@ -60,11 +60,11 @@ export function fixEmailTypos(email) {
   const e = normEmail(email);
   if (!e) return "";
   return e
-    .replace(/@(gmai|gmial|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\.(com|con|cpm|om|co|cm)$/, "@gmail.com")
+    .replace(/@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\.(com|con|cpm|om|co|cm)$/, "@gmail.com")
     .replace(/@gmail\.(con|cpm|om|co|cm|comg)$/, "@gmail.com")
     .replace(/@(hotmsil|hitmail|hotmial|hotmil|hotmai)\.(com|con)$/, "@hotmail.com")
     .replace(/@(yahoo|hotmail|outlook|rediffmail|icloud)\.(con|cpm|om|cm)$/, "@$1.com")
-    .replace(/\.(comm|coom|comn|xom|vom)$/, ".com");
+    .replace(/\.(comm|coom|comn|xom|vom|comis|coms)$/, ".com");
 }
 
 /** Full-name key for name matching: needs 2+ real words ("Kumodini Jain", not "K M" or "Preeti"). */
@@ -73,13 +73,38 @@ export function fullNameKey(name) {
   return t.length >= 2 && t.join("").length >= 6 ? t.join(" ") : "";
 }
 
+/** Name words sorted, so word order doesn't matter: needs 2+ real words, 6+ letters. */
+export function anyOrderNameKey(name) {
+  const t = nameTokens(name);
+  return t.length >= 2 && t.join("").length >= 6 ? [...t].sort().join(" ") : "";
+}
+
+/** Email parts (split at . _ -) sorted: "kiran.patelkar" and "patelkar.kiran" give the same key. 2+ parts, 10+ letters. */
+export function emailPartsKey(email) {
+  const local = normEmail(email).split("@")[0].replace(/\+.*$/, "");
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  return parts.length >= 2 && parts.join("").length >= 10 ? [...parts].sort().join(".") : "";
+}
+
+/** The two emails have the same letters (numbers and order ignored), or are 80%+ the same: 6+ letters. */
+export function sameEmailLetters(a, b) {
+  const x = emailLetters(a), y = emailLetters(b);
+  if (x.length < 6 || y.length < 6) return false;
+  return [...x].sort().join("") === [...y].sort().join("") || textSimilarity(x, y, 0.8) >= 0.8;
+}
+
 /** Index learners for O(1) email / phone / unique-full-name lookups. */
 export function buildLearnerIndex(learners) {
   const byEmail = new Map();
   const byPhone = new Map();
   const byId = new Map();
   const byName = new Map(); // full name → learner, or null when two different learners share it
+  const byNameAnyOrder = new Map(); // the same words in any order ("KB Vijayakumar" = "Vijayakumar KB"), null when shared
+  const byEmailParts = new Map(); // email parts in any order ("vaibhav.cuse" = "cuse.vaibhav"), null when shared
+  const putOnce = (map, k, l) => { if (k) map.set(k, map.has(k) && map.get(k)?.id !== l.id ? null : l); };
   for (const l of learners) {
+    putOnce(byNameAnyOrder, anyOrderNameKey(l.name), l);
+    putOnce(byEmailParts, emailPartsKey(l.email), l);
     byId.set(l.id, l);
     const e = normEmail(l.email);
     if (e && !byEmail.has(e)) byEmail.set(e, l);
@@ -88,7 +113,7 @@ export function buildLearnerIndex(learners) {
     const n = fullNameKey(l.name);
     if (n) byName.set(n, byName.has(n) && byName.get(n)?.id !== l.id ? null : l);
   }
-  return { byEmail, byPhone, byName, byId, all: learners };
+  return { byEmail, byPhone, byName, byNameAnyOrder, byEmailParts, byId, all: learners };
 }
 
 /**
@@ -128,6 +153,15 @@ export function resolveIdentity({ name, email, phone }, index, links) {
   // "no_fuzzy" = an admin said the similar-email link was the wrong person: back to the review queue
   const fuzzy = e && !(link && link.decision === "no_fuzzy") ? fuzzyEmailMatch(e, index) : null;
   if (fuzzy) return { personKey: `learner:${fuzzy.learner.id}`, learnerId: fuzzy.learner.id, via: "email_fuzzy", similarity: fuzzy.similarity, excluded: false, identityKey };
+  // Then (2 Dec, from the real review queue): the same email parts swapped (kiran.patelkar = patelkar.kiran), or the
+  // same name words in another order AND the same email letters (Ravikumar KB <ravikumarkb128> = KB Ravikumar
+  // <kbravikumar12>). Each for one learner only; both can be undone like the similar-email links.
+  if (e && !(link && link.decision === "no_fuzzy")) {
+    const byParts = index.byEmailParts?.get(emailPartsKey(e));
+    if (byParts && emailCore(byParts.email) !== emailCore(e)) return { personKey: `learner:${byParts.id}`, learnerId: byParts.id, via: "email_parts", similarity: 1, excluded: false, identityKey };
+    const byOrder = index.byNameAnyOrder?.get(anyOrderNameKey(name));
+    if (byOrder && sameEmailLetters(e, byOrder.email)) return { personKey: `learner:${byOrder.id}`, learnerId: byOrder.id, via: "name_order", similarity: 1, nameSimilarity: 1, excluded: false, identityKey };
+  }
   // Then (Kundan, 2 Dec): the name is 90%+ the same AND the email letters 80%+ the same, for one learner only
   const ne = e && !(link && link.decision === "no_fuzzy") ? nameEmailMatch({ name, email: e }, index.all) : null;
   if (ne) return { personKey: `learner:${ne.learner.id}`, learnerId: ne.learner.id, via: "name_email", similarity: ne.emailSimilarity, nameSimilarity: ne.nameSimilarity, excluded: false, identityKey };

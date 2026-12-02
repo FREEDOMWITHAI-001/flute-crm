@@ -206,6 +206,7 @@ const IMPL = {
         "5. Paid, never came": pick(l.callLists?.never_started),
         "6. Paid late: move to next batch": pick(l.callLists?.paid_after_start),
         "7. Coming every week (Showcase, next level)": pick(l.callLists?.steady),
+        "Left the class early (latest week, did not come back)": pick(l.leftEarly),
         "Attended but not paid": pick(l.notPaid),
         "Diamond Showcase": pick(l.diamondShowcase),
         "Active only (all batches, last 14 days)": pick(l.activeOnly),
