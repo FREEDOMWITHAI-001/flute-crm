@@ -505,6 +505,16 @@ export function buildBatchModel(input) {
     });
   }
   sideUnmatched.sort((a, b) => b.sideMinutes - a.sideMinutes || String(a.name).localeCompare(String(b.name)));
+  // Kundan, 3 Dec: Side Flute's paid learners ARE the previous batch's Straight paid group, not only the ones who
+  // turned up at Side sessions. Everyone in that group is in Side, except those who restarted Straight in this batch
+  // (they are counted there, never in both).
+  let restartedStraight = 0;
+  if (prevP1) for (const key of prevP1) {
+    const learner = index.byId.get(Number(key.split(":")[1]));
+    if (!learner) continue;
+    if (memberPhase.has(key)) { if (memberPhase.get(key) === "Phase 1" && learner.status !== "refunded") restartedStraight++; continue; }
+    memberPhase.set(key, "Phase 2");
+  }
   const rosters = { "Phase 1": new Set(), "Phase 2": new Set() };
   for (const [key, phase] of memberPhase) rosters[phase].add(key);
 
@@ -703,6 +713,8 @@ export function buildBatchModel(input) {
         configured: phase === "Phase 1" ? (slotsConfigured.has("learning_p1") || slotsConfigured.has("practice_p1")) : (slotsConfigured.has("learning_p2") || slotsConfigured.has("practice_p2")),
         paid: cohort,
         refunded: rows_.filter(r => r.status === "refunded").length,
+        // Side only (All regions): people of the previous batch's Straight group who restarted Straight here instead
+        restartedStraight: phase === "Phase 2" && region === "All" ? restartedStraight : 0,
         registered,
         denominator,
         weeklySundayUnmatched: weeklyUnmatched,
@@ -780,7 +792,9 @@ export function buildBatchModel(input) {
       slipping: `${came}${last}. Missed the last ${r.missedWeeksRun} weeks.`,
       dropped_class: r.leftClassEarly ? `Left ${r.leftClassEarly.type} (week ${r.leftClassEarly.week}, ${fmtShortDate(r.leftClassEarly.date)}${r.leftClassEarly.startTime && r.leftClassEarly.endsAt ? `, ${r.leftClassEarly.startTime}–${r.leftClassEarly.endsAt}` : ""})${r.leftClassEarly.leftAt ? ` at ${r.leftClassEarly.leftAt}` : ""}, ${r.leftClassEarly.minutesBeforeEnd} min before the end. Stayed ${r.leftClassEarly.stayedMinutes} min, did not come back.` : "",
       early_drop: `${came}${last}, then stopped (${r.missedWeeksRun} weeks missed).`,
-      never_started: r.firstJoinedWeek != null ? "Paid, joined briefly but never stayed 20+ min." : "Paid, never joined a session.",
+      never_started: r.phase === "Phase 2"
+        ? (r.firstJoinedWeek != null ? "In last batch's Straight Flute, joined Side briefly but never stayed 20+ min." : "In last batch's Straight Flute, never came to a Side Flute session.")
+        : r.firstJoinedWeek != null ? "Paid, joined briefly but never stayed 20+ min." : "Paid, never joined a session.",
       paid_after_start: `Paid ${r.paymentDate ? fmtShortDate(r.paymentDate) : "late"}, after the batch started. ${r.weeksAttended ? "Came 1 week." : "Never came."}`,
       steady: `${r.bestRegularRun} Sundays in a row with ${rules.regularMinMinutes}+ min. ${came}.`
     }[group];
