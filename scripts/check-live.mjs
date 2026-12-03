@@ -68,13 +68,6 @@ for (const b of batches) {
       check(`${tag} Side W${i + 1} = previous batch's own journey W${i + 1}`, sj.weeklyAttended[i] === pj.weeklyAttended[i], `${sj.weeklyAttended[i]} vs ${pj.weeklyAttended[i]}`);
     const prevP1 = new Set(pj.learners.map(l => l.id));
     check(`${tag} Side: every Side learner was in the previous batch's Straight group`, sj.learners.every(l => prevP1.has(l.id)));
-    // Kundan, 3 Dec: Side paid = that whole Straight paid group, minus those who restarted Straight here (counted once)
-    const side = new Set(sj.learners.map(l => l.id));
-    const straightNow = new Set(m.learners.filter(l => l.phase === "Phase 1").map(l => l.id));
-    check(`${tag} Side: each of the previous Straight paid group is in Side or restarted Straight, never both`,
-      pj.learners.every(l => side.has(l.id) !== straightNow.has(l.id)), `${pj.learners.filter(l => side.has(l.id) === straightNow.has(l.id)).length} off`);
-    check(`${tag} Side paid = previous Straight paid − restarted Straight`, p2.paid === pj.learners.length - p2.restartedStraight && p2.paid === sj.learners.length,
-      `${p2.paid} vs ${pj.learners.length} − ${p2.restartedStraight}, journey ${sj.learners.length}`);
   }
   const inFlute = new Set(m.learners.map(l => l.id));
   check(`${tag} Not-matched people are in neither flute`, (m.sideUnmatched || []).every(x => !inFlute.has(x.id)));

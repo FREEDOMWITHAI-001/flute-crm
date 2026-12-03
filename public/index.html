@@ -3994,7 +3994,7 @@
             ${state.phase === "All" ? `<button class="btn btn-sm" onclick="setFlute('${ph}')">Open ${side ? "Side" : "Straight"}</button>` : ""}
           </div>
           ${!s.paid ? `<p class="muted" style="margin:4px 0 0;">Nobody is in ${side ? "Side" : "Straight"} Flute in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}.</p>` : `<div class="st-rows">
-            ${line("Paid learners", fmtNum(s.paid), `${side ? "Last batch's Straight paid group · " : ""}${fmtNum(s.refunded)} refunded, not counted${side && s.restartedStraight ? ` · ${fmtNum(s.restartedStraight)} restarted Straight, counted there` : ""}${!side && s.repeat ? ` · ${fmtNum(s.repeat)} repeat, ${fmtNum(s.paid - s.repeat)} new` : ""}`, canAccessHash("#/learners") ? `setFlute('${ph}'); openPaidLearners()` : "")}
+            ${line("Paid learners", fmtNum(s.paid), `${fmtNum(s.refunded)} refunded, not counted${!side && s.repeat ? ` · ${fmtNum(s.repeat)} repeat, ${fmtNum(s.paid - s.repeat)} new` : ""}`, canAccessHash("#/learners") ? `setFlute('${ph}'); openPaidLearners()` : "")}
             ${line(`Came in week ${1 + off}`, fmtNum(s.w1AnyAttended), `${fmtPct(s.w1AnyAttended, s.paid)} of ${fmtNum(s.paid)} paid · any session`)}
             ${line(`Came on Sunday (week ${s.currentWeek ? s.currentWeek + off : "–"})`, sunNow == null ? "–" : fmtNum(sunNow), sunNow == null ? "No Sunday synced yet" : `${fmtPct(sunNow, s.paid)} of ${fmtNum(s.paid)} paid`)}
             ${line(`Still coming since week ${1 + off}`, ret == null ? "–" : `<b class="${goal != null && ret != null && ret >= goal ? "text-green" : "text-amber"}">${ret}%</b>`,

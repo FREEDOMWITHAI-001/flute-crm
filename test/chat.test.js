@@ -164,20 +164,20 @@ test("retention-detail side: this batch's Phase 2 people, all 14 weeks (1–7 = 
   assert.equal(d.flute, "side");
   assert.equal(d.cohort.batchId, ids.cur);
   assert.equal(d.cohort.straightBatchId, ids.prev);
-  assert.equal(d.learners, 3); // the whole earlier Straight group: b1 and b2 came to Side, b3 never did (still counted, 3 Dec)
+  assert.equal(d.learners, 2); // b1 and b2 are in Phase 2 now; b3 only came to the earlier batch
   assert.equal(d.weeks.length, 14);
   const pick = w => [w.week, w.label, w.attended, w.newThisWeek, w.returning, w.cumulativeUnique, w.allSoFar];
-  // Straight weeks (previous batch): b1 every week, b2 weeks 1–2, b3 week 1
+  // Straight weeks (previous batch): b1 every week, b2 weeks 1–2
   assert.deepEqual(d.weeks.slice(0, 3).map(pick), [
-    [1, "W1", 3, 3, 0, 3, 3],
-    [2, "W2", 2, 0, 2, 3, 2],
-    [3, "W3", 1, 0, 1, 3, 1]
+    [1, "W1", 2, 2, 0, 2, 2],
+    [2, "W2", 2, 0, 2, 2, 2],
+    [3, "W3", 1, 0, 1, 2, 1]
   ]);
-  // Side weeks (this batch): b1 8,9,10 · b2 8,10 · b3 never — nobody is "new" at week 8, all did Straight first
+  // Side weeks (this batch): b1 8,9,10 · b2 8,10 — nobody is "new" at week 8, both did Straight first
   assert.deepEqual(d.weeks.slice(7, 10).map(pick), [
-    [8, "W8", 2, 0, 2, 3, 1],
-    [9, "W9", 1, 0, 1, 3, 1],
-    [10, "W10", 2, 0, 2, 3, 1]
+    [8, "W8", 2, 0, 2, 2, 1],
+    [9, "W9", 1, 0, 1, 2, 1],
+    [10, "W10", 2, 0, 2, 2, 1]
   ]);
   assert.equal(d.weeks[9].combos["W8+W10"], 2);
   assert.equal(d.weeks[9].combos["W9+W10"], 1);

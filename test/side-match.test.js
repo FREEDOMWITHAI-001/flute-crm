@@ -16,7 +16,6 @@ const meetingsB = [
 ];
 const learners = [
   { id: 1, name: "Continuing Chitra", email: "c1@x.in", phone: "+91 98200 00001", status: "paid", paymentDate: "2026-11-20" },
-  { id: 3, name: "Restart Ravi", email: "c3@x.in", phone: "+91 98200 00003", status: "paid", paymentDate: "2026-11-22" }, // A's Straight, restarts Straight in B
   { id: 2, name: "Stopped Sunil", email: "c2@x.in", phone: "+91 98200 00002", status: "paid", paymentDate: "2026-11-21" },
   { id: 8, name: "New Neha", email: "c8@x.in", phone: "+91 98200 00008", status: "paid", paymentDate: "2027-01-10" },   // B's new learner, joined the Side link
   { id: 9, name: "Old Omkar", email: "c9@x.in", phone: "+91 98200 00009", status: "paid", paymentDate: "2026-05-01" },  // older batch, repeating
@@ -25,7 +24,6 @@ const learners = [
 const plan = {
   "c1@x.in": { a: [1, 2, 3, 4, 5, 6, 7], b2: [1, 2, 3] },
   "c2@x.in": { a: [1, 2, 3, 4, 5, 6, 7], b2: [] },
-  "c3@x.in": { a: [1, 2], b1: [1, 2, 3] },
   "c8@x.in": { b2: [1, 2] },
   "c9@x.in": { b2: [1, 2, 3] },
   "c7@x.in": { b1: [1, 2, 3] }
@@ -55,20 +53,14 @@ const names = (rows, phase) => rows.filter(l => l.phase === phase).map(l => l.na
 
 test("side match: only the previous batch's Straight group counts in Side Flute", () => {
   const { b } = models();
-  // Kundan, 3 Dec: the whole earlier Straight group is in Side, also Sunil who never came to a Side session
-  assert.deepEqual(names(b.learners, "Phase 2"), ["Continuing Chitra", "Stopped Sunil"]);
-  const sunil = b.learners.find(l => l.id === 2);
-  assert.equal(sunil.weeksAttended, 0);
-  assert.equal(sunil.callGroup, "never_started");
-  assert.equal(b.batch.phaseSummary.All.p2.paid, 2);
-  assert.equal(b.batch.phaseSummary.All.p2.neverCame, 1);
+  assert.deepEqual(names(b.learners, "Phase 2"), ["Continuing Chitra"]); // Sunil never came to B, so isn't in B at all
   assert.deepEqual(b.sideUnmatched.map(x => x.name).sort(), ["New Neha", "Old Omkar"]);
   assert.equal(b.sideChecked, true);
 });
 
 test("side match: Straight Flute is unchanged; unmatched people are in neither flute", () => {
   const { b } = models();
-  assert.deepEqual(names(b.learners, "Phase 1"), ["Restart Ravi", "Straight Sita"]);
+  assert.deepEqual(names(b.learners, "Phase 1"), ["Straight Sita"]);
   const ids = new Set(b.learners.map(l => l.id));
   assert.equal(ids.has(8), false);
   assert.equal(ids.has(9), false);
@@ -89,13 +81,6 @@ test("side match: Side Flute week numbers agree with the previous batch's own 14
   for (let i = 7; i < 14; i++) assert.equal(side.weeklyAttended[i], jr.weeklyAttended[i], `W${i + 1}`);
   assert.deepEqual(side.unmatched.map(x => x.name).sort(), ["New Neha", "Old Omkar"]);
   assert.equal(side.checkedAgainst, "A");
-});
-
-test("side match: someone from the earlier Straight group who restarts Straight is counted once, in Straight", () => {
-  const { b } = models();
-  assert.deepEqual(b.learners.filter(l => l.id === 3).map(l => l.phase), ["Phase 1"]);
-  assert.equal(b.batch.phaseSummary.All.p2.restartedStraight, 1);
-  assert.equal(b.batch.phaseSummary.All.p1.restartedStraight, 0);
 });
 
 test("side match: an empty previous group (no earlier batch in the CRM) matches nobody", () => {
