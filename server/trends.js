@@ -93,18 +93,26 @@ export function weeklyHealth(m) {
     const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
     if (!held.length) { out[flute] = null; continue; }
     const week = Math.max(...held.map(s => s.week));
+    const weeksOf = key => [1, 2, 3, 4, 5, 6, 7].filter(w => heldWeek(m, phase, w, TREND_TYPES[key]));
+    const keysOf = (key, w) => new Set(weekPeople(m, phase, w, TREND_TYPES[key]).keys());
     const cards = {};
-    const sets = {};
     for (const key of ["learning", "practice", "qa"]) {
-      const types = TREND_TYPES[key];
-      const now = heldWeek(m, phase, week, types) ? weekPeople(m, phase, week, types) : null;
-      const firstWeek = [1, 2, 3, 4, 5, 6, 7].find(w => heldWeek(m, phase, w, types)) ?? null;
-      const base = firstWeek != null ? weekPeople(m, phase, firstWeek, types).size : null;
-      const prev = week > 1 && heldWeek(m, phase, week - 1, types) ? weekPeople(m, phase, week - 1, types).size : null;
-      sets[key] = now ? new Set(now.keys()) : null;
-      cards[key] = { came: now ? now.size : null, firstWeek, base, prev };
+      // Each class type shows its own latest week that ran (Thursday may not have run yet this week), never a blank
+      const ran = weeksOf(key);
+      if (!ran.length) { cards[key] = { week: null, came: null, firstWeek: null, base: null, prev: null }; continue; }
+      const w = ran[ran.length - 1];
+      cards[key] = {
+        week: w, came: keysOf(key, w).size, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
+        prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null
+      };
     }
-    const conv = (a, b) => (sets[a] && sets[b] && sets[a].size ? { of: sets[a].size, both: [...sets[a]].filter(k => sets[b].has(k)).length } : null);
+    // Of the people at class A in a week, how many also came to class B that week: the latest week both ran
+    const conv = (a, b) => {
+      const both = weeksOf(a).filter(w => weeksOf(b).includes(w));
+      if (!both.length) return null;
+      const w = both[both.length - 1], A = keysOf(a, w), B = keysOf(b, w);
+      return A.size ? { week: w, of: A.size, both: [...A].filter(k => B.has(k)).length } : null;
+    };
     out[flute] = { week, cards, conversion: { learningToPractice: conv("learning", "practice"), practiceToQa: conv("practice", "qa"), learningToQa: conv("learning", "qa") } };
   }
   return out;

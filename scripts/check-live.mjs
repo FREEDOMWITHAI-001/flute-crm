@@ -173,6 +173,58 @@ const sample = await q(`SELECT phone, country, ${REGION_SQL_EXPR} AS region FROM
 const mismatches = sample.filter(r => (regionFor({ phone: r.phone, country: r.country }) || null) !== (r.region || null));
 check(`Customers: database region = app region on 3,000 learners`, mismatches.length === 0, mismatches.slice(0, 3).map(r => `${r.phone}/${r.country}→${r.region}`).join("; "));
 
+// Overview Dashboard (Harsh, 3 Dec): every number recounted straight from the Zoom sessions
+const TYPES = { learning: ["Sunday Learning"], practice: ["Tuesday Practice"], qa: ["Thursday Q&A"], any: ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"] };
+for (const flute of ["straight", "side"]) {
+  const phase = flute === "side" ? "Phase 2" : "Phase 1";
+  for (const type of Object.keys(TYPES)) {
+    const all = await store.trends({ flute, type, region: "All" });
+    const india = await store.trends({ flute, type, region: "India" }), over = await store.trends({ flute, type, region: "Overseas" });
+    for (const row of all.rows) {
+      const m = await store.getBatchModel(row.batchId);
+      const tag = `[Dashboard ${flute} ${type} · ${row.label}]`;
+      let prev = null;
+      for (const w of row.weeks) {
+        if (!w) { prev = null; continue; }
+        const keys = new Set();
+        for (const s of m.sessions.filter(s => s.phase === phase && s.week === w.week && s.status === "Synced" && TYPES[type].includes(s.type)))
+          for (const p of m.sessionDetail.get(s.id).participants) keys.add(p.personKey);
+        check(`${tag} W${w.week}: joined = recount from the Zoom sessions`, w.came === keys.size, `${w.came} vs ${keys.size}`);
+        if (w.retained != null) {
+          check(`${tag} W${w.week}: stayed + new + came back = joined`, w.retained + w.firstTime + w.returning === w.came, `${w.retained}+${w.firstTime}+${w.returning} vs ${w.came}`);
+          check(`${tag} W${w.week}: lost = last week − stayed`, prev && w.lost === prev.came - w.retained, `${w.lost} vs ${prev && prev.came}−${w.retained}`);
+        }
+        const reg = r => (r.rows.find(x => x.batchId === row.batchId)?.weeks[w.week - 1]?.came) || 0;
+        check(`${tag} W${w.week}: India + Overseas ≤ all`, reg(india) + reg(over) <= w.came, `${reg(india)}+${reg(over)} vs ${w.came}`);
+        prev = w;
+      }
+    }
+  }
+}
+for (const b of batches) {
+  const h = await store.health(b.id);
+  const tag = `[Dashboard ${b.startDate}]`;
+  for (const flute of ["straight", "side"]) {
+    const f = h[flute];
+    if (!f) continue;
+    for (const type of ["learning", "practice", "qa"]) {
+      const c = f.cards[type];
+      if (c.week == null) continue;
+      const row = (await store.trends({ flute, type, region: "All" })).rows.find(r => r.batchId === b.id);
+      check(`${tag} ${flute} ${type} card = its week in the trend`, row && row.weeks[c.week - 1]?.came === c.came && row.weeks[c.firstWeek - 1]?.came === c.base, `${c.came}/${c.base}`);
+    }
+    for (const [k, x] of Object.entries(f.conversion)) if (x) check(`${tag} ${flute} ${k}: both ≤ of`, x.both <= x.of, `${x.both}/${x.of}`);
+    const e = await store.engagementOf(b.id, flute);
+    check(`${tag} ${flute} engagement: levels add up to everyone`, e.levels.reduce((t, l) => t + l.count, 0) === e.total && e.bySessions.reduce((t, n) => t + n, 0) === e.total, `${e.total}`);
+  }
+  const risk = (await store.weekOneRiskOf(b.id)).risk;
+  if (risk) {
+    const people = await store.weekOneRiskPeopleOf(b.id);
+    check(`${tag} at risk after week 1: list = card, within week 1`, people.length === risk.flagged && risk.flagged <= risk.came && people.every(p => p.minutes < 45), `${people.length} vs ${risk.flagged}`);
+    if (risk.week2Held) check(`${tag} at risk after week 1: "did not come in week 2" = the list's No's`, people.filter(p => p.cameWeek2 === false).length === risk.flaggedLost, `${risk.flaggedLost}`);
+  }
+}
+
 console.log(`\n${pass + fail} checks · ${pass} passed · ${fail} failed`);
 if (fails.length) console.log("Failed:\n  " + fails.join("\n  "));
 process.exit(fail ? 1 : 0);

@@ -1281,6 +1281,8 @@
     .dash-kpi .k-v { font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
     .dash-kpi .k-v em { font-style: normal; font-size: 15px; font-weight: 600; }
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
+    .dash-empty { display: flex; flex-direction: column; gap: 4px; } .dash-empty b { font-size: 18px; } .dash-empty span { color: var(--text-secondary); font-size: 13px; }
+    .k-wk { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--bg-surface-subtle); color: var(--text-muted); letter-spacing: 0; }
     .dash-convs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .dash-conv { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 8px 12px; border-radius: 8px; background: var(--bg-surface-subtle); font-size: 12px; color: var(--text-secondary); }
     .dash-conv b { font-size: 16px; color: var(--text-primary); }
@@ -4716,12 +4718,12 @@
           const d = c.came != null && c.prev != null ? c.came - c.prev : null;
           const tone = p == null ? "" : goal != null && p >= goal ? "good" : p < 40 ? "bad" : "warn";
           return `<button class="dash-kpi" onclick="openDash('${key}','${type}')" title="See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week">
-            <span class="k-l">${esc(DASH_TYPE_SHORT[type])}</span>
+            <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
-            <span class="k-s">${c.came == null ? "Not held yet" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
+            <span class="k-s">${c.came == null ? "Not held" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
-        const conv = (x, l) => `<div class="dash-conv"><span>${l}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
+        const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
         return `
           <section class="card dash-flute">
             <div class="dash-flute-h"><h3>${label}</h3><span>Week ${h.week + off} of ${7 + off}</span></div>
@@ -4729,6 +4731,7 @@
             <div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>
           </section>`;
       };
+      if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
       return head + `<div class="grid-2">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>` + dashRiskHtml();
     }
 
