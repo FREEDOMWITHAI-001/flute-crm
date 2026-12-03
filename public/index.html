@@ -1265,6 +1265,9 @@
     .sess-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .sess-filters .select-control { flex: 0 1 auto; min-width: 150px; }
     .sess-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dash-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .dash-table td small { font-size: 11.5px; }
+    .dash-table tr.dash-mine td { background: var(--accent-soft, rgba(42, 120, 214, 0.07)); font-weight: 600; }
     .sess-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--bg-surface-subtle); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
     button.sess-chip { cursor: pointer; }
     button.sess-chip:hover { border-color: var(--border-strong); }
@@ -3167,6 +3170,9 @@
       journeyOpen: new Set(),      // learner ids whose lead journey is open      // learner ids whose whole journey is shown            // learner id -> outcome chip picked in the Next up log
       // Overview: "simple" = five numbers only (remembered per viewer)
       overviewSimple: false, // Overview always opens on Detailed
+      overviewDash: true, // Harsh's dashboard (3 Dec) is the first view of the Overview
+      dash: { flute: null, type: "learning", region: "All", show: "both" },
+      dashPick: null, // { week, bucket }: the people behind a weekly-movement number
       overviewDetails: safeGet("fg_overview_details") === "1", // the full numbers and charts under "Show details"
       dismissedAlerts: (() => { try { return new Set(JSON.parse(safeGet("fg_dismissed_alerts") || "[]")); } catch (_) { return new Set(); } })(),
       // Review
@@ -4069,10 +4075,17 @@
       html += `
         <div style="display:flex;justify-content:flex-end;">
           <div class="view-toggle" role="group" aria-label="Overview detail">
-            <button aria-pressed="${!state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
-            <button aria-pressed="${state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
+            <button aria-pressed="${state.overviewDash}" onclick="setOverviewDash()">Dashboard</button>
+            <button aria-pressed="${!state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
+            <button aria-pressed="${!state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
           </div>
         </div>`;
+
+      if (state.overviewDash) {
+        el.innerHTML = html + dashboardHtml(meta);
+        renderDashboardCharts(meta);
+        return;
+      }
 
       if (state.overviewSimple) {
         const simple = res.data.simple || {};
@@ -4443,6 +4456,205 @@
 
       el.innerHTML = html;
       renderOverviewCharts(batch, agg, prevBatch, meta);
+    }
+
+    /* ---------- Dashboard (Harsh, 3 Dec): the trend of every hackathon at a glance, details on a click ---------- */
+    // "Came" = joined that Zoom class at all, paid or not (the pure trend). % = of the group's week 1.
+    const DASH_TYPES = [["learning", "Sunday learning"], ["practice", "Tuesday practice"], ["qa", "Thursday Q&A"], ["any", "Any class"]];
+    const DASH_LINE_COLORS = ["#b8b6b0", "#8e8c86", "#13808C", "#653cbd", "#2a78d6"]; // older groups grey, newest blue
+    const DASH_MOVE = { retained: ["Stayed", "#16A34A", "Came last week and this week"], firstTime: ["New", "#2a78d6", "First week they came"],
+      returning: ["Came back", "#E0A526", "Missed last week, came this week"], lost: ["Lost", "#DC2626", "Came last week, not this week"] };
+    const dashFlute = () => state.dash.flute || (state.phase === "Phase 2" ? "side" : "straight");
+    function dashTrend(region = state.dash.region) {
+      const fl = dashFlute(), ty = state.dash.type;
+      const key = `trends:${fl}:${ty}:${region}`;
+      return { key, r: need(key, () => getJSON(`/api/trends?flute=${fl}&type=${ty}&region=${encodeURIComponent(region)}`)) };
+    }
+    function dashPeople() {
+      const p = state.dashPick;
+      if (!p) return { data: null };
+      const fl = dashFlute(), { type, region } = state.dash;
+      const key = `trendpeople:${state.batchId}:${fl}:${type}:${region}:${p.week}:${p.bucket}`;
+      return need(key, () => getJSON(`/api/batches/${state.batchId}/trend-people?flute=${fl}&type=${type}&region=${encodeURIComponent(region)}&week=${p.week}&bucket=${p.bucket}`));
+    }
+    const dashPct = (n, base) => (n == null || !base ? null : Math.round((n / base) * 100));
+
+    function dashboardHtml(meta) {
+      const { key, r } = dashTrend();
+      const fl = dashFlute(), off = fl === "side" ? 7 : 0, goal = meta.goalRetentionPct;
+      const chip = (k, v, label) => `<button class="sess-chip" aria-pressed="${state.dash[k] === v}" style="${state.dash[k] === v ? "border-color:var(--accent);color:var(--accent);font-weight:600;" : ""}" onclick="setDash('${k}','${v}')">${label}</button>`;
+      const flChip = (v, label) => `<button class="sess-chip" aria-pressed="${fl === v}" style="${fl === v ? "border-color:var(--accent);color:var(--accent);font-weight:600;" : ""}" onclick="setDash('flute','${v}')">${label}</button>`;
+      let html = `
+        <section class="card dash-bar">
+          <div class="sess-chips">${flChip("straight", "Straight Flute")}${flChip("side", "Side Flute")}</div>
+          <div class="sess-chips">${DASH_TYPES.map(([v, l]) => chip("type", v, l)).join("")}</div>
+          <div class="sess-chips">${chip("region", "All", "Overall")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}</div>
+          <div class="sess-chips">${chip("show", "num", "Numbers")}${chip("show", "pct", "%")}${chip("show", "both", "Both")}</div>
+        </section>`;
+      if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
+      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
+      const rows = r.data.rows;
+      if (!rows.length) return html + `<section class="card"><p class="muted" style="margin:0;">No ${fl === "side" ? "Side" : "Straight"} Flute classes in Zoom yet.</p></section>`;
+      const wk = i => `W${i + 1 + off}`;
+      const cell = (w, base) => {
+        if (!w) return `<td class="num muted">–</td>`;
+        const p = dashPct(w.came, base);
+        const show = state.dash.show;
+        const tone = p == null ? "" : goal != null && p >= goal ? "color:var(--green);" : p < 40 ? "color:var(--red);" : "";
+        return `<td class="num">${show !== "pct" ? `<b>${fmtNum(w.came)}</b>` : ""}${show === "both" ? "<br>" : ""}${show !== "num" ? `<small style="${tone}">${p == null ? "" : p + "%"}</small>` : ""}</td>`;
+      };
+      const typeName = (DASH_TYPES.find(([v]) => v === state.dash.type) || [, ""])[1];
+      html += `
+        <section class="card">
+          <div class="card-header"><div>
+            <h2 class="card-title">${fl === "side" ? "Side" : "Straight"} Flute retention · every hackathon</h2>
+            <p class="card-subtitle">${esc(typeName)} · people who joined the Zoom class (paid or not) · % = of week ${1 + off}${goal != null ? ` · goal ${esc(goal)}% by week ${7 + off}` : ""}</p>
+          </div></div>
+          <div class="table-wrap"><table class="data-table dash-table">
+            <thead><tr><th>${fl === "side" ? "Group (Side ran in)" : "Hackathon"}</th>${Array.from({ length: 7 }, (_, i) => `<th class="num">${wk(i)}</th>`).join("")}</tr></thead>
+            <tbody>${rows.map(row => {
+              const base = row.weeks[0] && row.weeks[0].came;
+              const mine = row.batchId === state.batchId;
+              return `<tr class="${mine ? "dash-mine" : ""}"><td>${esc(row.label)}${fl === "side" ? `<small class="muted"> (${esc(row.ranIn)})</small>` : ""}</td>${row.weeks.map(w => cell(w, base)).join("")}</tr>`;
+            }).join("")}</tbody>
+          </table></div>
+        </section>
+        <section class="grid-2">
+          <div class="card"><div class="card-header"><div><h2 class="card-title">Retention curve</h2><p class="card-subtitle">% of week ${1 + off} who joined, each week</p></div></div>
+            <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div></div>
+          <div class="card"><div class="card-header"><div><h2 class="card-title">Average minutes per person</h2><p class="card-subtitle">Of the people who joined that week</p></div></div>
+            <div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div></div>
+        </section>`;
+      html += dashRegionHtml(rows, off);
+      html += dashMovementHtml(rows, off);
+      return html;
+    }
+
+    /** India vs Overseas: week 1, the latest week, and the % kept, side by side. */
+    function dashRegionHtml(rows, off) {
+      if (state.dash.region !== "All") return "";
+      const parts = ["India", "Overseas"].map(reg => [reg, dashTrend(reg).r]);
+      if (parts.some(([, r]) => !r.data)) return `<section class="card"><p class="muted" style="margin:0;">Loading India and Overseas…</p></section>`;
+      const line = (reg, r) => r.data.rows.map(row => {
+        const held = row.weeks.map((w, i) => [w, i]).filter(([w]) => w);
+        if (!held.length) return "";
+        const [first] = held[0], [last, li] = held[held.length - 1];
+        const p = dashPct(last.came, first.came);
+        return `<tr class="${row.batchId === state.batchId ? "dash-mine" : ""}"><td>${esc(row.label)}</td><td>${esc(reg)}</td><td class="num">${fmtNum(first.came)}</td><td class="num">${fmtNum(last.came)} <small class="muted">W${li + 1 + off}</small></td><td class="num"><b>${p == null ? "–" : p + "%"}</b></td><td class="num">${last.avgMinutes == null ? "–" : last.avgMinutes + "m"}</td></tr>`;
+      }).join("");
+      return `
+        <section class="card">
+          <div class="card-header"><div><h2 class="card-title">India vs Overseas</h2><p class="card-subtitle">Region from the learner's phone or Zoom registration · people with no region are only in Overall</p></div></div>
+          <div class="table-wrap"><table class="data-table dash-table">
+            <thead><tr><th>Hackathon</th><th>Region</th><th class="num">Week ${1 + off}</th><th class="num">Latest week</th><th class="num">Kept</th><th class="num">Avg minutes</th></tr></thead>
+            <tbody>${parts.map(([reg, r]) => line(reg, r)).join("")}</tbody>
+          </table></div>
+        </section>`;
+    }
+
+    /** Weekly movement of the batch chosen at the top: stayed, new, came back, lost. Numbers open the people. */
+    function dashMovementHtml(rows, off) {
+      const row = rows.find(x => x.batchId === state.batchId);
+      if (!row) return "";
+      const canPeople = canAccessHash("#/lists");
+      const num = (w, k) => {
+        const v = w[k];
+        if (v == null) return `<td class="num muted">–</td>`;
+        const label = k === "lost" ? `−${fmtNum(v)}` : fmtNum(v);
+        const on = state.dashPick && state.dashPick.week === w.week && state.dashPick.bucket === k;
+        return `<td class="num">${canPeople && v ? `<button class="link-btn" style="${on ? "font-weight:700;text-decoration:underline;" : ""}${k === "lost" ? "color:var(--red);" : ""}" onclick="pickDash(${w.week},'${k}')">${label}</button>` : label}</td>`;
+      };
+      let prev = null;
+      const body = row.weeks.map(w => {
+        if (!w) { prev = null; return ""; }
+        const kept = prev ? dashPct(w.retained, prev.came) : null;
+        const net = prev ? w.came - prev.came : null;
+        prev = w;
+        return `<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${kept == null ? "–" : kept + "%"}</td><td class="num">${net == null ? "–" : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
+      }).join("");
+      return `
+        <section class="card">
+          <div class="card-header"><div>
+            <h2 class="card-title">Week by week: who stayed, who left · ${esc(row.label)}</h2>
+            <p class="card-subtitle">${Object.values(DASH_MOVE).map(([l, c, d]) => `<span style="white-space:nowrap;"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:4px;"></i>${l}: ${d}</span>`).join(" · ")}${canPeople ? " · Tap a number to see the people" : ""}</p>
+          </div></div>
+          <div class="chart-box"><canvas id="dash-move" role="img" aria-label="Weekly movement"></canvas></div>
+          <div class="table-wrap" style="margin-top:12px;"><table class="data-table dash-table">
+            <thead><tr><th>Week</th><th class="num">Joined</th><th class="num">Stayed</th><th class="num">New</th><th class="num">Came back</th><th class="num">Lost</th><th class="num">Kept from last week</th><th class="num">Change</th></tr></thead>
+            <tbody>${body}</tbody>
+          </table></div>
+        </section>
+        ${dashPeopleHtml(off)}`;
+    }
+
+    function dashPeopleHtml(off) {
+      const pick = state.dashPick;
+      if (!pick) return "";
+      const r = dashPeople();
+      const [label, color, desc] = DASH_MOVE[pick.bucket] || ["Joined", "var(--accent)", "Joined the class this week"];
+      const head = `<div class="card-header"><div><h2 class="card-title" style="color:${color};">${esc(label)} · week ${pick.week + off}</h2><p class="card-subtitle">${esc(desc)} · most engaged last week first</p></div>
+        <div style="display:flex;gap:8px;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}<button class="btn btn-sm" onclick="pickDash(${pick.week},'${pick.bucket}')">Close</button></div></div>`;
+      if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
+      if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
+      const ppl = r.data.people;
+      const shown = ppl.slice(0, 300);
+      return `
+        <section class="card" id="dash-people">${head}
+          <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="num">Min. last week</th><th class="num">Min. this week</th><th class="num">Weeks joined</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${fmtNum(x.minutesBefore)}</td><td class="num">${fmtNum(x.minutesNow)}</td><td class="num">${fmtNum(x.weeksCame)}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
+    }
+
+    function renderDashboardCharts(meta) {
+      if (typeof window.Chart === "undefined") return;
+      const r = dashTrend().r;
+      if (!r.data || !r.data.rows.length) return;
+      const rows = r.data.rows, off = dashFlute() === "side" ? 7 : 0;
+      const gridColor = getCssVar("--chart-grid"), tickColor = getCssVar("--chart-tick");
+      const labels = Array.from({ length: 7 }, (_, i) => `W${i + 1 + off}`);
+      const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } };
+      const color = i => DASH_LINE_COLORS[Math.max(0, DASH_LINE_COLORS.length - rows.length + i)];
+      const lineSet = (row, i, data) => {
+        const mine = row.batchId === state.batchId;
+        return { label: row.label, data, borderColor: color(i), backgroundColor: "transparent", borderWidth: mine ? 3.5 : 2, pointRadius: mine ? 4 : 2.5, tension: 0.3, spanGaps: false };
+      };
+      const ret = document.getElementById("dash-ret");
+      if (ret) {
+        const sets = rows.map((row, i) => lineSet(row, i, row.weeks.map(w => (w ? dashPct(w.came, row.weeks[0] && row.weeks[0].came) : null))));
+        if (meta.goalRetentionPct != null) sets.push({ label: `Goal ${meta.goalRetentionPct}%`, data: labels.map((_, i) => (i === 6 ? meta.goalRetentionPct : null)), borderColor: "#16A34A", pointStyle: "rectRot", pointRadius: 7, showLine: false });
+        state.charts.dashRet = new Chart(ret, {
+          type: "line", data: { labels, datasets: sets },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+            plugins: { legend, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y == null ? "–" : c.parsed.y + "%"}` } } },
+            scales: { y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, callback: v => v + "%" } }, x: { grid: { display: false }, ticks: { color: tickColor } } } }
+        });
+      }
+      const min = document.getElementById("dash-min");
+      if (min) {
+        state.charts.dashMin = new Chart(min, {
+          type: "line", data: { labels, datasets: rows.map((row, i) => lineSet(row, i, row.weeks.map(w => (w ? w.avgMinutes : null)))) },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+            plugins: { legend, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y == null ? "–" : c.parsed.y + " min"}` } } },
+            scales: { y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, callback: v => v + "m" } }, x: { grid: { display: false }, ticks: { color: tickColor } } } }
+        });
+      }
+      const mv = document.getElementById("dash-move");
+      const row = rows.find(x => x.batchId === state.batchId);
+      if (mv && row) {
+        const get = k => row.weeks.map(w => (w && w[k] != null ? (k === "lost" ? -w[k] : w[k]) : null));
+        state.charts.dashMove = new Chart(mv, {
+          type: "bar",
+          data: { labels, datasets: Object.entries(DASH_MOVE).map(([k, [l, c]]) => ({ label: l, kind: k, data: get(k), backgroundColor: c, borderRadius: 2 })) },
+          options: { responsive: true, maintainAspectRatio: false,
+            plugins: { legend, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtNum(Math.abs(c.parsed.y))}`, footer: items => { const w = row.weeks[items[0].dataIndex]; return w ? `Joined: ${fmtNum(w.came)}` : ""; } } } },
+            onClick: (e, els) => { if (!els.length || !canAccessHash("#/lists")) return; const d = els[0]; window.pickDash(d.index + 1, state.charts.dashMove.data.datasets[d.datasetIndex].kind); },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && canAccessHash("#/lists") ? "pointer" : "default"; },
+            scales: { x: { stacked: true, grid: { display: false }, ticks: { color: tickColor } }, y: { stacked: true, grid: { color: gridColor }, ticks: { color: tickColor, precision: 0, callback: v => fmtNum(Math.abs(v)) } } } }
+        });
+      }
     }
 
     // Overview "New and returning" (review 2 Dec): one flute at a time, the Retention page's own numbers (any class, 20+ min)
@@ -7864,7 +8076,20 @@
         navigate("#/learners");
       },
       toggleOverviewDetails() { state.overviewDetails = !state.overviewDetails; safeSet("fg_overview_details", state.overviewDetails ? "1" : "0"); render(); },
-      setOverviewSimple(on) { state.overviewSimple = !!on; render(); },
+      setOverviewSimple(on) { state.overviewDash = false; state.overviewSimple = !!on; render(); },
+      setOverviewDash() { state.overviewDash = true; render(); },
+      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; state.dashPick = null; render(); },
+      pickDash(week, bucket) {
+        const same = state.dashPick && state.dashPick.week === week && state.dashPick.bucket === bucket;
+        state.dashPick = same ? null : { week, bucket };
+        render();
+        if (!same) setTimeout(() => document.getElementById("dash-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      },
+      copyDashPhones() {
+        const p = state.dashPick && dashPeople().data;
+        const phones = p ? [...new Set(p.people.map(x => x.phone).filter(Boolean))] : [];
+        if (phones.length && navigator.clipboard) navigator.clipboard.writeText(phones.join("\n")).then(() => showToast(`${fmtNum(phones.length)} phone numbers copied`), () => {});
+      },
       dismissAlert(key) {
         state.dismissedAlerts.add(key);
         safeSet("fg_dismissed_alerts", JSON.stringify([...state.dismissedAlerts].slice(-100)));

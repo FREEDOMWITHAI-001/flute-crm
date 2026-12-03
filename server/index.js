@@ -217,6 +217,22 @@ export function createApp() {
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
+  // Harsh's dashboard (3 Dec): raw attendance trend of every hackathon (joined Zoom at all, paid or not)
+  const trendOpts = qs => ({
+    flute: qs.flute === "side" ? "side" : "straight",
+    type: ["learning", "practice", "qa", "any"].includes(qs.type) ? qs.type : "learning",
+    region: ["India", "Overseas"].includes(qs.region) ? qs.region : "All"
+  });
+  app.get("/api/trends", requireRole("Admin", "Viewer"), h(async (req, res) => res.json(await store.trends(trendOpts(req.query)))));
+  // Who is behind a weekly-movement number (names and phones: for the callers)
+  app.get("/api/batches/:id/trend-people", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const week = Number.parseInt(req.query.week, 10);
+    const bucket = ["came", "retained", "firstTime", "returning", "lost"].includes(req.query.bucket) ? req.query.bucket : null;
+    if (!(week >= 1 && week <= 7) || !bucket) return res.status(400).json({ error: "week 1–7 and bucket are required" });
+    const people = await store.trendPeople(Number(req.params.id), { ...trendOpts(req.query), week, bucket });
+    if (!people) return res.status(404).json({ error: "Batch not found" });
+    res.json({ people });
+  }));
   app.get("/api/batches/:id/sessions", ADMIN, withBatch((req, res, m) => res.json({ sessions: m.sessions })));
   app.get("/api/sessions/:id", ADMIN, h(async (req, res) => {
     const s = await store.sessionDetail(req.params.id);

@@ -5,6 +5,7 @@ import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS,
 import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
+import { buildTrends, movementPeople } from "./trends.js";
 
 const cache = new Map();
 let common = null;
@@ -349,6 +350,22 @@ export async function sideJourney(batchId) {
   const cur = await modelFor(batch.id);
   const pm = prev ? await modelFor(prev.id) : null;
   return buildSideJourney(pm, cur, c.rules);
+}
+
+/** Harsh's dashboard: the raw attendance trend of every hackathon for one flute, class type and region. */
+export async function trends(opts) {
+  const c = await loadCommon();
+  const models = [];
+  for (const b of c.batches) if (b.startDate <= c.today) models.push(await modelFor(b.id));
+  return buildTrends(models, opts);
+}
+
+/** The people behind one weekly-movement number of a batch. */
+export async function trendPeople(batchId, opts) {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  const c = await loadCommon();
+  return movementPeople(m, opts, new Map(c.learners.map(l => [l.id, l])));
 }
 
 export async function sessionDetail(sessionId) {
