@@ -1266,7 +1266,8 @@
     .sess-filters .select-control { flex: 0 1 auto; min-width: 150px; }
     .sess-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     /* Dashboard (Harsh, 3 Dec): calm cards, big numbers, little text */
-    .dash-head { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
+    .dash-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+    .dash-head-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dash-head h2 { font-family: var(--font-display, Georgia, serif); font-size: 26px; font-weight: 500; margin: 0; letter-spacing: -0.01em; }
     .dash-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
     .dash-flute { display: flex; flex-direction: column; gap: 12px; }
@@ -1285,7 +1286,9 @@
     .dash-conv b { font-size: 16px; color: var(--text-primary); }
     .dash-conv small { grid-column: 1 / -1; color: var(--text-muted); font-size: 11px; }
     .good { color: var(--green) !important; } .bad { color: var(--red) !important; } .warn { color: var(--amber, #B45309) !important; }
-    .dash-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; position: sticky; top: 8px; z-index: 5; }
+    .dash-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; position: sticky; top: 8px; z-index: 5; padding: 10px 14px; }
+    .dash-bar-r { margin-left: auto; align-items: center; } .dash-sep { width: 1px; height: 18px; background: var(--border-subtle); margin: 0 4px; }
+    .dash-sec .card-subtitle { font-size: 12.5px; }
     .dash-bar .sess-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
     .dash-two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: center; }
     .dash-table td small { display: block; font-size: 11.5px; color: var(--text-muted); }
@@ -1319,11 +1322,11 @@
     .brief-i { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; font-size: 14px; text-align: left; padding: 9px 4px; background: none; border: 0; color: var(--text-primary); }
     button.brief-i { cursor: pointer; } button.brief-i:hover { background: var(--bg-surface-subtle); }
     .brief-i > span { flex: 1; } .brief-i .spark { flex: none; } .brief-i .chev { color: var(--text-muted); display: inline-flex; }
-    .conc-ks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+    .conc-ks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
     .conc-k { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; }
     .conc-k span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
     .conc-k b { font-size: 20px; font-variant-numeric: tabular-nums; } .conc-k small { font-size: 11.5px; color: var(--text-secondary); }
-    .conc-drops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: center; margin-top: 12px; }
+    .conc-drops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: center; margin-top: 12px; }
     .conc-d { display: flex; flex-direction: column; padding: 8px 12px; border-radius: 8px; background: var(--bg-surface-subtle); }
     .conc-d span { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; } .conc-d b { font-size: 18px; } .conc-d small { font-size: 11.5px; color: var(--text-secondary); }
     .sess-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
@@ -4576,9 +4579,8 @@
       html += `
         <section class="card dash-bar" aria-label="Choose what the charts show">
           <div class="sess-chips">${chip("flute", "straight", "Straight Flute", fl)}${chip("flute", "side", "Side Flute", fl)}</div>
-          <div class="sess-chips">${DASH_TYPES.map(([v, l]) => chip("type", v, l)).join("")}</div>
-          <div class="sess-chips">${chip("region", "All", "Overall")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}</div>
-          <div class="sess-chips">${chip("show", "num", "Numbers")}${chip("show", "pct", "%")}${chip("show", "both", "Both")}</div>
+          <div class="sess-chips">${DASH_TYPES.map(([v]) => chip("type", v, DASH_TYPE_SHORT[v])).join("")}</div>
+          <div class="sess-chips dash-bar-r">${chip("region", "All", "All")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}<i class="dash-sep"></i>${chip("show", "num", "#")}${chip("show", "pct", "%")}${chip("show", "both", "# %")}</div>
         </section>`;
       const { r } = dashTrend();
       if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
@@ -4594,20 +4596,20 @@
         const inner = `${show !== "pct" ? `<b>${fmtNum(w.came)}</b>` : ""}${show !== "num" ? `<small class="${tone}">${p == null ? "" : p + "%"}</small>` : ""}`;
         return `<td class="num">${people ? `<button class="dash-cell" title="See the ${fmtNum(w.came)} who joined" onclick="pickDash(${row.batchId},${w.week},'came')">${inner}</button>` : inner}</td>`;
       };
-      html += dashSection("dash-retention", `${fl === "side" ? "Side" : "Straight"} Flute retention · every hackathon`,
-        `${esc(typeName)} · people who joined the Zoom class, paid or not · % of week ${1 + off}${goal != null ? ` · goal ${esc(goal)}% by week ${7 + off}` : ""}${people ? " · tap a number or a point to see the people" : ""}`,
+      html += dashSection("dash-retention", "Retention",
+        `% of week ${1 + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}`,
         `<div class="dash-two">
           <div class="table-wrap"><table class="data-table dash-table">
             <thead><tr><th>${fl === "side" ? "Group" : "Hackathon"}</th>${Array.from({ length: 7 }, (_, i) => `<th class="num">W${i + 1 + off}</th>`).join("")}</tr></thead>
-            <tbody>${rows.map(row => `<tr class="${row.batchId === state.batchId ? "dash-mine" : ""}"><td>${esc(row.label)}${fl === "side" ? `<small class="muted"> · Side in ${esc(row.ranIn)}</small>` : ""}</td>${row.weeks.map(w => cell(row, w, row.weeks[0] && row.weeks[0].came)).join("")}</tr>`).join("")}</tbody>
+            <tbody>${rows.map(row => `<tr class="${row.batchId === state.batchId ? "dash-mine" : ""}"><td>${esc(row.label)}${fl === "side" ? `<small class="muted" title="Side Flute ran in the ${esc(row.ranIn)} batch"> · ${esc(row.ranIn)}</small>` : ""}</td>${row.weeks.map(w => cell(row, w, row.weeks[0] && row.weeks[0].came)).join("")}</tr>`).join("")}</tbody>
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`);
       html += dashMovementHtml(rows, off);
-      html += dashConcHtml();
       html += dashEngagementHtml();
+      html += dashConcHtml();
       html += `<section class="grid-2">
-        ${dashSection("dash-minutes", "Average minutes per person", `${esc(typeName)} · of the people who joined that week`, `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
+        ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
         ${dashRegionHtml(off)}
       </section>`;
       html += dashPeopleHtml();
@@ -4656,10 +4658,11 @@
     function dashTrustHtml(boot, dh) {
       const srcs = (boot.sync && boot.sync.sources) || [];
       const dot = st => (st === "Sync failed" ? "red" : st === "Partial" || st === "Never synced" || st === "Not connected" ? "amber" : "green");
-      const items = srcs.map(s => `<span class="trust-i"><span class="status-dot ${dot(s.status)}"></span>${esc(s.name)} ${s.lastSyncIso ? `synced ${esc(fmtStamp(s.lastSyncIso))}` : esc(String(s.status || "").toLowerCase())}</span>`);
+      const short = n => (/zoom/i.test(n) ? "Zoom" : /tagmango/i.test(n) ? "TagMango" : n);
+      const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) : esc(String(s.status || "").toLowerCase())}</span>`);
       if (dh) {
-        items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} Zoom names not matched to a paid learner</button>` : `<span class="trust-i"><span class="status-dot green"></span>Every Zoom name matched</span>`);
-        if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Emails like name@gmial.com or name@gmail.cpm in TagMango. The CRM still matches them, but they should be corrected at the source."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} paid emails with a typo</span>`);
+        items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
+        if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Emails like name@gmial.com or name@gmail.cpm in TagMango. The CRM still matches them, but they should be corrected at the source."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</span>`);
       }
       return items.length ? `<section class="trust" aria-label="Data health">${items.join("")}</section>` : "";
     }
@@ -4669,11 +4672,10 @@
       const r = dashHealth();
       const head = `
         <section class="dash-head">
-          <div><h2>Weekly hackathon health</h2><p>${esc(batch.name || "")}${batch.startDate ? ` · started ${esc(fmtDate(batch.startDate))}` : ""} · updated from Zoom after every class</p></div>
-          <button class="btn btn-sm no-print" onclick="window.print()" title="Print this dashboard or save it as a PDF for the weekly call">${iconSvg("download", 14)} Save as PDF</button>
+          <div><h2>Weekly hackathon health</h2><p>${esc(batch.name || "")}</p></div>
+          <div class="dash-head-r">${dashTrustHtml(boot, r.data && r.data.dataHealth)}<button class="btn btn-sm no-print" onclick="window.print()" title="Print this dashboard or save it as a PDF for the weekly call">${iconSvg("download", 14)} PDF</button></div>
         </section>
-        ${dashTrustHtml(boot, r.data && r.data.dataHealth)}
-        ${dashBriefHtml(boot, ov, r.data && r.data.dataHealth)}`;
+`;
       if (!r.data) return head + `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load this week." : "Loading this week…"}</p></section>`;
       const flute = (key, label) => {
         const h = r.data[key];
@@ -4687,13 +4689,13 @@
           return `<button class="dash-kpi" onclick="openDash('${key}','${type}')" title="See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
-            <span class="k-s">${c.came == null ? `Week ${h.week + off} not held yet` : `of ${fmtNum(c.base)} in week ${c.firstWeek + off}`}${d != null ? ` · <b class="${d >= 0 ? "good" : "bad"}">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b> vs last week` : ""}</span>
+            <span class="k-s">${c.came == null ? "Not held yet" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
-        const conv = (x, l) => `<div class="dash-conv"><span>${l}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b><small>${x ? `${fmtNum(x.both)} of ${fmtNum(x.of)}` : "not held yet"}</small></div>`;
+        const conv = (x, l) => `<div class="dash-conv"><span>${l}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
         return `
           <section class="card dash-flute">
-            <div class="dash-flute-h"><h3>${label}</h3><span>Week ${h.week + off} of ${7 + off} · vs week ${1 + off}</span></div>
+            <div class="dash-flute-h"><h3>${label}</h3><span>Week ${h.week + off} of ${7 + off}</span></div>
             <div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>
             <div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>
           </section>`;
@@ -4728,12 +4730,12 @@
         return `<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${k == null ? "–" : k + "%"}</td><td class="num">${net == null ? "–" : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
       }).join("");
       const legend = Object.values(DASH_MOVE).map(([l, c, d]) => `<span title="${esc(d)}"><i style="background:${c};"></i>${l}</span>`).join("");
-      return dashSection("dash-move-sec", `Who stayed, who left · ${esc(row.label)}`, `${esc(DASH_TYPE_SHORT[state.dash.type])} · <span class="dash-legend">${legend}</span>`, `
+      return dashSection("dash-move-sec", "Who stayed, who left", esc(row.label), `
         <div class="dash-hls">
           ${hl("Biggest drop", lostMost, lostMost ? `−${fmtNum(lostMost.lost)}` : "", lostMost ? `lost of ${fmtNum(row.weeks[lostMost.week - 2].came)}` : "", "lost", "bad")}
-          ${hl("Lowest kept", keptLeast, keptLeast ? `${Math.round(kept(keptLeast) * 100)}%` : "", "of last week came again", "retained", "bad")}
-          ${hl("Most new", newMost, newMost ? fmtNum(newMost.firstTime) : "", "came for the first time", "firstTime")}
-          ${hl("Most came back", backMost, backMost ? fmtNum(backMost.returning) : "", "missed a week, came back", "returning", "good")}
+          ${hl("Lowest kept", keptLeast, keptLeast ? `${Math.round(kept(keptLeast) * 100)}%` : "", "kept from last week", "retained", "bad")}
+          ${hl("Most new", newMost, newMost ? fmtNum(newMost.firstTime) : "", "first time", "firstTime")}
+          ${hl("Most came back", backMost, backMost ? fmtNum(backMost.returning) : "", "came back", "returning", "good")}
         </div>
         <div class="dash-two">
           <div class="chart-box"><canvas id="dash-move" role="img" aria-label="Weekly movement"></canvas></div>
@@ -4786,30 +4788,27 @@
       if (!k) return dashSection("dash-conc", title, esc(s.type), chips + `<p class="muted">No minute-by-minute data for this class.</p>`);
       const t = m => clockAdd(s.startTime, m);
       const kpi = (l, v, sub) => `<div class="conc-k"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
-      const dropTxt = d => (d ? `${t(d.from)}–${t(d.to)} · ${dashPct(d.d, d.of)}% of the room` : "No drop");
-      return dashSection("dash-conc", title, `${esc(s.type)} · ${esc(fmtDate(s.date))} · room opened ${esc(t(0))}${s.scheduledTime ? `, class time ${esc(t12(s.scheduledTime))}` : ""} · people in the room each minute`, `
+      const dropTxt = d => (d ? `${t(d.from)}–${t(d.to)}` : "None");
+      return dashSection("dash-conc", title, `${esc(s.type)} · ${esc(fmtDate(s.date))}`, `
         ${chips}
         <div class="conc-ks">
-          ${kpi("Joined", fmtNum(s.joined), "different people")}
-          ${kpi("Peak in the room", fmtNum(k.peak.count), `at ${esc(t(k.peak.minute))}`)}
+          ${kpi("Joined", fmtNum(s.joined), "")}
           ${kpi("At class time", fmtNum(k.atStart), esc(t(k.start)))}
-          ${k.after.map(([m, v]) => kpi(`${m} min in`, fmtNum(v), esc(t(k.start + m)))).join("")}
-          ${kpi("At the end", fmtNum(k.end), `${k.kept[2][1] ?? "–"}% of the peak`)}
+          ${kpi("Peak", fmtNum(k.peak.count), esc(t(k.peak.minute)))}
+          ${kpi("At the end", fmtNum(k.end), `${k.kept[2][1] ?? "–"}% of peak`)}
         </div>
         <div class="chart-box"><canvas id="dash-conc-c" role="img" aria-label="People in the room minute by minute"></canvas></div>
         <div class="conc-drops">
-          <div class="conc-d"><span>Biggest 1-minute drop</span><b class="bad">${k.drop1 ? `−${fmtNum(k.drop1.d)}` : "–"}</b><small>${esc(dropTxt(k.drop1))}</small></div>
-          <div class="conc-d"><span>Biggest 15-minute drop</span><b class="bad">${k.drop15 ? `−${fmtNum(k.drop15.d)}` : "–"}</b><small>${esc(dropTxt(k.drop15))}</small></div>
-          <div class="conc-d"><span>Kept from the peak</span><b>${k.kept.map(([m, v]) => `${v ?? "–"}%`).join(" · ")}</b><small>after 30 min · after 60 min · at the end</small></div>
-          <button class="btn btn-sm" onclick="navigate('#/session/${encodeURIComponent(s.id)}')">Open this class: who joined, when they left</button>
-        </div>
-        <p class="muted dash-note">Shaded red: the biggest 15-minute drop. Speak about important things after the peak.</p>`);
+          <div class="conc-d"><span>Biggest drop · 1 min</span><b class="bad">${k.drop1 ? `−${fmtNum(k.drop1.d)}` : "–"}</b><small>${esc(dropTxt(k.drop1))}</small></div>
+          <div class="conc-d"><span>Biggest drop · 15 min</span><b class="bad">${k.drop15 ? `−${fmtNum(k.drop15.d)}` : "–"}</b><small>${esc(dropTxt(k.drop15))}</small></div>
+          <button class="btn btn-sm" onclick="navigate('#/session/${encodeURIComponent(s.id)}')">Open class</button>
+        </div>`);
     }
 
     /** Engagement levels of the batch's flute: share of its sessions each person joined. */
     function dashEngagementHtml() {
       const r = dashEngagement();
-      if (!r.data) return dashSection("dash-eng", "How engaged are they", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : "Loading…"}</p>`);
+      if (!r.data) return dashSection("dash-eng", "Engagement", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : "Loading…"}</p>`);
       const e = r.data, people = canDashPeople();
       if (!e.total) return "";
       const high = e.levels.filter(l => l.key === "core" || l.key === "engaged").reduce((t, l) => t + l.count, 0);
@@ -4818,13 +4817,12 @@
         return `<button class="dash-level" style="--lv:${color};" ${people ? `onclick="pickDashLevel('${l.key}')"` : "disabled"}>
           <span class="lv-h"><b>${name}</b><small>${range}</small></span>
           <span class="lv-v">${fmtNum(l.count)}<em>${dashPct(l.count, e.total)}%</em></span>
-          <span class="lv-s">${l.avgSessions ?? "–"} sessions on average · Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}</span>
+          <span class="lv-s" title="Average classes: Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}">${l.avgSessions ?? "–"} classes on average</span>
         </button>`;
       };
-      return dashSection("dash-eng", "How engaged are they", `${fmtNum(e.total)} people joined at least one of the ${fmtNum(e.held)} ${dashFlute() === "side" ? "Side" : "Straight"} Flute classes so far · <b>${dashPct(high, e.total)}%</b> core or engaged (${fmtNum(high)} people)`, `
+      return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} classes · <b>${dashPct(high, e.total)}%</b> core or engaged`, `
         <div class="dash-levels">${e.levels.map(card).join("")}</div>
-        <div class="chart-box short"><canvas id="dash-sessions" role="img" aria-label="People by number of classes joined"></canvas></div>
-        <p class="muted dash-note">How many classes each person joined. ${people ? "Tap a bar to see them." : ""}</p>`);
+        <div class="chart-box short"><canvas id="dash-sessions" role="img" aria-label="People by number of classes joined"></canvas></div>`);
     }
 
     /** India vs Overseas: week 1, the latest week and the % kept, side by side. */
@@ -4841,7 +4839,7 @@
         return `<td class="num"><b>${p == null ? "–" : p + "%"}</b><small class="muted"> ${fmtNum(held[held.length - 1].came)}/${fmtNum(held[0].came)}</small></td>`;
       };
       const label = id => (rowsOf("India").concat(rowsOf("Overseas")).find(r => r.batchId === id) || {}).label;
-      return dashSection("dash-region", "India vs Overseas", `${esc(DASH_TYPE_SHORT[state.dash.type])} · kept = latest week of week ${1 + off} · region from phone or Zoom registration`, `
+      return dashSection("dash-region", "India vs Overseas", `Kept: latest week vs week ${1 + off}`, `
         <div class="table-wrap"><table class="data-table dash-table">
           <thead><tr><th>${dashFlute() === "side" ? "Group" : "Hackathon"}</th><th class="num">India</th><th class="num">Overseas</th></tr></thead>
           <tbody>${ids.map(id => `<tr class="${id === state.batchId ? "dash-mine" : ""}"><td>${esc(label(id))}</td>${stat("India", id)}${stat("Overseas", id)}</tr>`).join("")}</tbody>
