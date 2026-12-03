@@ -1283,6 +1283,8 @@
     .dash-kpi .k-v em { font-style: normal; font-size: 15px; font-weight: 600; }
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
     .dash-back { margin: 4px 0 12px; }
+    .sess-chip.brk { border-style: dashed; color: var(--text-muted); background: transparent; }
+    .brk-row td { font-size: 12px; color: var(--text-muted); background: var(--bg-surface-subtle); text-align: center; }
     .dash-empty { display: flex; flex-direction: column; gap: 4px; } .dash-empty b { font-size: 18px; } .dash-empty span { color: var(--text-secondary); font-size: 13px; }
     .k-wk { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--bg-surface-subtle); color: var(--text-muted); letter-spacing: 0; }
     .dash-convs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -4653,9 +4655,9 @@
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`);
-      html += dashMovementHtml(rows, off);
+      html += dashMovementHtml(rows, off, boot);
       html += dashEngagementHtml();
-      html += dashConcHtml();
+      html += dashConcHtml(boot);
       html += `<section class="grid-2">
         ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
         ${dashRegionHtml(off)}
@@ -4774,7 +4776,7 @@
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
-    function dashMovementHtml(rows, off) {
+    function dashMovementHtml(rows, off, boot) {
       const row = rows.find(x => x.batchId === state.batchId);
       if (!row) return "";
       const people = canDashPeople();
@@ -4792,12 +4794,18 @@
         const on = false;
         return `<td class="num">${people && v ? `<button class="link-btn${on ? " on" : ""}${k === "lost" ? " bad" : ""}" onclick="pickDash(${row.batchId},${w.week},'${k}')">${label}</button>` : label}</td>`;
       };
+      // Break weeks of this batch: shown as a row before the week that follows them
+      const bat = batchById(boot, row.batchId) || {};
+      const brks = bat.breakWeeks || [], sundays = [];
+      for (let d = bat.startDate, i = 0; d && sundays.length < 7 && i < 20; i++, d = new Date(Date.parse(d + "T00:00:00Z") + 7 * 864e5).toISOString().slice(0, 10)) if (!brks.includes(d)) sundays.push(d);
+      const moveBreaks = brks.map(d => ({ d, before: sundays.findIndex(s => s > d) + 1 })).filter(b => b.before > 1);
       let prev = null;
       const body = row.weeks.map(w => {
         if (!w) { prev = null; return ""; }
         const k = prev ? dashPct(w.retained, prev.came) : null, net = prev ? w.came - prev.came : null;
         prev = w;
-        return `<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${k == null ? "–" : k + "%"}</td><td class="num">${net == null ? "–" : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
+        const brkRow = (moveBreaks.find(b => b.before === w.week) || {}).d;
+        return `${brkRow ? `<tr class="brk-row"><td colspan="8">Break · ${esc(shortDay(brkRow))} · no classes (week ${w.week + off} is compared with week ${w.week - 1 + off})</td></tr>` : ""}<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${k == null ? "–" : k + "%"}</td><td class="num">${net == null ? "–" : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
       }).join("");
       const legend = Object.values(DASH_MOVE).map(([l, c, d]) => `<span title="${esc(d)}"><i style="background:${c};"></i>${l}</span>`).join("");
       return dashSection("dash-move-sec", "Who stayed, who left", esc(row.label), `
@@ -4845,13 +4853,15 @@
         kept: [30, 60].map(m => [m, peak.count ? Math.round((at(peak.minute + m) / peak.count) * 100) : null]).concat([["end", peak.count ? Math.round((end.count / peak.count) * 100) : null]]),
         drop1: drop(1), drop15: drop(15) };
     }
-    function dashConcHtml() {
+    function dashConcHtml(boot) {
       const x = dashConcSession();
       if (x.none) return "";
       const title = "Inside one class";
       if (!x.pick) return dashSection("dash-conc", title, "", `<p class="muted" style="margin:0;">${x.error ? "Couldn't load the classes." : "Loading…"}</p>`);
       const off = dashOff();
-      const chips = `<div class="sess-chips">${x.list.map(s => `<button class="sess-chip${s.id === x.pick.id ? " on" : ""}" onclick="setDashConc('${esc(s.id)}')">W${s.week + off} · ${esc(shortDay(s.date))}</button>`).join("")}</div>`;
+      const breaks = ((batchById(boot, state.batchId) || {}).breakWeeks) || [];
+      const brk = (a, b) => breaks.filter(d => d > a && (!b || d < b)).map(d => `<span class="sess-chip brk" title="Break week: no classes">Break · ${esc(shortDay(d))}</span>`).join("");
+      const chips = `<div class="sess-chips">${x.list.map((s, i) => `<button class="sess-chip${s.id === x.pick.id ? " on" : ""}" onclick="setDashConc('${esc(s.id)}')">W${s.week + off} · ${esc(shortDay(s.date))}</button>${brk(s.date, x.list[i + 1] && x.list[i + 1].date)}`).join("")}</div>`;
       const s = x.det.data;
       if (!s) return dashSection("dash-conc", title, esc(x.pick.type), chips + `<p class="muted">${x.det.error ? "Couldn't load this class." : "Loading…"}</p>`);
       const k = concStats(s);
