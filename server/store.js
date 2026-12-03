@@ -5,7 +5,7 @@ import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS,
 import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
-import { buildTrends, movementPeople } from "./trends.js";
+import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList } from "./trends.js";
 
 const cache = new Map();
 let common = null;
@@ -358,6 +358,21 @@ export async function trends(opts) {
   const models = [];
   for (const b of c.batches) if (b.startDate <= c.today) models.push(await modelFor(b.id));
   return buildTrends(models, opts);
+}
+
+export async function health(batchId) {
+  const m = await modelFor(batchId);
+  return m ? weeklyHealth(m) : null;
+}
+export async function engagementOf(batchId, flute) {
+  const m = await modelFor(batchId);
+  return m ? engagement(m, flute) : null;
+}
+export async function engagementPeopleOf(batchId, opts) {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  const c = await loadCommon();
+  return engagementList(m, opts, new Map(c.learners.map(l => [l.id, l])));
 }
 
 /** The people behind one weekly-movement number of a batch. */

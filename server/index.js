@@ -233,6 +233,24 @@ export function createApp() {
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
+  app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {
+    const out = await store.health(Number(req.params.id));
+    if (!out) return res.status(404).json({ error: "Batch not found" });
+    res.json(out);
+  }));
+  app.get("/api/batches/:id/engagement", requireRole("Admin", "Viewer"), h(async (req, res) => {
+    const out = await store.engagementOf(Number(req.params.id), req.query.flute === "side" ? "side" : "straight");
+    if (!out) return res.status(404).json({ error: "Batch not found" });
+    res.json(out);
+  }));
+  app.get("/api/batches/:id/engagement-people", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const level = ["core", "engaged", "active", "light"].includes(req.query.level) ? req.query.level : null;
+    const sessions = Number.parseInt(req.query.sessions, 10) || null;
+    if (!level && !sessions) return res.status(400).json({ error: "level or sessions is required" });
+    const people = await store.engagementPeopleOf(Number(req.params.id), { flute: req.query.flute === "side" ? "side" : "straight", level, sessions });
+    if (!people) return res.status(404).json({ error: "Batch not found" });
+    res.json({ people });
+  }));
   app.get("/api/batches/:id/sessions", ADMIN, withBatch((req, res, m) => res.json({ sessions: m.sessions })));
   app.get("/api/sessions/:id", ADMIN, h(async (req, res) => {
     const s = await store.sessionDetail(req.params.id);

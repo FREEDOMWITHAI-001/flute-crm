@@ -81,6 +81,85 @@ export function buildTrends(models, { flute = "straight", type = "learning", reg
   return { flute, type, region, weekOffset: flute === "side" ? WEEKS : 0, rows };
 }
 
+const PHASE_OF = { straight: "Phase 1", side: "Phase 2" };
+
+/**
+ * Weekly hackathon health (Harsh's overview): for each flute, the latest week of Learning, Practice and Q&A
+ * against week 1 and the week before, plus how many Learning people also came to Practice / Q&A that week.
+ */
+export function weeklyHealth(m) {
+  const out = {};
+  for (const [flute, phase] of Object.entries(PHASE_OF)) {
+    const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
+    if (!held.length) { out[flute] = null; continue; }
+    const week = Math.max(...held.map(s => s.week));
+    const cards = {};
+    const sets = {};
+    for (const key of ["learning", "practice", "qa"]) {
+      const types = TREND_TYPES[key];
+      const now = heldWeek(m, phase, week, types) ? weekPeople(m, phase, week, types) : null;
+      const firstWeek = [1, 2, 3, 4, 5, 6, 7].find(w => heldWeek(m, phase, w, types)) ?? null;
+      const base = firstWeek != null ? weekPeople(m, phase, firstWeek, types).size : null;
+      const prev = week > 1 && heldWeek(m, phase, week - 1, types) ? weekPeople(m, phase, week - 1, types).size : null;
+      sets[key] = now ? new Set(now.keys()) : null;
+      cards[key] = { came: now ? now.size : null, firstWeek, base, prev };
+    }
+    const conv = (a, b) => (sets[a] && sets[b] && sets[a].size ? { of: sets[a].size, both: [...sets[a]].filter(k => sets[b].has(k)).length } : null);
+    out[flute] = { week, cards, conversion: { learningToPractice: conv("learning", "practice"), practiceToQa: conv("practice", "qa"), learningToQa: conv("learning", "qa") } };
+  }
+  return out;
+}
+
+/**
+ * Engagement levels (Harsh's "cohort engagement"): share of the flute's held sessions each person joined.
+ * Core 75–100%, Engaged 50–74%, Active 25–49%, Light below 25%.
+ */
+export const ENGAGEMENT_LEVELS = [["core", 75], ["engaged", 50], ["active", 25], ["light", 0]];
+function engagementPeople(m, flute) {
+  const phase = PHASE_OF[flute] || "Phase 1";
+  const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
+  const people = new Map();
+  for (const s of held) {
+    const kind = s.type === "Sunday Learning" ? "learn" : s.type === "Tuesday Practice" ? "pract" : "qa";
+    for (const p of m.sessionDetail.get(s.id)?.participants || []) {
+      let x = people.get(p.personKey);
+      if (!x) people.set(p.personKey, (x = { p, region: p.region || "Unknown", sessions: 0, learn: 0, pract: 0, qa: 0, share: 0, minutes: 0 }));
+      x.sessions++; x[kind]++; x.minutes += p.totalMinutes;
+      x.share += s.durationMin ? Math.min(1, p.totalMinutes / s.durationMin) : 0;
+    }
+  }
+  for (const x of people.values()) {
+    x.consumption = held.length ? Math.round((x.sessions / held.length) * 100) : 0;
+    x.level = ENGAGEMENT_LEVELS.find(([, min]) => x.consumption >= min)[0];
+  }
+  return { held: held.length, people };
+}
+export function engagement(m, flute = "straight") {
+  const { held, people } = engagementPeople(m, flute);
+  const all = [...people.values()];
+  const avg = (arr, f) => (arr.length ? Math.round((arr.reduce((t, x) => t + f(x), 0) / arr.length) * 10) / 10 : null);
+  const levels = ENGAGEMENT_LEVELS.map(([key]) => {
+    const g = all.filter(x => x.level === key);
+    return { key, count: g.length, avgSessions: avg(g, x => x.sessions), avgConsumption: avg(g, x => x.consumption),
+      avgEngagement: avg(g, x => (x.sessions ? (x.share / x.sessions) * 100 : 0)), learn: avg(g, x => x.learn), pract: avg(g, x => x.pract), qa: avg(g, x => x.qa) };
+  });
+  const bySessions = Array.from({ length: held }, (_, i) => all.filter(x => x.sessions === i + 1).length);
+  return { flute, held, total: all.length, levels, bySessions };
+}
+
+/** People of one engagement level, or with exactly `sessions` sessions joined, most sessions first. */
+export function engagementList(m, { flute = "straight", level = null, sessions = null }, learnerById = new Map()) {
+  const { people } = engagementPeople(m, flute);
+  return [...people.values()]
+    .filter(x => (level ? x.level === level : true) && (sessions ? x.sessions === sessions : true))
+    .map(x => {
+      const l = x.p.learnerId != null ? learnerById.get(x.p.learnerId) : null;
+      return { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "",
+        paid: x.p.learnerId != null, region: x.region, sessions: x.sessions, consumption: x.consumption, minutes: x.minutes };
+    })
+    .sort((a, b) => b.sessions - a.sessions || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
+}
+
 /** The people behind one movement number (click-through), most engaged last week first. */
 export function movementPeople(m, { flute = "straight", type = "learning", region = "All", week, bucket }, learnerById = new Map(m.learners.map(l => [l.id, l]))) {
   const phase = flute === "side" ? "Phase 2" : "Phase 1";

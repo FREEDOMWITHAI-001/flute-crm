@@ -1,7 +1,7 @@
 // Harsh's dashboard (3 Dec): raw attendance trend per hackathon and the weekly movement (stayed / new / came back / lost).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTrends, flutePeriod, movementPeople } from "../server/trends.js";
+import { buildTrends, flutePeriod, movementPeople, weeklyHealth, engagement, engagementList } from "../server/trends.js";
 
 // A tiny batch model: weeks of Sunday learning, people by key with minutes and region
 function model(id, startDate, weeks, phase = "Phase 1", type = "Sunday Learning") {
@@ -56,4 +56,32 @@ test("trends: region filter and the people behind a number (most engaged last we
   assert.deepEqual(lost.map(x => [x.name, x.minutesBefore, x.paid]), [["b", 90, false], ["Asha", 30, true]]);
   assert.equal(lost[1].phone, "+91 98200 00007");
   assert.deepEqual(movementPeople(m, { week: 2, bucket: "retained" }).map(x => x.name), ["c"]);
+});
+
+test("weekly health: latest week vs week 1 and last week, and Learning → Practice", () => {
+  const m = model(1, "2026-10-11", [{ a: 90, b: 90, c: 90 }, { a: 90, b: 90 }]);
+  const pr = model(1, "2026-10-11", [{ a: 50 }, { a: 50, z: 50 }], "Phase 1", "Tuesday Practice");
+  m.sessions.push(...pr.sessions); for (const [k, v] of pr.sessionDetail) m.sessionDetail.set(k + "p", v);
+  m.sessions.filter(s => s.type === "Tuesday Practice").forEach(s => { s.id += "p"; });
+  const h = weeklyHealth(m);
+  assert.equal(h.side, null);
+  assert.equal(h.straight.week, 2);
+  assert.deepEqual(h.straight.cards.learning, { came: 2, firstWeek: 1, base: 3, prev: 3 });
+  assert.deepEqual(h.straight.cards.practice, { came: 2, firstWeek: 1, base: 1, prev: 1 });
+  assert.equal(h.straight.cards.qa.came, null);
+  assert.deepEqual(h.straight.conversion.learningToPractice, { of: 2, both: 1 }); // a did both, b only learning
+  assert.equal(h.straight.conversion.learningToQa, null);
+});
+
+test("engagement levels: share of the flute's classes each person joined (core 75%+ … light below 25%)", () => {
+  const m = model(1, "2026-10-11", [{ a: 90, b: 90, c: 90, d: 90 }, { a: 90, b: 90, c: 90 }, { a: 90, b: 90 }, { a: 90 }]);
+  m.sessions.forEach(s => { s.durationMin = 90; });
+  const e = engagement(m, "straight");
+  assert.equal(e.held, 4);
+  assert.equal(e.total, 4);
+  assert.deepEqual(e.levels.map(l => [l.key, l.count]), [["core", 2], ["engaged", 1], ["active", 1], ["light", 0]]); // a 100%, b 75%, c 50%, d 25%
+  assert.deepEqual(e.bySessions, [1, 1, 1, 1]);
+  assert.equal(e.levels[0].avgEngagement, 100);
+  assert.deepEqual(engagementList(m, { level: "core" }).map(x => [x.name, x.sessions, x.consumption]), [["a", 4, 100], ["b", 3, 75]]);
+  assert.deepEqual(engagementList(m, { sessions: 1 }).map(x => x.name), ["d"]);
 });
