@@ -10,7 +10,8 @@
     "test": "node --test \"test/**/*.test.js\"",
     "check:live": "node --env-file-if-exists=.env scripts/check-live.mjs",
     "testdata": "node --env-file-if-exists=.env scripts/test-data.js",
-    "testdata:clear": "node --env-file-if-exists=.env scripts/test-data.js clear"
+    "testdata:clear": "node --env-file-if-exists=.env scripts/test-data.js clear",
+    "check:raw": "node --env-file-if-exists=.env scripts/raw-check.mjs"
   },
   "engines": {
     "node": ">=20"

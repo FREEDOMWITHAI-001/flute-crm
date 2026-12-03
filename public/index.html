@@ -4697,7 +4697,7 @@
       const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) : esc(String(s.status || "").toLowerCase())}</span>`);
       if (dh) {
         items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
-        if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Emails like name@gmial.com or name@gmail.cpm in TagMango. The CRM still matches them, but they should be corrected at the source."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</span>`);
+        if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</span>`);
       }
       return items.length ? `<section class="trust" aria-label="Data health">${items.join("")}</section>` : "";
     }

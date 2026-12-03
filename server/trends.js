@@ -1,7 +1,10 @@
 // Harsh's dashboard (meeting 3 Dec): the raw attendance trend of every hackathon, side by side.
-// "Came" = joined that class on Zoom at all (any minutes), paid or not — the pure trend, before any matching.
+// "Came" = 1+ minute in that Zoom class, paid or not (Harsh's rule, CEO dashboard plan + insights, 3 Dec): the pure
+// trend, before any matching. Visits under 1 minute are left out of every number and list; minutes are separate.
 // % = of the group's first week. Straight and Side are separate groups and are never mixed.
 import { WEEKS } from "./model.js";
+
+export const ATTENDED_MIN = 1;
 
 export const TREND_TYPES = {
   learning: ["Sunday Learning"],
@@ -17,6 +20,7 @@ function weekPeople(m, phase, week, types) {
   for (const s of m.sessions) {
     if (s.phase !== phase || s.week !== week || s.status !== "Synced" || !types.includes(s.type)) continue;
     for (const p of m.sessionDetail.get(s.id)?.participants || []) {
+      if (p.totalMinutes < ATTENDED_MIN) continue;
       const cur = out.get(p.personKey);
       // Minutes: all classes of the week added up (Sunday + Tuesday + Thursday for "any class")
       if (cur) cur.minutes += p.totalMinutes;
@@ -130,6 +134,7 @@ function engagementPeople(m, flute) {
   for (const s of held) {
     const kind = s.type === "Sunday Learning" ? "learn" : s.type === "Tuesday Practice" ? "pract" : "qa";
     for (const p of m.sessionDetail.get(s.id)?.participants || []) {
+      if (p.totalMinutes < ATTENDED_MIN) continue;
       let x = people.get(p.personKey);
       if (!x) people.set(p.personKey, (x = { p, region: p.region || "Unknown", sessions: 0, learn: 0, pract: 0, qa: 0, share: 0, minutes: 0 }));
       x.sessions++; x[kind]++; x.minutes += p.totalMinutes;

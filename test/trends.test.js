@@ -15,11 +15,11 @@ function model(id, startDate, weeks, phase = "Phase 1", type = "Sunday Learning"
   return { batch: { id, startDate, shortName: startDate }, sessions, sessionDetail, learners: [] };
 }
 
-test("trends: came = joined at all (any minutes), paid or not; weekly movement adds up", () => {
+test("trends: came = 1+ minute (Harsh's rule), paid or not; under 1 minute is left out; weekly movement adds up", () => {
   const m = model(1, "2026-10-11", [
     { a: 90, b: 5, c: 1 },        // W1: 3 joined (b and c count even with few minutes)
     { a: 80, d: 60 },             // W2: a stayed, d new, b and c lost
-    { a: 70, b: 40, d: 0 },       // W3: a, d stayed (0 min still joined), b came back
+    { a: 70, b: 40, d: 1, e: 0 }, // W3: a, d stayed (1 min counts), b came back, e (0 min) is left out
     null                          // W4 not held
   ]);
   const w = flutePeriod(m, "Phase 1", "learning", "All");

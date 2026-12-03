@@ -365,8 +365,11 @@ export async function health(batchId) {
   if (!m) return null;
   const c = await loadCommon();
   // Trust strip: paid learners whose email has a known typo (gmial.com, gmail.cpm …) — these break matching
-  const typoEmails = c.learners.filter(l => l.status !== "refunded" && normEmail(l.email) && fixEmailTypos(normEmail(l.email)) !== normEmail(l.email)).length;
-  return { ...weeklyHealth(m), dataHealth: { typoEmails, unmatched: m.unmatched.filter(u => u.sessionsAttended > 0).length } };
+  // A typo = one the CRM fixes (gmial.com, gmail.cpm …) or a misspelled Gmail it can't fix (gmai.lcom, gmai.cim)
+  const isTypo = e => fixEmailTypos(e) !== e || /@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\./.test(e);
+  const typoEmails = c.learners.filter(l => l.status !== "refunded" && normEmail(l.email) && isTypo(normEmail(l.email))).length;
+  // Names to check = the same queue (and number) as Setup › Check names
+  return { ...weeklyHealth(m), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
 }
 export async function weekOneRiskOf(batchId) {
   const m = await modelFor(batchId);
