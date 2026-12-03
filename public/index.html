@@ -1281,6 +1281,7 @@
     .dash-kpi .k-v { font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
     .dash-kpi .k-v em { font-style: normal; font-size: 15px; font-weight: 600; }
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
+    .dash-back { margin: 4px 0 12px; }
     .dash-empty { display: flex; flex-direction: column; gap: 4px; } .dash-empty b { font-size: 18px; } .dash-empty span { color: var(--text-secondary); font-size: 13px; }
     .k-wk { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--bg-surface-subtle); color: var(--text-muted); letter-spacing: 0; }
     .dash-convs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -4113,6 +4114,9 @@
     function renderOverview(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
+      const dashPickRoute = dashPickFromParam(ctx.param);
+      if (dashPickRoute) { renderDashPeoplePage(el, dashPickRoute); return; }
+      state.dashPick = null;
       const key = "overview:" + state.batchId;
       const res = need(key, () => getJSON(`/api/batches/${state.batchId}/overview`));
       if (gate(el, res, key)) return;
@@ -4163,6 +4167,8 @@
       if (state.overviewDash) {
         el.innerHTML = html + dashboardHtml(meta, boot, res.data);
         renderDashboardCharts(meta);
+        const y = state.dashScrollTo;
+        if (y != null && dashTrend().r.data) { state.dashScrollTo = null; requestAnimationFrame(() => { pageScroller().scrollTop = y; }); }
         return;
       }
 
@@ -4567,11 +4573,32 @@
       return need(key, () => getJSON(`/api/batches/${p.batchId}/trend-people?flute=${fl}&type=${type}&region=${encodeURIComponent(region)}&week=${p.week}&bucket=${p.bucket}`));
     }
     const dashPct = (n, base) => (n == null || !base ? null : Math.round((n / base) * 100));
+    // Every number opens its people on their own page (#/overview/d:…), so Back returns to the same spot
+    function dashPickParam(p) {
+      const kind = p.risk ? "r" : p.level ? "lv" : p.sessions ? "s" : "m";
+      const a = p.risk ? "" : p.level || p.sessions || `${p.week}.${p.bucket}`;
+      return ["d", p.batchId, dashFlute(), state.dash.type, state.dash.region, kind, a].join(":");
+    }
+    function dashPickFromParam(param) {
+      const [d, batchId, flute, type, region, kind, a] = String(param || "").split(":");
+      if (d !== "d" || !/^\d+$/.test(batchId || "") || !["straight", "side"].includes(flute) || !DASH_TYPE_SHORT[type] || !["All", "India", "Overseas"].includes(region)) return null;
+      const base = { batchId: Number(batchId), flute, type, region };
+      if (kind === "r") return { ...base, risk: true };
+      if (kind === "lv" && DASH_LEVELS[a]) return { ...base, level: a };
+      if (kind === "s" && /^\d+$/.test(a || "")) return { ...base, sessions: Number(a) };
+      const [week, bucket] = String(a || "").split(".");
+      if (kind === "m" && /^[1-7]$/.test(week || "") && (bucket in DASH_MOVE || bucket === "came")) return { ...base, week: Number(week), bucket };
+      return null;
+    }
     function showDashPick(pick) {
-      const same = state.dashPick && JSON.stringify(state.dashPick) === JSON.stringify(pick);
-      state.dashPick = same ? null : pick;
-      render();
-      if (!same) setTimeout(() => document.getElementById("dash-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      state.dashScrollTo = pageScroller().scrollTop;
+      navigate(`#/overview/${encodeURIComponent(dashPickParam(pick))}`);
+    }
+    /** The people page behind a dashboard number. */
+    function renderDashPeoplePage(el, pick) {
+      state.dash = { ...state.dash, flute: pick.flute, type: pick.type, region: pick.region };
+      state.dashPick = pick;
+      el.innerHTML = `<div class="dash-back"><button class="btn btn-sm" onclick="closeDashPick()">${iconSvg("chevronLeft", 14)} Back to dashboard</button></div>` + dashPeopleHtml();
     }
     const canDashPeople = () => canAccessHash("#/lists");
     const dashSection = (id, title, sub, body, extra = "") => `
@@ -4592,8 +4619,8 @@
           <div class="sess-chips dash-bar-r">${chip("region", "All", "All")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}<i class="dash-sep"></i>${chip("show", "num", "#")}${chip("show", "pct", "%")}${chip("show", "both", "# %")}</div>
         </section>`;
       const { r } = dashTrend();
-      if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>` + dashPeopleHtml();
-      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>` + dashPeopleHtml();
+      if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
+      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
       const rows = r.data.rows;
       if (!rows.length) return html + `<section class="card"><p class="muted" style="margin:0;">No ${fl === "side" ? "Side" : "Straight"} Flute classes in Zoom yet.</p></section>`;
       const typeName = DASH_TYPE_SHORT[state.dash.type];
@@ -4621,7 +4648,6 @@
         ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
         ${dashRegionHtml(off)}
       </section>`;
-      html += dashPeopleHtml();
       return html;
     }
 
@@ -4751,7 +4777,7 @@
         const v = w[k];
         if (v == null) return `<td class="num muted">–</td>`;
         const label = k === "lost" ? `−${fmtNum(v)}` : fmtNum(v);
-        const on = state.dashPick && state.dashPick.batchId === row.batchId && state.dashPick.week === w.week && state.dashPick.bucket === k;
+        const on = false;
         return `<td class="num">${people && v ? `<button class="link-btn${on ? " on" : ""}${k === "lost" ? " bad" : ""}" onclick="pickDash(${row.batchId},${w.week},'${k}')">${label}</button>` : label}</td>`;
       };
       let prev = null;
@@ -4892,7 +4918,7 @@
         [title, color, desc] = [`${l} · week ${pick.week + off}${rowLabel ? ` · ${rowLabel}` : ""}`, c, `${d} · ${DASH_TYPE_SHORT[state.dash.type]} · most engaged first`];
       }
       const head = `<div class="card-header"><div><h2 class="card-title" style="color:${color};">${esc(title)}</h2><p class="card-subtitle">${esc(desc)}</p></div>
-        <div style="display:flex;gap:8px;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}<button class="btn btn-sm" onclick="closeDashPick()">Close</button></div></div>`;
+        <div style="display:flex;gap:8px;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}</div></div>`;
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
       const ppl = r.data.people, shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
@@ -8433,7 +8459,7 @@
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
       pickDashRisk() { showDashPick({ batchId: state.batchId, risk: true }); },
       pickDashSessions(sessions) { showDashPick({ batchId: state.batchId, sessions }); },
-      closeDashPick() { state.dashPick = null; render(); },
+      closeDashPick() { state.dashPick = null; if (history.length > 1 && /^#\/overview\/d/.test(location.hash)) history.back(); else navigate("#/overview"); },
       setDashConc(id) { state.dashConcId = id; render(); },
       // A brief line opens its people with the brief's own view (Sunday learning, all regions)
       briefPick(flute, batchId, week, bucket) { state.dash = { ...state.dash, flute, type: "learning", region: "All" }; showDashPick({ batchId, week, bucket }); },
