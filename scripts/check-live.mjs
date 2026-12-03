@@ -269,6 +269,18 @@ for (const b of batches) {
     const curve = d.attendanceOverTime || [];
     const bad = curve.filter(pt => pt.count !== d.participants.filter(p => p.segments.some(g => g.startMin <= pt.minute && pt.minute < g.endMin)).length);
     check(`${tag} class ${s.date} ${s.phase}: people in the room each minute = recount, joined = people`, bad.length === 0 && d.joined === d.participants.length, `${bad.length} minutes off`);
+    // Click a minute: the list has exactly the number the chart shows; a drop: at least the people the line lost
+    const peak = curve.reduce((b, pt) => (pt.count > b.count ? pt : b), curve[0] || { minute: 0, count: 0 });
+    if (curve.length) {
+      const room = await store.roomPeople(s.id, { at: peak.minute });
+      check(`${tag} class ${s.date} ${s.phase}: "in the room" list at the peak = the chart`, room.people.length === peak.count, `${room.people.length} vs ${peak.count}`);
+      const a = curve.find(pt => pt.minute === peak.minute + 15) ? peak : null;
+      if (a) {
+        const end = curve.find(pt => pt.minute === peak.minute + 15);
+        const left = await store.roomPeople(s.id, { from: peak.minute, to: peak.minute + 15 });
+        check(`${tag} class ${s.date} ${s.phase}: "left between" list ≥ the drop on the chart`, left.people.length >= peak.count - end.count, `${left.people.length} vs ${peak.count - end.count}`);
+      }
+    }
   }
   // Top strip: names to check = Setup's queue, email typos = recount in the database
   const dh = (await store.health(b.id)).dataHealth;

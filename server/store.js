@@ -400,6 +400,32 @@ export async function trendPeople(batchId, opts) {
   return movementPeople(m, opts, new Map(c.learners.map(l => [l.id, l])));
 }
 
+/**
+ * Inside one class (dashboard): who was in the room at minute `at`, or who left between `from` and `to` and did not
+ * come back. Minutes are counted from when the room opened, the same as the minute-by-minute chart.
+ */
+export async function roomPeople(sessionId, { at = null, from = null, to = null }) {
+  const s = await sessionDetail(sessionId);
+  if (!s) return null;
+  const c = await loadCommon();
+  const byId = new Map(c.learners.map(l => [l.id, l]));
+  const inRoom = (p, m) => p.segments.some(g => g.startMin <= m && m < g.endMin);
+  const list = s.participants.filter(p => {
+    if (!p.segments.length) return false;
+    if (at != null) return inRoom(p, at);
+    const leftAt = p.segments[p.segments.length - 1].endMin;
+    return inRoom(p, from) && leftAt > from && leftAt <= to;
+  });
+  return {
+    session: { id: s.id, date: s.date, type: s.type, startTime: s.startTime, week: s.week, phase: s.phase },
+    people: list.map(p => {
+      const l = p.learnerId != null ? byId.get(p.learnerId) : null;
+      return { name: l?.name || p.learnerName || p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || p.zoomEmail || "", paid: p.learnerId != null,
+        joinedMin: p.segments[0].startMin, leftMin: p.segments[p.segments.length - 1].endMin, minutes: p.totalMinutes };
+    }).sort((a, b) => (at != null ? b.minutes - a.minutes : a.leftMin - b.leftMin) || String(a.name).localeCompare(String(b.name)))
+  };
+}
+
 export async function sessionDetail(sessionId) {
   const batchId = Number(String(sessionId).split("-")[0]);
   const m = await modelFor(batchId);

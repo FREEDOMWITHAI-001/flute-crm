@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flute Gandharvas CRM · Hackathon Attendance &amp; Retention</title>
+  <link rel="icon" type="image/png" href="/brand/favicon.png" />
   <meta name="description" content="Hackathon Attendance &amp; Retention CRM module for Flute Gandharvas: tracking 14-week live Zoom cohorts, TagMango learner matching, retention cohorts, and actionable lists." />
   <meta property="og:title" content="Flute Gandharvas CRM" />
   <meta property="og:description" content="Hackathon Attendance &amp; Retention CRM module for Flute Gandharvas." />
@@ -1336,7 +1337,8 @@
     .conc-k span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
     .conc-k b { font-size: 20px; font-variant-numeric: tabular-nums; } .conc-k small { font-size: 11.5px; color: var(--text-secondary); }
     .conc-drops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: center; margin-top: 12px; }
-    .conc-d { display: flex; flex-direction: column; padding: 8px 12px; border-radius: 8px; background: var(--bg-surface-subtle); }
+    .conc-d { display: flex; flex-direction: column; text-align: left; font: inherit; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; background: var(--bg-surface-subtle); }
+    button.conc-d:not([disabled]) { cursor: pointer; } button.conc-d:not([disabled]):hover { border-color: var(--accent); }
     .conc-d span { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; } .conc-d b { font-size: 18px; } .conc-d small { font-size: 11.5px; color: var(--text-secondary); }
     .sess-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
     @media (max-width: 1100px) { .conc-ks { grid-template-columns: repeat(4, minmax(0, 1fr)); } .conc-drops { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -2387,7 +2389,7 @@
     .appbar { flex: none; height: 60px; display: flex; align-items: center; gap: 16px; padding: 0 20px; position: relative; z-index: 40;
       background-color: var(--fg-maple); background-image: var(--wood-maple-h); border-bottom: 1px solid #DCCBAE; color: var(--fg-ink); }
     .ab-brand { display: flex; align-items: center; gap: 10px; width: 228px; flex: none; color: var(--fg-ink); text-decoration: none !important; }
-    .ab-mark { width: 30px; height: 30px; flex: none; }
+    .ab-mark { width: 34px; height: 34px; flex: none; object-fit: contain; }
     .ab-name { font: 600 21px/1 'Cormorant Garamond', Georgia, serif; letter-spacing: .005em; white-space: nowrap; }
     .ab-sub { font: 500 12px/1 var(--font, 'Inter'), sans-serif; color: var(--fg-ink-2); padding-left: 10px; border-left: 1px solid #D5C4A6; white-space: nowrap; }
     .ab-search { position: relative; flex: 0 1 440px; }
@@ -4565,6 +4567,10 @@
       if (!p) return { data: null };
       const fl = dashFlute(), { type, region } = state.dash;
       if (p.risk) return need(`riskpeople:${p.batchId}`, () => getJSON(`/api/batches/${p.batchId}/week1-risk-people`));
+      if (p.session) {
+        const qs = p.at != null ? `at=${p.at}` : `from=${p.from}&to=${p.to}`;
+        return need(`room:${p.session}:${qs}`, () => getJSON(`/api/sessions/${encodeURIComponent(p.session)}/room?${qs}`));
+      }
       if (p.level || p.sessions) {
         const key = `engpeople:${p.batchId}:${fl}:${p.level || ""}:${p.sessions || ""}`;
         return need(key, () => getJSON(`/api/batches/${p.batchId}/engagement-people?flute=${fl}${p.level ? `&level=${p.level}` : `&sessions=${p.sessions}`}`));
@@ -4575,8 +4581,8 @@
     const dashPct = (n, base) => (n == null || !base ? null : Math.round((n / base) * 100));
     // Every number opens its people on their own page (#/overview/d:…), so Back returns to the same spot
     function dashPickParam(p) {
-      const kind = p.risk ? "r" : p.level ? "lv" : p.sessions ? "s" : "m";
-      const a = p.risk ? "" : p.level || p.sessions || `${p.week}.${p.bucket}`;
+      const kind = p.session ? "c" : p.risk ? "r" : p.level ? "lv" : p.sessions ? "s" : "m";
+      const a = p.session ? [p.session, p.at != null ? "at" : "left", ...(p.at != null ? [p.at] : [p.from, p.to])].join("~") : p.risk ? "" : p.level || p.sessions || `${p.week}.${p.bucket}`;
       return ["d", p.batchId, dashFlute(), state.dash.type, state.dash.region, kind, a].join(":");
     }
     function dashPickFromParam(param) {
@@ -4584,6 +4590,12 @@
       if (d !== "d" || !/^\d+$/.test(batchId || "") || !["straight", "side"].includes(flute) || !DASH_TYPE_SHORT[type] || !["All", "India", "Overseas"].includes(region)) return null;
       const base = { batchId: Number(batchId), flute, type, region };
       if (kind === "r") return { ...base, risk: true };
+      if (kind === "c") {
+        const [session, how, x, y] = String(a || "").split("~");
+        if (session && how === "at" && /^\d+$/.test(x || "")) return { ...base, session, at: Number(x) };
+        if (session && how === "left" && /^\d+$/.test(x || "") && /^\d+$/.test(y || "")) return { ...base, session, from: Number(x), to: Number(y) };
+        return null;
+      }
       if (kind === "lv" && DASH_LEVELS[a]) return { ...base, level: a };
       if (kind === "s" && /^\d+$/.test(a || "")) return { ...base, sessions: Number(a) };
       const [week, bucket] = String(a || "").split(".");
@@ -4857,8 +4869,8 @@
         </div>
         <div class="chart-box"><canvas id="dash-conc-c" role="img" aria-label="People in the room minute by minute"></canvas></div>
         <div class="conc-drops">
-          <div class="conc-d"><span>Biggest drop · 1 min</span><b class="bad">${k.drop1 ? `−${fmtNum(k.drop1.d)}` : "–"}</b><small>${esc(dropTxt(k.drop1))}</small></div>
-          <div class="conc-d"><span>Biggest drop · 15 min</span><b class="bad">${k.drop15 ? `−${fmtNum(k.drop15.d)}` : "–"}</b><small>${esc(dropTxt(k.drop15))}</small></div>
+          <button class="conc-d" ${k.drop1 && canDashPeople() ? `onclick="pickDashRoom('${esc(s.id)}',null,${k.drop1.from},${k.drop1.to})"` : "disabled"}><span>Biggest drop · 1 min</span><b class="bad">${k.drop1 ? `−${fmtNum(k.drop1.d)}` : "–"}</b><small>${esc(dropTxt(k.drop1))}</small></button>
+          <button class="conc-d" ${k.drop15 && canDashPeople() ? `onclick="pickDashRoom('${esc(s.id)}',null,${k.drop15.from},${k.drop15.to})"` : "disabled"}><span>Biggest drop · 15 min</span><b class="bad">${k.drop15 ? `−${fmtNum(k.drop15.d)}` : "–"}</b><small>${esc(dropTxt(k.drop15))}</small></button>
           <button class="btn btn-sm" onclick="navigate('#/session/${encodeURIComponent(s.id)}')">Open class</button>
         </div>`);
     }
@@ -4909,7 +4921,11 @@
       if (!pick) return "";
       const r = dashPeople(), off = dashOff();
       let title, desc, color;
-      if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday`];
+      if (pick.session) {
+        const s = r.data && r.data.session, t = m => (s ? clockAdd(s.startTime, m) : "");
+        [title, color, desc] = pick.at != null ? [`In the room at ${t(pick.at)}`, "#2a78d6", s ? `${s.type} · ${fmtDate(s.date)}` : ""] : [`Left between ${t(pick.from)} and ${t(pick.to)}`, "#DC2626", s ? `${s.type} · ${fmtDate(s.date)} · did not come back to the class` : ""];
+      }
+      else if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday`];
       else if (pick.level) [title, color, desc] = [...DASH_LEVELS[pick.level].slice(0, 2), `${DASH_LEVELS[pick.level][2]} of the classes so far`];
       else if (pick.sessions) [title, color, desc] = [`Joined ${pick.sessions} class${pick.sessions === 1 ? "" : "es"}`, "var(--accent)", "So far in this flute"];
       else {
@@ -4922,6 +4938,17 @@
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
       const ppl = r.data.people, shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
+      if (pick.session) {
+        const s = r.data.session, t = m => clockAdd(s.startTime, m);
+        return `
+        <section class="card" id="dash-people">${head}
+          <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="num">Joined</th><th class="num">Left</th><th class="num">Minutes</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${esc(t(x.joinedMin))}</td><td class="num">${esc(t(x.leftMin))}</td><td class="num">${fmtNum(x.minutes)}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
+      }
       if (pick.risk) return `
         <section class="card" id="dash-people">${head}
           <div class="table-wrap"><table class="data-table">
@@ -5012,7 +5039,9 @@
             segment: { borderColor: ctx => (inDrop(ck.c[ctx.p0DataIndex].minute) && inDrop(ck.c[ctx.p1DataIndex].minute) ? "#DC2626" : "#2a78d6"),
               backgroundColor: ctx => (inDrop(ck.c[ctx.p0DataIndex].minute) && inDrop(ck.c[ctx.p1DataIndex].minute) ? "rgba(220,38,38,0.18)" : "rgba(42,120,214,0.12)") } }] },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-            plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmtNum(c.parsed.y)} in the room${ck.c[c.dataIndex].minute === ck.peak.minute ? " · peak" : ""}` } } },
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmtNum(c.parsed.y)} in the room${ck.c[c.dataIndex].minute === ck.peak.minute ? " · peak" : ""}`, footer: () => (canDashPeople() ? "Click to see who was in the room" : "") } } },
+            onClick: (e, els) => { if (!els.length || !canDashPeople()) return; window.pickDashRoom(cs.id, ck.c[els[0].index].minute); },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && canDashPeople() ? "pointer" : "default"; },
             scales: { x: { grid: { display: false }, ticks: { color: tickColor, maxTicksLimit: 10 } }, y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, precision: 0 } } } }
         });
       }
@@ -8021,7 +8050,7 @@
         <div class="app-shell fg">
           <header class="appbar">
             <a class="ab-brand" href="#/${esc((allowed[0] || "overview"))}" aria-label="Flute Gandharvas Office home">
-              <svg class="ab-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="#9A6B3F" stroke-width="1.5"/><line x1="8.5" y1="23.5" x2="23.5" y2="8.5" stroke="#B08A55" stroke-width="3.2" stroke-linecap="round"/><circle cx="13" cy="19" r=".9" fill="#5C4433"/><circle cx="15.6" cy="16.4" r=".9" fill="#5C4433"/><circle cx="18.2" cy="13.8" r=".9" fill="#5C4433"/></svg>
+              <img class="ab-mark" src="/brand/logo-light.png" alt="" aria-hidden="true" />
               <span class="ab-name">Flute Gandharvas</span>
             </a>
             ${isAdmin() ? `
@@ -8458,6 +8487,7 @@
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
       pickDashRisk() { showDashPick({ batchId: state.batchId, risk: true }); },
+      pickDashRoom(session, at, from, to) { showDashPick(at != null ? { batchId: state.batchId, session, at } : { batchId: state.batchId, session, from, to }); },
       pickDashSessions(sessions) { showDashPick({ batchId: state.batchId, sessions }); },
       closeDashPick() { state.dashPick = null; if (history.length > 1 && /^#\/overview\/d/.test(location.hash)) history.back(); else navigate("#/overview"); },
       setDashConc(id) { state.dashConcId = id; render(); },

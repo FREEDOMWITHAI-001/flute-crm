@@ -238,6 +238,15 @@ export function createApp() {
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
+  // Inside one class: who was in the room at a minute, or who left during a drop (names and phones: for the callers)
+  app.get("/api/sessions/:id/room", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const n = k => (req.query[k] != null && /^\d+$/.test(String(req.query[k])) ? Number(req.query[k]) : null);
+    const at = n("at"), from = n("from"), to = n("to");
+    if (at == null && (from == null || to == null || to <= from)) return res.status(400).json({ error: "at, or from and to, are required" });
+    const out = await store.roomPeople(req.params.id, { at, from, to });
+    if (!out) return res.status(404).json({ error: "Session not found" });
+    res.json(out);
+  }));
   app.get("/api/batches/:id/week1-risk", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const out = await store.weekOneRiskOf(Number(req.params.id));
     if (!out) return res.status(404).json({ error: "Batch not found" });
