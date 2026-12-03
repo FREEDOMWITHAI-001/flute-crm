@@ -804,6 +804,11 @@ export function buildBatchModel(input) {
   for (const arr of Object.values(callLists)) {
     arr.sort((a, b) => (b.practiceSinceLastSunday ? 1 : 0) - (a.practiceSinceLastSunday ? 1 : 0) || b.weeksAttended - a.weeksAttended || b.regularityScore - a.regularityScore);
   }
+  // Coming every week (Showcase and next level): Q&A people first. Harsh's own data: 75%+ Q&A attendance is the
+  // strongest Diamond signal (15.2% bought), so the Showcase calls start with them.
+  for (const r of learnerRows) r.qaWeeks = r.weeks.filter(w => w.status !== "upcoming" && w.thu >= rules.attendedMinMinutes).length;
+  const qaFirst = (a, b) => b.qaWeeks - a.qaWeeks || b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes;
+  callLists.steady.sort(qaFirst);
   const lists = {
     callLists,
     dncExcludedCount: learnerRows.filter(r => r.doNotContact).length,
@@ -814,7 +819,7 @@ export function buildBatchModel(input) {
     // Left a class in the latest week and didn't rejoin it; the latest class first, then who left earliest
     leftEarly: contactable.filter(r => r.leftClassEarly && r.status !== "moved")
       .sort((a, b) => b.leftClassEarly.date.localeCompare(a.leftClassEarly.date) || b.leftClassEarly.minutesBeforeEnd - a.leftClassEarly.minutesBeforeEnd),
-    diamondShowcase: contactable.filter(r => r.isRegular).sort((a, b) => b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes),
+    diamondShowcase: contactable.filter(r => r.isRegular).sort(qaFirst),
     lateJoiners: contactable.filter(r => r.status === "late_joiner" || r.status === "moved"),
     notPaid: unmatched.filter(u => u.sessionsAttended > 0).map(u => ({ ...u, note: "No TagMango match" })),
     doNotContact: learnerRows.filter(r => r.doNotContact)

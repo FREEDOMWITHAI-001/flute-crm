@@ -238,6 +238,16 @@ export function createApp() {
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
+  app.get("/api/batches/:id/week1-risk", requireRole("Admin", "Viewer"), h(async (req, res) => {
+    const out = await store.weekOneRiskOf(Number(req.params.id));
+    if (!out) return res.status(404).json({ error: "Batch not found" });
+    res.json(out);
+  }));
+  app.get("/api/batches/:id/week1-risk-people", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const people = await store.weekOneRiskPeopleOf(Number(req.params.id));
+    if (!people) return res.status(404).json({ error: "Batch not found" });
+    res.json({ people });
+  }));
   app.get("/api/batches/:id/engagement", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const out = await store.engagementOf(Number(req.params.id), req.query.flute === "side" ? "side" : "straight");
     if (!out) return res.status(404).json({ error: "Batch not found" });

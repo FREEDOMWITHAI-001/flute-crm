@@ -1,7 +1,7 @@
 // Harsh's dashboard (3 Dec): raw attendance trend per hackathon and the weekly movement (stayed / new / came back / lost).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTrends, flutePeriod, movementPeople, weeklyHealth, engagement, engagementList } from "../server/trends.js";
+import { buildTrends, flutePeriod, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople } from "../server/trends.js";
 
 // A tiny batch model: weeks of Sunday learning, people by key with minutes and region
 function model(id, startDate, weeks, phase = "Phase 1", type = "Sunday Learning") {
@@ -84,4 +84,20 @@ test("engagement levels: share of the flute's classes each person joined (core 7
   assert.equal(e.levels[0].avgEngagement, 100);
   assert.deepEqual(engagementList(m, { level: "core" }).map(x => [x.name, x.sessions, x.consumption]), [["a", 4, 100], ["b", 3, 75]]);
   assert.deepEqual(engagementList(m, { sessions: 1 }).map(x => x.name), ["d"]);
+});
+
+test("at risk after week 1: skipped Tue and Thu and under 45 min on Sunday; week 2 shows who was lost", () => {
+  const m = model(1, "2026-12-06", [
+    { a: 30, b: 30, c: 90, d: 20 },   // W1 Sunday
+    { b: 90, c: 90 }                  // W2 Sunday: a and d lost
+  ]);
+  const pr = model(1, "2026-12-06", [{ b: 40 }], "Phase 1", "Tuesday Practice");
+  for (const s of pr.sessions) { s.id += "p"; m.sessions.push(s); }
+  for (const [k, v] of pr.sessionDetail) m.sessionDetail.set(k + "p", v);
+  const r = weekOneRisk(m, "straight");
+  assert.equal(r.came, 4);
+  assert.equal(r.flagged, 2);          // a and d: short Sunday, no Tue/Thu (b came Tuesday, c stayed 90 min)
+  assert.equal(r.flaggedLost, 2);
+  assert.equal(r.othersLost, 0);
+  assert.deepEqual(weekOneRiskPeople(m, "straight").map(x => [x.name, x.minutes, x.cameWeek2]), [["a", 30, false], ["d", 20, false]]);
 });

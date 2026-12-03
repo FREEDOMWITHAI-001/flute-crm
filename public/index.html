@@ -1311,6 +1311,12 @@
     .dash-level .lv-v em { font-style: normal; font-size: 14px; color: var(--lv); }
     .dash-level .lv-s { font-size: 11.5px; color: var(--text-secondary); }
     .chart-box.short { height: 200px; }
+    .dash-risk { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; border-left: 4px solid #B45309; }
+    .risk-main { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+    .risk-l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .risk-v { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; } .risk-v em { font-style: normal; font-size: 14px; color: var(--text-muted); font-weight: 500; }
+    .risk-s { font-size: 12.5px; color: var(--text-secondary); }
+    .risk-proof { display: flex; flex-direction: column; flex: 1; min-width: 200px; } .risk-proof b { font-size: 24px; } .risk-proof span { font-size: 13px; } .risk-proof small { font-size: 12px; color: var(--text-muted); }
     .trust { display: flex; flex-wrap: wrap; gap: 8px; }
     .trust-i { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary); }
     button.trust-i { cursor: pointer; } .trust-i.warn { border-color: var(--amber, #B45309); }
@@ -4536,7 +4542,7 @@
     const DASH_LINE_COLORS = ["#c9c7c1", "#a3a19b", "#13808C", "#653cbd", "#2a78d6"]; // older groups grey, newest blue
     const DASH_MOVE = { retained: ["Stayed", "#16A34A", "Came last week and this week"], firstTime: ["New", "#2a78d6", "First week they came"],
       returning: ["Came back", "#E0A526", "Missed last week, came this week"], lost: ["Lost", "#DC2626", "Came last week, not this week"] };
-    const DASH_LEVELS = { core: ["Core", "#15803D", "75–100% of sessions"], engaged: ["Engaged", "#2a78d6", "50–74%"], active: ["Active", "#E0A526", "25–49%"], light: ["Light", "#DC2626", "Below 25%"] };
+    const DASH_LEVELS = { core: ["Core", "#15803D", "75–100%"], engaged: ["Engaged", "#2a78d6", "50–74%"], active: ["Active", "#E0A526", "25–49%"], light: ["Light", "#DC2626", "Below 25%"] };
     const dashFlute = () => state.dash.flute || (state.phase === "Phase 2" ? "side" : "straight");
     const dashOff = () => (dashFlute() === "side" ? 7 : 0);
     function dashTrend(region = state.dash.region) {
@@ -4550,6 +4556,7 @@
       const p = state.dashPick;
       if (!p) return { data: null };
       const fl = dashFlute(), { type, region } = state.dash;
+      if (p.risk) return need(`riskpeople:${p.batchId}`, () => getJSON(`/api/batches/${p.batchId}/week1-risk-people`));
       if (p.level || p.sessions) {
         const key = `engpeople:${p.batchId}:${fl}:${p.level || ""}:${p.sessions || ""}`;
         return need(key, () => getJSON(`/api/batches/${p.batchId}/engagement-people?flute=${fl}${p.level ? `&level=${p.level}` : `&sessions=${p.sessions}`}`));
@@ -4583,8 +4590,8 @@
           <div class="sess-chips dash-bar-r">${chip("region", "All", "All")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}<i class="dash-sep"></i>${chip("show", "num", "#")}${chip("show", "pct", "%")}${chip("show", "both", "# %")}</div>
         </section>`;
       const { r } = dashTrend();
-      if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
-      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
+      if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>` + dashPeopleHtml();
+      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>` + dashPeopleHtml();
       const rows = r.data.rows;
       if (!rows.length) return html + `<section class="card"><p class="muted" style="margin:0;">No ${fl === "side" ? "Side" : "Straight"} Flute classes in Zoom yet.</p></section>`;
       const typeName = DASH_TYPE_SHORT[state.dash.type];
@@ -4667,6 +4674,28 @@
       return items.length ? `<section class="trust" aria-label="Data health">${items.join("")}</section>` : "";
     }
 
+    /** At risk after week 1: skipped Tue and Thu and stayed under 45 min on Sunday. 82–88% of them left in past batches. */
+    const DASH_RISK_MIN = 45;
+    function dashRiskHtml() {
+      const r = need(`week1risk:${state.batchId}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk`));
+      const k = r.data && r.data.risk;
+      if (!k || !k.flagged) return "";
+      const people = canDashPeople();
+      const lostP = k.week2Held ? dashPct(k.flaggedLost, k.flagged) : null, otherP = k.week2Held ? dashPct(k.othersLost, k.others) : null;
+      return `
+        <section class="card dash-risk">
+          <div class="risk-main">
+            <span class="risk-l">At risk after week 1 · Straight Flute</span>
+            <span class="risk-v">${fmtNum(k.flagged)}<em>of ${fmtNum(k.came)}</em></span>
+            <span class="risk-s">Skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday</span>
+          </div>
+          <div class="risk-proof">${k.week2Held
+            ? `<b class="bad">${lostP}%</b><span>of them did not come in week 2</span><small>others: ${otherP}%</small>`
+            : `<b>82–88%</b><span>of people like this left in week 2</span><small>5 Jul, 23 Aug and 11 Oct batches</small>`}</div>
+          ${people ? `<button class="btn btn-primary btn-sm" onclick="pickDashRisk()">${iconSvg("phone", 14)} See who to call</button>` : ""}
+        </section>`;
+    }
+
     /** Top: this week of each flute vs week 1 and last week, and Learning → Practice → Q&A. */
     function dashHealthHtml(batch, goal, boot, ov) {
       const r = dashHealth();
@@ -4700,7 +4729,7 @@
             <div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>
           </section>`;
       };
-      return head + `<div class="grid-2">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>`;
+      return head + `<div class="grid-2">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>` + dashRiskHtml();
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -4815,7 +4844,7 @@
       const card = l => {
         const [name, color, range] = DASH_LEVELS[l.key];
         return `<button class="dash-level" style="--lv:${color};" ${people ? `onclick="pickDashLevel('${l.key}')"` : "disabled"}>
-          <span class="lv-h"><b>${name}</b><small>${range}</small></span>
+          <span class="lv-h"><b>${name}</b><small>${range} of ${fmtNum(e.held)}</small></span>
           <span class="lv-v">${fmtNum(l.count)}<em>${dashPct(l.count, e.total)}%</em></span>
           <span class="lv-s" title="Average classes: Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}">${l.avgSessions ?? "–"} classes on average</span>
         </button>`;
@@ -4851,7 +4880,8 @@
       if (!pick) return "";
       const r = dashPeople(), off = dashOff();
       let title, desc, color;
-      if (pick.level) [title, color, desc] = [...DASH_LEVELS[pick.level].slice(0, 2), `${DASH_LEVELS[pick.level][2]} of the classes so far`];
+      if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday`];
+      else if (pick.level) [title, color, desc] = [...DASH_LEVELS[pick.level].slice(0, 2), `${DASH_LEVELS[pick.level][2]} of the classes so far`];
       else if (pick.sessions) [title, color, desc] = [`Joined ${pick.sessions} class${pick.sessions === 1 ? "" : "es"}`, "var(--accent)", "So far in this flute"];
       else {
         const [l, c, d] = DASH_MOVE[pick.bucket] || ["Joined", "var(--accent)", "Joined the class this week"];
@@ -4863,6 +4893,13 @@
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
       const ppl = r.data.people, shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
+      if (pick.risk) return `
+        <section class="card" id="dash-people">${head}
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="num">Sunday minutes</th><th class="num">Came week 2</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${fmtNum(x.minutes)}</td><td class="num">${x.cameWeek2 == null ? "–" : x.cameWeek2 ? "Yes" : `<span class="bad">No</span>`}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
       return `
         <section class="card" id="dash-people">${head}
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
@@ -8391,6 +8428,7 @@
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
+      pickDashRisk() { showDashPick({ batchId: state.batchId, risk: true }); },
       pickDashSessions(sessions) { showDashPick({ batchId: state.batchId, sessions }); },
       closeDashPick() { state.dashPick = null; render(); },
       setDashConc(id) { state.dashConcId = id; render(); },

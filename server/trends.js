@@ -160,6 +160,50 @@ export function engagementList(m, { flute = "straight", level = null, sessions =
     .sort((a, b) => b.sessions - a.sessions || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 }
 
+/**
+ * At risk after week 1 (insights 3 Dec): came to the week-1 Sunday class, stayed under 45 minutes and came to
+ * neither Tuesday nor Thursday that week. In the 5 Jul, 23 Aug and 11 Oct batches 82–88% of them did not come to
+ * the week-2 Sunday (against 43–52% of everyone). Straight Flute, where the week-2 cliff is.
+ */
+export const RISK_SHORT_MINUTES = 45;
+function weekOneRiskKeys(m, flute) {
+  const phase = PHASE_OF[flute] || "Phase 1";
+  if (!heldWeek(m, phase, 1, TREND_TYPES.learning)) return null;
+  const sun = weekPeople(m, phase, 1, TREND_TYPES.learning);
+  const practice = weekPeople(m, phase, 1, ["Tuesday Practice", "Thursday Q&A"]);
+  const flagged = [...sun].filter(([k, x]) => !practice.has(k) && x.minutes < RISK_SHORT_MINUTES);
+  return { phase, sun, practice, flagged };
+}
+export function weekOneRisk(m, flute = "straight") {
+  const r = weekOneRiskKeys(m, flute);
+  if (!r) return null;
+  const out = {
+    flute, came: r.sun.size, flagged: r.flagged.length,
+    skippedPractice: [...r.sun.keys()].filter(k => !r.practice.has(k)).length,
+    short: [...r.sun.values()].filter(x => x.minutes < RISK_SHORT_MINUTES).length,
+    week2Held: heldWeek(m, r.phase, 2, TREND_TYPES.learning), flaggedLost: null, othersLost: null
+  };
+  if (out.week2Held) {
+    const w2 = weekPeople(m, r.phase, 2, TREND_TYPES.learning);
+    const flaggedKeys = new Set(r.flagged.map(([k]) => k));
+    out.flaggedLost = r.flagged.filter(([k]) => !w2.has(k)).length;
+    const others = [...r.sun.keys()].filter(k => !flaggedKeys.has(k));
+    out.others = others.length;
+    out.othersLost = others.filter(k => !w2.has(k)).length;
+  }
+  return out;
+}
+export function weekOneRiskPeople(m, flute = "straight", learnerById = new Map()) {
+  const r = weekOneRiskKeys(m, flute);
+  if (!r) return [];
+  const w2 = heldWeek(m, r.phase, 2, TREND_TYPES.learning) ? weekPeople(m, r.phase, 2, TREND_TYPES.learning) : null;
+  return r.flagged.map(([, x]) => {
+    const l = x.p.learnerId != null ? learnerById.get(x.p.learnerId) : null;
+    return { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "",
+      paid: x.p.learnerId != null, region: x.region, minutes: x.minutes, cameWeek2: w2 ? w2.has(x.p.personKey) : null };
+  }).sort((a, b) => b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
+}
+
 /** The people behind one movement number (click-through), most engaged last week first. */
 export function movementPeople(m, { flute = "straight", type = "learning", region = "All", week, bucket }, learnerById = new Map(m.learners.map(l => [l.id, l]))) {
   const phase = flute === "side" ? "Phase 2" : "Phase 1";

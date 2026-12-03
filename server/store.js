@@ -5,7 +5,7 @@ import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS,
 import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
-import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList } from "./trends.js";
+import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople } from "./trends.js";
 
 const cache = new Map();
 let common = null;
@@ -367,6 +367,16 @@ export async function health(batchId) {
   // Trust strip: paid learners whose email has a known typo (gmial.com, gmail.cpm …) — these break matching
   const typoEmails = c.learners.filter(l => l.status !== "refunded" && normEmail(l.email) && fixEmailTypos(normEmail(l.email)) !== normEmail(l.email)).length;
   return { ...weeklyHealth(m), dataHealth: { typoEmails, unmatched: m.unmatched.filter(u => u.sessionsAttended > 0).length } };
+}
+export async function weekOneRiskOf(batchId) {
+  const m = await modelFor(batchId);
+  return m ? { risk: weekOneRisk(m, "straight") } : null;
+}
+export async function weekOneRiskPeopleOf(batchId) {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  const c = await loadCommon();
+  return weekOneRiskPeople(m, "straight", new Map(c.learners.map(l => [l.id, l])));
 }
 export async function engagementOf(batchId, flute) {
   const m = await modelFor(batchId);
