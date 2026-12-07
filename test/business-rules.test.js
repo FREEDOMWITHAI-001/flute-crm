@@ -283,3 +283,15 @@ test("RULE phones: the Side week list is cards with minutes, where they came fro
   assert.match(html, /<div class="pp-list" role="list">/);
   assert.match(html, /<span class="pp-weeks">\$\{dots\(o\)\} Straight weeks<\/span>/);
 });
+
+test("RULE someone who never came shows 'Not come yet', never 'Rarely comes' (Sai, 7 Dec)", () => {
+  assert.match(html, /if \(weeks === 0 \|\| \(weeks == null && n === 0\)\) return \{ key: "None", word: "Not come yet"/);
+  assert.match(html, /regularityChip\(l\.regularityScore, l\.weeksAttended\)/);
+});
+
+test("RULE the email-typo count is this batch's paid learners (and region), and the chip opens who they are (Sai, 7 Dec)", () => {
+  const store = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
+  assert.match(store, /function typoLearners\(m, region\) \{\s*return m\.learners\.filter\(/);
+  assert.match(store, /const typoEmails = typoLearners\(m, region\)\.length;/);
+  assert.match(html, /onclick="pickDashTypo\(\)"/);
+});

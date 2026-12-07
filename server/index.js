@@ -257,6 +257,11 @@ export function createApp() {
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
+  app.get("/api/batches/:id/typo-emails", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const people = await store.typoPeopleOf(Number(req.params.id), trendOpts(req.query).region);
+    if (!people) return res.status(404).json({ error: "Batch not found" });
+    res.json({ people });
+  }));
   app.get("/api/batches/:id/engagement", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const out = await store.engagementOf(Number(req.params.id), req.query.flute === "side" ? "side" : "straight", trendOpts(req.query).region);
     if (!out) return res.status(404).json({ error: "Batch not found" });

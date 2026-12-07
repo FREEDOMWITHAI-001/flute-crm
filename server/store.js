@@ -379,14 +379,24 @@ export async function trends(opts) {
   return buildTrends(models, opts);
 }
 
+// A typo = one the CRM fixes (gmial.com, gmail.cpm …) or a misspelled Gmail it can't fix (gmai.lcom, gmai.cim)
+const isTypoEmail = e => fixEmailTypos(e) !== e || /@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\./.test(e);
+/** This batch's paid learners (both flutes, the region) whose TagMango email has a typo (Sai, 7 Dec: was all 35k customers). */
+function typoLearners(m, region) {
+  return m.learners.filter(l => l.status !== "refunded" && (region === "All" || l.region === region) && normEmail(l.email) && isTypoEmail(normEmail(l.email)));
+}
+export async function typoPeopleOf(batchId, region = "All") {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  return typoLearners(m, region).map(l => ({ learnerId: l.id, name: l.name, phone: l.phone || "", email: l.email, fixed: fixEmailTypos(normEmail(l.email)) !== normEmail(l.email) ? fixEmailTypos(normEmail(l.email)) : "", phase: l.phase, paid: true }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
 export async function health(batchId, region = "All") {
   const m = await modelFor(batchId);
   if (!m) return null;
-  const c = await loadCommon();
-  // Trust strip: paid learners whose email has a known typo (gmial.com, gmail.cpm …) — these break matching
-  // A typo = one the CRM fixes (gmial.com, gmail.cpm …) or a misspelled Gmail it can't fix (gmai.lcom, gmai.cim)
-  const isTypo = e => fixEmailTypos(e) !== e || /@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\./.test(e);
-  const typoEmails = c.learners.filter(l => l.status !== "refunded" && normEmail(l.email) && isTypo(normEmail(l.email))).length;
+  // Trust strip: this batch's paid learners whose email has a typo (gmial.com, gmail.cpm …) — these break matching
+  const typoEmails = typoLearners(m, region).length;
   // Names to check = the same queue (and number) as Setup › Check names
   return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
 }

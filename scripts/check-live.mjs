@@ -89,7 +89,7 @@ for (const b of batches) {
   { const fl = await store.fuzzyLinks(b.id);
     check(`${tag} Similar-email links: all 80%+ and linked to a learner`, fl.every(f => f.similarity >= 0.8 && f.learnerId != null && f.learnerEmail), `${fl.length} links`);
     const ne = fl.filter(f => f.via === "name_email");
-    check(`${tag} Name + email links: name 90%+ and email 80%+ the same`, ne.every(f => f.nameSimilarity >= 0.9 && f.similarity >= 0.8), `${ne.length} links`);
+    check(`${tag} Name + email links: name 80%+ and email 80%+ the same (Sai, 7 Dec)`, ne.every(f => f.nameSimilarity >= 0.8 && f.similarity >= 0.8), `${ne.length} links`);
     console.log(`      ${tag} similar-email links: ${fl.length - ne.length}, name + email links: ${ne.length}`); }
 
   // Straight Flute retention

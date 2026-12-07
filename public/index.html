@@ -1133,6 +1133,7 @@
     .band-solid { background: var(--accent-soft); color: var(--accent-soft-text); }
     .band-okay { background: var(--bg-surface-subtle); color: var(--text-secondary); }
     .band-slip { background: var(--amber-bg, #FEF6EC); color: var(--amber); }
+    .band-none { background: #EEF0F2; color: #5B6470; }
 
     /* Timeline Bar (Join/Leave Segments) */
     .timeline-drawer {
@@ -3809,16 +3810,18 @@
     }
 
     // "Repeat" in plain words (Sai, 7 Dec): did Straight Flute in an earlier batch and is doing it again here
-    const againTag = from => `<span class="tag-soft" title="Did Straight Flute in an earlier batch${from ? ` (${esc(fmtDate(from))})` : ""} and is doing it again in this batch">Doing again${from ? ` · ${esc(fmtDate(from).replace(/ \d{4}$/, ""))}` : ""}</span>`;
+    const againTag = from => ` <span class="tag-soft" style="margin-left:6px;" title="Did Straight Flute in an earlier batch${from ? ` (${esc(fmtDate(from))})` : ""} and is doing it again in this batch">Doing again${from ? ` · ${esc(fmtDate(from).replace(/ \d{4}$/, ""))}` : ""}</span>`;
     // Regularity bands (score 0–100): plain words on screen (Sai, 7 Dec: "what is Slipping? simple words everywhere").
     // key = the filter value, word = what people read
-    function regularityBand(score) {
+    // weeks = classes weeks they came; 0 = never came, so never "Rarely comes" (Sai, 7 Dec)
+    function regularityBand(score, weeks) {
       const n = Number(score) || 0;
+      if (weeks === 0 || (weeks == null && n === 0)) return { key: "None", word: "Not come yet", cls: "band-none" };
       return n >= 90 ? { key: "Solid", word: "Comes regularly", cls: "band-solid" } : n >= 50 ? { key: "Okay", word: "Comes sometimes", cls: "band-okay" } : { key: "Slipping", word: "Rarely comes", cls: "band-slip" };
     }
-    function regularityChip(score) {
-      const b = regularityBand(score);
-      return `<span class="band ${b.cls}" title="Regularity ${fmtNum(score)} of 100 · 90+ comes regularly · 50–89 sometimes · under 50 rarely">${b.word}</span>`;
+    function regularityChip(score, weeks) {
+      const b = regularityBand(score, weeks);
+      return `<span class="band ${b.cls}" title="${b.key === "None" ? "Has not joined a class yet" : `Regularity ${fmtNum(score)} of 100 · 90+ comes regularly · 50–89 sometimes · under 50 rarely`}">${b.word}</span>`;
     }
 
     function weekdayOf(dateStr) { return new Date(dateStr + "T00:00:00Z").getUTCDay(); }
@@ -4871,6 +4874,7 @@
       if (!p) return { data: null };
       const fl = dashFlute(), { type, region } = state.dash;
       if (p.risk) return need(`riskpeople:${p.batchId}`, () => getJSON(`/api/batches/${p.batchId}/week1-risk-people`));
+      if (p.typo) return need(`typopeople:${p.batchId}:${region}`, () => getJSON(`/api/batches/${p.batchId}/typo-emails?region=${encodeURIComponent(region)}`));
       if (p.session) {
         const qs = p.at != null ? `at=${p.at}` : `from=${p.from}&to=${p.to}`;
         return need(`room:${p.session}:${qs}`, () => getJSON(`/api/sessions/${encodeURIComponent(p.session)}/room?${qs}`));
@@ -4889,8 +4893,8 @@
     const dashPct = (n, base) => (n == null || !base ? null : Math.round((n / base) * 100));
     // Every number opens its people on their own page (#/overview/d:…), so Back returns to the same spot
     function dashPickParam(p) {
-      const kind = p.session ? "c" : p.risk ? "r" : p.origin ? "o" : p.level ? "lv" : p.sessions ? "s" : "m";
-      const a = p.session ? [p.session, p.at != null ? "at" : "left", ...(p.at != null ? [p.at] : [p.from, p.to])].join("~") : p.risk ? ""
+      const kind = p.session ? "c" : p.risk ? "r" : p.typo ? "t" : p.origin ? "o" : p.level ? "lv" : p.sessions ? "s" : "m";
+      const a = p.session ? [p.session, p.at != null ? "at" : "left", ...(p.at != null ? [p.at] : [p.from, p.to])].join("~") : p.risk || p.typo ? ""
         : p.origin ? [p.origin, p.band || "", p.week || ""].join("~") : p.level || p.sessions || `${p.week}.${p.bucket}`;
       return ["d", p.batchId, dashFlute(), state.dash.type, state.dash.region, kind, a].join(":");
     }
@@ -4899,6 +4903,7 @@
       if (d !== "d" || !/^\d+$/.test(batchId || "") || !["straight", "side"].includes(flute) || !DASH_TYPE_SHORT[type] || !["All", "India", "Overseas"].includes(region)) return null;
       const base = { batchId: Number(batchId), flute, type, region };
       if (kind === "r") return { ...base, risk: true };
+      if (kind === "t") return { ...base, typo: true };
       if (kind === "o") {
         const [origin, band, week] = String(a || "").split("~");
         if (!DASH_ORIGINS[origin] || (band && !DASH_BANDS[band]) || (week && !/^[1-7]$/.test(week))) return null;
@@ -5030,7 +5035,7 @@
       const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) : esc(String(s.status || "").toLowerCase())}</span>`);
       if (dh) {
         items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
-        if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</span>`);
+        if (dh.typoEmails) items.push(`<button class="trust-i warn" ${canDashPeople() ? `onclick="pickDashTypo()"` : "disabled"} title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). In this batch. Tap to see who. Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</button>`);
       }
       if (isAdmin() && allowedScreens().includes("sync")) {
         const busy = state.syncRunning.zoom;
@@ -5336,6 +5341,7 @@
         const s = r.data && r.data.session, t = m => (s ? clockAdd(s.startTime, m) : "");
         [title, color, desc] = pick.at != null ? [`In the room at ${t(pick.at)}`, "#2a78d6", s ? `${s.type} · ${fmtDate(s.date)}` : ""] : [`Left between ${t(pick.from)} and ${t(pick.to)}`, "#DC2626", s ? `${s.type} · ${fmtDate(s.date)} · did not come back to the class` : ""];
       }
+      else if (pick.typo) [title, color, desc] = ["Email typos", "#B45309", `Paid learners in this batch${state.region !== "All" ? ` (${state.region})` : ""} whose TagMango email has a typo. Correct it in TagMango so their Zoom joins match`];
       else if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · under ${DASH_RISK_MIN} min on Sunday and no Tue / Thu class that week`];
       else if (pick.origin) {
         const o = r.data || {};
@@ -5378,6 +5384,14 @@
           </table></div>
         </section>`;
       }
+      if (pick.typo) return `
+        <section class="card" id="dash-people">${head}
+          <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email in TagMango</th><th>Probably</th><th>Flute</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td><span class="bad">${esc(x.email)}</span></td><td>${x.fixed ? esc(x.fixed) : "–"}</td><td>${esc(fluteLabel(x.phase))}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
       if (pick.risk) return `
         <section class="card" id="dash-people">${head}
           <div class="table-wrap"><table class="data-table">
@@ -6670,7 +6684,7 @@
                   <th>${esc(stripHead)}</th>
                   <th class="num sortable" ${sortAttr("currentStreak")} onclick="sortLearners('currentStreak')">Streak</th>
                   <th class="num sortable" ${sortAttr("totalMinutes")} onclick="sortLearners('totalMinutes')">Minutes</th>
-                  <th class="sortable" ${sortAttr("regularityScore")} onclick="sortLearners('regularityScore')" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
+                  <th class="sortable" ${sortAttr("regularityScore")} onclick="sortLearners('regularityScore')" title="0–100, like a credit score for attendance: 90+ comes regularly, 50–89 comes sometimes, under 50 rarely comes. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
                   <th class="sortable" ${sortAttr("lastAttendedDate")} onclick="sortLearners('lastAttendedDate')" title="Last session they came to">Last attended</th>
                 </tr>
               </thead>
@@ -6814,7 +6828,7 @@
               </div>
             </div>
             <div class="lp-score">
-              <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity score (0–100)</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;" title="0–100, like a credit score for attendance: 90+ comes regularly, 50–89 comes sometimes, under 50 rarely comes. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity score (0–100)</div>
               <div style="display:flex;align-items:center;gap:10px;">
                 <span class="kpi-primary tabular">${fmtNum(score)}</span>
                 ${regularityChip(score)}
@@ -7023,7 +7037,7 @@
             <div class="nu-top">
               <span class="kicker" style="color:#475467;letter-spacing:.04em;">Next up</span>
               <span class="nu-showing">${l.followUpDue ? "Follow-up" : `${esc(meta.n)}. ${esc(meta.short)} · ${esc(meta.when)}`} · ${fmtNum(queue.length)} left${dueLeft && !l.followUpDue ? ` · ${fmtNum(dueLeft)} follow-ups` : ""}</span>
-              <span style="margin-left:auto;">${regularityChip(l.regularityScore || 0)}</span>
+              <span style="margin-left:auto;">${regularityChip(l.regularityScore || 0, l.weeksAttended)}</span>
             </div>
             <h2 class="nu-name">${esc(l.name || "Learner")}</h2>
             <p class="nu-why">${why}</p>
@@ -7182,7 +7196,7 @@
         if (lf.called === "Called" && !c) return false;
         if (lf.practice === "Yes" && !r.practiceSinceLastSunday) return false;
         if (lf.practice === "No" && r.practiceSinceLastSunday) return false;
-        if (lf.band !== "All" && regularityBand(r.regularityScore).key !== lf.band) return false;
+        if (lf.band !== "All" && regularityBand(r.regularityScore, r.weeksAttended).key !== lf.band) return false;
         if (lf.followup === "Due" && !(c && c.followUp && c.followUp <= todayL)) return false;
         if (lf.followup === "Set" && !(c && c.followUp)) return false;
         return true;
@@ -7278,7 +7292,7 @@
                 ${[
                   ["called", "Called", ["All", "Not called", "Called"]],
                   ["practice", "Came to practice", ["All", "Yes", "No"]],
-                  ["band", "How often they come", [["All", "All"], ["Solid", "Comes regularly"], ["Okay", "Comes sometimes"], ["Slipping", "Rarely comes"]]],
+                  ["band", "How often they come", [["All", "All"], ["Solid", "Comes regularly"], ["Okay", "Comes sometimes"], ["Slipping", "Rarely comes"], ["None", "Not come yet"]]],
                   ["followup", "Follow-up", [["All", "All"], ["Due", "Due today or late"], ["Set", "Has a date"]]]
                 ].map(([k, label, opts]) => `
                   <label class="lw-f"><span>${esc(label)}</span>
@@ -7353,7 +7367,7 @@
                   ${activeTab.crossBatch ? "<th>Batch</th>" : ""}
                   <th class="pv-hide">Flute</th>
                   <th class="pv-hide">Status</th>
-                  <th class="num col-reg" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
+                  <th class="num col-reg" title="0–100, like a credit score for attendance: 90+ comes regularly, 50–89 comes sometimes, under 50 rarely comes. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
                   <th class="num col-lo">Total Min</th>
                   <th class="pv-hide">Last attended</th>
                   <th>Last call</th>
@@ -7374,7 +7388,7 @@
                       ${activeTab.crossBatch ? `<td>${esc(b ? b.shortName : "–")}</td>` : ""}
                       <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                       <td class="pv-hide">${statusBadge(l.status)}</td>
-                      <td class="num col-reg" style="white-space:nowrap;"><strong>${fmtNum(l.regularityScore)}</strong> ${regularityChip(l.regularityScore)}</td>
+                      <td class="num col-reg" style="white-space:nowrap;">${l.weeksAttended ? `<strong>${fmtNum(l.regularityScore)}</strong> ` : ""}${regularityChip(l.regularityScore, l.weeksAttended)}</td>
                       <td class="num col-lo">${fmtNum(l.totalMinutes)}m</td>
                       <td class="pv-hide" style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${esc(l.lastAttended)}</td>
                       <td class="call-cell">${call ? `${esc(call.outcome)}<div class="sub-cell">${esc(fmtDate(String(call.calledAt).slice(0, 10)))} · ${esc(call.callerName || "")}${call.callCount > 1 ? ` · ${fmtNum(call.callCount)} calls` : ""}${call.followUp ? ` · follow up ${esc(fmtDate(call.followUp))}` : ""}</div>` : `<span style="color:var(--text-muted);">Not called</span>`}${nudgeTagHtml((res.data.nudges || {})[l.id])}</td>
@@ -7540,7 +7554,7 @@
               <h2>${isAdmin() ? `<a href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</h2>
               <button class="icon-btn" onclick="setListsPreview(null)" aria-label="Close preview">${iconSvg("x", 14)}</button>
             </div>
-            <div class="pv-sub">${statusBadge(l.status)} ${regularityChip(l.regularityScore)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
+            <div class="pv-sub">${statusBadge(l.status)} ${regularityChip(l.regularityScore, l.weeksAttended)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
             <div class="pv-pulse">${pulse}</div>
             <div class="pv-acts">
               ${tel ? `<a class="btn btn-primary btn-sm" href="tel:${esc(tel)}">${iconSvg("phone", 14)} Call ${first}</a>` : ""}
@@ -9024,6 +9038,7 @@
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
       pickDashRisk() { showDashPick({ batchId: state.batchId, risk: true }); },
+      pickDashTypo() { showDashPick({ batchId: state.batchId, typo: true }); },
       pickDashRoom(session, at, from, to) { showDashPick(at != null ? { batchId: state.batchId, session, at } : { batchId: state.batchId, session, from, to }); },
       pickDashSessions(sessions) { showDashPick({ batchId: state.batchId, sessions }); },
       closeDashPick() { state.dashPick = null; if (history.length > 1 && /^#\/overview\/d/.test(location.hash)) history.back(); else navigate("#/overview"); },
