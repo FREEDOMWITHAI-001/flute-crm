@@ -1397,6 +1397,8 @@
     .dash-cols .dash-risk { gap: 10px 20px; }
     .dash-cols .dash-risk .btn { margin-left: auto; }
     .og-t { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+    .og-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; }
+    @media (max-width: 900px) { .og-two { grid-template-columns: minmax(0, 1fr); } .og-two > div + div { margin-top: 10px; } }
     .og-t + .hb + .og-t, .hb + .og-t { margin-top: 18px; }
     .hb { display: flex; flex-direction: column; }
     .hb-row { display: grid; grid-template-columns: minmax(120px, 36%) minmax(40px, 1fr) 132px; align-items: center; gap: 10px; width: 100%; min-height: 44px;
@@ -1445,6 +1447,7 @@
     .sess-cell.dim { opacity: .35; }
     .sess-num { font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text-primary); }
     .sess-num span { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
+    .sess-paid { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }
     .sess-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
     .sess-cell { height: auto; min-height: 74px; }
     .sess-bar { height: 4px; border-radius: 4px; background: var(--border-subtle); margin-top: 7px; overflow: hidden; }
@@ -4810,6 +4813,8 @@
         ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
         ${dashRegionHtml(off)}
       </section>`;
+      // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
+      if (state.phase !== "Phase 1") html += dashOriginHtml();
       return html;
     }
 
@@ -4906,11 +4911,11 @@
         `Of the ${o.groupBands[b]} in the ${o.prevLabel} Straight group who came to ${DASH_BANDS[b][0]} of 7 weeks, ${o.bands[b]} came to Side week ${o.weekLabel}`, true)).join("");
       return `
         <section class="card dash-origin" id="dash-origin">
-          <h3 class="og-t" title="Everyone who joined the Side learning class (1+ min)">Side W${o.weekLabel}: where the ${fmtNum(o.total)} came from</h3>
-          <div class="hb">${origins}</div>
-          ${o.origins.side ? `
-            <h3 class="og-t" title="${esc(o.prevLabel || "")} Straight Flute group, by how many of their 7 Straight weeks they came to">Came to W${o.weekLabel}, by Straight weeks (${esc(short(o.prevLabel))} group)</h3>
-            <div class="hb">${bands}</div>` : ""}
+          <div class="card-header"><div><h2 class="card-title">Side Flute week ${o.weekLabel}</h2></div></div>
+          <div class="og-two">
+            <div><h3 class="og-t" title="Everyone who joined the Side learning class (1+ min)">Where the ${fmtNum(o.total)} came from</h3><div class="hb">${origins}</div></div>
+            ${o.origins.side ? `<div><h3 class="og-t" title="${esc(o.prevLabel || "")} Straight Flute group, by how many of their 7 Straight weeks they came to">Came, by Straight weeks (${esc(short(o.prevLabel))} group)</h3><div class="hb">${bands}</div></div>` : ""}
+          </div>
         </section>`;
     }
 
@@ -4956,7 +4961,9 @@
           const p = c.week != null && c.week !== c.firstWeek ? dashPct(c.came, c.base) : null;
           const d = c.came != null && c.prev != null ? c.came - c.prev : null;
           const tone = p == null ? "" : goal != null && p >= goal ? "good" : p < 40 ? "bad" : "warn";
-          return `<button class="dash-kpi" onclick="openDash('${key}','${type}')" title="See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week">
+          // Tap = the people behind the number (who joined that class that week); Viewers, who see no names, get the charts
+          const open = c.came == null ? "disabled" : canDashPeople() ? `onclick="openDashCard('${key}','${type}',${Number(c.week)})"` : `onclick="openDash('${key}','${type}')"`;
+          return `<button class="dash-kpi" ${open} title="${c.came == null ? "Not held yet" : canDashPeople() ? `See the ${fmtNum(c.came)} who joined` : `See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week`}">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
             <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
@@ -4974,9 +4981,8 @@
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
       // The flute chosen in the menu scopes the cards (audit 7 Dec); Both flutes shows both side by side
       const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
-      const colS = showS ? `<div class="dash-col">${flute("straight", "Straight Flute")}${dashRiskHtml()}</div>` : "";
-      const colD = showD ? `<div class="dash-col">${flute("side", "Side Flute")}${r.data.side ? dashOriginHtml() : ""}</div>` : "";
-      return head + `<div class="${showS && showD ? "grid-2 dash-cols" : "dash-cols"}">${colS}${colD}</div>`;
+      return head + `<div class="${showS && showD ? "grid-2" : ""}">${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`
+        + (showS ? dashRiskHtml() : "");
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -5469,8 +5475,9 @@
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
       const cur = batchById(boot, state.batchId);
       const prev = [...(boot.batches || [])].filter(b => cur && b.startDate < cur.startDate).sort((x, y) => (x.startDate < y.startDate ? 1 : -1))[0] || null;
-      const getJ = (id, side) => { const k = side ? `journey:${id}:side` : "journey:" + id; return { k, r: need(k, () => getJSON(`/api/batches/${id}/journey${side ? "?flute=side" : ""}`)) }; };
-      const getD = (id, fl) => { const k = `journeydet:${id}:${fl}`; return { k, r: need(k, () => getJSON(`/api/batches/${id}/retention-detail?flute=${fl}`)) }; };
+      const reg = encodeURIComponent(state.region);
+      const getJ = (id, side) => { const k = `journey:${id}:${side ? "side" : "straight"}:${state.region}`; return { k, r: need(k, () => getJSON(`/api/batches/${id}/journey?region=${reg}${side ? "&flute=side" : ""}`)) }; };
+      const getD = (id, fl) => { const k = `journeydet:${id}:${fl}:${state.region}`; return { k, r: need(k, () => getJSON(`/api/batches/${id}/retention-detail?flute=${fl}&region=${reg}`)) }; };
       // A clicked number opens its people on their own page (#/journey/p:…)
       const pick = retPickFromParam(getRoute().param);
       state.retPick = pick;
@@ -5721,12 +5728,11 @@
           </div></div>
           <div class="jr-funnel">
             ${side ? `
-              <div class="jr-step"><div class="l">Did Straight Flute first (weeks 1–7)</div><div class="n">${fmtNum(f.cameToStraight)}</div><div class="p">${pct(f.cameToStraight, f.learners)} of ${fmtNum(f.learners)} Side learners</div></div>
-              ${step("Came in week 8 (first Side week)", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of Side learners`)}
-              ${step(`Still coming in week ${f.latestSideWeek || "–"}`, f.latestSideRetained, f.latestSideWeek != null, `${pct(f.latestSideRetained, f.startedSide)} of the ${fmtNum(f.startedSide)} who came in week 8 · ${fmtNum(f.latestSideAttended)} came in all`)}
+              ${step("Paid learners who came in week 8", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of ${fmtNum(f.learners)} paid Side learners`)}
+              ${step(`Still coming in week ${f.latestSideWeek > 8 ? f.latestSideWeek : "14"}`, f.latestSideRetained, f.latestSideWeek > 8, `${pct(f.latestSideRetained, f.startedSide)} of the ${fmtNum(f.startedSide)} who came in week 8 · ${fmtNum(f.latestSideAttended)} came in all`)}
               ${step("Finished (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of ${fmtNum(f.learners)} paid Side learners`)}`
             : `
-              <div class="jr-step"><div class="l">Started (came in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners</div></div>
+              <div class="jr-step" title="Retention follows this flute's paid learners. The dashboard's 'joined' also counts people from the other flute and Zoom names not matched to a learner."><div class="l">Paid learners who came in week 1</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">${pct(f.startedW1, f.learners)} of ${fmtNum(f.learners)} paid learners</div></div>
               ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of the ${fmtNum(f.startedW1)} who came in week 1`)}`}
           </div>
           <details class="how jr-how"><summary>How this is counted</summary>
@@ -5823,8 +5829,8 @@
     function renderSessions(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
-      const key = "sessions:" + state.batchId;
-      const res = need(key, () => getJSON(`/api/batches/${state.batchId}/sessions`));
+      const key = `sessions:${state.batchId}:${state.region}`;
+      const res = need(key, () => getJSON(`/api/batches/${state.batchId}/sessions?region=${encodeURIComponent(state.region)}`));
       if (gate(el, res, key)) return;
       const rules = boot.rules || {};
       const today = boot.meta && boot.meta.today;
@@ -5916,8 +5922,9 @@
           const pct = s.cohort ? Math.round((paidN / s.cohort) * 100) : null;
           return `
             <td class="sess-cell open ${dim}" role="link" tabindex="0" data-hash="${esc(openHash(s))}" onclick="navigate(this.dataset.hash)" onkeydown="if(event.key==='Enter')navigate(this.dataset.hash)" title="${esc(s.type)} · ${esc(when)} · ${esc(s.host)}">
-              <div class="sess-num">${fmtNum(paidN)}${pct != null ? ` <span>${pct}%</span>` : ""}</div>
-              <div class="sess-sub" title="Unmatched = no paid learner found · other phase = paid learners who belong to the other phase">${esc(when)} · ${fmtNum(s.joined)} joined Zoom, ${fmtNum(paidN)} counted (paid, ${esc(rules.attendedMinMinutes)}+ min)${s.unmatchedAttended ? ` · +${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` · +${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}</div>
+              <div class="sess-num">${fmtNum(s.joined)} <span>joined</span></div>
+              <div class="sess-paid">${fmtNum(paidN)} paid${pct != null ? ` · ${pct}%` : ""}</div>
+              <div class="sess-sub" title="${fmtNum(s.joined)} joined = ${fmtNum(paidN)} paid learners of this flute${s.unmatchedAttended ? ` + ${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` + ${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}">${esc(when)}${s.unmatchedAttended || s.otherPhaseAttended ? ` · +${fmtNum((s.unmatchedAttended || 0) + (s.otherPhaseAttended || 0))} others` : ""}</div>
               <div class="sess-bar"><i style="width:${Math.min(100, pct ?? 0)}%"></i></div>
             </td>`;
         };
@@ -5934,7 +5941,7 @@
                   <h2 class="card-title">${p1 ? "Straight Flute · weeks 1–7" : "Side Flute · weeks 8–14"}
                     <span class="badge ${p1 ? "badge-teal" : "badge-blue"}" style="margin-left:6px;">${p1 ? "started in this batch" : "started one batch earlier"}</span>
                   </h2>
-                  <p class="card-subtitle">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · big number = paid learners attending ${esc(rules.attendedMinMinutes)}+ min · % of this flute's paid learners</p>
+                  <p class="card-subtitle">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · joined = 1+ min in the class · paid = this flute's paid learners among them (% of paid)</p>
                 </div>
                 <span class="sess-host">${iconSvg("video", 13)} ${esc([...new Set(ps.map(s => s.host))].join(", "))}</span>
               </div>
@@ -5971,7 +5978,7 @@
                         if (!x) return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">–</span></div>`;
                         if (x.view !== "Synced") return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">${esc(x.view)}</span></div>`;
                         const n = x.paidAttended ?? x.attended;
-                        return `<button class="sw-row open" data-hash="${esc(openHash(x))}" onclick="navigate(this.dataset.hash)"><span>${esc(short)} <small class="muted">· ${fmtNum(x.joined)} joined</small></span><span><b>${fmtNum(n)}</b>${x.cohort ? ` · ${Math.round((n / x.cohort) * 100)}%` : ""} ${iconSvg("chevronRight", 12)}</span></button>`;
+                        return `<button class="sw-row open" data-hash="${esc(openHash(x))}" onclick="navigate(this.dataset.hash)"><span>${esc(short)}</span><span><b>${fmtNum(x.joined)}</b> joined <small class="muted">· ${fmtNum(n)} paid${x.cohort ? ` · ${Math.round((n / x.cohort) * 100)}%` : ""}</small> ${iconSvg("chevronRight", 12)}</span></button>`;
                       }).join("")}
                     </div>`;
                   }).join("") + (hiddenN > 0 ? `<button class="btn sw-more" onclick="toggleSessAllWeeks()">Show ${hiddenN} more upcoming ${hiddenN === 1 ? "week" : "weeks"}</button>`
@@ -8755,6 +8762,7 @@
       pickDashOrigin(origin, band) { const o = dashOrigin().data; state.dash = { ...state.dash, flute: "side" }; showDashPick({ batchId: state.batchId, origin, band: band || null, week: (o && o.origin && o.origin.week) || null }); },
       briefLevel(flute, level) { state.dash = { ...state.dash, flute }; showDashPick({ batchId: state.batchId, level }); },
       // A health card opens its flute and class in the charts below
+      openDashCard(flute, type, week) { state.dash = { ...state.dash, flute, type }; showDashPick({ batchId: state.batchId, week, bucket: "came" }); },
       openDash(flute, type) {
         state.dash = { ...state.dash, flute, type };
         state.dashPick = null;

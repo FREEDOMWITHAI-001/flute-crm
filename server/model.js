@@ -881,7 +881,7 @@ export function dayLetters(wk, rules = DEFAULT_RULES) {
  * weeks 1–7 come from `cur` Phase 1, weeks 8–14 from `next` Phase 2 (the same people, one batch later).
  * Someone who restarts in the next batch's Phase 1 (a late joiner) is "Restarted", not a Phase 2 continuer.
  */
-export function buildJourney(cur, next, rules = DEFAULT_RULES) {
+export function buildJourney(cur, next, rules = DEFAULT_RULES, region = "All") {
   const r = { ...DEFAULT_RULES, ...rules };
   const attended = wk => !!wk && wk.status !== "upcoming" && (
     (r.attendedSessionTypes.includes("Sunday Learning") && wk.sun >= r.attendedMinMinutes) ||
@@ -894,7 +894,7 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
   const phase2Done = nextStatus === "Completed";
   const phase1Done = cur.batch.status === "Completed";
 
-  const learners = cur.learners.filter(x => x.phase === "Phase 1" && x.status !== "refunded").map(x => {
+  const learners = cur.learners.filter(x => x.phase === "Phase 1" && x.status !== "refunded" && (region === "All" || x.region === region)).map(x => {
     const q = p2.get(x.id);
     const weeks = [
       ...x.weeks.map(w => ({ ...w, label: w.week })),
@@ -969,7 +969,7 @@ export function buildJourney(cur, next, rules = DEFAULT_RULES) {
  * Someone who wasn't in `prev`'s Phase 1 gets weeks 1–7 as "none" (not in that group), so the page
  * shows whether each Side Flute learner did the Straight weeks first.
  */
-export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
+export function buildSideJourney(prev, cur, rules = DEFAULT_RULES, region = "All") {
   const r = { ...DEFAULT_RULES, ...rules };
   const attended = wk => !!wk && !["upcoming", "none"].includes(wk.status) && (
     (r.attendedSessionTypes.includes("Sunday Learning") && wk.sun >= r.attendedMinMinutes) ||
@@ -977,7 +977,7 @@ export function buildSideJourney(prev, cur, rules = DEFAULT_RULES) {
     (r.attendedSessionTypes.includes("Thursday Q&A") && wk.thu >= r.attendedMinMinutes));
   const straight = new Map((prev ? prev.learners.filter(x => x.phase === "Phase 1") : []).map(x => [x.id, x]));
   const notInGroup = Array.from({ length: WEEKS }, (_, i) => ({ week: i + 1, sun: null, tue: null, thu: null, status: "none" }));
-  const learners = cur.learners.filter(x => x.phase === "Phase 2" && x.status !== "refunded").map(x => {
+  const learners = cur.learners.filter(x => x.phase === "Phase 2" && x.status !== "refunded" && (region === "All" || x.region === region)).map(x => {
     const s = straight.get(x.id);
     const weeks = [
       ...(s ? s.weeks : notInGroup).map(w => ({ ...w, label: w.week })),

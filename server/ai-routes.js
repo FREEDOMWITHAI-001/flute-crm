@@ -43,7 +43,8 @@ export function aiRoutes() {
     if (!/^\d{1,15}$/.test(req.params.id) || Number(req.params.id) <= 0) return res.status(404).json({ error: "Not found" });
     const flute = req.query.flute == null || req.query.flute === "" ? "straight" : String(req.query.flute).toLowerCase();
     if (!["straight", "side"].includes(flute)) return res.status(400).json({ error: "flute must be straight or side" });
-    const out = await retentionDetail(Number(req.params.id), flute);
+    const region = ["India", "Overseas"].includes(req.query.region) ? req.query.region : "All";
+    const out = await retentionDetail(Number(req.params.id), flute, region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));

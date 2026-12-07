@@ -229,3 +229,25 @@ test("migration: a stored 20-minute rule becomes 1; any other admin choice is ke
   await q(`UPDATE settings SET value = jsonb_set(value, '{attendedMinMinutes}', '1'::jsonb) WHERE key = 'rules'`);
   invalidate();
 });
+
+test("Retention API follows the region (audit check 7 Dec: India showed the all-regions number)", async () => {
+  const j = async (q) => (await call("GET", `/api/batches/${ids.cur}/journey${q}`)).json;
+  const all = await j(""), ind = await j("?region=India"), ov = await j("?region=Overseas");
+  assert.equal(ind.funnel.learners + ov.funnel.learners <= all.funnel.learners, true);
+  assert.ok(ind.learners.every(l => l.region === "India"));
+  const side = async reg => (await call("GET", `/api/batches/${ids.cur}/journey?flute=side&region=${reg}`)).json;
+  assert.ok((await side("Overseas")).learners.every(l => l.region === "Overseas"));
+  const d = await call("GET", `/api/batches/${ids.cur}/retention-detail?flute=side&region=Overseas`);
+  assert.equal(d.status, 200);
+  assert.ok(d.json.learners <= (await call("GET", `/api/batches/${ids.cur}/retention-detail?flute=side`)).json.learners);
+  assert.equal((await j("?region=Mars")).funnel.learners, all.funnel.learners, "an unknown region means All");
+});
+
+test("Sessions API follows the region: joined and paid recounted, India + Overseas ≤ All", async () => {
+  const get = async reg => (await call("GET", `/api/batches/${ids.cur}/sessions${reg ? `?region=${reg}` : ""}`)).json.sessions.find(s => s.phase === "Phase 2" && s.status === "Synced");
+  const all = await get(""), ind = await get("India"), ov = await get("Overseas");
+  assert.equal(ov.joined, 1, "Ben is the one overseas person at the Side class");
+  assert.ok(ind.joined + ov.joined <= all.joined);
+  assert.ok(ov.paidAttended <= ov.joined && ind.paidAttended <= ind.joined);
+  assert.equal(ov.region, "Overseas");
+});

@@ -112,13 +112,13 @@ test("ui: the learner page drops the join/leave timelines, batch history and Zoo
 
 test("ui: lead journey and batch journey never share a cache key (learner 1 is not batch 1)", () => {
   assert.match(script, /const key = "leadjourney:" \+ id;/);
-  assert.match(script, /const k = side \? `journey:\$\{id\}:side` : "journey:" \+ id;/);
+  assert.match(script, /const k = `journey:\$\{id\}:\$\{side \? "side" : "straight"\}:\$\{state\.region\}`;/);
 });
 
 test("ui: Retention shows Straight weeks 1–7 and Side weeks 1–14, with week detail on hover", () => {
   assert.match(script, /const n = side \? 14 : 7;/);
   assert.match(script, /retention-detail\?flute=\$\{fl\}/);
-  assert.match(script, /journey\$\{side \? "\?flute=side" : ""\}/); // Side Flute = this batch's Phase 2 people
+  assert.match(script, /journey\?region=\$\{reg\}\$\{side \? "&flute=side" : ""\}/); // Side Flute = this batch's Phase 2 people
   for (const row of ["Came", "New this week", "Came back", "Unique so far", "Came every week so far"]) assert.match(script, new RegExp(`row\\("${row}"`));
   assert.match(script, /Came to all of/);
 });

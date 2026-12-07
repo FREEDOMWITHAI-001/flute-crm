@@ -167,7 +167,7 @@ test("ui: the Overview stays numbers-first: no added explanation sentences on th
 
 test("ui: Side origin card and its people page (rows and bands open the people, Viewers see counts only)", () => {
   assert.match(script, /function dashOriginHtml\(\)/);
-  assert.match(script, /const colD = showD \? `<div class="dash-col">\$\{flute\("side", "Side Flute"\)\}\$\{r\.data\.side \? dashOriginHtml\(\) : ""\}<\/div>` : "";/, "under the Side card");
+  assert.match(script, /if \(state\.phase !== "Phase 1"\) html \+= dashOriginHtml\(\);/, "lower down the dashboard (user, 7 Dec)");
   assert.match(script, /if \(kind === "o"\) \{/);
   assert.match(script, /const go = \(origin, band\) => \(people \? `onclick="pickDashOrigin/);
 });
@@ -208,7 +208,8 @@ test("ui: Setup › Check names cards fit a phone; 'Not a learner' is away from 
 test("ui: Sessions on a phone: weeks that ran + the next, the rest folded, filters folded (Kundan: 2nd session hidden)", () => {
   assert.match(script, /const keep = state\.sessAllWeeks \? weeks\.length : Math\.max\(1, ranIdx \+ 2\);/);
   assert.match(script, /toggleSessFilters\(\) \{/);
-  assert.match(script, /joined Zoom, \$\{fmtNum\(paidN\)\} counted \(paid, /);
+  assert.match(script, /<div class="sess-num">\$\{fmtNum\(s\.joined\)\} <span>joined<\/span><\/div>/, "same headline as the dashboard (1,749)");
+  assert.match(script, /<div class="sess-paid">\$\{fmtNum\(paidN\)\} paid/);
 });
 
 test("ui: learner page has no stray '·' lines and a Call button on phones (user, 7 Dec)", () => {
@@ -319,9 +320,20 @@ test("left class early: someone who stayed to the last 30 minutes is not on list
 });
 
 test("ui: Side origin card = two bar lists in one hue; % per Straight-weeks group with 'N of M'; bars share one track width", () => {
-  assert.match(script, /Came to W\$\{o\.weekLabel\}, by Straight weeks/);
+  assert.match(script, /Came, by Straight weeks/);
   assert.match(script, /<b>\$\{dashPct\(o\.bands\[b\], o\.groupBands\[b\]\) \?\? 0\}%<\/b> · \$\{fmtNum\(o\.bands\[b\]\)\} of \$\{fmtNum\(o\.groupBands\[b\]\)\}/);
   assert.match(html, /grid-template-columns: minmax\(120px, 36%\) minmax\(40px, 1fr\) 132px;/, "fixed value column: every bar track is the same length");
   assert.match(script, /\.sort\(\(a, b\) => o\.origins\[b\] - o\.origins\[a\]\)/, "largest group first");
-  assert.match(script, /const colS = showS \? `<div class="dash-col">\$\{flute\("straight", "Straight Flute"\)\}\$\{dashRiskHtml\(\)\}<\/div>` : "";/, "the at-risk card sits under the Straight card");
+  assert.match(script, /\+ \(showS \? dashRiskHtml\(\) : ""\);/, "the top is back: flute cards, then the at-risk card");
+  const top = script.slice(script.indexOf("function dashHealthHtml("), script.indexOf("function dashMovementHtml("));
+  assert.doesNotMatch(top, /dashOriginHtml\(\)/, "the Side origin section is not at the top any more");
+});
+
+test("ui: Retention, Side Flute: 'still coming' needs a week after week 8 (no 223 · 100% in Side's first week)", () => {
+  assert.match(script, /step\(`Still coming in week \$\{f\.latestSideWeek > 8 \? f\.latestSideWeek : "14"\}`, f\.latestSideRetained, f\.latestSideWeek > 8,/);
+});
+
+test("ui: tapping a health card (Learning 1,749) opens the people who joined; a 'Not held' card is not a button target", () => {
+  assert.match(script, /openDashCard\(flute, type, week\) \{ state\.dash = \{ \.\.\.state\.dash, flute, type \}; showDashPick\(\{ batchId: state\.batchId, week, bucket: "came" \}\); \},/);
+  assert.match(script, /const open = c\.came == null \? "disabled" : canDashPeople\(\) \? `onclick="openDashCard/);
 });

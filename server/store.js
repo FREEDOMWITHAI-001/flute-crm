@@ -154,6 +154,25 @@ async function modelFor(batchId, { shallow = false } = {}) {
 }
 
 export const getBatchModel = batchId => modelFor(batchId);
+
+/** The batch's sessions with joined / paid / % recounted for one region (India, Overseas); All = as built. */
+export function sessionsForRegion(m, region) {
+  if (!["India", "Overseas"].includes(region)) return m.sessions;
+  const rules = m.rules;
+  const roster = { "Phase 1": new Set(), "Phase 2": new Set() };
+  for (const l of m.learners) if (l.status !== "refunded" && l.region === region) roster[l.phase]?.add(l.id);
+  const k = { "Phase 1": "p1", "Phase 2": "p2" };
+  return m.sessions.map(s => {
+    const d = m.sessionDetail.get(s.id);
+    if (!d || s.joined == null) return { ...s, cohort: m.batch.phaseSummary[region]?.[k[s.phase]]?.paid ?? s.cohort };
+    const inR = d.participants.filter(p => p.region === region);
+    const paid = inR.filter(p => p.totalMinutes >= rules.attendedMinMinutes && roster[s.phase].has(p.learnerId)).length;
+    const joined = inR.filter(p => p.totalMinutes >= 1).length;
+    const unmatched = inR.filter(p => p.learnerId == null && p.totalMinutes >= rules.attendedMinMinutes).length;
+    return { ...s, region, joined, joinedAny: inR.length, attended: paid, paidAttended: paid, unmatchedAttended: unmatched,
+      otherPhaseAttended: Math.max(0, joined - paid - unmatched), cohort: m.batch.phaseSummary[region]?.[k[s.phase]]?.paid ?? null };
+  });
+}
 /** The batch model only if it's already built (never waits); otherwise starts building it and returns null. */
 export function readyBatchModel(batchId) {
   const p = cache.get(`${Number(batchId)}:full`);
@@ -331,25 +350,25 @@ export async function callStats(batchId) {
 }
 
 /** 14-week journey of the group that started in this batch (weeks 8–14 from the next batch's Phase 2). */
-export async function journey(batchId) {
+export async function journey(batchId, region = "All") {
   const c = await loadCommon();
   const batch = c.batches.find(b => b.id === Number(batchId));
   if (!batch) return null;
   const next = c.batches.find(b => b.startDate > batch.startDate);
   const cur = await modelFor(batch.id);
   const nm = next ? await modelFor(next.id) : null;
-  return buildJourney(cur, nm, c.rules);
+  return buildJourney(cur, nm, c.rules, region);
 }
 
 /** Side Flute of a batch: its Phase 2 people, weeks 1–7 from the previous batch, 8–14 from this one. */
-export async function sideJourney(batchId) {
+export async function sideJourney(batchId, region = "All") {
   const c = await loadCommon();
   const batch = c.batches.find(b => b.id === Number(batchId));
   if (!batch) return null;
   const prev = [...c.batches].reverse().find(b => b.startDate < batch.startDate);
   const cur = await modelFor(batch.id);
   const pm = prev ? await modelFor(prev.id) : null;
-  return buildSideJourney(pm, cur, c.rules);
+  return buildSideJourney(pm, cur, c.rules, region);
 }
 
 /** Harsh's dashboard: the raw attendance trend of every hackathon for one flute, class type and region. */

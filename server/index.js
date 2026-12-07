@@ -281,7 +281,7 @@ export function createApp() {
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
-  app.get("/api/batches/:id/sessions", ADMIN, withBatch((req, res, m) => res.json({ sessions: m.sessions })));
+  app.get("/api/batches/:id/sessions", ADMIN, withBatch((req, res, m) => res.json({ sessions: store.sessionsForRegion(m, req.query.region) })));
   app.get("/api/sessions/:id", ADMIN, h(async (req, res) => {
     const s = await store.sessionDetail(req.params.id);
     if (!s) return res.status(404).json({ error: "Session not found" });
@@ -348,7 +348,8 @@ export function createApp() {
   }));
   app.get("/api/batches/:id/journey", requireRole("Admin", "Viewer"), h(async (req, res) => {
     // ?flute=side: this batch's Side Flute people with all 14 weeks; default: the group that started here
-    const out = req.query.flute === "side" ? await store.sideJourney(Number(req.params.id)) : await store.journey(Number(req.params.id));
+    const region = ["India", "Overseas"].includes(req.query.region) ? req.query.region : "All";
+    const out = req.query.flute === "side" ? await store.sideJourney(Number(req.params.id), region) : await store.journey(Number(req.params.id), region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));

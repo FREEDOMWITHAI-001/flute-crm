@@ -82,14 +82,14 @@ async function attendedDefinition() {
  * journey). Side = the people in Phase 2 of this batch, all 14 weeks: 1–7 from their Straight Flute in the
  * previous batch, 8–14 from this batch (store.sideJourney). Returns null when the batch doesn't exist.
  */
-export async function retentionDetail(batchId, flute = "straight") {
+export async function retentionDetail(batchId, flute = "straight", region = "All") {
   const batches = await store.listBatches();
   const batch = batches.find(b => b.id === Number(batchId));
   if (!batch) return null;
   const f = FLUTES[flute];
   const base = { batchId: batch.id, batchName: batchLabel(batch), flute, fluteLabel: f.label, definition: await attendedDefinition() };
   if (flute === "side") {
-    const j = await store.sideJourney(batch.id);
+    const j = await store.sideJourney(batch.id, region);
     const weeks = retentionWeeks(j.learners, f.idxs).map(({ idx, ...w }) => ({ week: idx + 1, ...w }));
     const prev = [...batches].reverse().find(b => b.startDate < batch.startDate);
     return {
@@ -100,7 +100,7 @@ export async function retentionDetail(batchId, flute = "straight") {
       ...(j.learners.length ? {} : { note: "Nobody is in Side Flute in this batch." })
     };
   }
-  const j = await store.journey(batch.id);
+  const j = await store.journey(batch.id, region);
   const weeks = retentionWeeks(j.learners, f.idxs).map(({ idx, ...w }) => ({ week: idx + 1, ...w }));
   return {
     ...base,
