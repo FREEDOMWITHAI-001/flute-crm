@@ -203,3 +203,16 @@ test("RULE 'where they came from' names the old batch and the payment date of ea
   assert.match(html, /<th>Paid on \(TagMango\)<\/th>/);
   assert.match(html, /from older batches\$\{Object\.keys\(o\.olderGroups/);
 });
+
+test("RULE opening the app after a 30-min break starts on the Overview; refresh and learner/session links stay (Sai, 7 Dec)", () => {
+  const src = html.match(/const HOME_AFTER_MS = [^;]+;\s*const startsHome = (\([^)]*\) => \{[\s\S]*?\n    \});/);
+  assert.ok(src, "startsHome not found");
+  const startsHome = new Function(`const HOME_AFTER_MS = 30 * 60 * 1000; return ${src[1].replace(/;\s*$/, "")}`)();
+  const now = 1_000_000_000_000, old = now - 2 * 3600e3, recent = now - 5 * 60e3;
+  assert.equal(startsHome("#/sessions", old, now, false), true, "old Sessions tab reopened = Overview");
+  assert.equal(startsHome("#/lists", 0, now, false), true, "first open on another page = Overview");
+  assert.equal(startsHome("#/sessions", recent, now, false), false, "used 5 min ago = stay");
+  assert.equal(startsHome("#/sessions", old, now, true), false, "refresh = stay");
+  assert.equal(startsHome("#/learner/12", old, now, false), false, "a link to one learner = stay");
+  assert.equal(startsHome("#/overview", old, now, false), false);
+});

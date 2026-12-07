@@ -9776,6 +9776,28 @@
       if (text) c.setAttribute("title", text);
     }, { passive: true });
 
+    // Opening the app again after a break starts on the Overview (Sai, 7 Dec: the phone reopened the old tab on
+    // Sessions). A refresh keeps the page; a link to one learner or session (#/learner/12) still opens it.
+    const HOME_AFTER_MS = 30 * 60 * 1000;
+    const startsHome = (hash, lastSeen, now, isReload) => {
+      const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
+      if (!parts.length || parts[0] === "overview" || parts.length > 1 || isReload) return false;
+      return !lastSeen || now - lastSeen > HOME_AFTER_MS;
+    };
+    (() => {
+      let isReload = false;
+      try { isReload = (performance.getEntriesByType("navigation")[0] || {}).type === "reload"; } catch (_) { /* old browser */ }
+      if (startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), isReload)) history.replaceState(null, "", "#/overview");
+      const seen = () => safeSet("fg_last_seen", String(Date.now()));
+      seen();
+      setInterval(() => { if (!document.hidden) seen(); }, 60_000);
+      document.addEventListener("visibilitychange", () => {
+        // Back to a tab left open for 30+ min: start on the Overview too
+        if (!document.hidden && startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), false)) navigate("#/overview");
+        seen();
+      });
+    })();
+
     window.addEventListener("hashchange", () => {
       state.expandedParticipantIdx = null;
       state.sessionShowAll = false;
