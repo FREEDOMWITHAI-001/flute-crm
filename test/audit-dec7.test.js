@@ -66,8 +66,8 @@ test("call lists: 3 = Paid, never came, 4 = Left class early (audit LOGIC 7); ev
   assert.deepEqual(CALL_LISTS.slice(2, 4).map(l => [l.key, l.label]), [["never_started", "Paid, never came"], ["dropped_class", "Left class early"]]);
   const L = build().lists.callLists;
   const why = id => [...L.never_started, ...L.dropped_class].find(r => r.id === id)?.callWhy;
-  assert.equal(why(4), "Paid, never joined a class on Zoom.");
-  assert.equal(why(3), "Paid, never joined a class on Zoom.", "40 seconds = no completed minute");
+  assert.equal(why(4), "Paid, has not joined a class yet.");
+  assert.equal(why(3), "Paid, has not joined a class yet.", "40 seconds = no completed minute");
   assert.match(why(2), /^Left Sunday Learning .* min before the end\. Stayed 5 min/);
   assert.ok(!L.never_started.some(r => r.id === 2), "the 5-minute person is not 'never came' any more");
 });

@@ -295,3 +295,9 @@ test("RULE the email-typo count is this batch's paid learners (and region), and 
   assert.match(store, /const typoEmails = typoLearners\(m, region\)\.length;/);
   assert.match(html, /onclick="pickDashTypo\(\)"/);
 });
+
+test("RULE 'Paid, never came' says it right for someone doing it again: they came in their earlier batch (Sai, 7 Dec)", () => {
+  const model = fs.readFileSync(path.join(ROOT, "server", "model.js"), "utf8");
+  assert.match(model, /r\.repeatOf \? `Came to Straight Flute in the \$\{fmtShortDate\(r\.repeatOf\)\} batch, signed up again, not in a class this batch yet\.`/);
+  assert.doesNotMatch(model, /"Paid, never joined a class on Zoom\."/);
+});
