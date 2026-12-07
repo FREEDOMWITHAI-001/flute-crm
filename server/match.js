@@ -197,9 +197,15 @@ export function resolveIdentity({ name, email, phone }, index, links) {
   // Last (Sai, 7 Dec: "if it matches 80% we can auto approve"): the Check names score (name words + email words) is
   // 80%+ and clearly ahead of the next learner. A name alone tops out at 70, so the email must agree too.
   if (e && !(link && link.decision === "no_fuzzy") && index.all?.length) {
-    const [best, next] = suggestLearners({ name, email: e }, index.all, { limit: 2, minConfidence: SUGGEST_AUTO - SUGGEST_LEAD });
-    if (best && best.confidence >= SUGGEST_AUTO && (!next || best.confidence - next.confidence >= SUGGEST_LEAD))
-      return { personKey: `learner:${best.learnerId}`, learnerId: best.learnerId, via: "suggest", similarity: best.confidence / 100, excluded: false, identityKey };
+    const top = suggestLearners({ name, email: e }, index.all, { limit: 5, minConfidence: SUGGEST_AUTO - SUGGEST_LEAD });
+    const [best, next] = top;
+    let pick = best && best.confidence >= SUGGEST_AUTO && (!next || best.confidence - next.confidence >= SUGGEST_LEAD) ? best : null;
+    if (!pick && best && best.confidence >= SUGGEST_AUTO) { // a tie: the same email provider breaks it
+      const tied = top.filter(x => best.confidence - x.confidence < SUGGEST_LEAD);
+      const one = sameDomainOne(e, tied);
+      if (one) pick = one;
+    }
+    if (pick) return { personKey: `learner:${pick.learnerId}`, learnerId: pick.learnerId, via: "suggest", similarity: pick.confidence / 100, excluded: false, identityKey };
   }
   return { personKey: identityKey, learnerId: null, via: "none", excluded: false, identityKey };
 }
@@ -418,7 +424,19 @@ export function nameEmailMatch(who, learners) {
   const phones = new Set(c.map(x => phoneKey(x.learner.phone)));
   if (phones.size === 1 && !phones.has("")) return c[0]; // one person, two accounts: the best-matching account
   const sum = x => x.nameSimilarity + x.emailSimilarity;
-  return sum(c[0]) - sum(c[1]) >= NE_CLEAR_LEAD - 1e-9 ? c[0] : null;
+  if (sum(c[0]) - sum(c[1]) >= NE_CLEAR_LEAD - 1e-9) return c[0];
+  // A tie: the one learner whose email is on the same provider as the Zoom email (gmail.com = gmail.com) wins
+  const top = c.filter(x => sum(c[0]) - sum(x) < NE_CLEAR_LEAD - 1e-9);
+  return sameDomainOne(who.email, top.map(x => x.learner)) ? top.find(x => x.learner === sameDomainOne(who.email, top.map(y => y.learner))) : null;
+}
+
+/** Of these learners, the only one whose email domain equals this email's domain; null if none or several. */
+export function sameDomainOne(email, learners) {
+  const dom = e => (normEmail(e).split("@")[1] || "");
+  const d = dom(email);
+  if (!d) return null;
+  const same = learners.filter(l => dom(l.email) === d);
+  return same.length === 1 ? same[0] : null;
 }
 
 // Name tokens / email local parts per learner list, computed once (the list has ~35k rows)
@@ -463,7 +481,10 @@ export function suggestLearners({ name, email }, learners, { limit = 3, minConfi
       if (hits.length) { score += 29 * (hits.length / emailTokens.length); reasons.push("email looks similar"); }
     }
 
-    const confidence = Math.min(99, Math.round(score));
+    // 80%+ only when the email letters really are 80%+ the same (Sai, 7 Dec: 80% = approved). A shared surname in the
+    // email ("singh") is a hint, not a match: Devendra Singh <devendras.singh05> is not <devenpsingh> or <hdsingh92>.
+    let confidence = Math.min(99, Math.round(score));
+    if (confidence >= 80 && textSimilarity(emailLetters(email), emailLetters(l.email)) < 0.8) confidence = 79;
     if (confidence >= minConfidence) {
       out.push({ learnerId: l.id, name: l.name, email: l.email || "", phone: l.phone || "", confidence, reason: reasons.join(" · ") || "similar name", nameKey: lTokens.join(" ") });
     }

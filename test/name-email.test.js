@@ -45,11 +45,17 @@ test("name + email: 80–89% name with an 80%+ email is counted automatically (K
   assert.ok(c[0].nameSimilarity < 0.9);
 });
 
-test("name + email: two learners fit = not counted, both offered (two Tarun Mehras)", () => {
+// Changed 7 Dec (Sai): a tie is broken by the email provider when only one of them shares it
+test("name + email: two learners fit equally = the one on the same email provider (two Tarun Mehras)", () => {
   const w = { name: "Tarun Mehra", email: "metarunmehra@example.com" };
-  assert.equal(nameEmailMatch(w, L), null);
-  assert.equal(resolveIdentity(w, idx(), links).learnerId, null);
   assert.deepEqual(nameEmailCandidates(w, L).map(x => x.learner.id).sort(), [6, 7]);
+  assert.equal(nameEmailMatch(w, L).learner.id, 6);
+  assert.equal(resolveIdentity(w, idx(), links).learnerId, 6);
+});
+
+test("name + email: a true tie (same provider too) stays for a person", () => {
+  const L3 = [{ id: 6, name: "tarun mehra", email: "tarunmehra10@example.com" }, { id: 7, name: "Tarun Mehra", email: "tarun78_mehra@example.com" }];
+  assert.equal(nameEmailMatch({ name: "Tarun Mehra", email: "metarunmehra@example.com" }, L3), null);
 });
 
 test("name + email: no Zoom email = never matched this way; 'Not this person' undoes it", () => {

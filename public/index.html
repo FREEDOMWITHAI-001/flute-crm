@@ -2823,6 +2823,23 @@
     .nav-pages { display: none; }
     .lw-pick, .lbl-s { display: none; }
     .note-eye { display: none; }
+    .pp-list { display: none; }
+    /* Phones: the Side week list as cards (Sai, 7 Dec: name + minutes, where they came from + Straight weeks, contact) */
+    @media (max-width: 760px) {
+      #dash-people .pp-list { display: flex; flex-direction: column; }
+      #dash-people .pp-list ~ *, #dash-people .table-wrap:has(+ .pp-list) { display: none !important; }
+      .pp-card { padding: 11px 2px; border-bottom: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 5px; }
+      .pp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      .pp-name { font-size: 15px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+      .pp-min { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; } .pp-min small { font-weight: 400; color: var(--text-muted); }
+      .pp-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--text-secondary); }
+      .pp-chip { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; background: #E3F0EA; color: #13603F; }
+      .pp-chip.pp-older { background: #EEE8FA; color: #4B2C91; } .pp-chip.pp-otherPaid { background: #FDF1E3; color: #8A4B08; }
+      .pp-chip.pp-newStraight { background: #E2F3F4; color: #0E5F68; } .pp-chip.pp-unmatched { background: #EEF0F2; color: #555; }
+      .pp-weeks { display: inline-flex; align-items: center; gap: 6px; }
+      .pp-contact { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pp-contact a { color: inherit; }
+    }
     /* Phones (Sai, 7 Dec): explanation text stays hidden; the eye next to "Hackathon" shows it */
     @media (max-width: 760px) {
       .note-eye { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -5381,6 +5398,12 @@
             <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Came from</th><th>Straight weeks 1–7</th>${first ? "" : `<th class="num">Min. last week</th>`}<th class="num">Min. this week</th>${first ? "" : `<th class="num">Side weeks joined</th>`}</tr></thead>
             <tbody>${shown.map(x => { const o = x.learnerId != null ? byId.get(x.learnerId) : null; return `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td>${esc(from(x))}</td><td>${dots(o)}</td>${first ? "" : `<td class="num">${fmtNum(x.minutesBefore)}</td>`}<td class="num">${fmtNum(x.minutesNow)}</td>${first ? "" : `<td class="num">${fmtNum(x.weeksCame)}</td>`}</tr>`; }).join("")}</tbody>
           </table></div>
+          <div class="pp-list" role="list">${shown.map(x => { const o = x.learnerId != null ? byId.get(x.learnerId) : null; const kind = o ? o.origin : x.paid === false ? "unmatched" : ""; return `
+            <div class="pp-card" role="listitem">
+              <div class="pp-top"><span class="pp-name">${dashName(x)}</span><b class="pp-min">${fmtNum(x.minutesNow)} min${first ? "" : ` <small>· last week ${fmtNum(x.minutesBefore)}</small>`}</b></div>
+              <div class="pp-from"><span class="pp-chip pp-${esc(kind)}">${esc(from(x))}</span>${o && o.straightPattern ? `<span class="pp-weeks">${dots(o)} Straight weeks</span>` : ""}</div>
+              <div class="pp-contact">${x.phone ? `<a href="tel:${esc(String(x.phone).replace(/[^\d+]/g, ""))}">${esc(x.phone)}</a>` : ""}${x.phone && x.email ? " · " : ""}${esc(x.email || "")}</div>
+            </div>`; }).join("")}</div>
         </section>`;
       }
       return `
@@ -9890,18 +9913,17 @@
       if (text) c.setAttribute("title", text);
     }, { passive: true });
 
-    // Opening the app again after a break starts on the Overview (Sai, 7 Dec: the phone reopened the old tab on
-    // Sessions). A refresh keeps the page; a link to one learner or session (#/learner/12) still opens it.
+    // Opening the app always starts on the Overview (Sai, 7 Dec, twice: the phone reopened the old tab on Sessions;
+    // Chrome counts a restored tab as a refresh, and a saved shortcut can point at Sessions). Only a link to one
+    // learner, session or dashboard list (#/learner/12) opens where it points. Coming back to a tab left open 30+ min too.
     const HOME_AFTER_MS = 30 * 60 * 1000;
-    const startsHome = (hash, lastSeen, now, isReload) => {
+    const startsHome = (hash, lastSeen, now, isOpen) => {
       const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
-      if (!parts.length || parts[0] === "overview" || parts.length > 1 || isReload) return false;
-      return !lastSeen || now - lastSeen > HOME_AFTER_MS;
+      if (!parts.length || parts[0] === "overview" || parts.length > 1) return false;
+      return isOpen || !lastSeen || now - lastSeen > HOME_AFTER_MS;
     };
     (() => {
-      let isReload = false;
-      try { isReload = (performance.getEntriesByType("navigation")[0] || {}).type === "reload"; } catch (_) { /* old browser */ }
-      if (startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), isReload)) history.replaceState(null, "", "#/overview");
+      if (startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), true)) history.replaceState(null, "", "#/overview");
       const seen = () => safeSet("fg_last_seen", String(Date.now()));
       seen();
       setInterval(() => { if (!document.hidden) seen(); }, 60_000);

@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
 import { FREE_PRODUCTS } from "../server/tagmango.js";
-import { nameEmailMatch, buildLearnerIndex, resolveIdentity } from "../server/match.js";
+import { nameEmailMatch, buildLearnerIndex, resolveIdentity, suggestLearners } from "../server/match.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
@@ -205,17 +205,18 @@ test("RULE 'where they came from' names the old batch and the payment date of ea
   assert.match(html, /from older batches\$\{Object\.keys\(o\.olderGroups/);
 });
 
-test("RULE opening the app after a 30-min break starts on the Overview; refresh and learner/session links stay (Sai, 7 Dec)", () => {
+test("RULE opening the app always starts on the Overview; links to one learner/session stay (Sai, 7 Dec, asked twice)", () => {
   const src = html.match(/const HOME_AFTER_MS = [^;]+;\s*const startsHome = (\([^)]*\) => \{[\s\S]*?\n    \});/);
   assert.ok(src, "startsHome not found");
   const startsHome = new Function(`const HOME_AFTER_MS = 30 * 60 * 1000; return ${src[1].replace(/;\s*$/, "")}`)();
   const now = 1_000_000_000_000, old = now - 2 * 3600e3, recent = now - 5 * 60e3;
-  assert.equal(startsHome("#/sessions", old, now, false), true, "old Sessions tab reopened = Overview");
-  assert.equal(startsHome("#/lists", 0, now, false), true, "first open on another page = Overview");
-  assert.equal(startsHome("#/sessions", recent, now, false), false, "used 5 min ago = stay");
-  assert.equal(startsHome("#/sessions", old, now, true), false, "refresh = stay");
-  assert.equal(startsHome("#/learner/12", old, now, false), false, "a link to one learner = stay");
-  assert.equal(startsHome("#/overview", old, now, false), false);
+  assert.equal(startsHome("#/sessions", recent, now, true), true, "opening the app on Sessions = Overview, even right after using it");
+  assert.equal(startsHome("#/lists", 0, now, true), true);
+  assert.equal(startsHome("#/learner/12", old, now, true), false, "a link to one learner = stay");
+  assert.equal(startsHome("#/overview", old, now, true), false);
+  assert.equal(startsHome("#/sessions", recent, now, false), false, "back to an open tab after 5 min = stay");
+  assert.equal(startsHome("#/sessions", old, now, false), true, "back to an open tab after 2 hours = Overview");
+  assert.match(html, /if \(startsHome\(location\.hash, Number\(safeGet\("fg_last_seen"\)\) \|\| 0, Date\.now\(\), true\)\)/);
 });
 
 test("RULE phones have ONE navigation: the side menu from the ☰ button, no bottom bar (Sai's video, 7 Dec)", () => {
@@ -260,14 +261,25 @@ test("RULE no 'repeat' tag: plain 'Doing again · <batch>' (Sai, 7 Dec)", () => 
 
 test("RULE a Check names score of 80%+ clearly ahead of the next learner is approved; an exact tie stays (Sai, 7 Dec)", () => {
   const L = [
-    { id: 11, name: "Navin Kumar", email: "navinkumarofficial@example.com", phone: "+91 90000 00011" },
+    { id: 11, name: "Navin Kumar", email: "navinkumar.99@example.com", phone: "+91 90000 00011" },
     { id: 12, name: "Navin Kumar", email: "nk.music@example.com", phone: "+91 90000 00012" },
     { id: 13, name: "Devesh Singh", email: "deveshsingh@example.com", phone: "+91 90000 00013" },
     { id: 14, name: "Devesh Singh", email: "singh.devesh@example.com", phone: "+91 90000 00014" }
   ];
   const idx = buildLearnerIndex(L), links = new Map();
-  const won = resolveIdentity({ name: "Navin Kumar", email: "navinkumar99@example.org" }, idx, links);
-  assert.equal(won.learnerId, 11);
-  assert.equal(won.via, "suggest");
+  const won = resolveIdentity({ name: "Navin Kumar", email: "navinkumar.in@example.org" }, idx, links);
+  assert.equal(won.learnerId, 11, "name 100% + email letters 80%+, the other Navin Kumar far behind");
   assert.equal(resolveIdentity({ name: "Devesh Singh", email: "devesh.singh.flute@example.org" }, idx, links).learnerId, null);
+});
+
+test("RULE Check names shows 80%+ only when the email really is 80%+ the same; a shared surname is not a match (7 Dec)", () => {
+  const L = [{ id: 21, name: "Devesh Singh", email: "devenpsingh@example.com" }, { id: 22, name: "Devesh Singh", email: "hdsingh92@example.com" }];
+  const s = suggestLearners({ name: "Devesh Singh", email: "devesh.s.singh05@example.com" }, L);
+  assert.ok(s.length && s.every(x => x.confidence < 80), s.map(x => x.confidence).join("/"));
+  assert.equal(resolveIdentity({ name: "Devesh Singh", email: "devesh.s.singh05@example.com" }, buildLearnerIndex(L), new Map()).learnerId, null);
+});
+
+test("RULE phones: the Side week list is cards with minutes, where they came from and Straight weeks (Sai, 7 Dec)", () => {
+  assert.match(html, /<div class="pp-list" role="list">/);
+  assert.match(html, /<span class="pp-weeks">\$\{dots\(o\)\} Straight weeks<\/span>/);
 });
