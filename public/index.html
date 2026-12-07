@@ -1275,6 +1275,7 @@
     .dash-flute { display: flex; flex-direction: column; gap: 12px; }
     .dash-flute-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .dash-flute-h h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .dash-flute-h .dash-paid { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft, #E3F0EA); border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
     .dash-flute-h span { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .dash-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .dash-kpi { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
@@ -2794,6 +2795,40 @@
       .hub-tab { height: 44px; padding: 0 10px; font-size: 14px; }
     }
     .nav-pages { display: none; }
+    .lw-pick, .lbl-s { display: none; }
+    /* Phones (7 Dec photos): the bottom bar + More already reach every page, so no second tab strip; compact Overview head */
+    @media (max-width: 820px) {
+      .hub-tabs { display: none !important; }
+    }
+    @media (max-width: 860px) {
+      .lw-views { display: none !important; }
+      .lw-pick { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+      .lw-pick .btn { width: 100%; height: 46px; justify-content: center; font-size: 15px; }
+      .lw-pick-l { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); font-weight: 600; }
+      .lw-pick-l .select-control { flex: 1; min-width: 0; height: 46px; font-size: 15px; color: var(--text-primary); }
+    }
+    @media (max-width: 760px) {
+      .lbl-l { display: none; } .lbl-s { display: inline; }
+      .lw-bar { flex-wrap: wrap; }
+      .lw-bar .btn { flex: 1 1 0; min-width: 0; justify-content: center; height: 40px; }
+      .lw-bar .btn-primary { flex-basis: 100%; }
+      .ph-why { overflow-wrap: anywhere; min-width: 0; }
+      .ph-em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .lw-pick ~ .lw-main .lw-title h2, .lw-pick ~ .lw-main .lw-count { display: none; }
+      .view-toggle { display: flex; width: 100%; }
+      .view-toggle button { flex: 1 1 0; }
+      .dash-head { align-items: flex-start; gap: 8px; }
+      .dash-head h2 { font-size: 21px; }
+      .dash-head > div:first-child p { display: none; }
+      .dash-flute-h span { font-size: 11px; white-space: nowrap; }
+      .dash-flute-h .dash-paid { font-size: 12px; padding: 2px 8px; }
+      .dash-head-r { width: calc(100% + 16px); margin-right: -16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 16px; }
+      .dash-head-r::-webkit-scrollbar { display: none; }
+      .dash-head-r .trust { flex-wrap: nowrap; gap: 6px; }
+      .dash-head-r .trust-i { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
+      .dash-head-r > .btn { display: none; }
+      .dash-flute-h { flex-wrap: wrap; }
+    }
     @media (max-width: 760px) {
       .lp-grid .wk-later { display: none; }
       .lp-grid .data-table td, .lp-grid .data-table th { padding-left: 8px; padding-right: 8px; }
@@ -4964,6 +4999,10 @@
         const h = r.data[key];
         if (!h) return "";
         const off = key === "side" ? 7 : 0;
+        // Total paid = the flute's whole paid group, the same base as Retention and Sessions (follows the Region filter)
+        const psAll = ov && ov.batch && ov.batch.phaseSummary;
+        const psR = psAll && (psAll[state.region] || psAll.All);
+        const paidTotal = psR && psR[key === "side" ? "p2" : "p1"] ? psR[key === "side" ? "p2" : "p1"].paid : null;
         const card = type => {
           const c = h.cards[type];
           // The first week compared with itself is always 100%: show a % only from the flute's second week (audit 7 Dec)
@@ -4975,13 +5014,13 @@
           return `<button class="dash-kpi" ${open} title="${c.came == null ? "Not held yet" : canDashPeople() ? `See the ${fmtNum(c.came)} who joined` : `See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week`}">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
-            <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
+            <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)}${paidTotal != null ? ` of ${fmtNum(paidTotal)}` : ""} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
         const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
         return `
           <section class="card dash-flute">
-            <div class="dash-flute-h"><h3>${label}</h3><span>Week ${h.week + off} of ${7 + off}</span></div>
+            <div class="dash-flute-h"><h3>${label}</h3>${paidTotal != null ? `<b class="dash-paid" title="Everyone who paid for ${esc(label)} in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}">${fmtNum(paidTotal)} paid</b>` : ""}<span>Week ${h.week + off} of ${7 + off}</span></div>
             <div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>
 
             ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
@@ -7011,6 +7050,17 @@
       const lastIsoL = boot.meta && boot.meta.lastSyncedIso;
       let html = `
         <div class="lw ${pvRow ? "with-pv" : ""}">
+          <div class="lw-pick">
+            ${queue.length ? `<button class="btn btn-primary" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
+            <label class="lw-pick-l"><span>List</span>
+              <select class="select-control" aria-label="Choose a list" onchange="setListsTab(this.value)">
+                ${LIST_GROUPS.map(g => {
+                  const ts = g.ids.map(id => tabs.find(t => t.id === id)).filter(Boolean);
+                  return ts.length ? `<optgroup label="${esc(g.label)}">${ts.map(t => `<option value="${esc(t.id)}" ${t.id === activeTab.id ? "selected" : ""}>${esc(shortLabel[t.id] || t.label)} (${fmtNum(tabCount(t))}${fillsLater(t) ? `, fills in from week ${fillsLater(t)}` : ""})</option>`).join("")}</optgroup>` : "";
+                }).join("")}
+              </select>
+            </label>
+          </div>
           <nav class="lw-views" aria-label="Lists">
             ${queue.length ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
             ${LIST_GROUPS.map(g => `
@@ -7042,8 +7092,8 @@
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
               ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("list", 14)} Filters${nFilters ? ` · ${nFilters}` : ""}</button>` : ""}
               ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Send the missed-Sunday WhatsApp to the people in this view">${iconSvg("message", 14)} Send WhatsApp nudge</button>` : ""}
-              ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} Copy numbers</button>
-              <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} Export CSV</button>` : ""}
+              ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
+              <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>` : ""}
             </div>
             ${filterable && (state.listsFiltersOpen || nFilters) ? `
               <div class="lw-fp" role="group" aria-label="Filters">
@@ -7074,6 +7124,7 @@
             <b>${q ? "Nothing matches that search" : `Nothing in ${esc(shortLabel[activeTab.id] || activeTab.label)}`}</b>
             <span>${q ? "Try a shorter search."
               : !(batchById(boot, state.batchId) || {}).hasData && activeTab.id !== "dnc" && !activeTab.crossBatch ? "This batch hasn't had a synced session yet. Lists fill in after the first Sunday's Zoom report is synced; the call list needs at least two Sundays."
+              : activeTab.id === "diamond" && activeTab.ruleText ? `Fills in as learners meet the rule: ${esc(activeTab.ruleText)}`
               : fillsLater(activeTab) ? `This list fills in from week ${fillsLater(activeTab)}: it needs ${fillsLater(activeTab) - 1} weeks of classes first. Now: week ${weekNow}.`
               : "Learners show up here when they match this list (with the current flute and region filters)."}</span>
           </div>
@@ -7161,7 +7212,8 @@
               const call = (res.data.calls || {})[l.id];
               const tel = String(l.phone || "").replace(/[^\d+]/g, "");
               // What a caller needs on a phone: which flute, how many weeks, last came, and why they are on this list
-              const why = l.callWhy ? `${esc(l.callWhy)}${l.practiceSinceLastSunday ? " · came to practice" : ""}`
+              const why = l.callGroup === "never_started" && !l.totalMinutes ? `<span class="ph-em">${l.email ? esc(l.email) : "Never joined"}</span>`
+                : l.callWhy ? `${esc(l.callWhy)}${l.practiceSinceLastSunday ? " · came to practice" : ""}`
                 : `Came ${fmtNum(l.weeksAttended)} of ${fmtNum(l.heldWeeks)} weeks · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}`;
               return `
                 <div class="ph-row" role="listitem" tabindex="0" onclick="openCallDialog(${Number(l.id)}, ${Number(l.batchId) || "null"}, '${esc(l.phase)}')" onkeydown="if(event.key==='Enter')this.click()">
