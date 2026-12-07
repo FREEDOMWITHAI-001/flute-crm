@@ -2394,17 +2394,27 @@
     @media (hover: hover) { .tcard.clickable:hover { border-color: var(--border-strong); background: #FCFCFD; } }
     html[data-theme="dark"] .tcard.clickable:hover { background: var(--bg-surface-hover); }
     .t-link { margin-top: auto; font-size: 12.5px; font-weight: 500; color: var(--accent); }
-    .batch-card { display: flex; flex-direction: column; gap: 14px; }
-    .bc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-    .bc-name { font-size: 18px; font-weight: 600; margin: 2px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .bc-dates { margin: 4px 0 0; color: var(--text-secondary); }
-    .bc-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
-    .bc-switch .chip { height: 28px; font-size: 12.5px; }
-    .bc-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
-    .bc-stats dt { font-size: 12px; color: var(--text-muted); }
-    .bc-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .batch-card { display: flex; flex-direction: column; gap: 12px; }
+    .bc-head { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
+    .bc-name { font-size: 18px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bc-dates { margin: 0; color: var(--text-muted); font-size: 13.5px; }
+    .bc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .bc-tile { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface); cursor: pointer; color: var(--text-primary); min-width: 0; }
+    .bc-tile:hover { border-color: var(--border-strong); }
+    .bc-tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .bc-tile .bc-l { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+    .bc-tile b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .bc-tile small { font-size: 12px; color: var(--text-muted); }
+    .bc-note { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+    @media (max-width: 560px) {
+      .bc-tiles { gap: 6px; }
+      .bc-tile { padding: 10px 8px; }
+      .bc-tile .bc-l { font-size: 11.5px; line-height: 1.25; }
+      .bc-tile b { font-size: 20px; }
+      .bc-tile small { font-size: 11px; line-height: 1.25; }
+    }
     @media (max-width: 1280px) { .t4.t5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 860px) { .t4.t5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .t4.t5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 560px) { .t4.t5 { grid-template-columns: 1fr; } }
 
     /* Phone rows (design system 4.6): a table becomes card rows with one Call button */
@@ -2847,6 +2857,14 @@
       .dash-head-r .trust-i { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
       .dash-head-r > .btn { display: none; }
       .dash-flute-h { flex-wrap: wrap; }
+      /* Customers toolbar: search full width, the three filters in one row, count + Copy + CSV in one row */
+      .cust-tb { flex-direction: column; align-items: stretch; gap: 8px; }
+      .cust-tb .toolbar-left { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+      .cust-tb .toolbar-left .search-input { grid-column: 1 / -1; width: 100%; max-width: none; height: 44px; font-size: 16px; }
+      .cust-tb .toolbar-left .select-control { width: 100%; min-width: 0; height: 40px; font-size: 13px; padding-left: 8px; padding-right: 22px; text-overflow: ellipsis; }
+      .cust-tb > div:last-child { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap !important; width: 100%; }
+      .cust-tb > div:last-child > span { flex: 1; min-width: 0; }
+      .cust-tb > div:last-child .btn { flex: none; }
     }
     @media (max-width: 760px) {
       .lp-grid .wk-later { display: none; }
@@ -6303,6 +6321,7 @@
       const q = f.search.trim().toLowerCase();
       return all.filter(l => {
         if (!matchesPhaseRegion(l)) return false;
+        if (f.flute && f.flute !== "All" && l.phase !== f.flute) return false; // a batch-card tile (Straight / Side)
         if (q && !(String(l.name || "").toLowerCase().includes(q) || String(l.email || "").toLowerCase().includes(q) || String(l.phone || "").toLowerCase().includes(q))) return false;
         if (f.status === "never_came") { if (l.firstJoinedWeek != null || l.status === "refunded" || l.status === "moved" || l.doNotContact) return false; }
         else if (f.status !== "All" && l.status !== f.status) return false;
@@ -6442,26 +6461,26 @@
       const paidRows = all.filter(l => l.status !== "refunded");
       const paidP1 = paidRows.filter(l => l.phase === "Phase 1").length, paidP2 = paidRows.filter(l => l.phase === "Phase 2").length;
       const refundedN = all.length - paidRows.length;
-      const otherBatches = (boot.batches || []).filter(b => b.id !== bInfo.id);
       // Side Flute people paid in the batch before this one (they are in weeks 8–14 now): name it, never call them this batch's payers
       const prevB = (boot.batches || []).filter(b => b.startDate && bInfo.startDate && b.startDate < bInfo.startDate).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
       const batchCard = `
         <section class="card batch-card" aria-label="Batch details">
           <div class="bc-head">
-            <div>
-              <div class="kicker">Batch</div>
-              <h2 class="bc-name">${esc(bInfo.name || "This batch")} ${bInfo.status ? statusBadge(bInfo.status) : ""}</h2>
-              <p class="bc-dates">${bInfo.startDate ? `Starts Sunday ${esc(fmtDate(bInfo.startDate))}` : ""}${bInfo.endDate ? ` · ends ${esc(fmtDate(bInfo.endDate))}` : ""}${(bInfo.breakWeeks || []).length ? ` · break ${bInfo.breakWeeks.map(d => esc(fmtDate(d))).join(", ")}` : ""}</p>
-            </div>
-            ${otherBatches.length ? `<div class="bc-switch"><span class="muted">Other batches:</span> ${otherBatches.map(b => `<button class="chip" onclick="changeBatch('${Number(b.id)}')">${esc(b.shortName || b.name)} · ${esc(b.status)}</button>`).join("")}</div>` : ""}
+            <h2 class="bc-name">${esc(bInfo.name || "This batch")} ${bInfo.status ? statusBadge(bInfo.status) : ""}</h2>
+            <p class="bc-dates">${bInfo.startDate ? esc(fmtDate(bInfo.startDate)) : ""}${bInfo.endDate ? ` – ${esc(fmtDate(bInfo.endDate))}` : ""}${(bInfo.breakWeeks || []).length ? ` · break ${bInfo.breakWeeks.map(d => esc(fmtDate(d))).join(", ")}` : ""}</p>
           </div>
-          <dl class="bc-stats">
-            <div title="Everyone in a class of this batch: Straight + Side. Nobody is counted twice."><dt>Learners in this batch</dt><dd>${fmtNum(paidRows.length)}</dd></div>
-            <div><dt>Straight Flute · paid for this batch</dt><dd>${fmtNum(paidP1)}</dd></div>
-            <div><dt>Side Flute · paid in ${esc(prevB ? prevB.shortName || prevB.name : "the previous batch")}</dt><dd>${fmtNum(paidP2)}</dd></div>
-            <div><dt>Refunded (not counted)</dt><dd>${fmtNum(refundedN)}</dd></div>
-            <div><dt>Zoom meetings linked</dt><dd>${fmtNum(bInfo.meetingsConfigured || 0)}</dd></div>
-          </dl>
+          <div class="bc-tiles" role="group" aria-label="Learners in this batch">
+            <button class="bc-tile ${(state.learnersFilter.flute || "All") === "All" ? "on" : ""}" aria-pressed="${(state.learnersFilter.flute || "All") === "All"}" onclick="setCustFlute('All')" title="Everyone in a class of this batch: Straight + Side. Nobody is counted twice.">
+              <span class="bc-l">Learners in this batch</span><b>${fmtNum(paidRows.length)}</b><small>Straight + Side</small>
+            </button>
+            <button class="bc-tile ${(state.learnersFilter.flute || "All") === "Phase 1" ? "on" : ""}" aria-pressed="${(state.learnersFilter.flute || "All") === "Phase 1"}" onclick="setCustFlute('Phase 1')">
+              <span class="bc-l">Straight Flute</span><b>${fmtNum(paidP1)}</b><small>paid for this batch</small>
+            </button>
+            <button class="bc-tile ${(state.learnersFilter.flute || "All") === "Phase 2" ? "on" : ""}" aria-pressed="${(state.learnersFilter.flute || "All") === "Phase 2"}" onclick="setCustFlute('Phase 2')">
+              <span class="bc-l">Side Flute</span><b>${fmtNum(paidP2)}</b><small>paid in ${esc(prevB ? prevB.shortName || prevB.name : "the previous batch")}</small>
+            </button>
+          </div>
+          ${refundedN ? `<p class="bc-note">${fmtNum(refundedN)} refunded, not counted</p>` : ""}
         </section>`;
       const selectedRows = filtered.filter(l => f.selected.has(l.rowKey));
       const learnersPg = pageOf(filtered, state.learnersLimit, LEARNER_PAGE);
@@ -6470,7 +6489,7 @@
       const stripHead = state.phase === "Phase 1" ? "W1–W7" : state.phase === "Phase 2" ? "W8–W14" : "Weeks (P1 W1–7 · P2 W8–14)";
 
       let html = batchCard + `
-        <div class="toolbar">
+        <div class="toolbar cust-tb">
           <div class="toolbar-left">
             <input type="search" id="learner-search" class="search-input" placeholder="Search name, email, or phone..." value="${esc(f.search)}" oninput="setLearnerFilter('search', this.value)" aria-label="Search learners" />
             <select class="select-control" aria-label="Status filter" onchange="setLearnerFilter('status', this.value)">
@@ -6490,8 +6509,8 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:12.5px;color:var(--text-muted);">${fmtNum(filtered.length)} rows${filtered.some(x => x.status === "refunded") ? ` (incl. ${fmtNum(filtered.filter(x => x.status === "refunded").length)} refunded)` : ""}${selectedRows.length ? ` · ${fmtNum(selectedRows.length)} selected` : ""}</span>
-            <button class="btn btn-sm" onclick="copySelectedLearnerNumbers()">${iconSvg("copy", 14)} Copy numbers</button>
-            <button class="btn btn-primary btn-sm" onclick="exportFilteredLearners()">${iconSvg("download", 14)} Export CSV</button>
+            <button class="btn btn-sm" onclick="copySelectedLearnerNumbers()">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
+            <button class="btn btn-primary btn-sm" onclick="exportFilteredLearners()">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>
           </div>
         </div>
       `;
@@ -9242,6 +9261,8 @@
       showAllParticipants() { state.sessionShowAll = true; render(); },
 
       // ----- Learners -----
+      // Customers › In this batch: a tile shows only that flute's learners (Customers keeps the menu's flute at "All")
+      setCustFlute(p) { state.learnersFilter.flute = p; state.learnersLimit = LEARNER_PAGE; render(); },
       setLearnerFilter(key, val) {
         state.learnersFilter[key] = val;
         state.learnersLimit = LEARNER_PAGE;

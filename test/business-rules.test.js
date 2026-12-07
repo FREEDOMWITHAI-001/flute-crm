@@ -147,10 +147,10 @@ test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
 });
 
 test("RULE Customers never calls Straight + Side together 'paid' for this batch (Sai, 7 Dec)", () => {
-  assert.match(html, /<dt>Learners in this batch<\/dt>/);
-  assert.match(html, /<dt>Straight Flute · paid for this batch<\/dt>/);
-  assert.match(html, /Side Flute · paid in \$\{/);
-  assert.doesNotMatch(html, /<dt>Paid learners<\/dt><dd>\$\{fmtNum\(paidRows\.length\)\}/);
+  assert.match(html, /<span class="bc-l">Learners in this batch<\/span>/);
+  assert.match(html, /<span class="bc-l">Straight Flute<\/span><b>\$\{fmtNum\(paidP1\)\}<\/b><small>paid for this batch<\/small>/);
+  assert.match(html, /<span class="bc-l">Side Flute<\/span><b>\$\{fmtNum\(paidP2\)\}<\/b><small>paid in \$\{/);
+  assert.doesNotMatch(html, /Paid learners<\/dt><dd>\$\{fmtNum\(paidRows\.length\)\}/);
 });
 
 test("RULE Straight and Side are never added into one percentage (30 Nov review)", () => {
