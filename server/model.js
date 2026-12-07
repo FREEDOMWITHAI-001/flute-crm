@@ -800,7 +800,7 @@ export function buildBatchModel(input) {
         ? (r.firstJoinedWeek != null ? `In last batch's Straight Flute, joined Side for ${r.totalMinutes} min only (under ${rules.attendedMinMinutes} min does not count as came).` : "In last batch's Straight Flute, never came to a Side Flute class.")
         : r.firstJoinedWeek != null ? `Paid, joined for ${r.totalMinutes} min only (under ${rules.attendedMinMinutes} min does not count as came).`
         // Sai, 7 Dec: "never joined" + "Doing again" read as impossible; say they came in their earlier batch
-        : r.repeatOf ? `Came to Straight Flute in the ${fmtShortDate(r.repeatOf)} batch, signed up again, not in a class this batch yet.`
+        : r.repeatOf ? `Came last batch (${fmtShortDate(r.repeatOf).replace(/ \d{4}$/, "")}). Not in a class this batch yet.`
         : "Paid, has not joined a class yet.",
       paid_after_start: `Paid ${r.paymentDate ? fmtShortDate(r.paymentDate) : "late"}, after the batch started. ${r.weeksAttended ? "Came 1 week." : "Never came."}`,
       steady: `${r.bestRegularRun} Sundays in a row with ${rules.regularMinMinutes}+ min. ${came}.`

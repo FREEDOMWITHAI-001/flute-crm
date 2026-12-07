@@ -7556,7 +7556,7 @@
               <h2>${isAdmin() ? `<a href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</h2>
               <button class="icon-btn" onclick="setListsPreview(null)" aria-label="Close preview">${iconSvg("x", 14)}</button>
             </div>
-            <div class="pv-sub">${statusBadge(l.status)} ${regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
+            <div class="pv-sub">${l.weeksAttended ? `${statusBadge(l.status)} ` : ""}${regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
             <div class="pv-pulse">${pulse}</div>
             <div class="pv-acts">
               ${tel ? `<a class="btn btn-primary btn-sm" href="tel:${esc(tel)}">${iconSvg("phone", 14)} Call ${first}</a>` : ""}
