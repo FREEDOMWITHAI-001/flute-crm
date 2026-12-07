@@ -1251,10 +1251,10 @@
     .jr-bar { position: relative; background: var(--accent); border-radius: 6px 6px 2px 2px; min-height: 2px; }
     .jr-bar.p2 { background: #2563EB; }
     .jr-bar.none { background: var(--border-subtle); }
-    .jr-bar span { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .jr-bar span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .jr-axis { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 4px; }
     .jr-axis span { display: flex; flex-direction: column; line-height: 1.25; font-weight: 600; }
-    .jr-axis small { font-size: 10.5px; font-weight: 400; white-space: nowrap; }
+    .jr-axis small { font-size: 12px; font-weight: 400; white-space: nowrap; }
     .jr-strip { display: inline-grid; grid-template-columns: repeat(7, 10px) 4px repeat(7, 10px); gap: 3px; align-items: center; white-space: nowrap; }
     .jr-strip i { width: 10px; height: 10px; border-radius: 3px; background: var(--border-subtle); }
     .jr-strip i.attended { background: var(--green); }
@@ -1294,6 +1294,7 @@
     .dash-conv small { grid-column: 1 / -1; color: var(--text-muted); font-size: 11px; }
     .good { color: var(--green) !important; } .bad { color: var(--red) !important; } .warn { color: var(--amber, #B45309) !important; }
     .dash-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; position: sticky; top: 8px; z-index: 5; padding: 10px 14px; }
+    .dash-bar { justify-content: space-between; } .dash-bar .dash-type { width: auto; min-width: 170px; }
     .dash-bar-r { margin-left: auto; align-items: center; } .dash-sep { width: 1px; height: 18px; background: var(--border-subtle); margin: 0 4px; }
     .dash-sec .card-subtitle { font-size: 12.5px; }
     .dash-bar .sess-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
@@ -2794,6 +2795,11 @@
     }
     .nav-pages { display: none; }
     @media (max-width: 760px) {
+      .lp-grid .wk-later { display: none; }
+      .lp-grid .data-table td, .lp-grid .data-table th { padding-left: 8px; padding-right: 8px; }
+      .lp-grid .data-table td:first-child { white-space: normal; }
+    }
+    @media (max-width: 760px) {
       .lw-bar { gap: 6px; }
       .lw-bar .lw-q { flex: 1 1 100%; }
       .lw-bar .btn { padding: 0 9px; gap: 5px; font-size: 13px; }
@@ -2824,6 +2830,7 @@
       .dash-bar .sess-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
       .dash-bar .sess-chips::-webkit-scrollbar { display: none; }
       .dash-bar .sess-chip { flex: 0 0 auto; }
+      .dash-bar .dash-bar-r { flex-wrap: nowrap; margin-left: 0; }
     }
     @media (max-width: 860px) { .nav-pages { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 6px 28px; } .nav-pages .nav-sub { min-height: 40px; } }
 
@@ -3391,7 +3398,7 @@
       // Overview: "simple" = five numbers only (remembered per viewer)
       overviewSimple: false, // Overview always opens on Detailed
       overviewDash: true, // Harsh's dashboard (3 Dec) is the first view of the Overview
-      dash: { flute: null, type: "learning", region: "All", show: "both" },
+      dash: { flute: null, type: "learning", region: "All", show: "both" }, // show stays "both": the # / % switch was removed (7 Dec)
       dashPick: null, // { week, bucket }: the people behind a weekly-movement number
       overviewDetails: safeGet("fg_overview_details") === "1", // the full numbers and charts under "Show details"
       dismissedAlerts: (() => { try { return new Set(JSON.parse(safeGet("fg_dismissed_alerts") || "[]")); } catch (_) { return new Set(); } })(),
@@ -4775,12 +4782,14 @@
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
       const batch = batchById(boot, state.batchId) || {};
       let html = dashHealthHtml(batch, goal, boot, ov);
-      const chip = (k, v, label, cur = state.dash[k]) => `<button class="sess-chip${cur === v ? " on" : ""}" aria-pressed="${cur === v}" onclick="setDash('${k}','${v}')">${label}</button>`;
       html += `
         <section class="card dash-bar" aria-label="Choose what the charts show">
-          <div class="sess-chips">${chip("flute", "straight", "Straight Flute", fl)}${chip("flute", "side", "Side Flute", fl)}</div>
-          <div class="sess-chips">${DASH_TYPES.map(([v]) => chip("type", v, DASH_TYPE_SHORT[v])).join("")}</div>
-          <div class="sess-chips dash-bar-r">${chip("region", "All", "All")}${chip("region", "India", "India")}${chip("region", "Overseas", "Overseas")}<i class="dash-sep"></i>${chip("show", "num", "#")}${chip("show", "pct", "%")}${chip("show", "both", "# %")}</div>
+          <div class="segmented" role="group" aria-label="Flute">
+            ${[["straight", "Straight Flute"], ["side", "Side Flute"]].map(([v, l]) => `<button class="seg-btn ${fl === v ? "active" : ""}" aria-pressed="${fl === v}" onclick="setDash('flute','${v}')">${l}</button>`).join("")}
+          </div>
+          <select class="select-control dash-type" aria-label="Class" onchange="setDash('type', this.value)">
+            ${DASH_TYPES.map(([v, l]) => `<option value="${v}" ${state.dash.type === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
+          </select>
         </section>`;
       const { r } = dashTrend();
       if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
@@ -5215,7 +5224,7 @@
       const rows = r.data.rows, off = dashOff(), people = canDashPeople();
       const gridColor = getCssVar("--chart-grid"), tickColor = getCssVar("--chart-tick");
       const labels = Array.from({ length: 7 }, (_, i) => `W${i + 1 + off}`);
-      const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } };
+      const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 12 } } };
       const color = i => DASH_LINE_COLORS[Math.max(0, DASH_LINE_COLORS.length - rows.length + i)];
       const lineSet = (row, i, data) => {
         const mine = row.batchId === state.batchId;
@@ -5229,6 +5238,7 @@
       if (ret) {
         const sets = rows.map((row, i) => lineSet(row, i, row.weeks.map(w => (w ? dashPct(w.came, row.weeks[0] && row.weeks[0].came) : null))));
         if (meta.goalRetentionPct != null) sets.push({ label: `Goal ${meta.goalRetentionPct}%`, data: labels.map(() => meta.goalRetentionPct), borderColor: "#16A34A", borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0, fill: false });
+        if (window.Chart) Chart.defaults.font.size = 12; // phone test: chart text was 10.5px
         state.charts.dashRet = new Chart(ret, {
           type: "line", data: { labels, datasets: sets },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "nearest", intersect: false, axis: "xy" },
@@ -5318,7 +5328,7 @@
       const accentSoft = "rgba(42, 120, 214, 0.10)";
       const prevColor = getCssVar("--chart-prev");
       const labels = Array.from({ length: agg.weeks }, (_, i) => phaseWeekLabel(i + 1, agg.offset2));
-      const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } };
+      const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 12 } } };
 
       // Review 2 Dec: every week as a % of the PAID learners (paid = 100%), any session (Sun, Tue or Thu, the rule minutes).
       // Both flutes = two lines, never one blended line. One flute: a dashed second line for the Sunday class only.
@@ -6614,8 +6624,10 @@
         </section>
       `;
 
+      const firstUp = weeks.findIndex(w => w.status === "upcoming");
+      const upLater = i => firstUp >= 0 && i > firstUp;
       html += `
-        <section class="card">
+        <section class="card lp-grid">
           <div class="card-header">
             <div>
               <h3 class="card-title">Week-by-Week Attendance Grid (Minutes)</h3>
@@ -6628,15 +6640,15 @@
                 <thead>
                   <tr>
                     <th>Session Type</th>
-                    ${weeks.map(w => `<th class="num">Week ${esc(w.label != null ? w.label : w.week)}</th>`).join("")}
+                    ${weeks.map((w, i) => `<th class="num ${upLater(i) ? "wk-later" : ""}">Week ${esc(w.label != null ? w.label : w.week)}</th>`).join("")}
                   </tr>
                 </thead>
                 <tbody>
                   ${["sun", "tue", "thu"].map((k, idx) => `
                     <tr>
                       <td><strong>${SESSION_TYPES[idx]}</strong></td>
-                      ${weeks.map(w => {
-                        if (w.status === "upcoming") return `<td class="num" style="color:var(--text-muted);">Upcoming</td>`;
+                      ${weeks.map((w, i) => {
+                        if (w.status === "upcoming") return `<td class="num ${upLater(i) ? "wk-later" : ""}" style="color:var(--text-muted);">Upcoming</td>`;
                         if (k === "sun" && w.status === "nosunday") return `<td class="num" style="color:var(--text-muted);">No Sunday session</td>`;
                         const min = w[k];
                         if (min == null) return `<td class="num" style="color:var(--text-muted);" title="This class has not run in this week yet">Not held</td>`;
