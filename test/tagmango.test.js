@@ -512,3 +512,22 @@ test("full sync decides refunds per person across pages; the recent window never
   await syncSubscribers({ apiKey: "fake-key", host: "fake.example.com", fetchImpl: fn2 });
   assert.equal((await q1(`SELECT status FROM learners WHERE email = 'split@example.com'`)).status, "paid");
 });
+
+test("a full refresh split into pieces (Vercel 5-minute limit) never turns paid into refunded; a whole run does", async () => {
+  const person = { _id: "pc1", email: "pieces@example.com" };
+  const gone = { id: "pc", customer: person, status: "revoked", mangoes: [{ title: "Silver Membership" }], orders: [{ amount: 4999, orderedAt: "2025-01-01T00:00:00Z" }] };
+  await syncSubscribers({ full: true, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fakeFetch(() => json({ result: { data: [] } })).fn }); // no-op
+  await q(`INSERT INTO learners (source_key, name, email, status) VALUES ('email:pieces@example.com', 'Pieces', 'pieces@example.com', 'paid') ON CONFLICT DO NOTHING`);
+  const pages = { 2: [gone] };
+  // A later piece (resumed at page 2): sees only the revoked row -> stays paid
+  await syncSubscribers({ full: true, startPage: 2, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fakeFetch(c => json({ result: { data: pages[c.body.page] || [] } })).fn });
+  assert.equal((await q1(`SELECT status FROM learners WHERE email = 'pieces@example.com'`)).status, "paid");
+  // A piece stopped by the deadline: also never refunds
+  const many = { 1: [gone, ...subscribers("pcf", 99)], 2: subscribers("pcg", 100) };
+  const out = await syncSubscribers({ full: true, deadline: 0, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fakeFetch(c => json({ result: { data: many[c.body.page] || [] } })).fn });
+  assert.equal(out.done, false);
+  assert.equal((await q1(`SELECT status FROM learners WHERE email = 'pieces@example.com'`)).status, "paid");
+  // The whole run from page 1 to the end decides: every paid product revoked -> refunded
+  await syncSubscribers({ full: true, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fakeFetch(c => json({ result: { data: c.body.page === 1 ? [gone] : [] } })).fn });
+  assert.equal((await q1(`SELECT status FROM learners WHERE email = 'pieces@example.com'`)).status, "refunded");
+});

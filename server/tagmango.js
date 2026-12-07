@@ -253,12 +253,14 @@ export async function syncSubscribers({ full = false, sinceDays = 3, apiKey = pr
   // and never turns paid into refunded. Stops early at `deadline` (serverless) and reports nextPage to resume.
   let page = startPage, fetched = 0, saved = 0, total = null;
   const collected = [];
-  const flush = async () => {
+  // A refresh split into pieces (Vercel's 5-minute limit) only ever sees part of a person's products, so it never
+  // turns paid into refunded; only a refresh that runs from page 1 to the end in one go decides refunds.
+  const flush = async ({ whole }) => {
     const people = subscriptionsToLearners(collected.splice(0));
-    for (let i = 0; i < people.length; i += 500) saved += await upsertLearnerBatch(people.slice(i, i + 500));
+    for (let i = 0; i < people.length; i += 500) saved += await upsertLearnerBatch(people.slice(i, i + 500), { keepPaid: !whole });
   };
   for (; page <= maxPages; page++) {
-    if (page > startPage && Date.now() > deadline) { if (full) await flush(); return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page }; }
+    if (page > startPage && Date.now() > deadline) { if (full) await flush({ whole: false }); return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page }; }
     const result = await tmPost("/subscribers", { ...body, page }, { apiKey, host, fetchImpl });
     const data = result.data || [];
     if (typeof result.total === "number") total = result.total;
@@ -268,7 +270,7 @@ export async function syncSubscribers({ full = false, sinceDays = 3, apiKey = pr
     else saved += await upsertLearnerBatch(subscriptionsToLearners(data), { keepPaid: true });
     if (data.length < PAGE_SIZE) break;
   }
-  if (full) await flush();
+  if (full) await flush({ whole: startPage === 1 && page <= maxPages });
   // Stopped at maxPages with more to fetch: say so, and where to resume
   if (page > maxPages) return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page };
   return { full, fetched, saved, total, pages: page - startPage + 1, done: true };
