@@ -4961,9 +4961,9 @@
     /** Where the people at this week's Side Flute class came from, and their Straight Flute weeks (Kundan, 6 Dec). */
     const DASH_ORIGINS = {
       side: ["Side group", "#2a78d6", o => `paid in the ${o.prevLabel || "previous"} Straight Flute, continuing`],
-      older: ["Older groups, repeating", "#653cbd", () => "paid in an older Straight Flute, came to this Side class again"],
+      older: ["Older groups, repeating", "#653cbd", o => `did Straight Flute in an older batch${o && o.olderGroups && Object.keys(o.olderGroups).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${g}: ${n}`).join(", ")})` : ""} and came to this Side class again`],
       newStraight: ["New Straight learners", "#13808C", o => `this batch (${o.curLabel || ""}) also joined the Side class`],
-      otherPaid: ["Paid, in no batch", "#B45309", () => "matched to a TagMango learner who is in no hackathon group"],
+      otherPaid: ["Paid, in no batch", "#B45309", () => "paid in TagMango (date in the list) but in no batch's Straight Flute in the CRM, often members from before its first batch"],
       unmatched: ["Not matched", "#8a8f98", () => "Zoom name or email matches no learner (Setup › Check names)"]
     };
     const DASH_BANDS = { all: ["7 of 7", 7], most: ["5–6", 6], half: ["3–4", 4], few: ["1–2", 2], none: ["0 of 7", 0] };
@@ -4974,7 +4974,7 @@
       const older = Number(o.origins.older) || 0, other = Number(o.origins.otherPaid) || 0;
       if (!older && !other) return "";
       return `<button class="dash-also" onclick="document.getElementById('dash-origin')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" title="Paid learners in this Side class who are not in the ${esc(o.prevLabel || "previous")} group, so not in the paid number above">
-        <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches, ${fmtNum(other)} in no batch <span>See where they came from ›</span>
+        <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches${Object.keys(o.olderGroups || {}).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g)}: ${fmtNum(n)}`).join(", ")})` : ""}, ${fmtNum(other)} paid but in no batch <span>See who they are ›</span>
       </button>`;
     }
     function dashOriginHtml() {
@@ -5273,8 +5273,8 @@
         <section class="card" id="dash-people">${head}
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Straight group</th>" : ""}<th class="num">Minutes</th></tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${x.learnerId != null && isAdmin() ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td>${esc(off7(x.fromGroup))}</td>` : ""}<td class="num">${fmtNum(x.minutes)}</td></tr>`).join("")}</tbody>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Did Straight Flute in batch</th>" : ""}${pick.origin !== "unmatched" ? "<th>Paid on (TagMango)</th>" : ""}<th class="num">Minutes in this class</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${x.learnerId != null && isAdmin() ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td><b>${esc(off7(x.fromGroup))}</b></td>` : ""}${pick.origin !== "unmatched" ? `<td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>` : ""}<td class="num">${x.minutes == null ? "–" : `${fmtNum(x.minutes)} min`}</td></tr>`).join("")}</tbody>
           </table></div>
         </section>`;
       }

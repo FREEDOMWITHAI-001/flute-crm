@@ -197,3 +197,9 @@ test("RULE Side paid = the previous batch's group only; other paying people in t
   assert.match(html, /function sideAlsoHtml\(\)/);
   assert.match(html, /\$\{key === "side" \? sideAlsoHtml\(\) : ""\}/);
 });
+
+test("RULE 'where they came from' names the old batch and the payment date of each person (Sai, 7 Dec)", () => {
+  assert.match(html, /<th>Did Straight Flute in batch<\/th>/);
+  assert.match(html, /<th>Paid on \(TagMango\)<\/th>/);
+  assert.match(html, /from older batches\$\{Object\.keys\(o\.olderGroups/);
+});

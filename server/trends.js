@@ -279,7 +279,7 @@ export function sideOrigin(m, ctx, { week = null, type = "learning", region = "A
     };
     if (learnerById) {
       const l = id != null ? learnerById.get(id) : null;
-      Object.assign(row, { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "", learnerId: id ?? null });
+      Object.assign(row, { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "", learnerId: id ?? null, paymentDate: l?.paymentDate || "" });
     }
     return row;
   });
