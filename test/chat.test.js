@@ -136,7 +136,7 @@ test("retention-detail straight: weeks 1–7 of this batch's Phase 1 group, refu
   assert.equal(d.batchId, ids.cur);
   assert.equal(d.flute, "straight");
   assert.match(d.fluteLabel, /Straight Flute/);
-  assert.match(d.definition, /20\+ minutes/);
+  assert.match(d.definition, /1\+ minutes/);
   assert.equal(d.cohort.batchId, ids.cur);
   assert.equal(d.learners, 4);
   assert.equal(d.weeks.length, 7);
@@ -258,7 +258,7 @@ test("chat: tool round trip — model asks week_query, server runs it, second ca
   assert.deepEqual(result.weeksCounted, ["W1", "W3"]);
   assert.equal(result.batch.id, ids.cur);
   assert.deepEqual(result.people.sort(), ["Asha Rao", "Bala Iyer"]); // Admin sees names
-  assert.match(result.definition, /20\+ minutes/);
+  assert.match(result.definition, /1\+ minutes/);
 });
 
 test("chat: week_query any / new / side flute numbers", async () => {

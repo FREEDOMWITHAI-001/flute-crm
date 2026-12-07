@@ -91,22 +91,25 @@ const PHASE_OF = { straight: "Phase 1", side: "Phase 2" };
  * Weekly hackathon health (Harsh's overview): for each flute, the latest week of Learning, Practice and Q&A
  * against week 1 and the week before, plus how many Learning people also came to Practice / Q&A that week.
  */
-export function weeklyHealth(m) {
-  const out = {};
+export function weeklyHealth(m, region = "All") {
+  const out = { region };
   for (const [flute, phase] of Object.entries(PHASE_OF)) {
     const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
     if (!held.length) { out[flute] = null; continue; }
     const week = Math.max(...held.map(s => s.week));
     const weeksOf = key => [1, 2, 3, 4, 5, 6, 7].filter(w => heldWeek(m, phase, w, TREND_TYPES[key]));
-    const keysOf = (key, w) => new Set(weekPeople(m, phase, w, TREND_TYPES[key]).keys());
+    const keysOf = (key, w) => new Set([...weekPeople(m, phase, w, TREND_TYPES[key])].filter(([, x]) => inRegion(region, x)).map(([k]) => k));
     const cards = {};
     for (const key of ["learning", "practice", "qa"]) {
       // Each class type shows its own latest week that ran (Thursday may not have run yet this week), never a blank
       const ran = weeksOf(key);
       if (!ran.length) { cards[key] = { week: null, came: null, firstWeek: null, base: null, prev: null }; continue; }
       const w = ran[ran.length - 1];
+      // How many of the people who joined are this flute's own paid learners (the number the other pages count)
+      const roster = new Set((m.learners || []).filter(l => l.phase === phase && l.status !== "refunded").map(l => l.id));
+      const paid = [...weekPeople(m, phase, w, TREND_TYPES[key])].filter(([, x]) => inRegion(region, x) && roster.has(x.p.learnerId)).length;
       cards[key] = {
-        week: w, came: keysOf(key, w).size, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
+        week: w, came: keysOf(key, w).size, paid, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
         prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null
       };
     }
@@ -127,14 +130,14 @@ export function weeklyHealth(m) {
  * Core 75–100%, Engaged 50–74%, Active 25–49%, Light below 25%.
  */
 export const ENGAGEMENT_LEVELS = [["core", 75], ["engaged", 50], ["active", 25], ["light", 0]];
-function engagementPeople(m, flute) {
+function engagementPeople(m, flute, region = "All") {
   const phase = PHASE_OF[flute] || "Phase 1";
   const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
   const people = new Map();
   for (const s of held) {
     const kind = s.type === "Sunday Learning" ? "learn" : s.type === "Tuesday Practice" ? "pract" : "qa";
     for (const p of m.sessionDetail.get(s.id)?.participants || []) {
-      if (p.totalMinutes < ATTENDED_MIN) continue;
+      if (p.totalMinutes < ATTENDED_MIN || !inRegion(region, { region: p.region || "Unknown" })) continue;
       let x = people.get(p.personKey);
       if (!x) people.set(p.personKey, (x = { p, region: p.region || "Unknown", sessions: 0, learn: 0, pract: 0, qa: 0, share: 0, minutes: 0 }));
       x.sessions++; x[kind]++; x.minutes += p.totalMinutes;
@@ -147,8 +150,8 @@ function engagementPeople(m, flute) {
   }
   return { held: held.length, people };
 }
-export function engagement(m, flute = "straight") {
-  const { held, people } = engagementPeople(m, flute);
+export function engagement(m, flute = "straight", region = "All") {
+  const { held, people } = engagementPeople(m, flute, region);
   const all = [...people.values()];
   const avg = (arr, f) => (arr.length ? Math.round((arr.reduce((t, x) => t + f(x), 0) / arr.length) * 10) / 10 : null);
   const levels = ENGAGEMENT_LEVELS.map(([key]) => {
@@ -161,8 +164,8 @@ export function engagement(m, flute = "straight") {
 }
 
 /** People of one engagement level, or with exactly `sessions` sessions joined, most sessions first. */
-export function engagementList(m, { flute = "straight", level = null, sessions = null }, learnerById = new Map()) {
-  const { people } = engagementPeople(m, flute);
+export function engagementList(m, { flute = "straight", level = null, sessions = null, region = "All" }, learnerById = new Map()) {
+  const { people } = engagementPeople(m, flute, region);
   return [...people.values()]
     .filter(x => (level ? x.level === level : true) && (sessions ? x.sessions === sessions : true))
     .map(x => {
@@ -194,6 +197,8 @@ export function weekOneRisk(m, flute = "straight") {
     flute, came: r.sun.size, flagged: r.flagged.length,
     skippedPractice: [...r.sun.keys()].filter(k => !r.practice.has(k)).length,
     short: [...r.sun.values()].filter(x => x.minutes < RISK_SHORT_MINUTES).length,
+    // Before Tuesday's class nobody can have skipped it: the card then says only "under 45 min on Sunday" (audit 7 Dec)
+    practiceHeld: heldWeek(m, r.phase, 1, ["Tuesday Practice", "Thursday Q&A"]),
     week2Held: heldWeek(m, r.phase, 2, TREND_TYPES.learning), flaggedLost: null, othersLost: null
   };
   if (out.week2Held) {
@@ -246,4 +251,51 @@ export function movementPeople(m, { flute = "straight", type = "learning", regio
       weeksCame: weeksCame.get(k) || 0
     };
   }).sort((a, b) => b.minutesBefore - a.minutesBefore || b.weeksCame - a.weeksCame || String(a.name).localeCompare(String(b.name)));
+}
+
+/**
+ * Where the people at a Side Flute class came from (Kundan, 6 Dec): the Side group is the previous batch's
+ * Straight group, so each joiner is sorted into one origin, and that group is split by how many of their
+ * 7 Straight weeks they came to. ctx: prevStraight Map(learnerId -> {weeksAttended, heldWeeks, weeks}),
+ * olderStraight Map(learnerId -> short name of an older Straight group), curStraight Set(learnerId), prevLabel.
+ */
+export const SIDE_ORIGINS = ["side", "older", "newStraight", "otherPaid", "unmatched"];
+export const STRAIGHT_BANDS = [["all", 7, 7], ["most", 5, 6], ["half", 3, 4], ["few", 1, 2], ["none", 0, 0]];
+export function sideOrigin(m, ctx, { week = null, type = "learning", region = "All" } = {}, learnerById = null) {
+  const types = TREND_TYPES[type] || TREND_TYPES.learning;
+  const ran = [1, 2, 3, 4, 5, 6, 7].filter(w => heldWeek(m, "Phase 2", w, types));
+  if (!ran.length) return null;
+  const w = week && ran.includes(week) ? week : ran[ran.length - 1];
+  const came = [...weekPeople(m, "Phase 2", w, types)].filter(([, x]) => inRegion(region, x));
+  const bandOf = n => STRAIGHT_BANDS.find(([, lo, hi]) => n >= lo && n <= hi)[0];
+  const people = came.map(([, x]) => {
+    const id = x.p.learnerId;
+    const prev = id != null ? ctx.prevStraight.get(id) : null;
+    const origin = id == null ? "unmatched" : prev ? "side" : ctx.curStraight.has(id) ? "newStraight" : ctx.olderStraight.has(id) ? "older" : "otherPaid";
+    const row = {
+      origin, minutes: x.minutes, region: x.region,
+      straightWeeks: prev ? prev.weeksAttended : null, straightPattern: prev ? prev.weeks : null, band: prev ? bandOf(prev.weeksAttended) : null,
+      fromGroup: origin === "older" ? ctx.olderStraight.get(id) : origin === "side" ? ctx.prevLabel : null
+    };
+    if (learnerById) {
+      const l = id != null ? learnerById.get(id) : null;
+      Object.assign(row, { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "", learnerId: id ?? null });
+    }
+    return row;
+  });
+  const count = f => people.filter(f).length;
+  const olderGroups = {};
+  for (const x of people) if (x.origin === "older") olderGroups[x.fromGroup] = (olderGroups[x.fromGroup] || 0) + 1;
+  const group = [...ctx.prevStraight.values()];
+  return {
+    week: w, weekLabel: w + WEEKS, type, region, total: people.length, prevLabel: ctx.prevLabel, curLabel: m.batch.shortName,
+    origins: Object.fromEntries(SIDE_ORIGINS.map(o => [o, count(x => x.origin === o)])),
+    // Of the Side group at this class, how many restarted Straight Flute this batch (they are counted in Straight there)
+    restartedStraight: came.filter(([, x]) => x.p.learnerId != null && ctx.prevStraight.has(x.p.learnerId) && ctx.curStraight.has(x.p.learnerId)).length,
+    bands: Object.fromEntries(STRAIGHT_BANDS.map(([b]) => [b, count(x => x.band === b)])),
+    // The whole Side group (paid in the previous Straight), per band: how many there are, to read "came" against
+    groupBands: Object.fromEntries(STRAIGHT_BANDS.map(([b]) => [b, group.filter(r => bandOf(r.weeksAttended) === b).length])),
+    olderGroups,
+    people: learnerById ? people.sort((a, b) => SIDE_ORIGINS.indexOf(a.origin) - SIDE_ORIGINS.indexOf(b.origin) || (b.straightWeeks ?? -1) - (a.straightWeeks ?? -1) || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name))) : undefined
+  };
 }

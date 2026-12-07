@@ -1246,6 +1246,7 @@
     .jr-step .l { font-size: 12.5px; color: var(--text-muted); }
     .jr-step .p { font-size: 12px; font-weight: 600; color: var(--accent); }
     .jr-defn { margin: 12px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+    .jr-how { margin-top: 10px; }
     .jr-bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; padding-top: 18px; }
     .jr-bar { position: relative; background: var(--accent); border-radius: 6px 6px 2px 2px; min-height: 2px; }
     .jr-bar.p2 { background: #2563EB; }
@@ -1351,7 +1352,18 @@
     }
     .dash-note { font-size: 12px; margin: 6px 0 0; }
     @media (max-width: 900px) { .dash-two, .dash-kpis, .dash-convs, .dash-hls, .dash-levels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-    @media (max-width: 560px) { .dash-two, .dash-kpis, .dash-convs, .dash-hls, .dash-levels { grid-template-columns: minmax(0, 1fr); } .dash-bar { position: static; } }
+    @media (max-width: 560px) { .dash-two, .dash-convs, .dash-hls { grid-template-columns: minmax(0, 1fr); } .dash-bar { position: static; } }
+    /* Phones: Learning, Practice and Q&A side by side, so one flute fits on the screen */
+    @media (max-width: 560px) {
+      .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .dash-kpi { padding: 10px 8px; min-height: 44px; }
+      .dash-kpi .k-l { font-size: 10.5px; letter-spacing: .03em; }
+      .dash-kpi .k-v { font-size: 20px; flex-wrap: wrap; gap: 2px 6px; }
+      .dash-kpi .k-v em { font-size: 12px; }
+      .dash-kpi .k-s { font-size: 11px; }
+      .dash-levels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .dash-head-r { display: flex; flex-wrap: wrap; gap: 6px; }
+    }
     .sess-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--bg-surface-subtle); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
     button.sess-chip { cursor: pointer; }
     button.sess-chip:hover { border-color: var(--border-strong); }
@@ -1373,7 +1385,36 @@
       .sw-head span { color: var(--text-muted); font-size: 13px; }
       .sw-row { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--border-subtle); background: none; font: inherit; color: inherit; padding: 0; text-align: left; }
       .sw-row.open { cursor: pointer; }
+      .sw-more { width: 100%; min-height: 44px; }
+      .sess-filters.folded { display: none; }
+      .sess-filter-btn { display: inline-flex !important; }
+      .sess-chip { min-height: 36px; }
     }
+    .sess-filter-btn { display: none !important; }
+    .dash-recon { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+    .og-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 4px 0 12px; }
+    .og-bar i { display: block; min-width: 3px; }
+    .og-rows { display: flex; flex-direction: column; }
+    .og-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 4px; border: 0; border-top: 1px solid var(--border-subtle); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .og-row:disabled { cursor: default; }
+    @media (hover: hover) { .og-row:not(:disabled):hover { background: var(--bg-surface-subtle); } }
+    .og-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+    .og-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .og-l small { color: var(--text-muted); font-size: 12px; }
+    .og-v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .og-v em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 6px; }
+    .og-h { margin: 16px 0 8px; font-size: 13.5px; }
+    .og-bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .og-band { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface); font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+    .og-band:disabled { cursor: default; }
+    .og-band span { font-size: 12px; color: var(--text-muted); }
+    .og-band b { font-size: 20px; font-variant-numeric: tabular-nums; }
+    .og-band small { font-size: 11.5px; color: var(--text-muted); }
+    @media (max-width: 760px) { .og-bands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .wk-dots { display: inline-flex; gap: 3px; }
+    .wk-dots i { width: 10px; height: 10px; border-radius: 2px; background: var(--border-subtle); }
+    .wk-dots i.on { background: var(--accent); }
+    .wk-dots i.na { background: transparent; border: 1px dashed var(--border-strong); }
     .sess-wk { font-size: 13px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
     .sess-wk small { display: block; font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
     .sess-cell { border-radius: 10px; padding: 10px 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); vertical-align: top; height: 74px; transition: border-color .15s, box-shadow .15s; }
@@ -1383,7 +1424,8 @@
     .sess-cell.dim { opacity: .35; }
     .sess-num { font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text-primary); }
     .sess-num span { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
-    .sess-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sess-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .sess-cell { height: auto; min-height: 74px; }
     .sess-bar { height: 4px; border-radius: 4px; background: var(--border-subtle); margin-top: 7px; overflow: hidden; }
     .sess-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
     .sess-state { font-size: 12px; font-weight: 600; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
@@ -1454,9 +1496,13 @@
     /* Review Queue Cards */
     .review-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
       gap: var(--sp-4);
     }
+    .review-card > * { min-width: 0; }
+    .suggestion-row > div { flex: 1 1 auto; }
+    .suggestion-row > .btn { flex: 0 0 auto; }
+    @media (max-width: 760px) { .review-card .btn { min-height: 40px; } }
     .review-card {
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
@@ -2160,6 +2206,30 @@
     .lw.with-pv { grid-template-columns: 216px minmax(0, 1fr) 360px; }
     .lw-views { background: #F7F8FA; border-right: 1px solid var(--border-subtle); padding: 12px 8px; display: flex; flex-direction: column; gap: 14px; border-radius: 6px 0 0 6px; }
     .lw-next { width: 100%; justify-content: flex-start; }
+    /* The menu scrolls on its own on short screens: never squash its buttons (Start calling was cut to 20px) */
+    .lw-views > * { flex-shrink: 0; }
+    .lw-next { min-height: 40px; }
+    /* The reason under a name is the point of the list: wrap it instead of cutting it off */
+    .lists-table .data-table tbody td.name-cell { white-space: normal; min-width: 220px; max-width: 360px; }
+    .lists-table td.name-cell .sub-cell { white-space: normal; line-height: 1.35; }
+    .nc-meta { display: none; }
+    /* Laptop widths: Flute, Status and Last attended move under the name so Last call and Log call stay on screen */
+    .nc-reg, .nc-ph { display: none; }
+    @media (max-width: 1999px) { .lists-table .col-mid, .lists-table .col-lo { display: none; } }
+    @media (max-width: 1700px) {
+      .lists-table .pv-hide, .lists-table .col-reg { display: none; }
+      .lists-table .nc-meta { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
+      .lists-table .nc-reg { display: inline; }
+      .lists-table .data-table tbody td.name-cell { max-width: 380px; }
+    }
+    @media (max-width: 1200px) {
+      .lists-table .call-cell .sub-cell { white-space: normal; }
+      .lists-table td.call-cell { min-width: 110px; }
+      .lists-table .data-table tbody td.name-cell { min-width: 180px; max-width: 300px; }
+      .lists-table .pv-hide-sm { display: none; }
+      .lists-table .nc-ph { display: inline; }
+    }
+    .lw-v small.lw-later { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); }
     .lw-next-n { margin-left: auto; font-weight: 600; opacity: .85; }
     .lw-group h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5F6B7E; margin: 0 0 4px; padding: 0 8px; }
     .lw-v { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: 13px; color: #344054; cursor: pointer; text-align: left; }
@@ -2317,7 +2387,7 @@
     .ph-row:first-child { border-radius: 6px 6px 0 0; }
     .ph-row:last-child { border-bottom: 0; border-radius: 0 0 6px 6px; }
     .ph-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-    .ph-name { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ph-name { font-size: 16px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; overflow-wrap: anywhere; }
     .ph-why { font-size: 14px; color: var(--text-secondary); }
     .ph-meta { font-size: 12.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
     .ph-call { min-height: 44px; min-width: 84px; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 6px; flex-shrink: 0; text-decoration: none !important; }
@@ -2488,11 +2558,12 @@
 
     /* Phone: one compact filter bar (batch + "Phase & region"), pinned while the page scrolls */
     @media (max-width: 760px) {
-      .page-top { gap: 8px; position: sticky; top: 0; z-index: 30; margin: -18px -16px 0; padding: 12px 16px 10px;
+      .page-top { gap: 8px; position: relative; z-index: 30; margin: -18px -16px 0; padding: 12px 16px 10px;
         background-color: #F7F2E9; background-image: var(--wood-maple-h); border-bottom: 1px solid #E6D9C3; }
       .page-top .page-head h1 { font-size: 18px; }
       .page-controls { display: flex; width: 100%; flex-wrap: nowrap; }
-      .page-controls > .select-control { flex: 1 1 auto; min-width: 0; height: 40px; }
+      .page-controls > .select-control { flex: 1 1 0; min-width: 0; height: 44px; }
+      .page-controls > select[aria-label="Select batch"] { flex: 1.45 1 0; }
       .scope-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; }
       .scope-sel { display: none; }
       .scope-sel.open { display: flex; gap: 8px; width: 100%; }
@@ -2692,6 +2763,45 @@
     @media (max-width: 560px) { .fg-tiles { gap: 12px; } .fg-n { font-size: 26px; } }
 
     .hub-tabs { background: none !important; border: 0 !important; border-bottom: 1px solid var(--border-subtle) !important; border-radius: 0 !important; padding: 0 !important; }
+    /* Phones: the page tabs stay, as a strip you swipe (Retention, Showcase invites and Setup had no way in) */
+    @media (max-width: 860px) {
+      .hub-tabs { display: flex; margin: 2px -16px 0 !important; padding: 0 10px !important; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+      .hub-tab { height: 44px; padding: 0 10px; font-size: 14px; }
+    }
+    .nav-pages { display: none; }
+    @media (max-width: 760px) {
+      .lw-bar { gap: 6px; }
+      .lw-bar .lw-q { flex: 1 1 100%; }
+      .lw-bar .btn { padding: 0 9px; gap: 5px; font-size: 13px; }
+    }
+    /* Phones: who was in the class = name, matched learner, minutes, came; join/leave details stay in the expanded row */
+    @media (max-width: 760px) {
+      .parts-table .data-table > thead > tr > th:nth-child(n+3):not(:nth-child(6)):not(:nth-child(8)),
+      .parts-table .data-table > tbody > tr > td:nth-child(n+3):not(:nth-child(6)):not(:nth-child(8)):not([colspan]) { display: none; }
+      .parts-table .data-table td, .parts-table .data-table td * { white-space: normal !important; overflow-wrap: anywhere; }
+      .parts-table .data-table td, .parts-table .data-table th { padding-left: 6px; padding-right: 6px; }
+      .parts-table .data-table th { white-space: normal; }
+    }
+    /* Learner page header: contacts separated by CSS dots (no stray "·" lines when they wrap), a Call button on phones */
+    .lp-contact { font-size: 13px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 2px 0; }
+    .lp-contact > span:not(:last-child)::after { content: "·"; margin: 0 8px; color: var(--text-muted); }
+    .lp-paid { font-size: 12.5px; color: var(--text-muted); margin-top: 6px; }
+    .lp-score { min-width: 190px; }
+    .lp-call { display: none; }
+    @media (max-width: 760px) {
+      .lp-contact { flex-direction: column; }
+      .lp-contact > span::after { content: none !important; }
+      .lp-score { min-width: 0; flex: 1 1 100%; }
+      .lp-call { display: inline-flex; position: sticky; bottom: 78px; z-index: 20; margin-top: 10px; min-height: 44px; width: 100%; justify-content: center; }
+    }
+    @media (max-width: 760px) {
+      .sess-chip, .chip, .seg-btn, .trust-i, .nav-fold, .wk, .dash-cell, .view-toggle button, .nav-sub, .ret-toggle { min-height: 40px; }
+      .dash-bar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; position: static; }
+      .dash-bar .sess-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .dash-bar .sess-chips::-webkit-scrollbar { display: none; }
+      .dash-bar .sess-chip { flex: 0 0 auto; }
+    }
+    @media (max-width: 860px) { .nav-pages { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 6px 28px; } .nav-pages .nav-sub { min-height: 40px; } }
 
     /* Top bar in walnut, as in the FG pack; the page itself on light maple veneer */
     .appbar { background-color: #3A2A1F; background-image: linear-gradient(180deg, rgba(255,240,220,.06), rgba(0,0,0,0) 40%, rgba(0,0,0,.10)), var(--wood-walnut);
@@ -2972,6 +3082,8 @@
     // Rule defaults live only on the server (/api/bootstrap → defaultRules), so "Reset defaults" can never
     // use an old copy. Until the bootstrap arrives, the saved rules are used as they are.
     const serverDefaultRules = () => (store.data.get("bootstrap") || {}).defaultRules || null;
+    // The one "came" rule (Setup › Rules, 1+ minute by default since the 7 Dec audit), for every sentence that names it
+    const minRule = () => Number(((store.data.get("bootstrap") || {}).rules || {}).attendedMinMinutes) || 1;
     const SESSION_TYPES = ["Sunday Learning", "Tuesday Practice", "Thursday Q&A"];
     const SLOT_DEFS = [
       { key: "learning_p1", label: "Learning · Straight Flute", hint: "Sunday learning, weeks 1–7" },
@@ -3066,7 +3178,7 @@
     const HACK_TABS = [
       { id: "overview", label: "Overview", go: "navigate('#/overview')", screens: ["overview"], need: "overview",
         desc: "Who is coming, who has stopped, and who to call. Updated from Zoom after every session." },
-      { id: "calls", label: "Call list", go: "openListTab('just_slipped')", screens: ["lists"], need: "lists", when: () => state.listsTab !== "diamond",
+      { id: "calls", label: "Call list", go: "openListTab(null)", screens: ["lists"], need: "lists", when: () => state.listsTab !== "diamond",
         desc: "Who to call, follow up or move to the next batch. Pick a list on the left. A person calls them; nothing is sent automatically." },
       { id: "sessions", label: "Sessions", go: "openSessionsType('All')", screens: ["sessions", "session"], need: "sessions",
         desc: "Every Sunday learning, Tuesday practice and Thursday Q&A session, with who came and how long they stayed." },
@@ -3961,7 +4073,7 @@
     }
 
     // One definition per number (review 1 Dec), used by the Overview, the Retention page and the assistant
-    const RETENTION_RULE = "Of the paid learners who came in the flute's first week (week 1 for Straight, week 8 for Side; any session, 20+ minutes), how many came in the latest week (any session). Straight and Side are separate groups and are never added together. \"Sunday only\" is the same idea counting only the Sunday class.";
+    const retentionRule = () => `Of the paid learners who came in the flute's first week (week 1 for Straight, week 8 for Side; any session, ${minRule()}+ minutes), how many came in the latest week (any session). Straight and Side are separate groups and are never added together. "Sunday only" is the same idea counting only the Sunday class.`;
     function sundayRetText(s, k) {
       if (!s || s.w1Synced === false || !s.w1Attended || !s.currentWeek) return "Sunday only: needs the first Sunday";
       const kept = (s.weeklyRetainedFromW1 || [])[s.currentWeek - 1] ?? 0;
@@ -3975,7 +4087,7 @@
       const mine = arr => (arr || []).filter(x => x.phase === ph && (state.region === "All" || x.region === state.region));
       const toCall = TODAY_CALL_KEYS.reduce((t, key) => t + mine((ovS.callLists || {})[key]).length, 0);
       const prio = PRIORITY_CALL_KEYS.reduce((t, key) => t + mine((ovS.callLists || {})[key]).length, 0);
-      const ret = s.w1AnyAttended && s.anyWeek ? Math.round((s.retainedNow / s.w1AnyAttended) * 100) : null;
+      const ret = s.w1AnyAttended && s.anyWeek > 1 ? Math.round((s.retainedNow / s.w1AnyAttended) * 100) : null;
       const sunNow = s.currentWeek ? s.currentWeekAttended : null;
       const prevAt = prevBatch && prevBatch.curve && s.currentWeek ? ((prevBatch.curve[k] || [])[s.currentWeek - 1] ?? null) : null;
       const unplaced = side && state.region === "All" ? Number(ovS.sideUnplaced) || 0 : 0;
@@ -3998,12 +4110,12 @@
             ${line(`Came in week ${1 + off}`, fmtNum(s.w1AnyAttended), `${fmtPct(s.w1AnyAttended, s.paid)} of ${fmtNum(s.paid)} paid · any session`)}
             ${line(`Came on Sunday (week ${s.currentWeek ? s.currentWeek + off : "–"})`, sunNow == null ? "–" : fmtNum(sunNow), sunNow == null ? "No Sunday synced yet" : `${fmtPct(sunNow, s.paid)} of ${fmtNum(s.paid)} paid`)}
             ${line(`Still coming since week ${1 + off}`, ret == null ? "–" : `<b class="${goal != null && ret != null && ret >= goal ? "text-green" : "text-amber"}">${ret}%</b>`,
-              ret == null ? `Needs week-${1 + off} data` : `${fmtNum(s.retainedNow)} of the ${fmtNum(s.w1AnyAttended)} who came in week ${1 + off} came in week ${s.anyWeek + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}<br>${sundayRetText(s, k)}${prevAt != null ? ` · last batch at this week: ${prevAt}%` : ""}`,
+              ret == null ? (s.anyWeek === 1 ? `No signal yet: fills in after week ${2 + off}` : `Needs week-${1 + off} data`) : `${fmtNum(s.retainedNow)} of the ${fmtNum(s.w1AnyAttended)} who came in week ${1 + off} came in week ${s.anyWeek + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}<br>${sundayRetText(s, k)}${prevAt != null ? ` · last batch at this week: ${prevAt}%` : ""}`,
               canAccessHash("#/journey") ? `setFlute('${ph}'); navigate('#/journey')` : "")}
-            ${line("Paid, never came", fmtNum(s.neverCame), `${fmtPct(s.neverCame, s.paid)} of ${fmtNum(s.paid)} paid · no session of ${esc(rules.attendedMinMinutes)}+ min yet`, canAccessHash("#/learners") ? `setFlute('${ph}'); openNeverCame()` : "")}
+            ${line("Paid, never came", fmtNum(s.neverCame), `${fmtPct(s.neverCame, s.paid)} of ${fmtNum(s.paid)} paid · never joined a class yet`, canAccessHash("#/learners") ? `setFlute('${ph}'); openNeverCame()` : "")}
             ${line(`Finished (came in week ${lastWeekOfStage})`, s.finished == null ? "–" : fmtNum(s.finished), s.finished == null ? `Week ${lastWeekOfStage} has not run yet` : `${fmtPct(s.finished, s.paid)} of ${fmtNum(s.paid)} paid`)}
-            ${canAccessHash("#/lists") ? line("Priority calls", `<b>${fmtNum(prio)}</b>`, "Missed last week · stopped after 3+ weeks", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
-            ${canAccessHash("#/lists") ? line("To call today", fmtNum(toCall), "Call lists 1 to 5 (priority included)", `setFlute('${ph}'); openListTab('just_slipped')`) : ""}
+            ${canAccessHash("#/lists") ? line("Priority calls", `<b>${fmtNum(prio)}</b>`, "Lists 1–4: missed last week, stopped after 3+ weeks, paid never came, left class early", `setFlute('${ph}'); openListTab(null)`) : ""}
+            ${canAccessHash("#/lists") ? line("To call today", fmtNum(toCall), "Call lists 1 to 5 (priority included)", `setFlute('${ph}'); openListTab(null)`) : ""}
           </div>`}
           ${unplaced ? `<p class="st-note">Plus <b>${fmtNum(unplaced)}</b> people came to Side sessions but were not in the previous batch's Straight group, so they are not counted above. ${canAccessHash("#/journey") ? `<button class="link-btn" onclick="setFlute('Phase 2'); navigate('#/journey')">See who</button>` : ""}</p>` : ""}
         </div>`;
@@ -4055,7 +4167,7 @@
       const step = (label, n, base, note) => `<div class="fn-step ${n == null ? "dim" : ""}"><b class="tabular">${n == null ? "–" : fmtNum(n)}</b><span>${label}</span><small>${n == null ? (note || "not yet") : base ? `${fmtPct(n, base)} of paid` : ""}</small></div>`;
       return `
         <section class="card funnel-strip">
-          <div class="card-header"><div><h2 class="card-title">The 14-week journey</h2><p class="card-subtitle">Each group from payment to the end. "Came" = any session that week, 20+ min. Straight week 7 → Side week 8 is the first real sale.</p></div></div>
+          <div class="card-header"><div><h2 class="card-title">The 14-week journey</h2><p class="card-subtitle">Each group from payment to the end. "Came" = any session that week, ${minRule()}+ min. Straight week 7 → Side week 8 is the first real sale.</p></div></div>
           ${rows.map(([label, f]) => `
             <div class="fn-row">
               <div class="fn-label">${esc(label)}<small>started ${esc(fmtDate(f.cohort))}</small></div>
@@ -4149,7 +4261,8 @@
       const denWord = "paid learners";
       const noW1 = !agg.w1Synced; // week 1 isn't in Zoom (ran before tracking started), so W1-based numbers can't be computed
       // THE retention number: of week-1 starters (any session), still coming in the latest week. Never blended.
-      const anyRet = s => (s && s.w1AnyAttended && s.anyWeek ? Math.round((s.retainedNow / s.w1AnyAttended) * 100) : null);
+      // In a flute's first week everyone who came is "still coming": no signal yet (audit 7 Dec), so no green 100%
+      const anyRet = s => (s && s.w1AnyAttended && s.anyWeek > 1 ? Math.round((s.retainedNow / s.w1AnyAttended) * 100) : null);
       const psView = (batch.phaseSummary && (batch.phaseSummary[state.region] || batch.phaseSummary.All)) || {};
       const retentionPct = state.phase === "Phase 2" ? anyRet(psView.p2) : state.phase === "Phase 1" ? anyRet(psView.p1) : null;
       const fmtRet = v => (v == null ? "–" : v + "%");
@@ -4189,7 +4302,7 @@
         const worst = rets.length ? Math.min(...rets.map(([, v]) => v)) : null;
         const retClass = worst == null ? "" : (goal != null && worst >= goal ? "text-green" : (baseline != null && worst >= baseline ? "text-amber" : "text-red"));
         const short = rets.filter(([, v]) => goal != null && v < goal);
-        const retFoot = !rets.length ? "Needs week-1 data"
+        const retFoot = !rets.length ? (keys.some(k => psView[k] && psView[k].anyWeek === 1) ? "No signal yet: fills in after week 2" : "Needs week-1 data")
           : !short.length ? "On or above goal"
           : short.map(([k, v]) => `${k ? k + " " : ""}${goal - v} points below`).join(" · ");
         const big = both ? `style="font-size:24px;"` : "";
@@ -4208,9 +4321,9 @@
             <div class="simple-card ${canAccessHash("#/journey") ? "clickable" : ""}" ${canAccessHash("#/journey") ? `onclick="navigate('#/journey')" title="See retention week by week"` : ""}>
               <div class="simple-label">Still coming since week 1 · goal ${esc(goal ?? 60)}%</div>
               <div class="simple-value ${retClass}" ${big}>${val(s => fmtRet(anyRet(s)))}</div>
-              <div class="simple-foot">${esc(retFoot)} · ${val(s => `${fmtNum(s.retainedNow)} of ${fmtNum(s.w1AnyAttended)}`)}</div>
+              <div class="simple-foot">${esc(retFoot)}${rets.length ? ` · ${val(s => `${fmtNum(s.retainedNow)} of ${fmtNum(s.w1AnyAttended)}`)}` : ""}</div>
             </div>
-            <div class="simple-card ${canLists ? "clickable" : ""}" ${canLists ? `onclick="openListTab('just_slipped')" title="Open the call lists"` : ""}>
+            <div class="simple-card ${canLists ? "clickable" : ""}" ${canLists ? `onclick="openListTab(null)" title="Open the call lists"` : ""}>
               <div class="simple-label">To call today</div>
               <div class="simple-value">${fmtNum(callCount)}</div>
               <div class="simple-foot">Call lists 1 to 5</div>
@@ -4252,7 +4365,7 @@
               </div>
               <p>Each learner is on one list only. ${listN("paid_after_start") ? `Also ${fmtNum(listN("paid_after_start"))} paid late (move to the next batch) and ` : "Also "}${fmtNum(listN("steady"))} coming every week (Showcase and next level).</p>
             </div>
-            ${toCallN && canLists ? `<button class="btn btn-primary fg-hero-btn" onclick="openListTab('just_slipped'); openCallQueue()">${iconSvg("phone", 16)} Start calling</button>`
+            ${toCallN && canLists ? `<button class="btn btn-primary fg-hero-btn" onclick="openListTab(null); openCallQueue()">${iconSvg("phone", 16)} Start calling</button>`
               : canSessions ? `<button class="btn fg-hero-btn" onclick="openSessionsType('All')">See who came</button>` : ""}
           </section>
           <section class="fg-strip" aria-label="Data status">
@@ -4291,7 +4404,7 @@
               `Paid learners who stayed at least ${rules.attendedMinMinutes} minutes in the latest Sunday learning session.`)}
             ${tile("Came back after a call", cbT.length ? fmtNum(cbT.filter(x => x.came).length) : "0",
               cbT.length ? `of ${fmtNum(cbT.length)} called before the latest Sunday` : "No calls logged before the latest Sunday",
-              canLists ? `openListTab('just_slipped')` : "",
+              canLists ? `openListTab(null)` : "",
               "Learners called between the last two Sundays who then came on the latest Sunday.")}
             ${tile("Paid, never came", fmtNum(neverT), `${fmtPct(neverT, den)} of ${fmtNum(den)} paid learners`,
               canAccessHash("#/learners") ? `openNeverCame()` : "",
@@ -4320,7 +4433,7 @@
                 ${unmatchedOv && isAdmin() ? item("inbox", `Check ${fmtNum(unmatchedOv)} Zoom names`, "We could not match them to a paid learner, so they are not counted yet.", `<button class="btn btn-sm" onclick="navigate('#/review')">Check names</button>`) : ""}
                 ${item("users", `${fmtNum(regularN)} came every week`, `${esc(rules.regularStreakWeeks)}+ Sundays in a row with ${esc(rules.regularMinMinutes)}+ minutes. First in line for the Diamond Showcase invite.`, canLists ? `<button class="btn btn-sm" onclick="openListTab('diamond')">See list</button>` : "")}
                 ${item("clock", `${fmtNum(neverN)} paid but never came`, "Not on the call list. They may not have the Zoom link.", canAccessHash("#/learners") ? `<button class="btn btn-sm" onclick="openNeverCame()">See who</button>` : "")}
-                ${item("phone", cb.length ? `${fmtNum(cbCame)} of ${fmtNum(cb.length)} came back after a call` : "No calls logged before the latest Sunday", cb.length ? "Called between the last two Sundays, then came on the latest one." : "When callers log calls, this shows how many came back.", canLists ? `<button class="btn btn-sm" onclick="openListTab('just_slipped')">Call list</button>` : "")}
+                ${item("phone", cb.length ? `${fmtNum(cbCame)} of ${fmtNum(cb.length)} came back after a call` : "No calls logged before the latest Sunday", cb.length ? "Called between the last two Sundays, then came on the latest one." : "When callers log calls, this shows how many came back.", canLists ? `<button class="btn btn-sm" onclick="openListTab(null)">Call list</button>` : "")}
               </div>
             </div>
             <div class="card">
@@ -4334,7 +4447,7 @@
                   <div class="sess-bar" title="${x.cohort ? `${fmtPct(x.came, x.cohort)} of ${fmtNum(x.cohort)} paid learners` : ""}"><span style="width:${x.cohort ? Math.min(100, Math.round((x.came / x.cohort) * 100)) : 0}%" class="${x.type === "Sunday Learning" ? "strong" : ""}"></span></div>
                   ${canSessions ? `<button class="btn btn-sm" onclick="event.stopPropagation(); navigate('#/session/${encodeURIComponent(x.id)}')">Open</button>` : ""}
                 </div>`).join("") : `<p class="muted">No session has been synced yet.</p>`}
-              <p class="muted" style="font-size:12px;margin:10px 0 0;">Bars: share of that flute's paid learners who came (20+ min).</p>
+              <p class="muted" style="font-size:12px;margin:10px 0 0;">Bars: share of that flute's paid learners who came (${minRule()}+ min).</p>
             </div>
           </section>`;
       }
@@ -4382,7 +4495,7 @@
               <span class="kpi-counts">${retentionPct == null ? "Needs week-1 data" : `${fmtNum(ps[stageKeys[0]].retainedNow)} of the ${fmtNum(ps[stageKeys[0]].w1AnyAttended)} who came in week ${stageKeys[0] === "p2" ? 8 : 1} (any session)`}</span>
             </div>
             <div class="kpi-foot">${sundayRetText(ps[stageKeys[0]], stageKeys[0])}${baseline != null && goal != null ? ` · target ${esc(baseline)}% → ${esc(goal)}%` : ""}</div>
-            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>${esc(RETENTION_RULE)}</p></details>
+            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>${esc(retentionRule())}</p></details>
           </div>
 
           <div class="kpi-card clickable" onclick="${canSessions ? "openSessionsType('All')" : "navigate('#/journey')"}" title="See minutes per session">
@@ -4416,7 +4529,7 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title">Who came each week (% of paid learners)</h2>
-                <p class="card-subtitle">Paid learners = 100%. Each week: how many of them came 20+ min to any class (Sunday, Tuesday or Thursday).${goal != null ? ` Goal: ${esc(goal)}% by the last week.` : ""}${prevBatch ? ` Faded line: ${esc(prevBatch.shortName)} batch${state.region !== "All" ? " (all regions)" : ""}.` : " No previous batch to compare."}</p>
+                <p class="card-subtitle">Paid learners = 100%. Each week: how many of them came ${minRule()}+ min to any class (Sunday, Tuesday or Thursday).${goal != null ? ` Goal: ${esc(goal)}% by the last week.` : ""}${prevBatch ? ` Faded line: ${esc(prevBatch.shortName)} batch${state.region !== "All" ? " (all regions)" : ""}.` : " No previous batch to compare."}</p>
                 ${canAccessHash("#/journey") ? `<button class="link-btn card-link" onclick="navigate('#/journey')">Open 14-week journey →</button>` : ""}
               </div>
               ${goal != null ? `<span class="badge badge-teal">Goal ${esc(goal)}%</span>` : ""}
@@ -4428,7 +4541,7 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title">New and returning learners each week · ${esc(newRetFlute() === "side" ? "Side Flute" : "Straight Flute")}</h2>
-                <p class="card-subtitle">Paid learners who came 20+ min to any class that week. <b>New</b> = the first week they came. <b>Came back</b> = they also came in an earlier week. Same numbers as the Retention page${state.region !== "All" ? " (all regions)" : ""}. Tap a bar to see the people.</p>
+                <p class="card-subtitle">Paid learners who came ${minRule()}+ min to any class that week. <b>New</b> = the first week they came. <b>Came back</b> = they also came in an earlier week. Same numbers as the Retention page${state.region !== "All" ? " (all regions)" : ""}. Tap a bar to see the people.</p>
                 ${state.phase === "All" ? `<div class="sess-chips" role="group" aria-label="Flute" style="margin-top:6px;">${[["straight", "Straight Flute (W1–7)"], ["side", "Side Flute (W8–14)"]].map(([k, t]) => `<button class="sess-chip" aria-pressed="${newRetFlute() === k}" style="${newRetFlute() === k ? "border-color:var(--accent);color:var(--accent);" : ""}" onclick="setNewRetFlute('${k}')">${t}</button>`).join("")}</div>` : ""}
                 ${canAccessHash("#/journey") ? `<button class="link-btn card-link" onclick="navigate('#/journey')">Open Retention →</button>` : ""}
               </div>
@@ -4479,7 +4592,7 @@
                     <div class="funnel-stage">
                       <div class="funnel-meta">
                         <span>${esc(st.label)}</span>
-                        <span><strong>${pct == null ? "–" : pct + "%"}</strong> · ${fmtNum(st.val)}</span>
+                        <span>${st.label === "Paid learners in this phase" ? `<strong>${fmtNum(st.val)}</strong>` : `<strong>${pct == null ? "–" : pct + "%"}</strong> · ${fmtNum(st.val)}`}</span>
                       </div>
                       <div class="funnel-bar-bg">
                         <div class="funnel-bar-fill" style="width:${Math.min(100, pct || 0)}%;background:${st.color};"></div>
@@ -4562,8 +4675,9 @@
       const key = `trends:${fl}:${ty}:${region}`;
       return { key, r: need(key, () => getJSON(`/api/trends?flute=${fl}&type=${ty}&region=${encodeURIComponent(region)}`)) };
     }
-    const dashHealth = () => need(`health:${state.batchId}`, () => getJSON(`/api/batches/${state.batchId}/health`));
-    const dashEngagement = () => need(`engagement:${state.batchId}:${dashFlute()}`, () => getJSON(`/api/batches/${state.batchId}/engagement?flute=${dashFlute()}`));
+    const dashHealth = () => need(`health:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/health?region=${encodeURIComponent(state.region)}`));
+    const dashEngagement = () => need(`engagement:${state.batchId}:${dashFlute()}:${state.dash.region}`, () => getJSON(`/api/batches/${state.batchId}/engagement?flute=${dashFlute()}&region=${encodeURIComponent(state.dash.region)}`));
+    const dashOrigin = () => need(`origin:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/side-origin?region=${encodeURIComponent(state.region)}`));
     function dashPeople() {
       const p = state.dashPick;
       if (!p) return { data: null };
@@ -4574,8 +4688,12 @@
         return need(`room:${p.session}:${qs}`, () => getJSON(`/api/sessions/${encodeURIComponent(p.session)}/room?${qs}`));
       }
       if (p.level || p.sessions) {
-        const key = `engpeople:${p.batchId}:${fl}:${p.level || ""}:${p.sessions || ""}`;
-        return need(key, () => getJSON(`/api/batches/${p.batchId}/engagement-people?flute=${fl}${p.level ? `&level=${p.level}` : `&sessions=${p.sessions}`}`));
+        const key = `engpeople:${p.batchId}:${fl}:${p.level || ""}:${p.sessions || ""}:${region}`;
+        return need(key, () => getJSON(`/api/batches/${p.batchId}/engagement-people?flute=${fl}&region=${encodeURIComponent(region)}${p.level ? `&level=${p.level}` : `&sessions=${p.sessions}`}`));
+      }
+      if (p.origin) {
+        const key = `originpeople:${p.batchId}:${region}:${p.week || ""}`;
+        return need(key, () => getJSON(`/api/batches/${p.batchId}/side-origin?people=1&region=${encodeURIComponent(region)}${p.week ? `&week=${p.week}` : ""}`).then(d => ({ ...(d.origin || {}), people: (d.origin && d.origin.people) || [] })));
       }
       const key = `trendpeople:${p.batchId}:${fl}:${type}:${region}:${p.week}:${p.bucket}`;
       return need(key, () => getJSON(`/api/batches/${p.batchId}/trend-people?flute=${fl}&type=${type}&region=${encodeURIComponent(region)}&week=${p.week}&bucket=${p.bucket}`));
@@ -4583,8 +4701,9 @@
     const dashPct = (n, base) => (n == null || !base ? null : Math.round((n / base) * 100));
     // Every number opens its people on their own page (#/overview/d:…), so Back returns to the same spot
     function dashPickParam(p) {
-      const kind = p.session ? "c" : p.risk ? "r" : p.level ? "lv" : p.sessions ? "s" : "m";
-      const a = p.session ? [p.session, p.at != null ? "at" : "left", ...(p.at != null ? [p.at] : [p.from, p.to])].join("~") : p.risk ? "" : p.level || p.sessions || `${p.week}.${p.bucket}`;
+      const kind = p.session ? "c" : p.risk ? "r" : p.origin ? "o" : p.level ? "lv" : p.sessions ? "s" : "m";
+      const a = p.session ? [p.session, p.at != null ? "at" : "left", ...(p.at != null ? [p.at] : [p.from, p.to])].join("~") : p.risk ? ""
+        : p.origin ? [p.origin, p.band || "", p.week || ""].join("~") : p.level || p.sessions || `${p.week}.${p.bucket}`;
       return ["d", p.batchId, dashFlute(), state.dash.type, state.dash.region, kind, a].join(":");
     }
     function dashPickFromParam(param) {
@@ -4592,6 +4711,11 @@
       if (d !== "d" || !/^\d+$/.test(batchId || "") || !["straight", "side"].includes(flute) || !DASH_TYPE_SHORT[type] || !["All", "India", "Overseas"].includes(region)) return null;
       const base = { batchId: Number(batchId), flute, type, region };
       if (kind === "r") return { ...base, risk: true };
+      if (kind === "o") {
+        const [origin, band, week] = String(a || "").split("~");
+        if (!DASH_ORIGINS[origin] || (band && !DASH_BANDS[band]) || (week && !/^[1-7]$/.test(week))) return null;
+        return { ...base, origin, band: band || null, week: week ? Number(week) : null };
+      }
       if (kind === "c") {
         const [session, how, x, y] = String(a || "").split("~");
         if (session && how === "at" && /^\d+$/.test(x || "")) return { ...base, session, at: Number(x) };
@@ -4611,6 +4735,7 @@
     /** The people page behind a dashboard number. */
     function renderDashPeoplePage(el, pick) {
       state.dash = { ...state.dash, flute: pick.flute, type: pick.type, region: pick.region };
+      state.region = pick.region;
       state.dashPick = pick;
       el.innerHTML = `<div class="dash-back"><button class="btn btn-sm" onclick="closeDashPick()">${iconSvg("chevronLeft", 14)} Back to dashboard</button></div>` + dashPeopleHtml();
     }
@@ -4622,6 +4747,7 @@
       </section>`;
 
     function dashboardHtml(meta, boot, ov) {
+      state.dash.region = state.region; // one region filter: the Region dropdown at the top and the chips below are the same
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
       const batch = batchById(boot, state.batchId) || {};
       let html = dashHealthHtml(batch, goal, boot, ov);
@@ -4643,7 +4769,8 @@
         if (!w) return `<td class="num muted">–</td>`;
         const p = dashPct(w.came, base), show = state.dash.show;
         const tone = p == null || w.week === 1 ? "" : goal != null && p >= goal ? "good" : p < 40 ? "bad" : "";
-        const inner = `${show !== "pct" ? `<b>${fmtNum(w.came)}</b>` : ""}${show !== "num" ? `<small class="${tone}">${p == null ? "" : p + "%"}</small>` : ""}`;
+        // Week 1 is each row's starting point: its number, never a "100%"
+        const inner = `${show !== "pct" || w.week === 1 ? `<b>${fmtNum(w.came)}</b>` : ""}${show !== "num" && w.week !== 1 ? `<small class="${tone}">${p == null ? "" : p + "%"}</small>` : ""}`;
         return `<td class="num">${people ? `<button class="dash-cell" title="See the ${fmtNum(w.came)} who joined" onclick="pickDash(${row.batchId},${w.week},'came')">${inner}</button>` : inner}</td>`;
       };
       html += dashSection("dash-retention", "Retention",
@@ -4713,7 +4840,41 @@
         items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
         if (dh.typoEmails) items.push(`<span class="trust-i warn" title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</span>`);
       }
+      if (isAdmin() && allowedScreens().includes("sync")) {
+        const busy = state.syncRunning.zoom;
+        items.push(`<button class="trust-i" ${busy ? "disabled" : ""} onclick="runSync('zoom')" title="Pull the latest Zoom reports now (the hourly sync does this on its own)">${busy ? `<span class="spinner" aria-hidden="true"></span> Syncing Zoom…` : `${iconSvg("refresh", 13)} Sync Zoom now`}</button>`);
+      }
       return items.length ? `<section class="trust" aria-label="Data health">${items.join("")}</section>` : "";
+    }
+
+    /** Where the people at this week's Side Flute class came from, and their Straight Flute weeks (Kundan, 6 Dec). */
+    const DASH_ORIGINS = {
+      side: ["Side group", "#2a78d6", o => `paid in the ${o.prevLabel || "previous"} Straight Flute, continuing`],
+      older: ["Older groups, repeating", "#653cbd", () => "paid in an older Straight Flute, came to this Side class again"],
+      newStraight: ["New Straight learners", "#13808C", o => `this batch (${o.curLabel || ""}) also joined the Side class`],
+      otherPaid: ["Paid, in no batch", "#B45309", () => "matched to a TagMango learner who is in no hackathon group"],
+      unmatched: ["Not matched", "#8a8f98", () => "Zoom name or email matches no learner (Setup › Check names)"]
+    };
+    const DASH_BANDS = { all: ["7 of 7", 7], most: ["5–6", 6], half: ["3–4", 4], few: ["1–2", 2], none: ["0", 0] };
+    function dashOriginHtml() {
+      const r = dashOrigin();
+      const o = r.data && r.data.origin;
+      if (!o) return r.data || r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">Loading where the Side class came from…</p></section>`;
+      const people = canDashPeople();
+      const go = (origin, band) => (people ? `onclick="pickDashOrigin('${origin}'${band ? `,'${band}'` : ""})"` : "disabled");
+      const bar = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).map(k => `<i style="flex:${o.origins[k]};background:${DASH_ORIGINS[k][1]};" title="${esc(DASH_ORIGINS[k][0])}: ${fmtNum(o.origins[k])}"></i>`).join("");
+      const rows = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).map(k => `
+        <button class="og-row" ${go(k)}><span class="og-dot" style="background:${DASH_ORIGINS[k][1]};"></span><span class="og-l" title="${esc(DASH_ORIGINS[k][2](o))}${k === "side" && o.restartedStraight ? ` · ${fmtNum(o.restartedStraight)} of them restarted Straight Flute this batch and are counted there` : ""}"><b>${esc(DASH_ORIGINS[k][0])}${k === "side" && o.prevLabel ? ` · ${esc(o.prevLabel.replace(/ \d{4}$/, ""))}` : ""}</b>${k === "older" && Object.keys(o.olderGroups || {}).length ? `<small>${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g.replace(/ \d{4}$/, ""))}: ${fmtNum(n)}`).join(" · ")}</small>` : ""}</span><span class="og-v">${fmtNum(o.origins[k])}<em>${dashPct(o.origins[k], o.total)}%</em></span></button>`).join("");
+      const bands = Object.keys(DASH_BANDS).map(b => `
+        <button class="og-band" ${go("side", b)} title="${fmtNum(o.bands[b])} of the ${fmtNum(o.groupBands[b])} in the group who came to ${esc(DASH_BANDS[b][0].toLowerCase())} of Straight Flute">
+          <span>${esc(DASH_BANDS[b][0])}</span><b>${fmtNum(o.bands[b])}</b><small>of ${fmtNum(o.groupBands[b])}</small></button>`).join("");
+      return `
+        <section class="card dash-origin" id="dash-origin">
+          <div class="card-header"><div><h2 class="card-title" title="Everyone who joined the Side learning class (1+ min), by where they came from">Side W${o.weekLabel}: where the ${fmtNum(o.total)} came from</h2></div></div>
+          <div class="og-bar" aria-hidden="true">${bar}</div>
+          <div class="og-rows">${rows}</div>
+          ${o.origins.side ? `<h4 class="og-h" title="How many of their 7 Straight Flute weeks they came to; 'of' = everyone in that group with the same weeks">Their Straight weeks</h4><div class="og-bands">${bands}</div>` : ""}
+        </section>`;
     }
 
     /** At risk after week 1: skipped Tue and Thu and stayed under 45 min on Sunday. 82–88% of them left in past batches. */
@@ -4729,7 +4890,7 @@
           <div class="risk-main">
             <span class="risk-l">At risk after week 1 · Straight Flute</span>
             <span class="risk-v">${fmtNum(k.flagged)}<em>of ${fmtNum(k.came)}</em></span>
-            <span class="risk-s">Skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday</span>
+            <span class="risk-s">${k.practiceHeld ? `Skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday` : `Under ${DASH_RISK_MIN} min on Sunday · Tue and Thu not held yet`}</span>
           </div>
           <div class="risk-proof">${k.week2Held
             ? `<b class="bad">${lostP}%</b><span>of them did not come in week 2</span><small>others: ${otherP}%</small>`
@@ -4754,13 +4915,14 @@
         const off = key === "side" ? 7 : 0;
         const card = type => {
           const c = h.cards[type];
-          const p = dashPct(c.came, c.base);
+          // The first week compared with itself is always 100%: show a % only from the flute's second week (audit 7 Dec)
+          const p = c.week != null && c.week !== c.firstWeek ? dashPct(c.came, c.base) : null;
           const d = c.came != null && c.prev != null ? c.came - c.prev : null;
           const tone = p == null ? "" : goal != null && p >= goal ? "good" : p < 40 ? "bad" : "warn";
           return `<button class="dash-kpi" onclick="openDash('${key}','${type}')" title="See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
-            <span class="k-s">${c.came == null ? "Not held" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
+            <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? `Week ${c.week + off}, the first` : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
         const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
@@ -4768,11 +4930,15 @@
           <section class="card dash-flute">
             <div class="dash-flute-h"><h3>${label}</h3><span>Week ${h.week + off} of ${7 + off}</span></div>
             <div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>
-            <div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>
+
+            ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
-      return head + `<div class="grid-2">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>` + dashRiskHtml();
+      // The flute chosen in the menu scopes the cards (audit 7 Dec); Both flutes shows both side by side
+      const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
+      return head + `<div class="${showS && showD ? "grid-2" : ""}">${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`
+        + (showS ? dashRiskHtml() : "") + (showD && r.data.side ? dashOriginHtml() : "");
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -4896,11 +5062,11 @@
         const [name, color, range] = DASH_LEVELS[l.key];
         return `<button class="dash-level" style="--lv:${color};" ${people ? `onclick="pickDashLevel('${l.key}')"` : "disabled"}>
           <span class="lv-h"><b>${name}</b><small>${range} of ${fmtNum(e.held)}</small></span>
-          <span class="lv-v">${fmtNum(l.count)}<em>${dashPct(l.count, e.total)}%</em></span>
-          <span class="lv-s" title="Average classes: Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}">${l.avgSessions ?? "–"} classes on average</span>
+          <span class="lv-v">${fmtNum(l.count)}${e.held > 1 ? `<em>${dashPct(l.count, e.total)}%</em>` : ""}</span>
+          <span class="lv-s" title="Average classes: Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}">${l.avgSessions ?? "–"} ${l.avgSessions === 1 ? "class" : "classes"} on average</span>
         </button>`;
       };
-      return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} classes · <b>${dashPct(high, e.total)}%</b> core or engaged`, `
+      return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} ${e.held === 1 ? "class" : "classes"} · ${e.held < 2 ? "levels mean something after the 2nd class" : `<b>${dashPct(high, e.total)}%</b> core or engaged`}`, `
         <div class="dash-levels">${e.levels.map(card).join("")}</div>
         <div class="chart-box short"><canvas id="dash-sessions" role="img" aria-label="People by number of classes joined"></canvas></div>`);
     }
@@ -4915,6 +5081,8 @@
         const row = rowsOf(reg).find(r => r.batchId === id);
         const held = row ? row.weeks.filter(Boolean) : [];
         if (!held.length) return `<td class="num muted">–</td>`;
+        // Only one week so far: nothing kept or lost yet, so no (fake) 100%
+        if (held.length === 1) return `<td class="num"><span class="muted" title="Kept % shows from week ${2 + off}">–</span><small class="muted"> ${fmtNum(held[0].came)} in week ${held[0].week + off}</small></td>`;
         const p = dashPct(held[held.length - 1].came, held[0].came);
         return `<td class="num"><b>${p == null ? "–" : p + "%"}</b><small class="muted"> ${fmtNum(held[held.length - 1].came)}/${fmtNum(held[0].came)}</small></td>`;
       };
@@ -4935,7 +5103,12 @@
         const s = r.data && r.data.session, t = m => (s ? clockAdd(s.startTime, m) : "");
         [title, color, desc] = pick.at != null ? [`In the room at ${t(pick.at)}`, "#2a78d6", s ? `${s.type} · ${fmtDate(s.date)}` : ""] : [`Left between ${t(pick.from)} and ${t(pick.to)}`, "#DC2626", s ? `${s.type} · ${fmtDate(s.date)} · did not come back to the class` : ""];
       }
-      else if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday`];
+      else if (pick.risk) [title, color, desc] = ["At risk after week 1", "#B45309", `Straight Flute · under ${DASH_RISK_MIN} min on Sunday and no Tue / Thu class that week`];
+      else if (pick.origin) {
+        const o = r.data || {};
+        [title, color, desc] = [`${DASH_ORIGINS[pick.origin][0]}${pick.band ? ` · ${DASH_BANDS[pick.band][0]}` : ""}`, DASH_ORIGINS[pick.origin][1],
+          `Side Flute class, week ${o.weekLabel || "–"} · ${DASH_ORIGINS[pick.origin][2](o)}${state.region !== "All" ? ` · ${state.region}` : ""}`];
+      }
       else if (pick.level) [title, color, desc] = [...DASH_LEVELS[pick.level].slice(0, 2), `${DASH_LEVELS[pick.level][2]} of the classes so far`];
       else if (pick.sessions) [title, color, desc] = [`Joined ${pick.sessions} class${pick.sessions === 1 ? "" : "es"}`, "var(--accent)", "So far in this flute"];
       else {
@@ -4947,7 +5120,20 @@
         <div style="display:flex;gap:8px;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}</div></div>`;
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
-      const ppl = r.data.people, shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
+      const ppl = pick.origin ? r.data.people.filter(x => x.origin === pick.origin && (!pick.band || x.band === pick.band)) : r.data.people;
+      const shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
+      if (pick.origin) {
+        const off7 = w => (w == null ? "" : w);
+        const pattern = x => (x.straightPattern ? `<span class="wk-dots" title="${esc(x.fromGroup || "")} Straight Flute, weeks 1–7">${x.straightPattern.map((v, i) => `<i class="${v == null ? "na" : v ? "on" : ""}" title="Week ${i + 1}: ${v == null ? "not held" : v ? "came" : "missed"}"></i>`).join("")}</span>` : "–");
+        return `
+        <section class="card" id="dash-people">${head}
+          <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Straight group</th>" : ""}<th class="num">Minutes</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${x.learnerId != null && isAdmin() ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td>${esc(off7(x.fromGroup))}</td>` : ""}<td class="num">${fmtNum(x.minutes)}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
+      }
       if (pick.session) {
         const s = r.data.session, t = m => clockAdd(s.startTime, m);
         return `
@@ -5071,7 +5257,7 @@
       }
     }
 
-    // Overview "New and returning" (review 2 Dec): one flute at a time, the Retention page's own numbers (any class, 20+ min)
+    // Overview "New and returning" (review 2 Dec): one flute at a time, the Retention page's own numbers (any class, the rule minutes)
     function newRetFlute() {
       return state.phase === "Phase 1" ? "straight" : state.phase === "Phase 2" ? "side" : (state.newRetFlute || "straight");
     }
@@ -5090,7 +5276,7 @@
       const labels = Array.from({ length: agg.weeks }, (_, i) => phaseWeekLabel(i + 1, agg.offset2));
       const legend = { position: "bottom", labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } };
 
-      // Review 2 Dec: every week as a % of the PAID learners (paid = 100%), any session (Sun, Tue or Thu, 20+ min).
+      // Review 2 Dec: every week as a % of the PAID learners (paid = 100%), any session (Sun, Tue or Thu, the rule minutes).
       // Both flutes = two lines, never one blended line. One flute: a dashed second line for the Sunday class only.
       const ofPaid = (p, key) => (p && p.paid ? (p[key] || []).slice(0, agg.weeks).map(v => (v == null ? null : Math.round((v / p.paid) * 100))) : []);
       const countsOf = (p, key) => (p ? (p[key] || []).slice(0, agg.weeks) : []);
@@ -5411,7 +5597,7 @@
             <div>
               <button class="link-btn" style="margin:0 0 6px;" onclick="retPickClose()">← Back to Retention</button>
               <h2 class="card-title" style="margin:0;">${pick.fl === "side" ? "Side Flute" : "Straight Flute"} · ${esc(retPickTitle(pick))} · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}</h2>
-              <p class="card-subtitle" style="margin:4px 0 0;">${paidN ? `${Math.round((rows.length / paidN) * 100)}% of ${fmtNum(paidN)} paid. ` : ""}Each square is a week: filled = came 20+ min that week.${isAdmin() ? " Tap a name to open the learner." : ""}</p>
+              <p class="card-subtitle" style="margin:4px 0 0;">${paidN ? `${Math.round((rows.length / paidN) * 100)}% of ${fmtNum(paidN)} paid. ` : ""}Each square is a week: filled = came ${minRule()}+ min that week.${isAdmin() ? " Tap a name to open the learner." : ""}</p>
               ${expected != null && expected !== rows.length ? `<p class="text-amber" style="margin:4px 0 0;font-size:12.5px;">This list has ${fmtNum(rows.length)} people but the number shown was ${fmtNum(expected)}. Reload the page; if it stays, please tell the team.</p>` : ""}
             </div>
           </div>
@@ -5493,7 +5679,7 @@
         <section class="card">
           <div class="card-header"><div>
             <h2 class="card-title">${title} <span class="muted" style="font-weight:500;font-size:13px;">· ${fmtNum(f.learners)} paid learners</span></h2>
-            <p class="card-subtitle">${esc(sub)} "Came" = ${esc(boot.rules.attendedMinMinutes)}+ min in any session that week (Sunday, Tuesday or Thursday).</p>
+            <p class="card-subtitle">${esc(sub)}</p>
           </div></div>
           <div class="jr-funnel">
             ${side ? `
@@ -5505,8 +5691,10 @@
               <div class="jr-step"><div class="l">Started (came in week 1)</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">of ${fmtNum(f.learners)} paid learners</div></div>
               ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of the ${fmtNum(f.startedW1)} who came in week 1`)}`}
           </div>
-          <p class="jr-defn">${esc(RETENTION_RULE)}</p>
-          ${!side && f.sundayW1 != null ? `<p class="jr-defn"><b>Sunday only</b> (second line on the Overview): ${fmtNum(f.sundayW1)} came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
+          <details class="how jr-how"><summary>How this is counted</summary>
+            <p class="jr-defn">"Came" = ${esc(boot.rules.attendedMinMinutes)}+ min in any session that week (Sunday, Tuesday or Thursday). ${esc(retentionRule())}</p>
+            ${!side && f.sundayW1 != null ? `<p class="jr-defn"><b>Sunday only</b>: ${fmtNum(f.sundayW1)} came on the week-1 Sunday${heldW(6) ? `, and ${fmtNum(f.sundayW7)} of them (${pct(f.sundayW7, f.sundayW1)}) came on the week-7 Sunday` : ""}.</p>` : ""}
+          </details>
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
@@ -5525,16 +5713,16 @@
                 <tr><th></th>${weeks.map((w, i) => `${side && i === 7 ? '<th class="gap"></th>' : ""}<th class="num">W${i + 1}<small>${esc(shortDay(dates[i]))}</small></th>`).join("")}</tr>
               </thead>
               <tbody>
-                ${row("Came", "attended", "Came 20+ min to any session that week")}
+                ${row("Came", "attended", `Came ${minRule()}+ min to any session that week`)}
                 ${pctRow}
                 ${row("New this week", "newThisWeek", "First time they came")}
                 ${row("Came back", "returning", "Also came in an earlier week")}
                 ${pairRow}
                 ${row("Unique so far", "cumulativeUnique", "Different people from W1 up to this week")}
                 ${row("Came every week so far", "allSoFar", "Never missed a week up to here")}
-                ${row("· on Sunday", "sun", "Came 20+ min to the Sunday class", "r-sub")}
-                ${row("· on Tuesday", "tue", "Came 20+ min to Tuesday practice", "r-sub")}
-                ${row("· on Thursday", "thu", "Came 20+ min to Thursday Q&A", "r-sub")}
+                ${row("· on Sunday", "sun", `Came ${minRule()}+ min to the Sunday class`, "r-sub")}
+                ${row("· on Tuesday", "tue", `Came ${minRule()}+ min to Tuesday practice`, "r-sub")}
+                ${row("· on Thursday", "thu", `Came ${minRule()}+ min to Thursday Q&A`, "r-sub")}
               </tbody>
             </table>
           </div>` : ""}
@@ -5634,7 +5822,8 @@
       let html = `
         <section class="card" style="display:flex;flex-direction:column;gap:12px;">
           <div class="toolbar" style="margin:0;">
-            <div class="sess-filters">
+            <button class="btn btn-sm sess-filter-btn ${state.sessFiltersOpen || filtersOn ? "on" : ""}" onclick="toggleSessFilters()" aria-expanded="${!!state.sessFiltersOpen}">${iconSvg("list", 14)} Filters${filtersOn ? " · on" : ""}</button>
+            <div class="sess-filters ${state.sessFiltersOpen || filtersOn ? "" : "folded"}">
               <select class="select-control" aria-label="Session type" onchange="setSessFilter('type', this.value)">
                 ${opt("All", "All session types", f.type)}${SESS_TYPES.map(t => opt(t, t, f.type)).join("")}
               </select>
@@ -5690,7 +5879,7 @@
           return `
             <td class="sess-cell open ${dim}" role="link" tabindex="0" data-hash="${esc(openHash(s))}" onclick="navigate(this.dataset.hash)" onkeydown="if(event.key==='Enter')navigate(this.dataset.hash)" title="${esc(s.type)} · ${esc(when)} · ${esc(s.host)}">
               <div class="sess-num">${fmtNum(paidN)}${pct != null ? ` <span>${pct}%</span>` : ""}</div>
-              <div class="sess-sub" title="Unmatched = no paid learner found · other phase = paid learners who belong to the other phase">${esc(when)} · ${fmtNum(s.joined)} joined${s.unmatchedAttended ? ` · +${fmtNum(s.unmatchedAttended)} unmatched` : ""}${s.otherPhaseAttended ? ` · +${fmtNum(s.otherPhaseAttended)} other phase` : ""}</div>
+              <div class="sess-sub" title="Unmatched = no paid learner found · other phase = paid learners who belong to the other phase">${esc(when)} · ${fmtNum(s.joined)} joined Zoom, ${fmtNum(paidN)} counted (paid, ${esc(rules.attendedMinMinutes)}+ min)${s.unmatchedAttended ? ` · +${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` · +${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}</div>
               <div class="sess-bar"><i style="width:${Math.min(100, pct ?? 0)}%"></i></div>
             </td>`;
         };
@@ -5727,7 +5916,12 @@
                 </table>
               </div>
               <div class="sess-weeks" role="list" aria-label="Weeks">
-                ${weeks.map(w => {
+                ${(() => {
+                  // Phones: the weeks that ran and the next one; later upcoming weeks fold away so the other flute is close
+                  const ranIdx = weeks.reduce((m, w, i) => (ps.some(s => s.week === w && s.view !== "Upcoming") ? i : m), -1);
+                  const keep = state.sessAllWeeks ? weeks.length : Math.max(1, ranIdx + 2);
+                  const hiddenN = weeks.length - keep;
+                  return weeks.slice(0, keep).map(w => {
                   const row = ps.filter(s => s.week === w);
                   const sun = row.find(s => s.type === "Sunday Learning") || row[0];
                   return `
@@ -5739,10 +5933,12 @@
                         if (!x) return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">–</span></div>`;
                         if (x.view !== "Synced") return `<div class="sw-row"><span>${esc(short)}</span><span class="muted">${esc(x.view)}</span></div>`;
                         const n = x.paidAttended ?? x.attended;
-                        return `<button class="sw-row open" data-hash="${esc(openHash(x))}" onclick="navigate(this.dataset.hash)"><span>${esc(short)}</span><span><b>${fmtNum(n)}</b>${x.cohort ? ` · ${Math.round((n / x.cohort) * 100)}%` : ""} ${iconSvg("chevronRight", 12)}</span></button>`;
+                        return `<button class="sw-row open" data-hash="${esc(openHash(x))}" onclick="navigate(this.dataset.hash)"><span>${esc(short)} <small class="muted">· ${fmtNum(x.joined)} joined</small></span><span><b>${fmtNum(n)}</b>${x.cohort ? ` · ${Math.round((n / x.cohort) * 100)}%` : ""} ${iconSvg("chevronRight", 12)}</span></button>`;
                       }).join("")}
                     </div>`;
-                }).join("")}
+                  }).join("") + (hiddenN > 0 ? `<button class="btn sw-more" onclick="toggleSessAllWeeks()">Show ${hiddenN} more upcoming ${hiddenN === 1 ? "week" : "weeks"}</button>`
+                    : state.sessAllWeeks && ranIdx + 2 < weeks.length ? `<button class="btn sw-more" onclick="toggleSessAllWeeks()">Show fewer weeks</button>` : "");
+                })()}
               </div>
             </section>`;
         }
@@ -5892,7 +6088,7 @@
           </div>
           ${partPg.pages > 1 ? `<div style="margin-bottom:10px;">${pagerHtml(filtered.length, partPg, PART_PAGE, "gotoParticipantsPage")}</div>` : ""}
 
-          <div class="table-wrap">
+          <div class="table-wrap parts-table">
             <table class="data-table">
               <thead>
                 <tr>
@@ -6216,7 +6412,7 @@
                   <th class="num sortable" ${sortAttr("currentStreak")} onclick="sortLearners('currentStreak')">Streak</th>
                   <th class="num sortable" ${sortAttr("totalMinutes")} onclick="sortLearners('totalMinutes')">Minutes</th>
                   <th class="sortable" ${sortAttr("regularityScore")} onclick="sortLearners('regularityScore')" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
-                  <th class="sortable" ${sortAttr("lastAttendedDate")} onclick="sortLearners('lastAttendedDate')" title="Last session with 20+ minutes">Last attended (20+ min)</th>
+                  <th class="sortable" ${sortAttr("lastAttendedDate")} onclick="sortLearners('lastAttendedDate')" title="Last session they came to">Last attended</th>
                 </tr>
               </thead>
               <tbody>
@@ -6333,7 +6529,7 @@
       html += `
         <section class="card">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;flex:1;">
+            <div style="min-width:min(100%, 280px);flex:1;">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
                 <h2 style="margin:0;font-size:20px;word-break:break-word;">${esc(l.name)}</h2>
                 ${statusBadge(l.status)}
@@ -6347,19 +6543,18 @@
                 ${l.type === "Repeat" ? `<span class="tag-soft" title="Came to an earlier batch's Straight Flute">Repeat${l.repeatOf ? ` · first came ${esc(fmtDate(l.repeatOf))}` : ""}</span>` : l.phase === "Phase 1" ? `<span class="tag-soft">New</span>` : ""}
                 ${l.callGroup ? `<span class="tag-soft" title="${esc(l.callWhy || "")}">On call list ${esc(callListMeta(l.callGroup).n)}: ${esc(callListMeta(l.callGroup).short)}</span>` : ""}
               </div>` : ""}
-              <div style="font-size:13px;color:var(--text-secondary);display:flex;gap:12px;flex-wrap:wrap;">
+              <div class="lp-contact">
                 <span class="tabular">${esc(l.phone || "No phone")}</span>
-                <span>·</span>
-                <span>${esc(l.email || "No email")}</span>
-                <span>·</span>
+                <span style="overflow-wrap:anywhere;">${esc(l.email || "No email")}</span>
                 <span>${esc(l.country || "–")} (${esc(l.region || "Unknown")})</span>
               </div>
-              <div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">
+              ${String(l.phone || "").replace(/[^\d+]/g, "") ? `<a class="btn btn-primary lp-call" href="tel:${esc(String(l.phone).replace(/[^\d+]/g, ""))}">${iconSvg("phone", 16)} Call</a>` : ""}
+              <div class="lp-paid">
                 ${l.paymentDate ? `Paid ${esc(fmtDate(l.paymentDate))}` : "Payment date unknown"} via ${esc(l.paymentPlatform || "–")}
                 ${shownBatch ? ` · ${esc(shownBatch.name)} (${esc(fmtDate(shownBatch.startDate))} to ${esc(fmtDate(shownBatch.endDate))}, ${esc(shownBatch.status)})` : ""}${l.phase && l.phase !== "—" ? ` · ${esc(fluteLabel(l.phase))}` : ""}
               </div>
             </div>
-            <div style="min-width:190px;">
+            <div class="lp-score">
               <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity score (0–100)</div>
               <div style="display:flex;align-items:center;gap:10px;">
                 <span class="kpi-primary tabular">${fmtNum(score)}</span>
@@ -6399,7 +6594,7 @@
                         if (w.status === "upcoming") return `<td class="num" style="color:var(--text-muted);">Upcoming</td>`;
                         if (k === "sun" && w.status === "nosunday") return `<td class="num" style="color:var(--text-muted);">No Sunday session</td>`;
                         const min = w[k];
-                        if (min == null) return `<td class="num" style="color:var(--text-disabled);">–</td>`;
+                        if (min == null) return `<td class="num" style="color:var(--text-muted);" title="This class has not run in this week yet">Not held</td>`;
                         const badge = min >= rules.attendedMinMinutes
                           ? `<span class="badge badge-green">${fmtNum(min)}m</span>`
                           : (min > 0 ? `<span class="badge badge-amber">${fmtNum(min)}m</span>` : `<span style="color:var(--text-disabled);">0m</span>`);
@@ -6427,7 +6622,7 @@
     // Outcomes that close a learner out of the daily queue (unless a follow-up date brings them back)
     const QUEUE_CLOSED = ["Reached – will rejoin", "Reached – not continuing", "Wrong or invalid number", "Asked not to be called"];
     // The call lists (server/model.js CALL_LISTS), in calling order. Lists 1–5 are today's rescue calls.
-    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started"];
+    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "dropped_class", "early_drop"];
     // WhatsApp nudges (2 Dec): the "we missed you Sunday" message goes to list 1 only
     const NUDGE_LIST_KEYS = ["just_slipped"];
     function nudgeTagHtml(n) {
@@ -6436,29 +6631,30 @@
         ? `<div class="sub-cell"><span class="tag-soft" title="Missed-Sunday WhatsApp sent for ${esc(fmtDate(n.forSunday))}">WhatsApp sent ${esc(fmtDate(String(n.at).slice(0, 10)))}</span></div>`
         : `<div class="sub-cell"><span class="tag-soft" style="background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);" title="The last WhatsApp nudge did not go out">WhatsApp failed</span></div>`;
     }
-    // Review 2 Dec (Kundan): call these first: missed last week, stopped after 3+ weeks, dropped off from a class
-    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "dropped_class"];
+    // Review 2 Dec (Kundan): call these first: missed last week, stopped after 3+ weeks, left a class early.
+    // Audit 7 Dec: paid, never came is the revenue-critical list, so it is a priority call too.
+    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "dropped_class"];
     const CALL_LIST_META = [
       { key: "just_slipped", n: 1, label: "Missed last week", short: "Missed last week", when: "Within 48 hours, before the next Sunday",
-        how: ["Came the week before last", "Missed the latest week (no session of 20+ min)", "The cheapest group to win back"],
+        how: ["Came the week before last", "Missed the latest week (no session at all)", "The cheapest group to win back"],
         ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?",
         open: "Say who you are, say we missed them this week, then ask what changed." },
       { key: "slipping", n: 2, label: "Stopped after 3+ weeks", short: "Stopped after 3+ weeks", when: "Within 3 days",
         how: ["Came 3 or more weeks in total", "Then missed the last 2 weeks or more in a row"],
         ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date.",
         open: "Say who you are, say they did well in the first weeks, then ask what is keeping them away." },
-      { key: "dropped_class", n: 3, label: "Dropped off from class", short: "Dropped off from class", when: "Same day or the next day",
+      { key: "never_started", n: 3, label: "Paid, never came", short: "Paid, never came", when: "In the first week after payment",
+        how: ["Paid before the batch started", "Never joined a class in this flute so far (Zoom)", "Refunded people are never here"],
+        ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email? (Another email is why some names are unmatched.)",
+        open: "Say who you are, then check they have the Zoom link and the WhatsApp group." },
+      { key: "dropped_class", n: 4, label: "Left class early", short: "Left class early", when: "Same day or the next day",
         how: ["Joined a class in the latest week (Sun, Tue or Thu)", "Left in the middle and did not join that class again", "Left 30+ min before the end (Setup › Rules); leaving later doesn't count", "Each row says which class, when they left and how long they stayed"],
         ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed.",
         open: "Say who you are, say you saw they had to leave the class early, then ask what happened." },
-      { key: "early_drop", n: 4, label: "Stopped after 1–2 weeks", short: "Stopped after 1–2 weeks", when: "Weekly, lower priority",
+      { key: "early_drop", n: 5, label: "Stopped after 1–2 weeks", short: "Stopped after 1–2 weeks", when: "Weekly, lower priority",
         how: ["Came only 1 or 2 weeks", "Then missed the last 2 weeks or more"],
         ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch and log 'wants to repeat'.",
         open: "Say who you are, then ask how the first weeks felt." },
-      { key: "never_started", n: 5, label: "Paid, never came", short: "Paid, never came", when: "In the first week after payment",
-        how: ["Paid before the batch started", "No session of 20+ min in this stage so far", "Refunded people are never here"],
-        ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email? (Another email is why some names are unmatched.)",
-        open: "Say who you are, then check they have the Zoom link and the WhatsApp group." },
       { key: "paid_after_start", n: 6, label: "Paid late: move to next batch", short: "Paid late: move to next batch", when: "Move to the next batch",
         how: ["Paid after the batch's first Sunday", "Came 0 or 1 week", "Not counted against this batch's retention"],
         ask: "Offer to join the next batch from week 1.",
@@ -6701,7 +6897,16 @@
         }
       ];
 
+      // Until someone picks a list, open the first call list that has people (list 1 is empty in a batch's first week)
+      if (!state.listsTabChosen) {
+        const firstFull = callTabs.find(t => t.rows.length);
+        if (firstFull && !(callTabs.find(t => t.id === state.listsTab) || { rows: [] }).rows.length) state.listsTab = firstFull.id;
+      }
       const activeTab = tabs.find(t => t.id === state.listsTab) || tabs[0];
+      // Lists that cannot fill yet: they need a few weeks of classes first (audit 7 Dec)
+      const weekNow = Math.max(0, ...Object.values(lists.callLists || {}).flat().map(r => Number(r.heldWeeks) || 0));
+      const FILLS_FROM = { just_slipped: 2, early_drop: 3, steady: Number(rules.regularStreakWeeks) || 3, slipping: 5 };
+      const fillsLater = t => (FILLS_FROM[t.id] && !t.rows.length && weekNow < FILLS_FROM[t.id] ? FILLS_FROM[t.id] : null);
       const q = state.listsSearch.trim().toLowerCase();
       // Filters (Called / came to practice / regularity / follow-up), on top of search and the top-bar phase and region
       const lf = state.listsFilter;
@@ -6756,7 +6961,7 @@
                 <h3>${esc(g.label)}</h3>
                 ${g.ids.map(id => tabs.find(t => t.id === id)).filter(Boolean).map(t => `
                   <button class="lw-v ${!allMode && t.id === activeTab.id ? "on" : ""} ${t.id === "just_slipped" && tabCount(t) ? "urgent" : ""}" ${!allMode && t.id === activeTab.id ? 'aria-current="true"' : ""} onclick="setListsTab('${t.id}')">
-                    <span>${esc(shortLabel[t.id] || t.label)}</span><b>${fmtNum(tabCount(t))}</b>
+                    <span>${esc(shortLabel[t.id] || t.label)}${fillsLater(t) ? `<small class="lw-later">fills in from week ${fillsLater(t)}</small>` : ""}</span><b>${fmtNum(tabCount(t))}</b>
                   </button>`).join("")}
               </div>`).join("")}
           </nav>
@@ -6812,6 +7017,7 @@
             <b>${q ? "Nothing matches that search" : `Nothing in ${esc(shortLabel[activeTab.id] || activeTab.label)}`}</b>
             <span>${q ? "Try a shorter search."
               : !(batchById(boot, state.batchId) || {}).hasData && activeTab.id !== "dnc" && !activeTab.crossBatch ? "This batch hasn't had a synced session yet. Lists fill in after the first Sunday's Zoom report is synced; the call list needs at least two Sundays."
+              : fillsLater(activeTab) ? `This list fills in from week ${fillsLater(activeTab)}: it needs ${fillsLater(activeTab) - 1} weeks of classes first. Now: week ${weekNow}.`
               : "Learners show up here when they match this list (with the current flute and region filters)."}</span>
           </div>
         `;
@@ -6861,7 +7067,7 @@
                   ${activeTab.crossBatch ? "<th>Batch</th>" : ""}
                   <th class="pv-hide">Flute</th>
                   <th class="pv-hide">Status</th>
-                  <th class="num" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
+                  <th class="num col-reg" title="0–100, like a credit score for attendance: 90+ solid, 50–89 okay, under 50 slipping. Up to 70 for attending the counted sessions, up to 30 for staying the regular-learner minutes">Regularity (0–100)</th>
                   <th class="num col-lo">Total Min</th>
                   <th class="pv-hide">Last attended</th>
                   <th>Last call</th>
@@ -6875,14 +7081,14 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}</td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))} · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
                       ${activeTab.crossBatch ? `<td>${esc(b ? b.shortName : "–")}</td>` : ""}
                       <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                       <td class="pv-hide">${statusBadge(l.status)}</td>
-                      <td class="num" style="white-space:nowrap;"><strong>${fmtNum(l.regularityScore)}</strong> ${regularityChip(l.regularityScore)}</td>
+                      <td class="num col-reg" style="white-space:nowrap;"><strong>${fmtNum(l.regularityScore)}</strong> ${regularityChip(l.regularityScore)}</td>
                       <td class="num col-lo">${fmtNum(l.totalMinutes)}m</td>
                       <td class="pv-hide" style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${esc(l.lastAttended)}</td>
                       <td class="call-cell">${call ? `${esc(call.outcome)}<div class="sub-cell">${esc(fmtDate(String(call.calledAt).slice(0, 10)))} · ${esc(call.callerName || "")}${call.callCount > 1 ? ` · ${fmtNum(call.callCount)} calls` : ""}${call.followUp ? ` · follow up ${esc(fmtDate(call.followUp))}` : ""}</div>` : `<span style="color:var(--text-muted);">Not called</span>`}${nudgeTagHtml((res.data.nudges || {})[l.id])}</td>
@@ -6988,7 +7194,7 @@
           <span class="jr-scope" title="Counts cover every batch this learner has been in">All batches:</span>
           ${chip("calls", c.calls)}
           ${c.meetings ? chip("meetings", c.meetings) : ""}${c.notes ? chip("notes", c.notes) : ""}
-          ${chip("sessions", c.sessions, "Zoom sessions they came to (20+ min)")}
+          ${chip("sessions", c.sessions, `Zoom sessions they came to (${minRule()}+ min)`)}
           ${c.missedSundays ? `<span class="jr-c warn" title="Sundays held that they did not come to"><b>${fmtNum(c.missedSundays)}</b> Sundays missed</span>` : ""}
           ${c.registrations ? chip("Zoom registrations", c.registrations, "Zoom links they registered for") : ""}
         </div>
@@ -7009,7 +7215,7 @@
 
     /** Sunday, Tuesday and Thursday by week (FG pack "Sessions so far"): ✓ came, ✗ missed, half = joined but under the minimum, blank = not held yet */
     function sessionsGridHtml(l, data) {
-      const MIN = Number((store.data.get("bootstrap") || {}).rules?.attendedMinMinutes) || 20;
+      const MIN = Number((store.data.get("bootstrap") || {}).rules?.attendedMinMinutes) || 1;
       const held = ((data.heldWeeks || {})[l.phase]) || null;
       const sameBatch = !l.batchId || Number(l.batchId) === Number(state.batchId);
       const off = l.phase === "Phase 2" ? 7 : 0;
@@ -7161,15 +7367,15 @@
         const suggestions = item.suggestions || [];
         html += `
           <div class="review-card" ${busy ? `aria-busy="true"` : ""}>
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-              <div style="min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div style="min-width:0;flex:1 1 200px;">
                 <h3 style="margin:0;font-size:15px;word-break:break-word;">${esc(item.zoomName)}${item.likelyMatch ? ' <span class="badge badge-green" style="vertical-align:middle;">Likely match</span>' : ""}</h3>
                 <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">
-                  ${esc(item.zoomEmail || "No Zoom email")}${item.phone ? ` · ${esc(item.phone)}` : ""} · ${esc(item.phase)} · ${esc(item.region || "Unknown")}
+                  ${esc(item.zoomEmail || "No Zoom email")}${item.phone ? ` · ${esc(item.phone)}` : ""} · ${esc(fluteLabel(item.phase))} · ${esc(item.region || "Unknown")}
                 </div>
                 <div style="font-size:11.5px;color:var(--text-muted);">Last seen ${esc(fmtDate(item.lastSeen))}</div>
               </div>
-              <span class="badge badge-slate tabular">${fmtNum(item.sessionsSeen)} sessions · ${fmtNum(item.totalMinutes)}m</span>
+              <span class="badge badge-slate tabular">${fmtNum(item.sessionsSeen)} ${item.sessionsSeen === 1 ? "session" : "sessions"} · ${fmtNum(item.totalMinutes)}m</span>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:6px;">
@@ -7206,9 +7412,9 @@
                 />
                 <div id="review-results-${idx}">${reviewResultsHtml(idx, item)}</div>
               </div>
-              <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;">
-                ${busy ? `<span style="font-size:12px;color:var(--text-muted);"><span class="spinner" aria-hidden="true"></span> Saving…</span>` : ""}
+              <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
                 <button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'not_learner')">Not a learner</button>
+                ${busy ? `<span style="font-size:12px;color:var(--text-muted);"><span class="spinner" aria-hidden="true"></span> Saving…</span>` : ""}
                 <button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'skip')">Skip</button>
               </div>
             </div>
@@ -8123,6 +8329,9 @@
                           <span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(f.label)}</span>
                         </button>`).join("")}
                     </div>
+                    <div class="nav-pages" role="group" aria-label="Hackathon pages">
+                      ${HACK_TABS.filter(t => allowed.includes(t.need)).map(t => `<button class="nav-sub ${hackOn && activeHackTab(screen) && activeHackTab(screen).id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}
+                    </div>
                     ${allowed.includes("learners") ? `
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
                         <span class="nav-icon">${iconSvg("users", 18)}</span>
@@ -8372,8 +8581,9 @@
 
       restoreUi(snap);
       // Re-rendering resets a tab strip to the far left; bring the active tab back into view (horizontal only)
-      document.querySelectorAll(".tabs-bar").forEach(bar => {
-        const t = bar.querySelector(".tab-btn.active");
+      document.querySelectorAll(".tabs-bar, .lw-views, .hub-tabs").forEach(bar => {
+        const t = bar.querySelector(".tab-btn.active, .lw-v.on, .hub-tab.on");
+        if (bar.scrollWidth <= bar.clientWidth + 1) return; // only strips that scroll sideways (phones)
         if (!t) return;
         const b = bar.getBoundingClientRect(), r = t.getBoundingClientRect();
         if (r.left < b.left || r.right > b.right) bar.scrollLeft += (r.left + r.right) / 2 - (b.left + b.right) / 2;
@@ -8472,11 +8682,12 @@
       },
       setFlute(p, ev) {
         if (ev) ev.preventDefault();
-        state.phase = p; state.parkedPhase = null; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
+        state.phase = p; state.parkedPhase = null; state.learnersLimit = LEARNER_PAGE;
+        state.dash = { ...state.dash, flute: p === "Phase 2" ? "side" : p === "Phase 1" ? "straight" : null }; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
         const { screen } = getRoute();
         if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) navigate("#/overview"); else render();
       },
-      changeRegion(r) { state.region = r; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
+      changeRegion(r) { state.region = r; state.dash = { ...state.dash, region: r }; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
       // Paid learners -> the Learners page for this batch, with every filter cleared so the count matches
       openNeverCame() {
         state.learnersFilter = { search: "", status: "never_came", regular: "All", missedTwice: "All", sortKey: "name", sortDir: "asc", selected: new Set() };
@@ -8492,7 +8703,7 @@
       toggleOverviewDetails() { state.overviewDetails = !state.overviewDetails; safeSet("fg_overview_details", state.overviewDetails ? "1" : "0"); render(); },
       setOverviewSimple(on) { state.overviewDash = false; state.overviewSimple = !!on; render(); },
       setOverviewDash() { state.overviewDash = true; render(); },
-      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; state.dashPick = null; render(); },
+      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; state.dashPick = null; render(); },
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
@@ -8502,7 +8713,8 @@
       closeDashPick() { state.dashPick = null; if (history.length > 1 && /^#\/overview\/d/.test(location.hash)) history.back(); else navigate("#/overview"); },
       setDashConc(id) { state.dashConcId = id; render(); },
       // A brief line opens its people with the brief's own view (Sunday learning, all regions)
-      briefPick(flute, batchId, week, bucket) { state.dash = { ...state.dash, flute, type: "learning", region: "All" }; showDashPick({ batchId, week, bucket }); },
+      briefPick(flute, batchId, week, bucket) { state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket }); },
+      pickDashOrigin(origin, band) { const o = dashOrigin().data; state.dash = { ...state.dash, flute: "side" }; showDashPick({ batchId: state.batchId, origin, band: band || null, week: (o && o.origin && o.origin.week) || null }); },
       briefLevel(flute, level) { state.dash = { ...state.dash, flute }; showDashPick({ batchId: state.batchId, level }); },
       // A health card opens its flute and class in the charts below
       openDash(flute, type) {
@@ -8531,7 +8743,8 @@
         state.focusAfterRender = "new-batch-date";
         if (getRoute().screen === "settings") render(); else navigate("#/settings");
       },
-      openListTab(id) { state.listsTab = id; state.listsSearch = ""; state.listsLimit = LIST_PAGE; navigate("#/lists"); },
+      // openListTab(null) = the Call list tab: open the first list that has people; a named list opens as asked
+      openListTab(id) { state.listsTabChosen = !!id; state.listsTab = id || "just_slipped"; state.listsSearch = ""; state.listsLimit = LIST_PAGE; navigate("#/lists"); },
 
       // ----- Journey -----
       setJourneyStage(v) { state.journeyStage = v; state.journeyLimit = 50; render(); },
@@ -8849,6 +9062,8 @@
       setSessionsView(v) { state.sessionsView = v; render(); },
       setSessFilter(k, v) { state.sessFilter = { ...state.sessFilter, [k]: v }; render(); },
       clearSessFilters() { state.sessFilter = { type: "All", status: "All", host: "All" }; render(); },
+      toggleSessFilters() { state.sessFiltersOpen = !state.sessFiltersOpen; render(); },
+      toggleSessAllWeeks() { state.sessAllWeeks = !state.sessAllWeeks; render(); },
       sortSessions(key) {
         if (state.sessionsSort.key === key) state.sessionsSort.dir = state.sessionsSort.dir === "asc" ? "desc" : "asc";
         else { state.sessionsSort.key = key; state.sessionsSort.dir = key === "date" ? "asc" : "desc"; }
@@ -8930,7 +9145,7 @@
       },
 
       // ----- Lists -----
-      setListsTab(id) { state.listsTab = id; state.listsSearch = ""; state.listsLimit = LIST_PAGE; state.listsPreview = null; render(); },
+      setListsTab(id) { state.listsTabChosen = true; state.listsTab = id; state.listsSearch = ""; state.listsLimit = LIST_PAGE; state.listsPreview = null; render(); },
       // Top-bar learner search (admins): debounced, newest answer wins
       setReviewFilter(k, v) {
         state.reviewFilter = k === "clear" ? { q: "", sugg: "All" } : { ...state.reviewFilter, [k]: v };
@@ -9351,10 +9566,11 @@
 
     // Close user dropdown on outside click; Escape closes menus.
     document.addEventListener("click", e => {
-      if (state.userMenuOpen && !e.target.closest(".user-menu-wrap")) {
-        state.userMenuOpen = false;
-        render();
-      }
+      let changed = false;
+      if (state.userMenuOpen && !e.target.closest(".user-menu-wrap")) { state.userMenuOpen = false; changed = true; }
+      // Audit 7 Dec: the search results stayed open across pages; a click anywhere else closes them
+      if (state.gsearch.q && !e.target.closest(".ab-search")) { state.gsearch.q = ""; state.gsearch.results = []; changed = true; }
+      if (changed) render();
     });
     document.addEventListener("keydown", e => {
       if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) {
@@ -9385,6 +9601,7 @@
       state.meetingForm = null;
       state.pwFormUser = null;
       state.mobileMenuOpen = false;
+      state.gsearch.q = ""; state.gsearch.results = []; state.gsearch.loading = false;
       render();
     });
 

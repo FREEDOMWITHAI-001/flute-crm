@@ -5,7 +5,7 @@ import { callGroupFor, weekCame, DEFAULT_RULES, CALL_LISTS } from "../server/mod
 const row = o => ({ phase: "Phase 1", weeksAttended: 3, attendedLastWeek: true, attendedWeekBefore: true, bestWeekStreak: 3, paidAfterStart: false, isRegular: false, ...o });
 
 test("call lists: seven lists in calling order, each with when to call and what to ask", () => {
-  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "dropped_class", "early_drop", "never_started", "paid_after_start", "steady"]);
+  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "never_started", "dropped_class", "early_drop", "paid_after_start", "steady"]);
   for (const l of CALL_LISTS) assert.ok(l.label && l.when && l.ask, l.key);
 });
 
@@ -37,8 +37,9 @@ test("call lists (2 Dec): list 3 = dropped off from a class in the latest week; 
   assert.equal(callGroupFor(row({ phase: "Phase 2", attendedLastWeek: false, attendedWeekBefore: true, bestWeekStreak: 4, weeksAttended: 5 }), { sideWeekNow: 6 }), "just_slipped");
 });
 
-test("weekCame: 20+ min in any counted session, never for upcoming or not-in-group weeks", () => {
-  const r = DEFAULT_RULES;
+test("weekCame: the rule's minutes in any counted session, never for upcoming or not-in-group weeks", () => {
+  assert.equal(DEFAULT_RULES.attendedMinMinutes, 1, "came = 1+ minute (audit 7 Dec)");
+  const r = { ...DEFAULT_RULES, attendedMinMinutes: 20 };
   assert.equal(weekCame({ status: "missed", sun: 0, tue: 25, thu: 0 }, r), true);
   assert.equal(weekCame({ status: "partial", sun: 19, tue: 0, thu: 0 }, r), false);
   assert.equal(weekCame({ status: "upcoming", sun: null }, r), false);

@@ -5,7 +5,7 @@ import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS,
 import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
-import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople } from "./trends.js";
+import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople, sideOrigin } from "./trends.js";
 
 const cache = new Map();
 let common = null;
@@ -360,7 +360,7 @@ export async function trends(opts) {
   return buildTrends(models, opts);
 }
 
-export async function health(batchId) {
+export async function health(batchId, region = "All") {
   const m = await modelFor(batchId);
   if (!m) return null;
   const c = await loadCommon();
@@ -369,7 +369,7 @@ export async function health(batchId) {
   const isTypo = e => fixEmailTypos(e) !== e || /@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\./.test(e);
   const typoEmails = c.learners.filter(l => l.status !== "refunded" && normEmail(l.email) && isTypo(normEmail(l.email))).length;
   // Names to check = the same queue (and number) as Setup › Check names
-  return { ...weeklyHealth(m), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
+  return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
 }
 export async function weekOneRiskOf(batchId) {
   const m = await modelFor(batchId);
@@ -381,9 +381,28 @@ export async function weekOneRiskPeopleOf(batchId) {
   const c = await loadCommon();
   return weekOneRiskPeople(m, "straight", new Map(c.learners.map(l => [l.id, l])));
 }
-export async function engagementOf(batchId, flute) {
+export async function engagementOf(batchId, flute, region = "All") {
   const m = await modelFor(batchId);
-  return m ? engagement(m, flute) : null;
+  return m ? engagement(m, flute, region) : null;
+}
+
+/** Where the people at a Side Flute class came from, and how they did in their Straight weeks (Kundan, 6 Dec). */
+export async function sideOriginOf(batchId, opts = {}, withPeople = false) {
+  const m = await modelFor(batchId);
+  if (!m) return null;
+  const c = await loadCommon();
+  const earlier = c.batches.filter(b => b.startDate < m.batch.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const prevB = earlier[earlier.length - 1] || null;
+  const straightOf = async b => (cache.get(`${b.id}:full`)?.ready || await modelFor(b.id, { shallow: true }))?.learners.filter(l => l.phase === "Phase 1") || [];
+  const prevStraight = new Map();
+  if (prevB) for (const l of await straightOf(prevB)) {
+    prevStraight.set(l.id, { weeksAttended: l.weeksAttended, heldWeeks: l.heldWeeks, weeks: l.weeks.map(w => (w.status === "upcoming" ? null : weekCame(w, c.rules) ? 1 : 0)) });
+  }
+  const olderStraight = new Map(); // learnerId -> the latest older Straight group they were paid in
+  for (const b of earlier.slice(0, -1)) for (const l of await straightOf(b)) olderStraight.set(l.id, fmtShortDate(b.startDate));
+  const curStraight = new Set(m.learners.filter(l => l.phase === "Phase 1").map(l => l.id));
+  return sideOrigin(m, { prevStraight, olderStraight, curStraight, prevLabel: prevB ? fmtShortDate(prevB.startDate) : null }, opts,
+    withPeople ? new Map(c.learners.map(l => [l.id, l])) : null);
 }
 export async function engagementPeopleOf(batchId, opts) {
   const m = await modelFor(batchId);

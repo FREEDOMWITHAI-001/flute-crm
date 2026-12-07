@@ -63,7 +63,7 @@ const links = new Map([["email:mentor@fg.com", { decision: "not_learner" }]]);
 function build(extra = {}) {
   return buildBatchModel({
     batch, meetings, instances, rows, registrants, learners, links, dnc: new Set(["email:bala@example.com"]),
-    rules: {}, today: "2026-12-21", ...extra
+    rules: { attendedMinMinutes: 20 }, today: "2026-12-21", ...extra
   });
 }
 

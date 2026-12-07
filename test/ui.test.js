@@ -53,9 +53,10 @@ test("ui: Coming soon modules are plain, non-clickable items with a 'Coming soon
   assert.match(html, /\.soon-item \.nav-icon, \.soon-item \.nav-label \{ filter: blur/);
 });
 
-test("ui: Call list opens on list 1 'Just slipped', and every list explains itself in bullets + 'What this tells you'", () => {
+test("ui: Call list opens on the first list with people, and every list explains itself in bullets + 'What this tells you'", () => {
   assert.match(script, /listsTab: "just_slipped",/);
-  assert.match(script, /go: "openListTab\('just_slipped'\)"/);
+  assert.match(script, /go: "openListTab\(null\)"/);
+  assert.match(script, /if \(!state\.listsTabChosen\) \{/);
   assert.match(script, /<h4>How this list is built<\/h4>/);
   assert.match(script, /<h4>What this tells you<\/h4>/);
   assert.doesNotMatch(script, /id: "all_leads"/, "the All leads pile is gone (review 1 Dec)");
@@ -257,7 +258,7 @@ test("ui (2 Dec): the week box on the Retention graph waits 1 second before clos
 test("ui (review 2 Dec): Overview graph is % of paid; call lists start with Priority calls", () => {
   assert.match(script, /Who came each week \(% of paid learners\)/);
   assert.match(script, /line\("Straight Flute \(% of paid, any session\)", agg\.p1, "weeklyAnyAttended"/);
-  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "dropped_class"\];/);
+  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "dropped_class"\];/);
   assert.match(script, /\{ label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS \}/);
 });
 

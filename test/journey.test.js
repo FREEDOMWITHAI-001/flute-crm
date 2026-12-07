@@ -55,7 +55,7 @@ function fixtures() {
   }
   return { instA, instB, rowsA, rowsB };
 }
-function journey(today = "2027-03-20", rules = {}, opts = {}) {
+function journey(today = "2027-03-20", rules = { attendedMinMinutes: 20 }, opts = {}) {
   const { instA, instB, rowsA, rowsB } = fixtures();
   const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules, today };
   const a = buildBatchModel({ ...base, batch: A, meetings: meetingsA, instances: instA.filter(i => i.startTime.slice(0, 10) <= today), rows: rowsA });
@@ -166,10 +166,10 @@ test("journey: no learner is listed twice and every strip has exactly 14 weeks",
 test("journey: a 19-minute week is 'partial', not attended", () => {
   const { instA, instB, rowsA, rowsB } = fixtures();
   rowsA.push({ instanceUuid: "A-sun-1", name: "Newbie Neha", email: "c8@x.in", joinTime: at(sunday(A, 1), "13:30"), leaveTime: at(sunday(A, 1), "13:49") });
-  const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: {}, today: "2027-03-20" };
+  const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: { attendedMinMinutes: 20 }, today: "2027-03-20" };
   const a = buildBatchModel({ ...base, batch: A, meetings: meetingsA, instances: instA, rows: rowsA });
   const b = buildBatchModel({ ...base, batch: B, meetings: meetingsB, instances: instB, rows: rowsB });
-  const neha = buildJourney(a, b, {}).learners.find(l => l.name === "Newbie Neha");
+  const neha = buildJourney(a, b, { attendedMinMinutes: 20 }).learners.find(l => l.name === "Newbie Neha");
   assert.equal(neha.weeks[0].status, "partial");
   assert.equal(neha.startedW1, false);
 });
@@ -203,7 +203,8 @@ test("journey: each of the 14 weeks has its Sunday date (8–14 from the next ba
 });
 
 test("dayLetters (review 2 Dec): S/T/H for each class with 20+ min; nothing for weeks not run", async () => {
-  const { dayLetters, DEFAULT_RULES } = await import("../server/model.js");
+  const { dayLetters, DEFAULT_RULES: D } = await import("../server/model.js");
+  const DEFAULT_RULES = { ...D, attendedMinMinutes: 20 };
   assert.equal(dayLetters({ status: "attended", sun: 45, tue: 20, thu: 19 }, DEFAULT_RULES), "ST");
   assert.equal(dayLetters({ status: "attended", sun: 0, tue: null, thu: 60 }, DEFAULT_RULES), "H");
   assert.equal(dayLetters({ status: "missed", sun: 5, tue: 0, thu: 0 }, DEFAULT_RULES), "");

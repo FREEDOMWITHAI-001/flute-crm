@@ -43,7 +43,7 @@ function models(prevCheck = true) {
     for (const w of p.b1 || []) rowsB.push({ instanceUuid: `B1-${w}`, name, email, joinTime: at(sunday(B, w), "13:30"), leaveTime: at(sunday(B, w), "15:00") });
     for (const w of p.b2 || []) rowsB.push({ instanceUuid: `B2-${w}`, name, email, joinTime: at(sunday(B, w), "15:30"), leaveTime: at(sunday(B, w), "17:00") });
   }
-  const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: {}, today: "2027-02-12" };
+  const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: { attendedMinMinutes: 20 }, today: "2027-02-12" };
   const a = buildBatchModel({ ...base, batch: A, meetings: meetingsA, instances: instA, rows: rowsA, prevBatchPhase1People: new Set() });
   const prevP1 = prevCheck ? new Set(a.learners.filter(l => l.phase === "Phase 1").map(l => `learner:${l.id}`)) : null;
   const b = buildBatchModel({ ...base, batch: B, meetings: meetingsB, instances: instB, rows: rowsB, prevBatchPhase1People: prevP1 });

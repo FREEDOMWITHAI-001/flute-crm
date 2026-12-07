@@ -21,9 +21,9 @@ export const FLUTE_NAME = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute"
 export const CALL_LISTS = [
   { key: "just_slipped", label: "Missed last week", when: "Within 48 hours, before the next Sunday", ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?" },
   { key: "slipping", label: "Stopped after 3+ weeks", when: "Within 3 days", ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date." },
-  { key: "dropped_class", label: "Dropped off from class", when: "Same day or the next day", ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed." },
-  { key: "early_drop", label: "Stopped after 1–2 weeks", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
   { key: "never_started", label: "Paid, never came", when: "In the first week after payment", ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email?" },
+  { key: "dropped_class", label: "Left class early", when: "Same day or the next day", ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed." },
+  { key: "early_drop", label: "Stopped after 1–2 weeks", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
   { key: "paid_after_start", label: "Paid late: move to next batch", when: "Move to the next batch", ask: "Offer to join the next batch from week 1. They are not counted against retention." },
   { key: "steady", label: "Coming every week", when: "Not a rescue call: Showcase and next level", ask: "Share the Diamond Showcase invite, ask what they want next, and offer the next level." }
 ];
@@ -35,7 +35,7 @@ export const isStaffEmail = email => STAFF_EMAIL_DOMAINS.some(d => String(email 
 const REGIONS = ["All", "India", "Overseas"];
 
 export const DEFAULT_RULES = {
-  attendedMinMinutes: 20,
+  attendedMinMinutes: 1, // "Came" = 1+ minute in the class (Harsh's rule; audit 7 Dec: one rule on every screen)
   lateThresholdMinutes: 10,
   leftEarlyMinutes: 15,
   dropOffMinutes: 30, // "Dropped off from class": left 30+ min before the end (review 2 Dec: 10–29 min early after most of the class isn't a drop-off)
@@ -420,7 +420,9 @@ export function buildBatchModel(input) {
       zoomAccount: s.zoomAccount, meetingId: s.meetingId, hostEmail: s.hostEmail || null, status,
       syncError: status === "Sync failed" ? input.syncErrors.get(s.zoomAccount) : null,
       registered: registeredMap ? registeredMap.size : null, // null = this session's Zoom link has no registrations
-      joined: s.hasData ? participants.length : null,
+      // Joined = 1+ minute in the class, the dashboard's number; visits under a minute are left out everywhere (audit 7 Dec)
+      joined: s.hasData ? participants.filter(p => p.totalMinutes >= 1).length : null,
+      joinedAny: s.hasData ? participants.length : null,
       attended: s.hasData ? attended.length : null,
       paidAttended: s.hasData ? paidAttended : null,
       unmatchedAttended: s.hasData ? unmatchedAttended : null,
@@ -523,7 +525,9 @@ export function buildBatchModel(input) {
       for (let w = 1; w <= WEEKS; w++) {
         const anyHeld = held.some(s => s.week === w);
         if (!anyHeld) { weeks.push({ week: w, label: phase === "Phase 2" ? w + WEEKS : w, sun: null, tue: null, thu: null, status: "upcoming" }); continue; }
-        const sun = minutesIn(w, "Sunday Learning"), tue = minutesIn(w, "Tuesday Practice"), thu = minutesIn(w, "Thursday Q&A");
+        // A class that has not run that week (Tuesday before Tuesday) is null, not 0 minutes
+        const ran = type => held.some(s => s.week === w && s.type === type);
+        const sun = minutesIn(w, "Sunday Learning"), tue = ran("Tuesday Practice") ? minutesIn(w, "Tuesday Practice") : null, thu = ran("Thursday Q&A") ? minutesIn(w, "Thursday Q&A") : null;
         const status = !weekHeld(w) ? "nosunday" : sun >= rules.attendedMinMinutes ? "attended" : sun > 0 ? "partial" : "missed";
         weeks.push({ week: w, label: phase === "Phase 2" ? w + WEEKS : w, sun, tue, thu, status });
       }
@@ -780,7 +784,7 @@ export function buildBatchModel(input) {
       slipping: `${came}${last}. Missed the last ${r.missedWeeksRun} weeks.`,
       dropped_class: r.leftClassEarly ? `Left ${r.leftClassEarly.type} (week ${r.leftClassEarly.week}, ${fmtShortDate(r.leftClassEarly.date)}${r.leftClassEarly.startTime && r.leftClassEarly.endsAt ? `, ${r.leftClassEarly.startTime}–${r.leftClassEarly.endsAt}` : ""})${r.leftClassEarly.leftAt ? ` at ${r.leftClassEarly.leftAt}` : ""}, ${r.leftClassEarly.minutesBeforeEnd} min before the end. Stayed ${r.leftClassEarly.stayedMinutes} min, did not come back.` : "",
       early_drop: `${came}${last}, then stopped (${r.missedWeeksRun} weeks missed).`,
-      never_started: r.firstJoinedWeek != null ? "Paid, joined briefly but never stayed 20+ min." : "Paid, never joined a session.",
+      never_started: r.firstJoinedWeek != null ? `Paid, joined for ${r.totalMinutes} min only (under ${rules.attendedMinMinutes} min does not count as came).` : "Paid, never joined a class on Zoom.",
       paid_after_start: `Paid ${r.paymentDate ? fmtShortDate(r.paymentDate) : "late"}, after the batch started. ${r.weeksAttended ? "Came 1 week." : "Never came."}`,
       steady: `${r.bestRegularRun} Sundays in a row with ${rules.regularMinMinutes}+ min. ${came}.`
     }[group];

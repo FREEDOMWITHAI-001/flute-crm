@@ -283,7 +283,11 @@ const MIGRATIONS = [
    );
    CREATE UNIQUE INDEX IF NOT EXISTS nudges_once ON nudges(learner_id, for_sunday) WHERE status IN ('sending','sent');
    CREATE INDEX IF NOT EXISTS nudges_learner ON nudges(learner_id, created_at DESC);
-   ALTER TABLE nudges ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE nudges ENABLE ROW LEVEL SECURITY`,
+  // Audit 7 Dec: one "came" rule everywhere = 1+ minute in the class (Harsh's rule). Moves only the old 20-minute
+  // default; any other value an admin chose in Setup › Rules stays as it is.
+  `UPDATE settings SET value = jsonb_set(value, '{attendedMinMinutes}', '1'::jsonb)
+   WHERE key = 'rules' AND value->>'attendedMinMinutes' = '20'`
 ];
 
 async function migrate() {

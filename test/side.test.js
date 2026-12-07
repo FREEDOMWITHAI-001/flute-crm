@@ -27,7 +27,7 @@ const cur = {
     person(20, "Straight now", "Phase 1", weeks([60, 60, 60, 60, 60, 0, 0], 6))
   ]
 };
-const j = buildSideJourney(prev, cur);
+const j = buildSideJourney(prev, cur, { attendedMinMinutes: 20 });
 const byId = id => j.learners.find(l => l.id === id);
 
 test("side: only this batch's Phase 2 people, refunded left out", () => {
@@ -78,7 +78,7 @@ test("side: week dates are the previous batch's 7 Sundays, then this batch's 7",
 });
 
 test("side: with no previous batch, weeks 1–7 are 'none' for everyone and dates are blank", () => {
-  const solo = buildSideJourney(null, cur);
+  const solo = buildSideJourney(null, cur, { attendedMinMinutes: 20 });
   assert.equal(solo.learners.length, 3);
   assert.ok(solo.learners.every(l => l.weeks.slice(0, 7).every(w => w.status === "none")));
   assert.ok(solo.learners.every(l => l.stage === "New at Side Flute"));

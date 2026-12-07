@@ -234,7 +234,7 @@ export function createApp() {
     res.json({ people });
   }));
   app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const out = await store.health(Number(req.params.id));
+    const out = await store.health(Number(req.params.id), trendOpts(req.query).region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
@@ -258,15 +258,26 @@ export function createApp() {
     res.json({ people });
   }));
   app.get("/api/batches/:id/engagement", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const out = await store.engagementOf(Number(req.params.id), req.query.flute === "side" ? "side" : "straight");
+    const out = await store.engagementOf(Number(req.params.id), req.query.flute === "side" ? "side" : "straight", trendOpts(req.query).region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
+  }));
+  // Where the people at a Side Flute class came from (Kundan, 6 Dec). Counts for Admin and Viewer; names and
+  // phones only for the roles that call (Admin, Team member).
+  app.get("/api/batches/:id/side-origin", requireRole("Admin", "Viewer", "Team member"), h(async (req, res) => {
+    const week = Number.parseInt(req.query.week, 10);
+    const withPeople = req.query.people === "1" && ["Admin", "Team member"].includes(req.user.role);
+    if (req.query.people === "1" && !withPeople) return res.status(403).json({ error: "Your role can't see names" });
+    if (req.query.people !== "1" && req.user.role === "Team member") return res.status(403).json({ error: "Not allowed" });
+    const opts = { ...trendOpts(req.query), week: week >= 1 && week <= 7 ? week : null };
+    const out = await store.sideOriginOf(Number(req.params.id), opts, withPeople);
+    res.json({ origin: out });
   }));
   app.get("/api/batches/:id/engagement-people", requireRole("Admin", "Team member"), h(async (req, res) => {
     const level = ["core", "engaged", "active", "light"].includes(req.query.level) ? req.query.level : null;
     const sessions = Number.parseInt(req.query.sessions, 10) || null;
     if (!level && !sessions) return res.status(400).json({ error: "level or sessions is required" });
-    const people = await store.engagementPeopleOf(Number(req.params.id), { flute: req.query.flute === "side" ? "side" : "straight", level, sessions });
+    const people = await store.engagementPeopleOf(Number(req.params.id), { flute: req.query.flute === "side" ? "side" : "straight", level, sessions, region: trendOpts(req.query).region });
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
@@ -735,7 +746,8 @@ export function createApp() {
 
   app.use("/api", aiRoutes()); // AI assistant + retention detail (server/ai-routes.js)
   app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
-  app.use(express.static(path.join(ROOT, "public"), { index: "index.html" }));
+  // The page itself is always re-checked, so a new deploy shows at once (images and the mascot can be cached)
+  app.use(express.static(path.join(ROOT, "public"), { index: "index.html", setHeaders: (res, file) => { if (file.endsWith(".html")) res.set("Cache-Control", "no-cache"); } }));
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

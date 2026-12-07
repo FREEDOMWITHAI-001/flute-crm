@@ -319,7 +319,7 @@ test("rules start at the defaults and are the same in bootstrap and settings", a
   const s = (await call("GET", "/api/settings")).json.rules;
   const b = (await call("GET", "/api/bootstrap")).json.rules;
   assert.deepEqual(s, b);
-  assert.equal(s.attendedMinMinutes, 20);
+  assert.equal(s.attendedMinMinutes, 1);
   assert.deepEqual(s.regularSessionTypes, ["Sunday Learning"]);
 });
 
@@ -339,7 +339,7 @@ test("rules round numbers, accept numeric strings, ignore unknown keys and keep 
   assert.equal(r.json.rules.lateThresholdMinutes, 13);
   assert.equal(r.json.rules.madeUpRule, undefined);
   assert.deepEqual(r.json.rules.regularSessionTypes, ["Sunday Learning", "7"]);
-  assert.equal(r.json.rules.attendedMinMinutes, 20, "untouched rule kept");
+  assert.equal(r.json.rules.attendedMinMinutes, 1, "untouched rule kept");
   await setRules({ lateThresholdMinutes: 10, regularSessionTypes: ["Sunday Learning"] });
 });
 

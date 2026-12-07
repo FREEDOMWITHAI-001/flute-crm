@@ -160,8 +160,52 @@ async function tmPost(path, body, { apiKey, host, fetchImpl }) {
   }
 }
 
-/** Upsert a batch of learners in one statement; the API is the source of truth for status. */
-async function upsertLearnerBatch(list) {
+/**
+ * TagMango, 7 Dec: on 10 Oct 2026 ~22,000 existing members were added to a free product (Flute Expression Mastery
+ * Introduction, ₹0, lifetime). One row per member is built from the LATEST subscription, so for them the date,
+ * orders and status all came from that ₹0 entry. With groupBy "subscription" every product is its own row: the free
+ * product's rows are left out and the person's paid subscriptions give the real payment date. ₹0 alone is NOT free:
+ * hackathon seats are often given with a 100% coupon, so only the named free products are skipped.
+ */
+export const FREE_PRODUCTS = [/flute expression mastery introduction/i];
+const isFreeProduct = title => FREE_PRODUCTS.some(re => re.test(String(title || "")));
+const titlesOf = row => [...(row.mangoes || []), ...(row.mango ? [row.mango] : [])].map(m => m && m.title).filter(Boolean);
+
+/** Subscription rows (groupBy "subscription") → one learner per person, from their paid products only. */
+export function subscriptionsToLearners(rows) {
+  const byPerson = new Map();
+  for (const row of rows || []) {
+    const c = row.customer || {};
+    const key = c._id || normEmail(c.email) || (row.customer && row.customer.phone) || row.id;
+    if (!key) continue;
+    if (!byPerson.has(key)) byPerson.set(key, []);
+    byPerson.get(key).push(row);
+  }
+  const out = [];
+  for (const subs of byPerson.values()) {
+    const paidSubs = subs.filter(r => !titlesOf(r).some(isFreeProduct));
+    if (!paidSubs.length) continue; // only the free product: not a paid learner
+    const base = subscriberToLearner(paidSubs[0]);
+    const dates = paidSubs.flatMap(r => {
+      const orders = (r.orders || []).filter(o => !/fail|cancel|pending|initiat/i.test(o.status || "")).map(o => o.orderedAt).filter(Boolean);
+      return orders.length ? orders : [r.subscribedAt || r.createdAt].filter(Boolean);
+    }).sort();
+    out.push({
+      ...base,
+      paymentDate: dates[0] ? new Date(dates[0]).toISOString().slice(0, 10) : null,
+      product: [...new Set(paidSubs.flatMap(titlesOf))].join(" · ").slice(0, 500),
+      // Refunded only when every paid product they hold here was revoked
+      refunded: paidSubs.every(r => r.status === "revoked")
+    });
+  }
+  return out;
+}
+
+/**
+ * Upsert a batch of learners in one statement. keepPaid: a partial view (the recent-subscribers window) never turns
+ * a paid learner into refunded, because their other products may simply not be in that window.
+ */
+async function upsertLearnerBatch(list, { keepPaid = false } = {}) {
   const rows = [];
   const seen = new Set();
   for (const f of list) {
@@ -182,8 +226,11 @@ async function upsertLearnerBatch(list) {
        phone = COALESCE(NULLIF(EXCLUDED.phone, ''), learners.phone),
        country = COALESCE(NULLIF(EXCLUDED.country, ''), learners.country),
        payment_date = LEAST(learners.payment_date, EXCLUDED.payment_date),
-       product = COALESCE(NULLIF(EXCLUDED.product, ''), learners.product),
-       status = EXCLUDED.status,
+       product = left(CASE
+         WHEN coalesce(learners.product, '') = '' OR learners.product ~* 'flute expression mastery introduction' THEN EXCLUDED.product
+         WHEN EXCLUDED.product = '' OR position(EXCLUDED.product in learners.product) > 0 THEN learners.product
+         ELSE learners.product || ' · ' || EXCLUDED.product END, 500),
+       status = ${keepPaid ? "CASE WHEN learners.status = 'paid' THEN 'paid' ELSE EXCLUDED.status END" : "EXCLUDED.status"},
        updated_at = now()`, params);
   return rows.length;
 }
@@ -195,23 +242,33 @@ async function upsertLearnerBatch(list) {
 export async function syncSubscribers({ full = false, sinceDays = 3, apiKey = process.env.TAGMANGO_API_KEY, host = process.env.TAGMANGO_HOST,
   fetchImpl = fetch, now = new Date(), maxPages = 2000, startPage = 1, deadline = Infinity } = {}) {
   if (!apiKey || !host) return { skipped: true, reason: "TAGMANGO_API_KEY or TAGMANGO_HOST not set" };
-  const body = { status: "all", limit: PAGE_SIZE };
+  // One row per subscription (TagMango, 7 Dec), so the free 10 Oct product can't hide the real paid date
+  const body = { status: "all", groupBy: "subscription", limit: PAGE_SIZE };
   if (!full) {
     body.subscribedAfter = new Date(now.getTime() - sinceDays * 86_400_000).toISOString();
     body.subscribedBefore = now.toISOString();
   }
-  // Stops early at `deadline` (serverless time limit) and reports nextPage so the next run can resume.
+  // A person's products can sit on different pages, so the full refresh collects every row first and decides per
+  // person at the end (refunded only when ALL their paid products are revoked). The recent window saves per page
+  // and never turns paid into refunded. Stops early at `deadline` (serverless) and reports nextPage to resume.
   let page = startPage, fetched = 0, saved = 0, total = null;
+  const collected = [];
+  const flush = async () => {
+    const people = subscriptionsToLearners(collected.splice(0));
+    for (let i = 0; i < people.length; i += 500) saved += await upsertLearnerBatch(people.slice(i, i + 500));
+  };
   for (; page <= maxPages; page++) {
-    if (page > startPage && Date.now() > deadline) return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page };
+    if (page > startPage && Date.now() > deadline) { if (full) await flush(); return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page }; }
     const result = await tmPost("/subscribers", { ...body, page }, { apiKey, host, fetchImpl });
     const data = result.data || [];
     if (typeof result.total === "number") total = result.total;
     if (!data.length) break;
     fetched += data.length;
-    saved += await upsertLearnerBatch(data.map(subscriberToLearner));
+    if (full) collected.push(...data.map(r => ({ id: r.id, customer: r.customer, dialCode: r.dialCode, status: r.status, mangoes: r.mangoes, mango: r.mango, subscribedAt: r.subscribedAt, createdAt: r.createdAt, orders: r.orders })));
+    else saved += await upsertLearnerBatch(subscriptionsToLearners(data), { keepPaid: true });
     if (data.length < PAGE_SIZE) break;
   }
+  if (full) await flush();
   // Stopped at maxPages with more to fetch: say so, and where to resume
   if (page > maxPages) return { full, fetched, saved, total, pages: page - startPage, done: false, nextPage: page };
   return { full, fetched, saved, total, pages: page - startPage + 1, done: true };

@@ -261,7 +261,9 @@ for (const b of batches) {
     const d = await store.sessionDetail(s.id);
     const curve = d.attendanceOverTime || [];
     const bad = curve.filter(pt => pt.count !== d.participants.filter(p => p.segments.some(g => g.startMin <= pt.minute && pt.minute < g.endMin)).length);
-    check(`${tag} class ${s.date} ${s.phase}: people in the room each minute = recount, joined = people`, bad.length === 0 && d.joined === d.participants.length, `${bad.length} minutes off`);
+    // Joined = 1+ minute (audit 7 Dec); joinedAny also counts visits under a minute
+    check(`${tag} class ${s.date} ${s.phase}: people in the room each minute = recount, joined = people with 1+ min`,
+      bad.length === 0 && d.joined === d.participants.filter(p => p.totalMinutes >= 1).length && d.joinedAny === d.participants.length, `${bad.length} minutes off · joined ${d.joined}`);
     // Click a minute: the list has exactly the number the chart shows; a drop: at least the people the line lost
     const peak = curve.reduce((b, pt) => (pt.count > b.count ? pt : b), curve[0] || { minute: 0, count: 0 });
     if (curve.length) {

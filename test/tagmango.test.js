@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { initDb, db, q, q1 } from "../server/db.js";
 import {
   extractLearner, isRefund, upsertLearner, handleWebhook, registerWebhooks, subscriberToLearner,
-  syncSubscribers, pullLearners, parseCsv, importCsv, WEBHOOK_EVENTS
+  syncSubscribers, pullLearners, parseCsv, importCsv, WEBHOOK_EVENTS, subscriptionsToLearners
 } from "../server/tagmango.js";
 import { createApp } from "../server/index.js";
 
@@ -309,7 +309,7 @@ test("syncSubscribers pages through results until a short page and saves every s
   assert.equal(calls[0].opts.headers.Authorization, "Bearer fake-key");
   assert.equal(calls[0].opts.headers["x-whitelabel-host"], "fake.example.com");
   assert.deepEqual(calls[0].body, {
-    status: "all", limit: 100, page: 1,
+    status: "all", groupBy: "subscription", limit: 100, page: 1,
     subscribedAfter: "2026-11-27T00:00:00.000Z", subscribedBefore: "2026-11-30T00:00:00.000Z"
   });
   assert.equal(calls[1].body.page, 2);
@@ -320,7 +320,7 @@ test("a full syncSubscribers sends no date window and stops on an empty first pa
   const { fn, calls } = fakeFetch(() => json({ result: { data: [] } }));
   const out = await syncSubscribers({ full: true, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fn });
   assert.deepEqual(out, { full: true, fetched: 0, saved: 0, total: null, pages: 1, done: true });
-  assert.deepEqual(calls[0].body, { status: "all", limit: 100, page: 1 });
+  assert.deepEqual(calls[0].body, { status: "all", groupBy: "subscription", limit: 100, page: 1 });
 });
 
 test("syncSubscribers counts a person listed twice in one page once", async () => {
@@ -470,4 +470,45 @@ test("CSV and pull imports skip failed, cancelled or pending payments; refunds s
   const pulled = await pullLearners({ url: "https://fake.example.com/list", apiKey: "fake-key", fetchImpl: fn });
   assert.deepEqual([pulled.inserted, pulled.skipped], [0, 1]);
   assert.equal(await learnerByEmail("pullfail@example.com"), null);
+});
+
+// TagMango, 7 Dec: ~22,000 members got the free "Flute Expression Mastery Introduction" (₹0) on 10 Oct 2026, so one row
+// per member showed that date. One row per subscription: skip the free product, keep the real paid date.
+test("subscriptionsToLearners: the free 10 Oct product never sets the date, product or status", () => {
+  const person = { _id: "p1", name: "Asha Example", email: "asha@example.com" };
+  const rows = [
+    { id: "s1", customer: person, status: "active", subscribedAt: "2026-10-10T08:06:00Z", mangoes: [{ title: "Flute Expression Mastery Introduction" }],
+      orders: [{ amount: 0, orderedAt: "2026-10-10T08:06:00Z", status: "completed" }] },
+    { id: "s2", customer: person, status: "active", subscribedAt: "2025-09-16T05:00:00Z", mangoes: [{ title: "Silver Membership" }],
+      orders: [{ amount: 4999, orderedAt: "2025-09-16T05:00:00Z", status: "completed" }] }
+  ];
+  const [l] = subscriptionsToLearners(rows);
+  assert.equal(l.paymentDate, "2025-09-16");
+  assert.equal(l.product, "Silver Membership");
+  assert.equal(l.refunded, false);
+});
+test("subscriptionsToLearners: only the free product = not a paid learner; a ₹0 coupon seat still counts; revoked everywhere = refunded", () => {
+  const free = { id: "f", customer: { _id: "f1", email: "free@example.com" }, status: "active", mangoes: [{ title: "Flute Expression Mastery Introduction" }], orders: [{ amount: 0, orderedAt: "2026-10-10T08:06:00Z" }] };
+  assert.deepEqual(subscriptionsToLearners([free]), []);
+  const coupon = { id: "c", customer: { _id: "c1", email: "coupon@example.com" }, status: "active", mangoes: [{ title: "December Hackathon" }], orders: [{ amount: 0, orderedAt: "2026-12-07T05:55:38Z", status: "completed", coupon: "X" }] };
+  assert.equal(subscriptionsToLearners([coupon])[0].paymentDate, "2026-12-07");
+  const gone = { id: "g", customer: { _id: "g1", email: "gone@example.com" }, status: "revoked", mangoes: [{ title: "Silver Membership" }], subscribedAt: "2026-09-01T00:00:00Z" };
+  assert.equal(subscriptionsToLearners([gone, { ...free, customer: gone.customer }])[0].refunded, true);
+  assert.equal(subscriptionsToLearners([gone, { ...coupon, customer: gone.customer }])[0].refunded, false, "another paid product still active");
+});
+
+test("full sync decides refunds per person across pages; the recent window never turns paid into refunded", async () => {
+  const person = { _id: "split1", name: "Split Example", email: "split@example.com" };
+  const active = { id: "sa", customer: person, status: "active", mangoes: [{ title: "Silver Membership" }], orders: [{ amount: 4999, orderedAt: "2025-09-16T05:00:00Z" }] };
+  const revoked = { id: "sr", customer: person, status: "revoked", mangoes: [{ title: "Silver Monthly" }], orders: [{ amount: 999, orderedAt: "2026-02-01T05:00:00Z" }] };
+  const filler = n => subscribers(`fill${n}`, 99);
+  const pages = { 1: [active, ...filler(1)], 2: [revoked] };
+  const { fn } = fakeFetch(c => json({ result: { data: pages[c.body.page] || [] } }));
+  await syncSubscribers({ full: true, apiKey: "fake-key", host: "fake.example.com", fetchImpl: fn });
+  assert.equal((await q1(`SELECT status, payment_date::text AS d FROM learners WHERE email = 'split@example.com'`)).status, "paid", "Silver still active on another page");
+  assert.equal((await q1(`SELECT payment_date::text AS d FROM learners WHERE email = 'split@example.com'`)).d, "2025-09-16");
+  // The recent window sees only the revoked row: the person stays paid until the full refresh says otherwise
+  const { fn: fn2 } = fakeFetch(() => json({ result: { data: [revoked] } }));
+  await syncSubscribers({ apiKey: "fake-key", host: "fake.example.com", fetchImpl: fn2 });
+  assert.equal((await q1(`SELECT status FROM learners WHERE email = 'split@example.com'`)).status, "paid");
 });

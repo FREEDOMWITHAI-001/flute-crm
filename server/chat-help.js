@@ -6,8 +6,8 @@ export const HELP_SECTIONS = {
 - The app is the Flute Gandharvas Hackathon attendance CRM. Attendance comes from Zoom; paid learners come from TagMango.
 - Each batch runs 7 teaching weeks. A group does Straight Flute in its first batch (weeks 1–7) and Side Flute in the next batch (weeks 8–14). So in any batch, Straight Flute = the group that started in this batch and Side Flute = the group that started one batch earlier. Straight and Side are never added into one percentage.
 - Sessions: Sunday Learning (the main class), Tuesday Practice and Thursday Q&A.
-- Attended = 20+ minutes in a session (rejoins in the same session are added together). Under 20 minutes = partial.
-- Retention (one rule everywhere): of the paid learners who came in the flute's first week (week 1 Straight, week 8 Side; any session), how many came in the latest week. "Sunday only" is shown as a second line. Paid, never came = no session of 20+ min in the flute so far. Finished = came in the flute's last week (7 or 14).
+- Came / attended = 1+ minute in a session (Harsh's rule; Setup › Rules can change it). Rejoins in the same session are added together.
+- Retention (one rule everywhere): of the paid learners who came in the flute's first week (week 1 Straight, week 8 Side; any session), how many came in the latest week. "Sunday only" is shown as a second line. Paid, never came = never joined a class in the flute so far. Finished = came in the flute's last week (7 or 14).
 - Graphs (2 Dec): the paid learners are 100%; each week shows what % of them came (any session). "% of paid" is a different number from retention.
 - Matching: a Zoom person counts as a paid learner by email, a fixed email typo, phone, a full name only one learner has, an email 80%+ the same as exactly one learner's email, or a name 90%+ and email letters 80%+ the same as exactly one learner's (Zoom gives no phone, so phone rarely helps here; weaker name + email look-alikes show as "Likely match" in Check names for a person to confirm) (Setup → Check names lists those; "Not this person" undoes one).
 - Repeat = came to the Straight Flute of an earlier batch before.
@@ -22,16 +22,16 @@ export const HELP_SECTIONS = {
 - Choose Both flutes, Straight Flute or Side Flute in the left menu; Region (India / Overseas) at the top. Admin and Viewer can see it.`,
 
   calls: `CALL LIST (tab "Call list", groups on the left)
-- Seven call lists, each learner on one list only, called in this order ("came" in a week = 20+ min in any session):
+- Seven call lists, each learner on one list only, called in this order ("came" in a week = 1+ min in any session, Setup › Rules):
   1 Missed last week: came the week before last, missed the latest week. Call within 48 hours.
   2 Stopped after 3+ weeks: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
-  3 Dropped off from class: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; only if they left 30+ minutes before the end (Setup › Rules); leaving later than that doesn't count. Same day or the next day.
-  4 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
-  5 Paid, never came: no session of 20+ min yet. Check they have the Zoom link.
+  3 Paid, never came: never joined a class in this flute yet. Check they have the Zoom link.
+  4 Left class early: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; only if they left 30+ minutes before the end (Setup › Rules); leaving later than that doesn't count. Same day or the next day.
+  5 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
   6 Paid late: move to next batch: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
   7 Coming every week: regular and still coming. Showcase invite and next level.
-- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks and 3 Dropped off from class; then "Also call today" = 4 and 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
-- Also: "Diamond Showcase", "Active only" (any session in the last 14 days, all batches), "Attended but not paid" (Zoom people who attended 20+ min but match no paid learner).
+- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks, 3 Paid, never came and 4 Left class early; then "Also call today" = 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
+- Also: "Diamond Showcase", "Active only" (any session in the last 14 days, all batches), "Attended but not paid" (Zoom people who came but match no paid learner).
 - Excluded — "Do-not-contact": always left out of every list.
 - Each list shows "How this list is built" (3 bullets) and "What this tells you". "Exact rule" has the full rule.
 - Follow-ups due today or overdue show at the top. A person calls; nothing is sent automatically.
@@ -54,7 +54,7 @@ export const HELP_SECTIONS = {
 - Straight Flute shows weeks 1–7 of the new group. Side Flute shows all 14 weeks of the group that started one batch earlier (their Straight weeks 1–7, then Side weeks 8–14). Both flutes shows both, one below the other.
 - Each bar: % of the paid learners who came that week (paid = 100%) and how many, with "+N new" under the week. Hover a week for came, new, came back, unique so far, Sun · Tue · Thu, and combinations like W1+W2.
 - Every number can be tapped to see those people. "Combine weeks": pick any weeks (W1 + W3…) to count who came to all of them or at least one.
-- "Any session" = Sunday, Tuesday or Thursday with 20+ min. Funnel: started in week 1, still coming in week 7, joined Side Flute (week 8), reached week 14. Stages: In Straight Flute, In Side Flute, Completed, Stopped in Side Flute, Did not continue, Restarted next batch.
+- "Any session" = Sunday, Tuesday or Thursday, 1+ min. Funnel: started in week 1, still coming in week 7, joined Side Flute (week 8), reached week 14. Stages: In Straight Flute, In Side Flute, Completed, Stopped in Side Flute, Did not continue, Restarted next batch.
 - Week detail: came, % of paid, new this week, came back, came this week and the week before (W1+W2, W2+W3…), unique so far, came every week so far, and on Sunday / Tuesday / Thursday. Admin and Viewer.`,
 
   showcase: `SHOWCASE INVITES (tab "Showcase invites")
