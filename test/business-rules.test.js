@@ -216,3 +216,9 @@ test("RULE opening the app after a 30-min break starts on the Overview; refresh 
   assert.equal(startsHome("#/learner/12", old, now, false), false, "a link to one learner = stay");
   assert.equal(startsHome("#/overview", old, now, false), false);
 });
+
+test("RULE phones have ONE navigation: the side menu from the ☰ button, no bottom bar (Sai's video, 7 Dec)", () => {
+  assert.match(html, /<button class="ab-menu" onclick="toggleMobileMenu\(true\)"/);
+  assert.doesNotMatch(html, /\$\{renderTabbar\(/);
+  assert.match(html, /\.tabbar \{ display: none !important; \}/);
+});
