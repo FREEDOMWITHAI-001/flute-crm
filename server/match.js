@@ -1,7 +1,7 @@
 // Identity normalisation and Zoom → learner matching.
 // Order of trust: a decision someone made by hand → email (typos fixed) → phone → a full name that only one learner has
 // → an email 80%+ the same as exactly one learner's email (review 2 Dec)
-// → name 90%+ and email letters 80%+ the same as exactly one learner's (Kundan, 2 Dec).
+// → name and email letters both 80%+ the same, same first name (Kundan 2 Dec; 80% auto: Sai 7 Dec).
 // → a whole name only one learner has (2 Dec). Shared names are never auto-matched; they only produce suggestions.
 
 export function normEmail(email) {
@@ -185,7 +185,7 @@ export function resolveIdentity({ name, email, phone }, index, links) {
     const byOrder = index.byNameAnyOrder?.get(anyOrderNameKey(name));
     if (byOrder && sameEmailLetters(e, byOrder.email)) return { personKey: `learner:${byOrder.id}`, learnerId: byOrder.id, via: "name_order", similarity: 1, nameSimilarity: 1, excluded: false, identityKey };
   }
-  // Then (Kundan, 2 Dec): the name is 90%+ the same AND the email letters 80%+ the same, for one learner only
+  // Then (Kundan 2 Dec, Sai 7 Dec): the name AND the email letters 80%+ the same, the same first name, one learner
   const ne = e && !(link && link.decision === "no_fuzzy") ? nameEmailMatch({ name, email: e }, index.all) : null;
   if (ne) return { personKey: `learner:${ne.learner.id}`, learnerId: ne.learner.id, via: "name_email", similarity: ne.emailSimilarity, nameSimilarity: ne.nameSimilarity, excluded: false, identityKey };
   // Then (2 Dec, "the most matched we can confirm"): the whole Zoom name is exactly one paid learner's name and no
@@ -320,11 +320,15 @@ export function fuzzyEmailMatch(email, index) {
 // "If the name matches 80% with the mail, consider them" (made-up example): Zoom "Seema Verma" <seemaverma2007.sv@…>
 // is the paid learner "SeemaVerma" <seemaverma5628@…>. Zoom gives no phone, so name and email are all there is.
 // A name alone is not enough (Mohit Kumar vs Rohit Kumar), so both must agree:
-// - counted automatically: name 90%+ the same AND email letters 80%+ the same, and no other learner is 80%+ on both;
-// - "Likely match" in the review queue: both 80%+ (Kina Joshi vs Kiral Joshi lands here for a person to decide).
+// - counted automatically (Sai, 7 Dec: "if it matches 80% auto approve, don't show it in Check names"):
+//   name 80%+ AND email letters 80%+ the same AND the first name agrees (Tapan Suryawanshi is not Sagar Suryawanshi,
+//   Kina Joshi is not Kiral Joshi). If several learners fit, the best one is taken only when they share one phone
+//   (the same person with two TagMango accounts) or the best is clearly ahead; a true tie stays for a person.
+// - "Likely match" in the review queue: 80%+ but the first name differs, or a tie between different people.
 // Spaces are ignored in names ("SeemaVerma"), and numbers in emails (2007 vs 5628).
 
-export const NAME_EMAIL_AUTO = 0.9;
+export const NAME_EMAIL_AUTO = 0.8;
+const NE_CLEAR_LEAD = 0.1; // name% + email% ahead of the next learner by this much = clearly the best
 export const NAME_EMAIL_MIN = 0.8;
 const NE_MIN_LEN = 6;
 
@@ -391,9 +395,21 @@ export function nameEmailCandidates({ name, email }, learners) {
 }
 
 /** The one learner to count this Zoom person as (see above), or null. */
+/** The first names agree: the same first word, or one name (spaces ignored) starts with the other's first word. */
+export function sameFirstName(a, b) {
+  const at = nameTokens(a), bt = nameTokens(b);
+  if (!at.length || !bt.length) return false;
+  return at[0] === bt[0] || (bt[0].length >= 3 && nameLetters(a).startsWith(bt[0])) || (at[0].length >= 3 && nameLetters(b).startsWith(at[0]));
+}
+
 export function nameEmailMatch(who, learners) {
-  const c = nameEmailCandidates(who, learners);
-  return c.length === 1 && c[0].nameSimilarity >= NAME_EMAIL_AUTO ? c[0] : null;
+  const c = nameEmailCandidates(who, learners).filter(x => x.nameSimilarity >= NAME_EMAIL_AUTO && sameFirstName(who.name, x.learner.name));
+  if (!c.length) return null;
+  if (c.length === 1) return c[0];
+  const phones = new Set(c.map(x => phoneKey(x.learner.phone)));
+  if (phones.size === 1 && !phones.has("")) return c[0]; // one person, two accounts: the best-matching account
+  const sum = x => x.nameSimilarity + x.emailSimilarity;
+  return sum(c[0]) - sum(c[1]) >= NE_CLEAR_LEAD - 1e-9 ? c[0] : null;
 }
 
 // Name tokens / email local parts per learner list, computed once (the list has ~35k rows)

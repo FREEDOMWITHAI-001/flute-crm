@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
 import { FREE_PRODUCTS } from "../server/tagmango.js";
+import { nameEmailMatch } from "../server/match.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
@@ -161,4 +162,33 @@ test("RULE phones: one navigation (bottom bar), list picker sheet, no cut-off ch
   assert.match(html, /@media \(max-width: 820px\) \{\s*\.hub-tabs \{ display: none !important; \}/);
   assert.match(html, /class="lsheet" id="lw-sheet"/);
   assert.match(html, /\.lw-views \{ display: none !important; \}/);
+});
+
+// ---- Check names (Sai, 7 Dec: "if it matches 80% auto approve, we don't need to show them there") ----
+
+const NL = [
+  { id: 1, name: "Sunita Murty", email: "sunitamurty911@example.com", phone: "+91 94487 00001" },
+  { id: 2, name: "Sunita Murty", email: "dr.sunitamurty@example.com", phone: "+91 94487 00001" },   // same person, 2nd account
+  { id: 3, name: "Tushar Morey", email: "tushar78_morey@example.com", phone: "+91 99207 00002" },
+  { id: 4, name: "tushar morey", email: "tusharmorey10@example.com", phone: "+91 99675 00003" },    // a different Tushar Morey
+  { id: 5, name: "Sagar Suryavanshi", email: "sagarsuryavanshi408@example.com", phone: "+91 78714 00004" },
+  { id: 6, name: "Meena Iyerr", email: "meenaiyer.music@example.com", phone: "+91 90000 00005" }
+];
+
+test("RULE name 80%+ and email 80%+ with the same first name = linked automatically, not in Check names (Sai, 7 Dec)", () => {
+  const r = nameEmailMatch({ name: "Meena Iyer", email: "meenaiyer.musik@example.com" }, NL);
+  assert.equal(r && r.learner.id, 6);
+});
+
+test("RULE the same person with two accounts (same phone) is linked to the best account automatically (7 Dec)", () => {
+  const r = nameEmailMatch({ name: "Sunita Murty", email: "sunitamurty@example.com" }, NL);
+  assert.equal(r && r.learner.id, 1);
+});
+
+test("RULE two different people who fit equally well stay in Check names for a person (7 Dec)", () => {
+  assert.equal(nameEmailMatch({ name: "tushar morey", email: "metusharmorey@example.com" }, NL), null);
+});
+
+test("RULE a different first name is never linked automatically, even at 80%+ (Tapan is not Sagar, 7 Dec)", () => {
+  assert.equal(nameEmailMatch({ name: "Tapan Suryavanshi", email: "tapan.suryavanshi@example.com" }, NL), null);
 });

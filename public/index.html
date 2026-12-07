@@ -7495,7 +7495,7 @@
         <div class="alert-banner info">
           <div class="alert-banner-left">
             ${iconSvg("inbox", 18)}
-            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, the same email parts swapped, the same name in another order with the same email letters, a whole name only one paid learner has, or a name 90%+ and email 80%+ the same). Zoom gives no phone (not even on the registration form), so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
+            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, the same email parts swapped, the same name in another order with the same email letters, a whole name only one paid learner has, or a name and email both 80%+ the same with the same first name). Zoom gives no phone (not even on the registration form), so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
           </div>
           <span class="badge badge-amber">${fmtNum(allItems.length)} awaiting review</span>
         </div>
@@ -7602,7 +7602,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <h2 class="card-title" style="margin:0;">Linked by a similar email or name · ${fmtNum(links.length)}</h2>
-              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name is 90%+ and email 80%+ the same (a space in the name or different numbers in the email don't count), or the same email parts swapped (first.last = last.first), or the same name words in another order with the same email letters, or their whole name belongs to only one paid learner, so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
+              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name and email are both 80%+ the same with the same first name (a space in the name or different numbers in the email don't count), or the same email parts swapped (first.last = last.first), or the same name words in another order with the same email letters, or their whole name belongs to only one paid learner, so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
             </div>
             <button class="btn btn-sm" onclick="state.fuzzyOpen=!state.fuzzyOpen;scheduleRender()">${open ? "Hide" : "Check them"}</button>
           </div>

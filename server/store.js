@@ -2,7 +2,7 @@
 // Any write (sync, review decision, settings, import) calls invalidate().
 import { q, q1 } from "./db.js";
 import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS, weekCame } from "./model.js";
-import { suggestLearners, nameEmailCandidates, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
+import { suggestLearners, nameEmailCandidates, sameFirstName, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
 import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople, sideOrigin } from "./trends.js";
@@ -502,11 +502,16 @@ export function reviewItems(batchId) {
     });
     // "Likely match" (Kundan, 2 Dec): name and email letters both 80%+ the same as a learner's, but not sure enough
     // to count on its own (two learners fit, or the name is only 80–89% the same). These come first, for one tap.
+    // Each says why it wasn't linked on its own (Sai, 7 Dec: 80%+ is linked automatically, so a person asks why not)
     const items = visible.map(u => {
-      const likely = nameEmailCandidates({ name: u.zoomName, email: u.zoomEmail }, c.learners).slice(0, 3).map(x => ({
+      const cands = nameEmailCandidates({ name: u.zoomName, email: u.zoomEmail }, c.learners);
+      const fitting = cands.filter(x => sameFirstName(u.zoomName, x.learner.name)).length;
+      const likely = cands.slice(0, 3).map(x => ({
         learnerId: x.learner.id, name: x.learner.name, email: x.learner.email || "", phone: x.learner.phone || "",
         confidence: Math.round(((x.nameSimilarity + x.emailSimilarity) / 2) * 100), likely: true,
-        reason: `Likely match: name ${Math.round(x.nameSimilarity * 100)}% and email ${Math.round(x.emailSimilarity * 100)}% the same`
+        reason: `Likely match: name ${Math.round(x.nameSimilarity * 100)}% and email ${Math.round(x.emailSimilarity * 100)}% the same · `
+          + (!sameFirstName(u.zoomName, x.learner.name) ? "first name is different, check it's the same person"
+            : fitting > 1 ? `${fitting} different learners fit equally, check the phone or email` : "check it's the same person")
       }));
       return { ...u, likely };
     });
