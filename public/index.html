@@ -2804,8 +2804,26 @@
       .lw-views { display: none !important; }
       .lw-pick { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
       .lw-pick .btn { width: 100%; height: 46px; justify-content: center; font-size: 15px; }
-      .lw-pick-l { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); font-weight: 600; }
-      .lw-pick-l .select-control { flex: 1; min-width: 0; height: 46px; font-size: 15px; color: var(--text-primary); }
+      .lw-pick-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; font: inherit; text-align: left; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; color: var(--text-primary); }
+      .lw-pick-btn .lp-k { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+      .lw-pick-btn .lp-n { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .lw-pick-btn .lp-c { font-size: 14px; font-variant-numeric: tabular-nums; background: var(--accent-soft, #E3F0EA); color: var(--accent); border-radius: 999px; padding: 2px 10px; }
+      .lw-pick-btn .lp-chev { display: inline-flex; transform: rotate(90deg); color: var(--text-muted); }
+      .lsheet { position: fixed; inset: 0; z-index: 200; background: rgba(20, 24, 22, .45); display: flex; align-items: flex-end; }
+      .lsheet[hidden] { display: none; }
+      .lsheet-p { width: 100%; max-height: 82vh; overflow-y: auto; background: var(--bg-surface); border-radius: 18px 18px 0 0; padding: 6px 0 calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+      .lsheet-h { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); font-size: 16px; }
+      .lsheet-h .link-btn { min-height: 40px; font-size: 15px; }
+      .lsheet h4 { margin: 0; padding: 14px 18px 6px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+      .ls-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 18px; font: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--border-subtle); cursor: pointer; color: var(--text-primary); }
+      .lsheet h4 + .ls-row { border-top: 0; }
+      .ls-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; font-weight: 500; }
+      .ls-t small { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
+      .ls-c { min-width: 44px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; border-radius: 999px; padding: 3px 10px; background: var(--bg-surface-subtle, #F1F3F2); }
+      .ls-row.empty .ls-t > span, .ls-row.empty .ls-c { color: var(--text-muted); }
+      .ls-row.on { background: var(--accent-soft, #E3F0EA); box-shadow: inset 4px 0 0 var(--accent); }
+      .ls-row.on .ls-t { font-weight: 700; color: var(--accent); }
+      .ls-row.on .ls-c { background: var(--accent); color: #fff; }
     }
     @media (max-width: 760px) {
       .lbl-l { display: none; } .lbl-s { display: inline; }
@@ -2814,7 +2832,8 @@
       .lw-bar .btn-primary { flex-basis: 100%; }
       .ph-why { overflow-wrap: anywhere; min-width: 0; }
       .ph-em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .lw-pick ~ .lw-main .lw-title h2, .lw-pick ~ .lw-main .lw-count { display: none; }
+      .lw-pick ~ .lw-main .lw-title { display: none; }
+      .lw-pick ~ .lw-main .lw-head { padding-top: 0; }
       .view-toggle { display: flex; width: 100%; }
       .view-toggle button { flex: 1 1 0; }
       .dash-head { align-items: flex-start; gap: 8px; }
@@ -7052,14 +7071,27 @@
         <div class="lw ${pvRow ? "with-pv" : ""}">
           <div class="lw-pick">
             ${queue.length ? `<button class="btn btn-primary" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
-            <label class="lw-pick-l"><span>List</span>
-              <select class="select-control" aria-label="Choose a list" onchange="setListsTab(this.value)">
+            <button class="lw-pick-btn" onclick="openListSheet()" aria-haspopup="dialog">
+              <span class="lp-k">List</span>
+              <span class="lp-n">${esc(shortLabel[activeTab.id] || activeTab.label)}</span>
+              <b class="lp-c">${fmtNum(tabCount(activeTab))}</b>
+              <span class="lp-chev">${iconSvg("chevronRight", 16)}</span>
+            </button>
+            <div class="lsheet" id="lw-sheet" hidden onclick="if(event.target===this)closeListSheet()">
+              <div class="lsheet-p" role="dialog" aria-label="Choose a list">
+                <div class="lsheet-h"><b>Choose a list</b><button class="link-btn" onclick="closeListSheet()">Close</button></div>
                 ${LIST_GROUPS.map(g => {
                   const ts = g.ids.map(id => tabs.find(t => t.id === id)).filter(Boolean);
-                  return ts.length ? `<optgroup label="${esc(g.label)}">${ts.map(t => `<option value="${esc(t.id)}" ${t.id === activeTab.id ? "selected" : ""}>${esc(shortLabel[t.id] || t.label)} (${fmtNum(tabCount(t))}${fillsLater(t) ? `, fills in from week ${fillsLater(t)}` : ""})</option>`).join("")}</optgroup>` : "";
+                  return ts.length ? `<h4>${esc(g.label)}</h4>${ts.map(t => {
+                    const n = tabCount(t), on = t.id === activeTab.id, later = fillsLater(t);
+                    return `<button class="ls-row ${on ? "on" : ""} ${n ? "" : "empty"}" onclick="closeListSheet(); setListsTab('${t.id}')" ${on ? 'aria-current="true"' : ""}>
+                      <span class="ls-t"><span>${esc(shortLabel[t.id] || t.label)}</span>${later && !n ? `<small>Fills in from week ${later}</small>` : ""}</span>
+                      <b class="ls-c">${fmtNum(n)}</b>
+                    </button>`;
+                  }).join("")}` : "";
                 }).join("")}
-              </select>
-            </label>
+              </div>
+            </div>
           </div>
           <nav class="lw-views" aria-label="Lists">
             ${queue.length ? `<button class="btn btn-primary lw-next" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
@@ -7212,7 +7244,9 @@
               const call = (res.data.calls || {})[l.id];
               const tel = String(l.phone || "").replace(/[^\d+]/g, "");
               // What a caller needs on a phone: which flute, how many weeks, last came, and why they are on this list
-              const why = l.callGroup === "never_started" && !l.totalMinutes ? `<span class="ph-em">${l.email ? esc(l.email) : "Never joined"}</span>`
+              const lce = l.leftClassEarly;
+              const why = l.callGroup === "dropped_class" && lce && lce.leftAt ? `Left ${esc(lce.type.replace(/^Sunday /, ""))} at ${esc(lce.leftAt)}, ${fmtNum(lce.minutesBeforeEnd)} min early · stayed ${fmtNum(lce.stayedMinutes)} min`
+                : l.callGroup === "never_started" && !l.totalMinutes ? `<span class="ph-em">${l.email ? esc(l.email) : "Never joined"}</span>`
                 : l.callWhy ? `${esc(l.callWhy)}${l.practiceSinceLastSunday ? " · came to practice" : ""}`
                 : `Came ${fmtNum(l.weeksAttended)} of ${fmtNum(l.heldWeeks)} weeks · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}`;
               return `
@@ -9255,6 +9289,8 @@
       },
 
       // ----- Lists -----
+      openListSheet() { const el = document.getElementById("lw-sheet"); if (!el) return; el.hidden = false; document.body.style.overflow = "hidden"; const on = el.querySelector(".ls-row.on"); if (on) on.scrollIntoView({ block: "center" }); },
+      closeListSheet() { const el = document.getElementById("lw-sheet"); if (el) el.hidden = true; document.body.style.overflow = ""; },
       setListsTab(id) { state.listsTabChosen = true; state.listsTab = id; state.listsSearch = ""; state.listsLimit = LIST_PAGE; state.listsPreview = null; render(); },
       // Top-bar learner search (admins): debounced, newest answer wins
       setReviewFilter(k, v) {
