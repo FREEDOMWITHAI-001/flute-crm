@@ -222,3 +222,13 @@ test("RULE phones have ONE navigation: the side menu from the ☰ button, no bot
   assert.doesNotMatch(html, /\$\{renderTabbar\(/);
   assert.match(html, /\.tabbar \{ display: none !important; \}/);
 });
+
+test("RULE Side week lists show where each person came from and their Straight weeks 1–7, not a fake 0 'last week' (Sai, 7 Dec)", () => {
+  assert.match(html, /<th>Came from<\/th><th>Straight weeks 1–7<\/th>\$\{first \? "" : `<th class="num">Min\. last week<\/th>`\}/);
+});
+
+test("RULE every name in a dashboard people list opens that learner (Sai, 7 Dec)", () => {
+  assert.match(html, /const dashName = x => `\$\{x\.learnerId != null && allowedScreens\(\)\.includes\("learner"\) \? `<a href="#\/learner\//);
+  const trends = fs.readFileSync(path.join(ROOT, "server", "trends.js"), "utf8");
+  assert.equal((trends.match(/learnerId: x\.p\.learnerId \?\? null/g) || []).length, 3, "every people list sends the learner id");
+});

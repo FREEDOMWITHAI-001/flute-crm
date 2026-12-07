@@ -171,7 +171,7 @@ export function engagementList(m, { flute = "straight", level = null, sessions =
     .map(x => {
       const l = x.p.learnerId != null ? learnerById.get(x.p.learnerId) : null;
       return { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "",
-        paid: x.p.learnerId != null, region: x.region, sessions: x.sessions, consumption: x.consumption, minutes: x.minutes };
+        paid: x.p.learnerId != null, learnerId: x.p.learnerId ?? null, region: x.region, sessions: x.sessions, consumption: x.consumption, minutes: x.minutes };
     })
     .sort((a, b) => b.sessions - a.sessions || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 }
@@ -218,7 +218,7 @@ export function weekOneRiskPeople(m, flute = "straight", learnerById = new Map()
   return r.flagged.map(([, x]) => {
     const l = x.p.learnerId != null ? learnerById.get(x.p.learnerId) : null;
     return { name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "",
-      paid: x.p.learnerId != null, region: x.region, minutes: x.minutes, cameWeek2: w2 ? w2.has(x.p.personKey) : null };
+      paid: x.p.learnerId != null, learnerId: x.p.learnerId ?? null, region: x.region, minutes: x.minutes, cameWeek2: w2 ? w2.has(x.p.personKey) : null };
   }).sort((a, b) => b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 }
 
@@ -246,7 +246,7 @@ export function movementPeople(m, { flute = "straight", type = "learning", regio
     return {
       name: l?.name || x.p.learnerName || x.p.zoomName || "Unknown",
       phone: l?.phone || "", email: l?.email || x.p.zoomEmail || "",
-      paid: x.p.learnerId != null, region: x.region,
+      paid: x.p.learnerId != null, learnerId: x.p.learnerId ?? null, region: x.region,
       minutesBefore: before.get(k)?.minutes ?? 0, minutesNow: now.get(k)?.minutes ?? 0,
       weeksCame: weeksCame.get(k) || 0
     };

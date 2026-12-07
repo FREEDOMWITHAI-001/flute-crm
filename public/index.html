@@ -5266,6 +5266,14 @@
         </table></div>`);
     }
 
+    // A name in a people list opens that learner (Sai, 7 Dec: "unable to open that student")
+    const dashName = x => `${x.learnerId != null && allowedScreens().includes("learner") ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}${x.paid === false ? ` <small class="muted">not matched</small>` : ""}`;
+    // Side Flute weeks: where each person came from and their Straight weeks 1–7 (from the "where they came from" data)
+    const DASH_FROM = { side: o => `${o.fromGroup || "last batch"} group`, older: o => `older batch · ${o.fromGroup || ""}`, newStraight: () => "this batch's Straight", otherPaid: () => "paid, in no batch", unmatched: () => "not matched" };
+    function dashSideWeek(p) {
+      const { type, region } = state.dash;
+      return need(`sidewk:${p.batchId}:${type}:${region}:${p.week}`, () => getJSON(`/api/batches/${p.batchId}/side-origin?people=1&type=${type}&region=${encodeURIComponent(region)}&week=${p.week}`));
+    }
     function dashPeopleHtml() {
       const pick = state.dashPick;
       if (!pick) return "";
@@ -5302,7 +5310,7 @@
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Did Straight Flute in batch</th>" : ""}${pick.origin !== "unmatched" ? "<th>Paid on (TagMango)</th>" : ""}<th class="num">Minutes in this class</th></tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${x.learnerId != null && isAdmin() ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td><b>${esc(off7(x.fromGroup))}</b></td>` : ""}${pick.origin !== "unmatched" ? `<td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>` : ""}<td class="num">${x.minutes == null ? "–" : `${fmtNum(x.minutes)} min`}</td></tr>`).join("")}</tbody>
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td><b>${esc(off7(x.fromGroup))}</b></td>` : ""}${pick.origin !== "unmatched" ? `<td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>` : ""}<td class="num">${x.minutes == null ? "–" : `${fmtNum(x.minutes)} min`}</td></tr>`).join("")}</tbody>
           </table></div>
         </section>`;
       }
@@ -5313,7 +5321,7 @@
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="num">Joined</th><th class="num">Left</th><th class="num">Minutes</th></tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${esc(t(x.joinedMin))}</td><td class="num">${esc(t(x.leftMin))}</td><td class="num">${fmtNum(x.minutes)}</td></tr>`).join("")}</tbody>
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${esc(t(x.joinedMin))}</td><td class="num">${esc(t(x.leftMin))}</td><td class="num">${fmtNum(x.minutes)}</td></tr>`).join("")}</tbody>
           </table></div>
         </section>`;
       }
@@ -5321,15 +5329,30 @@
         <section class="card" id="dash-people">${head}
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="num">Sunday minutes</th><th class="num">Came week 2</th></tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${fmtNum(x.minutes)}</td><td class="num">${x.cameWeek2 == null ? "–" : x.cameWeek2 ? "Yes" : `<span class="bad">No</span>`}</td></tr>`).join("")}</tbody>
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td class="num">${fmtNum(x.minutes)}</td><td class="num">${x.cameWeek2 == null ? "–" : x.cameWeek2 ? "Yes" : `<span class="bad">No</span>`}</td></tr>`).join("")}</tbody>
           </table></div>
         </section>`;
+      // Side Flute week: no "last week" inside this batch for its first Side week; show the Straight weeks 1–7 instead
+      if (!eng && pick.week != null && dashFlute() === "side") {
+        const sw = dashSideWeek(pick), byId = new Map(((sw.data && sw.data.origin && sw.data.origin.people) || []).filter(o => o.learnerId != null).map(o => [o.learnerId, o]));
+        const first = pick.week === 1;
+        const dots = o => (o && o.straightPattern ? `<span class="wk-dots" title="${esc(o.fromGroup || "")} Straight Flute, weeks 1–7">${o.straightPattern.map((v, i) => `<i class="${v == null ? "na" : v ? "on" : ""}" title="Week ${i + 1}: ${v == null ? "not held" : v ? "came" : "missed"}"></i>`).join("")}</span> ${fmtNum(o.straightWeeks)} of 7` : "–");
+        const from = x => { const o = x.learnerId != null ? byId.get(x.learnerId) : null; return o ? DASH_FROM[o.origin](o) : x.paid === false ? "not matched" : sw.data ? "–" : "…"; };
+        return `
+        <section class="card" id="dash-people">${head}
+          <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}${first ? " · week 8 is their first Side week: weeks 1–7 were Straight Flute in their own batch" : ""}</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Came from</th><th>Straight weeks 1–7</th>${first ? "" : `<th class="num">Min. last week</th>`}<th class="num">Min. this week</th>${first ? "" : `<th class="num">Side weeks joined</th>`}</tr></thead>
+            <tbody>${shown.map(x => { const o = x.learnerId != null ? byId.get(x.learnerId) : null; return `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td><td>${esc(from(x))}</td><td>${dots(o)}</td>${first ? "" : `<td class="num">${fmtNum(x.minutesBefore)}</td>`}<td class="num">${fmtNum(x.minutesNow)}</td>${first ? "" : `<td class="num">${fmtNum(x.weeksCame)}</td>`}</tr>`; }).join("")}</tbody>
+          </table></div>
+        </section>`;
+      }
       return `
         <section class="card" id="dash-people">${head}
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${eng ? `<th class="num">Classes</th><th class="num">Share</th><th class="num">Minutes</th>` : `<th class="num">Min. last week</th><th class="num">Min. this week</th><th class="num">Weeks joined</th>`}</tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${esc(x.name)}${x.paid ? "" : ` <small class="muted">not matched</small>`}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${eng
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${eng
               ? `<td class="num">${fmtNum(x.sessions)}</td><td class="num">${fmtNum(x.consumption)}%</td><td class="num">${fmtNum(x.minutes)}</td>`
               : `<td class="num">${fmtNum(x.minutesBefore)}</td><td class="num">${fmtNum(x.minutesNow)}</td><td class="num">${fmtNum(x.weeksCame)}</td>`}</tr>`).join("")}</tbody>
           </table></div>

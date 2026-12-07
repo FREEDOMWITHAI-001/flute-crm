@@ -458,7 +458,7 @@ export async function roomPeople(sessionId, { at = null, from = null, to = null 
     session: { id: s.id, date: s.date, type: s.type, startTime: s.startTime, week: s.week, phase: s.phase },
     people: list.map(p => {
       const l = p.learnerId != null ? byId.get(p.learnerId) : null;
-      return { name: l?.name || p.learnerName || p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || p.zoomEmail || "", paid: p.learnerId != null,
+      return { name: l?.name || p.learnerName || p.zoomName || "Unknown", phone: l?.phone || "", email: l?.email || p.zoomEmail || "", paid: p.learnerId != null, learnerId: p.learnerId ?? null,
         joinedMin: p.segments[0].startMin, leftMin: p.segments[p.segments.length - 1].endMin, minutes: p.totalMinutes };
     }).sort((a, b) => (at != null ? b.minutes - a.minutes : a.leftMin - b.leftMin) || String(a.name).localeCompare(String(b.name)))
   };
