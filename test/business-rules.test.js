@@ -251,3 +251,8 @@ test("RULE plain words on screen: no 'Solid / Okay / Slipping' (Sai, 7 Dec: simp
   assert.match(html, /word: "Rarely comes"/);
   assert.doesNotMatch(html, /word: "Slipping"/);
 });
+
+test("RULE no 'repeat' tag: plain 'Doing again · <batch>' (Sai, 7 Dec)", () => {
+  assert.match(html, /const againTag = from =>/);
+  assert.doesNotMatch(html, /<span class="tag-soft"[^>]*>repeat<\/span>/);
+});

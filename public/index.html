@@ -3791,6 +3791,8 @@
       return fmt(dd, dd === 1 ? "day" : "days");
     }
 
+    // "Repeat" in plain words (Sai, 7 Dec): did Straight Flute in an earlier batch and is doing it again here
+    const againTag = from => `<span class="tag-soft" title="Did Straight Flute in an earlier batch${from ? ` (${esc(fmtDate(from))})` : ""} and is doing it again in this batch">Doing again${from ? ` · ${esc(fmtDate(from).replace(/ \d{4}$/, ""))}` : ""}</span>`;
     // Regularity bands (score 0–100): plain words on screen (Sai, 7 Dec: "what is Slipping? simple words everywhere").
     // key = the filter value, word = what people read
     function regularityBand(score) {
@@ -4275,7 +4277,7 @@
             ${state.phase === "All" ? `<button class="btn btn-sm" onclick="setFlute('${ph}')">Open ${side ? "Side" : "Straight"}</button>` : ""}
           </div>
           ${!s.paid ? `<p class="muted" style="margin:4px 0 0;">Nobody is in ${side ? "Side" : "Straight"} Flute in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}.</p>` : `<div class="st-rows">
-            ${line("Paid learners", fmtNum(s.paid), `${side ? "Last batch's Straight paid group · " : ""}${fmtNum(s.refunded)} refunded, not counted${side && s.restartedStraight ? ` · ${fmtNum(s.restartedStraight)} restarted Straight, counted there` : ""}${!side && s.repeat ? ` · ${fmtNum(s.repeat)} repeat, ${fmtNum(s.paid - s.repeat)} new` : ""}`, canAccessHash("#/learners") ? `setFlute('${ph}'); openPaidLearners()` : "")}
+            ${line("Paid learners", fmtNum(s.paid), `${side ? "Last batch's Straight paid group · " : ""}${fmtNum(s.refunded)} refunded, not counted${side && s.restartedStraight ? ` · ${fmtNum(s.restartedStraight)} restarted Straight, counted there` : ""}${!side && s.repeat ? ` · ${fmtNum(s.repeat)} doing it again, ${fmtNum(s.paid - s.repeat)} new` : ""}`, canAccessHash("#/learners") ? `setFlute('${ph}'); openPaidLearners()` : "")}
             ${line(`Came in week ${1 + off}`, fmtNum(s.w1AnyAttended), `${fmtPct(s.w1AnyAttended, s.paid)} of ${fmtNum(s.paid)} paid · any session`)}
             ${line(`Came on Sunday (week ${s.currentWeek ? s.currentWeek + off : "–"})`, sunNow == null ? "–" : fmtNum(sunNow), sunNow == null ? "No Sunday synced yet" : `${fmtPct(sunNow, s.paid)} of ${fmtNum(s.paid)} paid`)}
             ${line(`Still coming since week ${1 + off}`, ret == null ? "–" : `<b class="${goal != null && ret != null && ret >= goal ? "text-green" : "text-amber"}">${ret}%</b>`,
@@ -6478,7 +6480,7 @@
             ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
             ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
             ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
-            ${sel("type", "New or repeat", [["all", "All"], ["New", "New"], ["Repeat", "Repeat (came to an earlier Straight)"]])}
+            ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
             ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
             <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
             <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
@@ -6515,7 +6517,7 @@
               <div class="cust-card" role="listitem" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
                 <div class="cc-main">
                   <b>${esc(r.name || "Unnamed")}</b>
-                  <span>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'} ${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : ""} ${r.batchType === "Repeat" ? '<span class="tag-soft">repeat</span>' : ""}</span>
+                  <span>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'} ${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : ""} ${r.batchType === "Repeat" ? '<span class="tag-soft" title="Did Straight Flute in an earlier batch and is doing it again">Doing again</span>' : ""}</span>
                   <small>${r.paymentDate ? `Paid ${esc(fmtDate(r.paymentDate))}` : ""}${r.callCount ? ` · ${fmtNum(r.callCount)} call${r.callCount === 1 ? "" : "s"}` : ""}</small>
                 </div>
                 ${tel ? `<a class="btn btn-primary cc-call" href="tel:${esc(tel)}" onclick="event.stopPropagation()" aria-label="Call ${esc(r.name || "")}">${iconSvg("phone", 16)} Call</a>` : ""}
@@ -6774,7 +6776,7 @@
                 <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(fluteLabel(l.phase))}</span>
                 ${l.heldWeeks ? `<b>Week ${fmtNum(l.heldWeeks + (l.phase === "Phase 2" ? 7 : 0))} of 14</b>` : ""}
                 <span>${l.phase === "Phase 2" ? "Started one batch earlier" : shownBatch ? `Started ${esc(fmtDate(shownBatch.startDate))}` : ""}</span>
-                ${l.type === "Repeat" ? `<span class="tag-soft" title="Came to an earlier batch's Straight Flute">Repeat${l.repeatOf ? ` · first came ${esc(fmtDate(l.repeatOf))}` : ""}</span>` : l.phase === "Phase 1" ? `<span class="tag-soft">New</span>` : ""}
+                ${l.type === "Repeat" ? againTag(l.repeatOf) : l.phase === "Phase 1" ? `<span class="tag-soft">New</span>` : ""}
                 ${l.callGroup ? `<span class="tag-soft" title="${esc(l.callWhy || "")}">On call list ${esc(callListMeta(l.callGroup).n)}: ${esc(callListMeta(l.callGroup).short)}</span>` : ""}
               </div>` : ""}
               <div class="lp-contact">
@@ -7342,7 +7344,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? `<span class="tag-soft" title="Came to the Straight Flute of an earlier batch${l.repeatOf ? ` (${esc(fmtDate(l.repeatOf))})` : ""}">repeat</span>` : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))} · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))} · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -7373,7 +7375,7 @@
               return `
                 <div class="ph-row" role="listitem" tabindex="0" onclick="openCallDialog(${Number(l.id)}, ${Number(l.batchId) || "null"}, '${esc(l.phase)}')" onkeydown="if(event.key==='Enter')this.click()">
                   <div class="ph-main">
-                    <div class="ph-name">${esc(l.name)} <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(l.phase === "Phase 2" ? "Side" : "Straight")}</span>${l.type === "Repeat" ? ` <span class="tag-soft">repeat</span>` : ""}</div>
+                    <div class="ph-name">${esc(l.name)} <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(l.phase === "Phase 2" ? "Side" : "Straight")}</span>${l.type === "Repeat" ? ` ${againTag(l.repeatOf)}` : ""}</div>
                     <div class="ph-why">${why}</div>
                     <div class="ph-meta">${tel ? `<span class="tabular">${esc(l.phone)}</span>` : ""} <span>${call ? esc(call.outcome) : "Not called"}</span></div>
                   </div>
