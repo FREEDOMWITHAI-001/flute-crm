@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs before every `git push`: the business rules first, then every test. Any failure stops the push,
+# so nothing broken reaches GitHub, and through it Vercel. (Added 7 Dec after the Side Flute rule was lost.)
+echo "pre-push: checking the business rules and all tests..."
+env -u DATABASE_URL node --test test/business-rules.test.js > /dev/null 2>&1 || {
+  echo "pre-push: a BUSINESS RULE test failed. Run: node --test test/business-rules.test.js"
+  exit 1
+}
+env -u DATABASE_URL npm test > /dev/null 2>&1 || {
+  echo "pre-push: a test failed. Run: npm test"
+  exit 1
+}
+echo "pre-push: all tests pass."

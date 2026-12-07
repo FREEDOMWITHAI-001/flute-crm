@@ -1,0 +1,164 @@
+// BUSINESS RULES: what Kundan, Harsh and Sai decided. Each test names who decided it and when.
+// These tests stand apart from the feature tests on purpose: a revert, merge or rewrite that quietly changes
+// one of these rules must fail HERE. Change a rule only when the team decides it, and update the test with
+// the new decision and its date. (7 Dec: the 3 Dec Side Flute rule was undone together with its own tests,
+// and nothing failed. This file exists so that can't happen again.)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
+import { FREE_PRODUCTS } from "../server/tagmango.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+
+// Two batches: A (earlier) and B (now). In B, Side Flute = A's Straight group continuing.
+const A = { id: 1, name: "A", startDate: "2026-10-11" };
+const B = { id: 2, name: "B", startDate: "2026-12-06" };
+const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const sunday = (batch, w) => addDays(batch.startDate, (w - 1) * 7);
+const at = (date, hhmm) => `${date}T${hhmm}:00Z`;
+const learners = [
+  { id: 1, name: "Came To Side", email: "r1@x.in", status: "paid", paymentDate: "2026-10-01" },      // A Straight → came to B Side
+  { id: 2, name: "Never Came To Side", email: "r2@x.in", status: "paid", paymentDate: "2026-10-02" }, // A Straight → nothing in B
+  { id: 3, name: "Restarted Straight", email: "r3@x.in", status: "paid", paymentDate: "2026-10-03" }, // A Straight → B Straight again
+  { id: 4, name: "Refunded In A", email: "r4@x.in", status: "refunded", paymentDate: "2026-10-04" },  // A Straight, refunded
+  { id: 5, name: "New In B", email: "r5@x.in", status: "paid", paymentDate: "2026-12-01" },           // B Straight only
+  { id: 6, name: "One Minute", email: "r6@x.in", status: "paid", paymentDate: "2026-12-02" }          // B Straight, stayed 1 min
+];
+// minutes per Sunday: a = A Straight, b1 = B Straight, b2 = B Side
+const plan = {
+  "r1@x.in": { a: [1, 2, 3, 4, 5, 6, 7], b2: [1] },
+  "r2@x.in": { a: [1, 2, 3, 4, 5, 6, 7] },
+  "r3@x.in": { a: [1, 2], b1: [1] },
+  "r4@x.in": { a: [1] },
+  "r5@x.in": { b1: [1] },
+  "r6@x.in": { b1: [1], oneMinute: true }
+};
+function build(rules = {}) {
+  const meetingsA = [{ id: 10, slot: "learning_p1", zoomAccount: "z", meetingId: "A1", startTime: "19:00", durationMin: 90 }];
+  const meetingsB = [
+    { id: 20, slot: "learning_p1", zoomAccount: "z", meetingId: "B1", startTime: "19:00", durationMin: 90 },
+    { id: 21, slot: "learning_p2", zoomAccount: "z", meetingId: "B2", startTime: "21:00", durationMin: 90 }
+  ];
+  const instA = [], instB = [], rowsA = [], rowsB = [];
+  for (let w = 1; w <= 7; w++) instA.push({ uuid: `A-${w}`, batchMeetingId: 10, startTime: at(sunday(A, w), "13:30"), endTime: at(sunday(A, w), "15:00") });
+  instB.push({ uuid: "B1-1", batchMeetingId: 20, startTime: at(sunday(B, 1), "13:30"), endTime: at(sunday(B, 1), "15:00") });
+  instB.push({ uuid: "B2-1", batchMeetingId: 21, startTime: at(sunday(B, 1), "15:30"), endTime: at(sunday(B, 1), "17:00") });
+  for (const [email, p] of Object.entries(plan)) {
+    const name = learners.find(l => l.email === email).name;
+    const leave = p.oneMinute ? "13:31" : "15:00";
+    for (const w of p.a || []) rowsA.push({ instanceUuid: `A-${w}`, name, email, joinTime: at(sunday(A, w), "13:30"), leaveTime: at(sunday(A, w), "15:00") });
+    for (const w of p.b1 || []) rowsB.push({ instanceUuid: `B1-${w}`, name, email, joinTime: at(sunday(B, w), "13:30"), leaveTime: at(sunday(B, w), leave) });
+    for (const w of p.b2 || []) rowsB.push({ instanceUuid: `B2-${w}`, name, email, joinTime: at(sunday(B, w), "15:30"), leaveTime: at(sunday(B, w), "17:00") });
+  }
+  const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: { ...DEFAULT_RULES, ...rules }, today: "2026-12-07" };
+  const a = buildBatchModel({ ...base, batch: A, meetings: meetingsA, instances: instA, rows: rowsA, prevBatchPhase1People: new Set() });
+  const prevP1 = new Set(a.learners.filter(l => l.phase === "Phase 1").map(l => `learner:${l.id}`));
+  const b = buildBatchModel({ ...base, batch: B, meetings: meetingsB, instances: instB, rows: rowsB, prevBatchPhase1People: prevP1 });
+  return { a, b };
+}
+const inFlute = (m, phase) => m.learners.filter(l => l.phase === phase && l.status !== "refunded").map(l => l.id).sort();
+
+// ---- Came (attended) ----
+
+test("RULE came = 1+ minute in a class (Harsh, 3 Dec; audit 7 Dec: one rule on every screen)", () => {
+  assert.equal(DEFAULT_RULES.attendedMinMinutes, 1);
+  const { b } = build();
+  const oneMin = b.learners.find(l => l.id === 6);
+  assert.equal(oneMin.weeksAttended, 1, "1 minute in the class counts as came");
+});
+
+// ---- Side Flute paid (Kundan, 3 Dec; restored 7 Dec after it was reverted) ----
+
+test("RULE Side Flute paid = the previous batch's WHOLE Straight paid group (Kundan, 3 Dec)", () => {
+  const { b } = build();
+  // 1 came to Side, 2 never came to Side: BOTH are Side paid. 3 restarted Straight (Straight only). 4 refunded.
+  assert.deepEqual(inFlute(b, "Phase 2"), [1, 2]);
+  assert.equal(b.batch.phaseSummary.All.p2.paid, 2);
+});
+
+test("RULE Side paid is NOT only the people who came to a Side class (the 238 bug, 7 Dec)", () => {
+  const { b } = build();
+  const cameToSide = b.learners.filter(l => l.phase === "Phase 2" && l.weeksAttended > 0).length;
+  assert.equal(cameToSide, 1);
+  assert.ok(b.batch.phaseSummary.All.p2.paid > cameToSide, "Side paid must include those who have not come to Side yet");
+});
+
+test("RULE someone who restarts Straight is counted in Straight only, never in both flutes (3 Dec)", () => {
+  const { b } = build();
+  assert.ok(inFlute(b, "Phase 1").includes(3));
+  assert.ok(!inFlute(b, "Phase 2").includes(3));
+  assert.equal(b.batch.phaseSummary.All.p2.restartedStraight, 1);
+  const ids = b.learners.map(l => l.id);
+  assert.equal(new Set(ids).size, ids.length, "nobody appears twice in a batch");
+});
+
+test("RULE Side paid = previous Straight paid − restarted Straight (the sum must add up)", () => {
+  const { a, b } = build();
+  const prevStraightPaid = a.batch.phaseSummary.All.p1.paid;
+  const s = b.batch.phaseSummary.All.p2;
+  assert.equal(s.paid, prevStraightPaid - s.restartedStraight);
+});
+
+test("RULE refunded people are never counted as paid", () => {
+  const { a, b } = build();
+  assert.ok(!inFlute(a, "Phase 1").includes(4));
+  assert.ok(!inFlute(b, "Phase 2").includes(4));
+});
+
+test("RULE Side people who never came are on 'Paid, never came' with a Side sentence (3 Dec)", () => {
+  const { b } = build();
+  const p = b.learners.find(l => l.id === 2);
+  assert.equal(p.callGroup, "never_started");
+  assert.match(p.callWhy, /last batch's Straight Flute/);
+});
+
+// ---- Call lists (audit 7 Dec, LOGIC 7) ----
+
+test("RULE call list order: 1 Missed last week, 2 Stopped after 3+, 3 Paid never came, 4 Left class early (audit 7 Dec)", () => {
+  const order = [...html.matchAll(/\{ key: "(\w+)", n: (\d+), label: "([^"]+)"/g)].map(m => `${m[2]} ${m[1]} ${m[3]}`);
+  assert.deepEqual(order.slice(0, 4), [
+    "1 just_slipped Missed last week",
+    "2 slipping Stopped after 3+ weeks",
+    "3 never_started Paid, never came",
+    "4 dropped_class Left class early"
+  ]);
+  assert.match(html, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "dropped_class"\]/);
+});
+
+// ---- TagMango (their note, 7 Dec) ----
+
+test("RULE the free 'Flute Expression Mastery Introduction' product never makes someone paid (7 Dec)", () => {
+  assert.ok(FREE_PRODUCTS.some(re => re.test("Flute Expression Mastery Introduction")));
+});
+
+// ---- Screens ----
+
+test("RULE no 100% in a flute's first week anywhere (Kundan / audit 7 Dec)", () => {
+  assert.match(html, /c\.week != null && c\.week !== c\.firstWeek \? dashPct/);
+});
+
+test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
+  assert.match(html, /class="dash-paid"/);
+  assert.match(html, /paidTotal = psR && psR\[key === "side" \? "p2" : "p1"\]/);
+});
+
+test("RULE Customers never calls Straight + Side together 'paid' for this batch (Sai, 7 Dec)", () => {
+  assert.match(html, /<dt>Learners in this batch<\/dt>/);
+  assert.match(html, /<dt>Straight Flute · paid for this batch<\/dt>/);
+  assert.match(html, /Side Flute · paid in \$\{/);
+  assert.doesNotMatch(html, /<dt>Paid learners<\/dt><dd>\$\{fmtNum\(paidRows\.length\)\}/);
+});
+
+test("RULE Straight and Side are never added into one percentage (30 Nov review)", () => {
+  assert.doesNotMatch(html, /p1\.paid \+ [^;]*p2\.paid[^;]*%/);
+});
+
+test("RULE phones: one navigation (bottom bar), list picker sheet, no cut-off chips (Sai's photos, 7 Dec)", () => {
+  assert.match(html, /@media \(max-width: 820px\) \{\s*\.hub-tabs \{ display: none !important; \}/);
+  assert.match(html, /class="lsheet" id="lw-sheet"/);
+  assert.match(html, /\.lw-views \{ display: none !important; \}/);
+});
