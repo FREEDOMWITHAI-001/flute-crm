@@ -192,3 +192,8 @@ test("RULE two different people who fit equally well stay in Check names for a p
 test("RULE a different first name is never linked automatically, even at 80%+ (Tapan is not Sagar, 7 Dec)", () => {
   assert.equal(nameEmailMatch({ name: "Tapan Suryavanshi", email: "tapan.suryavanshi@example.com" }, NL), null);
 });
+
+test("RULE Side paid = the previous batch's group only; other paying people in the Side class are shown, not added (Sai, 7 Dec)", () => {
+  assert.match(html, /function sideAlsoHtml\(\)/);
+  assert.match(html, /\$\{key === "side" \? sideAlsoHtml\(\) : ""\}/);
+});

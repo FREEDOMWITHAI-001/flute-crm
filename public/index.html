@@ -1275,6 +1275,9 @@
     .dash-flute { display: flex; flex-direction: column; gap: 12px; }
     .dash-flute-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .dash-flute-h h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .dash-also { display: block; width: 100%; margin-top: 10px; padding: 9px 12px; text-align: left; font: inherit; font-size: 13px; color: var(--text-secondary); background: var(--bg-surface-subtle, #F4F6F5); border: 1px dashed var(--border-strong); border-radius: 10px; cursor: pointer; line-height: 1.4; }
+    .dash-also b { color: var(--text-primary); }
+    .dash-also span { display: block; color: var(--accent); font-weight: 600; font-size: 12.5px; margin-top: 2px; }
     .dash-flute-h .dash-paid { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft, #E3F0EA); border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
     .dash-flute-h span { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .dash-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -1315,7 +1318,8 @@
     .dash-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
     .dash-level { display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; padding: 12px 14px; border: 1px solid var(--border-subtle); border-top: 4px solid var(--lv); border-radius: 10px; background: var(--bg-surface); cursor: pointer; }
     .dash-level:hover { box-shadow: 0 2px 10px rgba(0,0,0,.06); }
-    .dash-level .lv-h { display: flex; justify-content: space-between; align-items: baseline; } .dash-level .lv-h small { color: var(--text-muted); font-size: 11.5px; }
+    .dash-level .lv-h { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; } .dash-level .lv-h small { color: var(--text-muted); font-size: 11.5px; }
+    @media (max-width: 560px) { .dash-level .lv-h { flex-direction: column; align-items: flex-start; } .dash-level .lv-h small { font-size: 12px; } }
     .dash-level .lv-v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
     .dash-level .lv-v em { font-style: normal; font-size: 14px; color: var(--lv); }
     .dash-level .lv-s { font-size: 11.5px; color: var(--text-secondary); }
@@ -4963,6 +4967,16 @@
       unmatched: ["Not matched", "#8a8f98", () => "Zoom name or email matches no learner (Setup › Check names)"]
     };
     const DASH_BANDS = { all: ["7 of 7", 7], most: ["5–6", 6], half: ["3–4", 4], few: ["1–2", 2], none: ["0 of 7", 0] };
+    /** Side card: paying people in the Side class who are not the previous batch's group (Sai, 7 Dec: "only this much paid?") */
+    function sideAlsoHtml() {
+      const o = dashOrigin().data && dashOrigin().data.origin;
+      if (!o || !o.origins) return "";
+      const older = Number(o.origins.older) || 0, other = Number(o.origins.otherPaid) || 0;
+      if (!older && !other) return "";
+      return `<button class="dash-also" onclick="document.getElementById('dash-origin')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" title="Paid learners in this Side class who are not in the ${esc(o.prevLabel || "previous")} group, so not in the paid number above">
+        <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches, ${fmtNum(other)} in no batch <span>See where they came from ›</span>
+      </button>`;
+    }
     function dashOriginHtml() {
       const r = dashOrigin();
       const o = r.data && r.data.origin;
@@ -5061,6 +5075,7 @@
             <div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>
 
             ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
+            ${key === "side" ? sideAlsoHtml() : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
