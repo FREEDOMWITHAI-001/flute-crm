@@ -167,7 +167,7 @@ test("ui: the Overview stays numbers-first: no added explanation sentences on th
 
 test("ui: Side origin card and its people page (rows and bands open the people, Viewers see counts only)", () => {
   assert.match(script, /function dashOriginHtml\(\)/);
-  assert.match(script, /\(showD && r\.data\.side \? dashOriginHtml\(\) : ""\)/);
+  assert.match(script, /const colD = showD \? `<div class="dash-col">\$\{flute\("side", "Side Flute"\)\}\$\{r\.data\.side \? dashOriginHtml\(\) : ""\}<\/div>` : "";/, "under the Side card");
   assert.match(script, /if \(kind === "o"\) \{/);
   assert.match(script, /const go = \(origin, band\) => \(people \? `onclick="pickDashOrigin/);
 });
@@ -316,4 +316,12 @@ test("left class early: someone who stayed to the last 30 minutes is not on list
   const late = [...rows.slice(0, 1), row("Babu Short", "babu@example.com", at("2026-12-06", "13:30"), at("2026-12-06", "15:05"))];
   const m = buildBatchModel({ batch, meetings, instances, rows: late, registrants, learners, links: new Map(), dnc: new Set(), rules: {}, today: "2026-12-07" });
   assert.ok(!m.lists.callLists.dropped_class.some(r => r.id === 2), "left 25 min before the end (rule: 30)");
+});
+
+test("ui: Side origin card = two bar lists in one hue; % per Straight-weeks group with 'N of M'; bars share one track width", () => {
+  assert.match(script, /Came to W\$\{o\.weekLabel\}, by Straight weeks/);
+  assert.match(script, /<b>\$\{dashPct\(o\.bands\[b\], o\.groupBands\[b\]\) \?\? 0\}%<\/b> · \$\{fmtNum\(o\.bands\[b\]\)\} of \$\{fmtNum\(o\.groupBands\[b\]\)\}/);
+  assert.match(html, /grid-template-columns: minmax\(120px, 36%\) minmax\(40px, 1fr\) 132px;/, "fixed value column: every bar track is the same length");
+  assert.match(script, /\.sort\(\(a, b\) => o\.origins\[b\] - o\.origins\[a\]\)/, "largest group first");
+  assert.match(script, /const colS = showS \? `<div class="dash-col">\$\{flute\("straight", "Straight Flute"\)\}\$\{dashRiskHtml\(\)\}<\/div>` : "";/, "the at-risk card sits under the Straight card");
 });

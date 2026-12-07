@@ -1392,6 +1392,27 @@
     }
     .sess-filter-btn { display: none !important; }
     .dash-recon { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+    .dash-cols { align-items: start; }
+    .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .dash-cols .dash-risk { gap: 10px 20px; }
+    .dash-cols .dash-risk .btn { margin-left: auto; }
+    .og-t { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+    .og-t + .hb + .og-t, .hb + .og-t { margin-top: 18px; }
+    .hb { display: flex; flex-direction: column; }
+    .hb-row { display: grid; grid-template-columns: minmax(120px, 36%) minmax(40px, 1fr) 132px; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+      padding: 6px 2px; border: 0; border-top: 1px solid var(--border-subtle); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .hb-row:first-child { border-top: 0; }
+    .hb-row:disabled { cursor: default; }
+    @media (hover: hover) { .hb-row:not(:disabled):hover { background: var(--bg-surface-subtle); } }
+    .hb-l { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+    .hb-l b { font-weight: 600; }
+    .hb-l small { font-size: 11.5px; color: var(--text-muted); }
+    .hb-t { height: 10px; background: var(--bg-surface-subtle); border-radius: 0 4px 4px 0; overflow: hidden; }
+    .hb-t i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+    .hb-t i.soft { background: #8FB9A8; }
+    .hb-v { font-size: 13px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+    .hb-v b { color: var(--text-primary); font-size: 15px; }
+    @media (max-width: 420px) { .hb-row { grid-template-columns: minmax(92px, 34%) minmax(30px, 1fr) 118px; gap: 8px; } .hb-v { font-size: 12px; } }
     .og-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 4px 0 12px; }
     .og-bar i { display: block; min-width: 3px; }
     .og-rows { display: flex; flex-direction: column; }
@@ -4855,25 +4876,41 @@
       otherPaid: ["Paid, in no batch", "#B45309", () => "matched to a TagMango learner who is in no hackathon group"],
       unmatched: ["Not matched", "#8a8f98", () => "Zoom name or email matches no learner (Setup › Check names)"]
     };
-    const DASH_BANDS = { all: ["7 of 7", 7], most: ["5–6", 6], half: ["3–4", 4], few: ["1–2", 2], none: ["0", 0] };
+    const DASH_BANDS = { all: ["7 of 7", 7], most: ["5–6", 6], half: ["3–4", 4], few: ["1–2", 2], none: ["0 of 7", 0] };
     function dashOriginHtml() {
       const r = dashOrigin();
       const o = r.data && r.data.origin;
-      if (!o) return r.data || r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">Loading where the Side class came from…</p></section>`;
+      if (!o) return r.data || r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
       const people = canDashPeople();
       const go = (origin, band) => (people ? `onclick="pickDashOrigin('${origin}'${band ? `,'${band}'` : ""})"` : "disabled");
-      const bar = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).map(k => `<i style="flex:${o.origins[k]};background:${DASH_ORIGINS[k][1]};" title="${esc(DASH_ORIGINS[k][0])}: ${fmtNum(o.origins[k])}"></i>`).join("");
-      const rows = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).map(k => `
-        <button class="og-row" ${go(k)}><span class="og-dot" style="background:${DASH_ORIGINS[k][1]};"></span><span class="og-l" title="${esc(DASH_ORIGINS[k][2](o))}${k === "side" && o.restartedStraight ? ` · ${fmtNum(o.restartedStraight)} of them restarted Straight Flute this batch and are counted there` : ""}"><b>${esc(DASH_ORIGINS[k][0])}${k === "side" && o.prevLabel ? ` · ${esc(o.prevLabel.replace(/ \d{4}$/, ""))}` : ""}</b>${k === "older" && Object.keys(o.olderGroups || {}).length ? `<small>${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g.replace(/ \d{4}$/, ""))}: ${fmtNum(n)}`).join(" · ")}</small>` : ""}</span><span class="og-v">${fmtNum(o.origins[k])}<em>${dashPct(o.origins[k], o.total)}%</em></span></button>`).join("");
-      const bands = Object.keys(DASH_BANDS).map(b => `
-        <button class="og-band" ${go("side", b)} title="${fmtNum(o.bands[b])} of the ${fmtNum(o.groupBands[b])} in the group who came to ${esc(DASH_BANDS[b][0].toLowerCase())} of Straight Flute">
-          <span>${esc(DASH_BANDS[b][0])}</span><b>${fmtNum(o.bands[b])}</b><small>of ${fmtNum(o.groupBands[b])}</small></button>`).join("");
+      const short = g => String(g || "").replace(/ \d{4}$/, "");
+      // One bar row: label, bar (share of the longest), value. A single hue: the labels carry identity.
+      const bar = (label, sub, n, of, pctOf, onclick, title, strong) => `
+        <button class="hb-row" ${onclick} title="${esc(title)}">
+          <span class="hb-l"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span>
+          <span class="hb-t"><i class="${strong ? "" : "soft"}" style="width:${Math.max(n ? 2 : 0, Math.round(pctOf))}%"></i></span>
+          <span class="hb-v">${of}</span>
+        </button>`;
+      const keys = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).sort((a, b) => o.origins[b] - o.origins[a]);
+      const max = Math.max(...keys.map(k => o.origins[k]));
+      const origins = keys.map(k => bar(
+        `${esc(DASH_ORIGINS[k][0])}${k === "side" && o.prevLabel ? ` · ${esc(short(o.prevLabel))}` : ""}`,
+        k === "older" && Object.keys(o.olderGroups || {}).length ? Object.entries(o.olderGroups).map(([g, n]) => `${esc(short(g))}: ${fmtNum(n)}`).join(" · ") : "",
+        o.origins[k], `<b>${fmtNum(o.origins[k])}</b> · ${dashPct(o.origins[k], o.total)}%`, (o.origins[k] / max) * 100, go(k),
+        `${DASH_ORIGINS[k][2](o)}${k === "side" && o.restartedStraight ? ` · ${o.restartedStraight} of them restarted Straight Flute this batch and are counted there` : ""}`, k === "side")).join("");
+      // Kundan: their previous 7 weeks. The share of each Straight-weeks group that came to this Side class.
+      const bands = Object.keys(DASH_BANDS).filter(b => o.groupBands[b]).map(b => bar(
+        `${esc(DASH_BANDS[b][0])} weeks`, "", o.bands[b],
+        `<b>${dashPct(o.bands[b], o.groupBands[b]) ?? 0}%</b> · ${fmtNum(o.bands[b])} of ${fmtNum(o.groupBands[b])}`,
+        dashPct(o.bands[b], o.groupBands[b]) || 0, go("side", b),
+        `Of the ${o.groupBands[b]} in the ${o.prevLabel} Straight group who came to ${DASH_BANDS[b][0]} of 7 weeks, ${o.bands[b]} came to Side week ${o.weekLabel}`, true)).join("");
       return `
         <section class="card dash-origin" id="dash-origin">
-          <div class="card-header"><div><h2 class="card-title" title="Everyone who joined the Side learning class (1+ min), by where they came from">Side W${o.weekLabel}: where the ${fmtNum(o.total)} came from</h2></div></div>
-          <div class="og-bar" aria-hidden="true">${bar}</div>
-          <div class="og-rows">${rows}</div>
-          ${o.origins.side ? `<h4 class="og-h" title="How many of their 7 Straight Flute weeks they came to; 'of' = everyone in that group with the same weeks">Their Straight weeks</h4><div class="og-bands">${bands}</div>` : ""}
+          <h3 class="og-t" title="Everyone who joined the Side learning class (1+ min)">Side W${o.weekLabel}: where the ${fmtNum(o.total)} came from</h3>
+          <div class="hb">${origins}</div>
+          ${o.origins.side ? `
+            <h3 class="og-t" title="${esc(o.prevLabel || "")} Straight Flute group, by how many of their 7 Straight weeks they came to">Came to W${o.weekLabel}, by Straight weeks (${esc(short(o.prevLabel))} group)</h3>
+            <div class="hb">${bands}</div>` : ""}
         </section>`;
     }
 
@@ -4922,7 +4959,7 @@
           return `<button class="dash-kpi" onclick="openDash('${key}','${type}')" title="See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
-            <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? `Week ${c.week + off}, the first` : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
+            <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
         const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
@@ -4937,8 +4974,9 @@
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
       // The flute chosen in the menu scopes the cards (audit 7 Dec); Both flutes shows both side by side
       const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
-      return head + `<div class="${showS && showD ? "grid-2" : ""}">${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`
-        + (showS ? dashRiskHtml() : "") + (showD && r.data.side ? dashOriginHtml() : "");
+      const colS = showS ? `<div class="dash-col">${flute("straight", "Straight Flute")}${dashRiskHtml()}</div>` : "";
+      const colD = showD ? `<div class="dash-col">${flute("side", "Side Flute")}${r.data.side ? dashOriginHtml() : ""}</div>` : "";
+      return head + `<div class="${showS && showD ? "grid-2 dash-cols" : "dash-cols"}">${colS}${colD}</div>`;
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
