@@ -289,10 +289,14 @@ for (const b of batches) {
   check(`${tag} names to check = Setup › Check names`, dh.unmatched === (await store.reviewItems(b.id)).length, `${dh.unmatched}`);
 }
 {
-  const typos = (await q(`SELECT email FROM learners WHERE status <> 'refunded' AND email IS NOT NULL AND email <> ''`))
+  // Sai, 7 Dec: the chip counts THIS batch's paid learners (both flutes), not every TagMango customer
+  const lastB = batches[batches.length - 1];
+  const inBatch = new Set((await store.getBatchModel(lastB.id)).learners.map(l => Number(l.id)));
+  const typos = (await q(`SELECT id, email FROM learners WHERE status <> 'refunded' AND email IS NOT NULL AND email <> ''`))
+    .filter(r => inBatch.has(Number(r.id)))
     .filter(r => /@(gmai|gmial|gmil|gmsil|gmqil|gmal|gamil|gnail|gmaill|g\.mail)\.|@gmail\.(con|cpm|om|co|cm|comg)$|@(hotmsil|hitmail|hotmial|hotmil|hotmai)\.(com|con)$|@(yahoo|hotmail|outlook|rediffmail|icloud)\.(con|cpm|om|cm)$|\.(comm|coom|comn|xom|vom|comis|coms)$/i.test(String(r.email).trim().toLowerCase())).length;
   const shown = (await store.health(batches[batches.length - 1].id)).dataHealth.typoEmails;
-  check(`[Dashboard] email typos = recount in the database`, shown === typos, `${shown} vs ${typos}`);
+  check(`[Dashboard] email typos = recount in the database (this batch)`, shown === typos, `${shown} vs ${typos}`);
 }
 
 console.log(`\n${pass + fail} checks · ${pass} passed · ${fail} failed`);
