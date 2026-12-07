@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
 import { FREE_PRODUCTS } from "../server/tagmango.js";
-import { nameEmailMatch } from "../server/match.js";
+import { nameEmailMatch, buildLearnerIndex, resolveIdentity } from "../server/match.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
@@ -189,8 +189,9 @@ test("RULE two different people who fit equally well stay in Check names for a p
   assert.equal(nameEmailMatch({ name: "tushar morey", email: "metusharmorey@example.com" }, NL), null);
 });
 
-test("RULE a different first name is never linked automatically, even at 80%+ (Tapan is not Sagar, 7 Dec)", () => {
-  assert.equal(nameEmailMatch({ name: "Tapan Suryavanshi", email: "tapan.suryavanshi@example.com" }, NL), null);
+test("RULE 80%+ name and email is approved even when the first names differ (Sai, 7 Dec, asked twice)", () => {
+  const r = nameEmailMatch({ name: "Tapan Suryavanshi", email: "tapan.suryavanshi@example.com" }, NL);
+  assert.equal(r && r.learner.id, 5);
 });
 
 test("RULE Side paid = the previous batch's group only; other paying people in the Side class are shown, not added (Sai, 7 Dec)", () => {
@@ -255,4 +256,18 @@ test("RULE plain words on screen: no 'Solid / Okay / Slipping' (Sai, 7 Dec: simp
 test("RULE no 'repeat' tag: plain 'Doing again · <batch>' (Sai, 7 Dec)", () => {
   assert.match(html, /const againTag = from =>/);
   assert.doesNotMatch(html, /<span class="tag-soft"[^>]*>repeat<\/span>/);
+});
+
+test("RULE a Check names score of 80%+ clearly ahead of the next learner is approved; an exact tie stays (Sai, 7 Dec)", () => {
+  const L = [
+    { id: 11, name: "Navin Kumar", email: "navinkumarofficial@example.com", phone: "+91 90000 00011" },
+    { id: 12, name: "Navin Kumar", email: "nk.music@example.com", phone: "+91 90000 00012" },
+    { id: 13, name: "Devesh Singh", email: "deveshsingh@example.com", phone: "+91 90000 00013" },
+    { id: 14, name: "Devesh Singh", email: "singh.devesh@example.com", phone: "+91 90000 00014" }
+  ];
+  const idx = buildLearnerIndex(L), links = new Map();
+  const won = resolveIdentity({ name: "Navin Kumar", email: "navinkumar99@example.org" }, idx, links);
+  assert.equal(won.learnerId, 11);
+  assert.equal(won.via, "suggest");
+  assert.equal(resolveIdentity({ name: "Devesh Singh", email: "devesh.singh.flute@example.org" }, idx, links).learnerId, null);
 });

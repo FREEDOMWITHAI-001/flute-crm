@@ -36,12 +36,12 @@ test("name + email: a similar name alone is never enough (Mohit Kumar is not Roh
   assert.deepEqual(nameEmailCandidates({ name: "Mohit Kumar", email: "iammohitk@example.com" }, L), []);
 });
 
-test("name + email: 80–89% name = Likely match for a person, not counted (Kina Joshi vs Kiral Joshi)", () => {
+// Changed 7 Dec (Sai, asked twice): 80%+ name and email is counted automatically, not left as "Likely match"
+test("name + email: 80–89% name with an 80%+ email is counted automatically (Kina Joshi = Kiral Joshi's account)", () => {
   const w = { name: "Kina Joshi", email: "kinajoshi7876@example.com" };
-  assert.equal(resolveIdentity(w, idx(), links).learnerId, null);
+  assert.equal(resolveIdentity(w, idx(), links).learnerId, 5);
   const c = nameEmailCandidates(w, L);
   assert.equal(c.length, 1);
-  assert.equal(c[0].learner.id, 5);
   assert.ok(c[0].nameSimilarity < 0.9);
 });
 

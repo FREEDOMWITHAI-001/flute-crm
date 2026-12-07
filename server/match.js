@@ -194,6 +194,13 @@ export function resolveIdentity({ name, email, phone }, index, links) {
     const byExact = index.byExactName?.get(exactNameKey(name));
     if (byExact) return { personKey: `learner:${byExact.id}`, learnerId: byExact.id, via: "name_exact", similarity: 1, nameSimilarity: 1, excluded: false, identityKey };
   }
+  // Last (Sai, 7 Dec: "if it matches 80% we can auto approve"): the Check names score (name words + email words) is
+  // 80%+ and clearly ahead of the next learner. A name alone tops out at 70, so the email must agree too.
+  if (e && !(link && link.decision === "no_fuzzy") && index.all?.length) {
+    const [best, next] = suggestLearners({ name, email: e }, index.all, { limit: 2, minConfidence: SUGGEST_AUTO - SUGGEST_LEAD });
+    if (best && best.confidence >= SUGGEST_AUTO && (!next || best.confidence - next.confidence >= SUGGEST_LEAD))
+      return { personKey: `learner:${best.learnerId}`, learnerId: best.learnerId, via: "suggest", similarity: best.confidence / 100, excluded: false, identityKey };
+  }
   return { personKey: identityKey, learnerId: null, via: "none", excluded: false, identityKey };
 }
 
@@ -321,13 +328,14 @@ export function fuzzyEmailMatch(email, index) {
 // is the paid learner "SeemaVerma" <seemaverma5628@…>. Zoom gives no phone, so name and email are all there is.
 // A name alone is not enough (Mohit Kumar vs Rohit Kumar), so both must agree:
 // - counted automatically (Sai, 7 Dec: "if it matches 80% auto approve, don't show it in Check names"):
-//   name 80%+ AND email letters 80%+ the same AND the first name agrees (Tapan Suryawanshi is not Sagar Suryawanshi,
-//   Kina Joshi is not Kiral Joshi). If several learners fit, the best one is taken only when they share one phone
+//   name 80%+ AND email letters 80%+ the same (Sai asked twice: also when the first names differ; each auto link is
+//   listed in Check names with "Not this person"). If several learners fit, the best one is taken only when they share one phone
 //   (the same person with two TagMango accounts) or the best is clearly ahead; a true tie stays for a person.
 // - "Likely match" in the review queue: 80%+ but the first name differs, or a tie between different people.
 // Spaces are ignored in names ("SeemaVerma"), and numbers in emails (2007 vs 5628).
 
 export const NAME_EMAIL_AUTO = 0.8;
+export const SUGGEST_AUTO = 80, SUGGEST_LEAD = 10; // Check names score: 80%+ and 10 points ahead = approved
 const NE_CLEAR_LEAD = 0.1; // name% + email% ahead of the next learner by this much = clearly the best
 export const NAME_EMAIL_MIN = 0.8;
 const NE_MIN_LEN = 6;
@@ -403,7 +411,8 @@ export function sameFirstName(a, b) {
 }
 
 export function nameEmailMatch(who, learners) {
-  const c = nameEmailCandidates(who, learners).filter(x => x.nameSimilarity >= NAME_EMAIL_AUTO && sameFirstName(who.name, x.learner.name));
+  // Sai, 7 Dec (again): name AND email 80%+ = approved, even when the first names differ; "Not this person" undoes one
+  const c = nameEmailCandidates(who, learners).filter(x => x.nameSimilarity >= NAME_EMAIL_AUTO);
   if (!c.length) return null;
   if (c.length === 1) return c[0];
   const phones = new Set(c.map(x => phoneKey(x.learner.phone)));

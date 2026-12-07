@@ -7716,7 +7716,7 @@
                 return `<tr>
                 <td class="name-cell"><b>${esc(f.zoomName)}</b><div class="muted" style="font-size:12px;">${esc(f.zoomEmail)}</div></td>
                 <td class="name-cell"><a class="nm" href="#/learner/${Number(f.learnerId)}">${esc(f.learnerName)}</a><div class="muted" style="font-size:12px;">${esc(f.learnerEmail)}</div></td>
-                <td class="num">${f.via === "email_parts" ? "email parts swapped" : f.via === "name_order" ? "same name, other order" : f.via === "name_exact" ? "only learner with this name" : f.via === "name_email" ? `<span title="Name ${Math.round(f.nameSimilarity * 100)}% the same, email ${Math.round(f.similarity * 100)}% the same">name ${Math.round(f.nameSimilarity * 100)}% · email ${Math.round(f.similarity * 100)}%</span>` : `${Math.round(f.similarity * 100)}%`}</td>
+                <td class="num">${f.via === "email_parts" ? "email parts swapped" : f.via === "name_order" ? "same name, other order" : f.via === "name_exact" ? "only learner with this name" : f.via === "suggest" ? `name + email ${Math.round(f.similarity * 100)}% match` : f.via === "name_email" ? `<span title="Name ${Math.round(f.nameSimilarity * 100)}% the same, email ${Math.round(f.similarity * 100)}% the same">name ${Math.round(f.nameSimilarity * 100)}% · email ${Math.round(f.similarity * 100)}%</span>` : `${Math.round(f.similarity * 100)}%`}</td>
                 <td class="num">${fmtNum(f.sessionsSeen)}</td>
                 <td style="text-align:right;"><button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="undoFuzzy(${i})">${busy ? "Saving…" : "Not this person"}</button></td></tr>`;
               }).join("")}</tbody>
