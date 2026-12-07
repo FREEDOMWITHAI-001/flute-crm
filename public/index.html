@@ -1398,10 +1398,13 @@
       .sw-row.open { cursor: pointer; }
       .sw-more { width: 100%; min-height: 44px; }
       .sess-filters.folded { display: none; }
+      /* Sai, 7 Dec: the grid/table switch, status counts and Zoom account stay hidden until the eye button opens them */
+      .sess-tools:not(.open) .segmented, .sess-tools:not(.open) .sess-chips { display: none; }
+      .sess-tools:not(.open) { padding: 8px 12px !important; }
       .sess-filter-btn { display: inline-flex !important; }
       .sess-chip { min-height: 36px; }
     }
-    .sess-filter-btn { display: none !important; }
+    @media (min-width: 761px) { .sess-filter-btn { display: none !important; } }
     .dash-recon { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
     .dash-cols { align-items: start; }
     .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -2819,15 +2822,32 @@
     }
     .nav-pages { display: none; }
     .lw-pick, .lbl-s { display: none; }
+    .note-eye { display: none; }
+    /* Phones (Sai, 7 Dec): explanation text stays hidden; the eye next to "Hackathon" shows it */
+    @media (max-width: 760px) {
+      .note-eye { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+      .note-eye.on { color: var(--accent); border-color: var(--accent); }
+      body:not(.notes-on) .card-subtitle, body:not(.notes-on) .dash-recon, body:not(.notes-on) .bc-note,
+      body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
+    }
     @media (max-width: 760px) {
       #dash-people .table-wrap { overflow: visible; border: 0; box-shadow: none; background: transparent; }
       #dash-people .swipe-hint, #dash-people .scroll-hint { display: none; }
       #dash-people .data-table, #dash-people .data-table tbody { display: block; width: 100%; min-width: 0 !important; }
       #dash-people .data-table thead { display: none; }
-      #dash-people .data-table tr { display: flex; flex-wrap: wrap; gap: 3px 12px; padding: 10px 2px; border-bottom: 1px solid var(--border-subtle); }
-      #dash-people .data-table td { display: block; padding: 0 !important; border: 0 !important; font-size: 13px; color: var(--text-secondary); white-space: normal !important; text-align: left !important; max-width: 100%; overflow-wrap: anywhere; }
+      /* One compact card per person (Sai, 7 Dec): name, then phone · email on one small line, then the numbers as tags */
+      #dash-people .card-header { flex-direction: column; align-items: stretch; }
+      #dash-people .card-header .btn { align-self: flex-start; }
+      #dash-people .data-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 10px 2px; border-bottom: 1px solid var(--border-subtle); }
+      #dash-people .data-table td { display: block; height: auto !important; min-height: 0 !important; line-height: 1.35; padding: 0 !important; border: 0 !important; font-size: 12.5px; color: var(--text-secondary); white-space: normal !important; text-align: left !important; max-width: 100%; overflow-wrap: anywhere; background: none !important; }
       #dash-people .data-table td:first-child { flex-basis: 100%; font-size: 15px; font-weight: 600; color: var(--text-primary); }
-      #dash-people .data-table td[data-label]:not(:first-child)::before { content: attr(data-label) ": "; color: var(--text-muted); font-weight: 400; }
+      #dash-people .data-table td[data-label="Phone"]::after { content: " ·"; color: var(--text-muted); }
+      #dash-people .data-table td[data-label="Email"] { flex: 1 1 0; min-width: 0; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+      #dash-people .data-table td:first-child { order: 0; } #dash-people .data-table td[data-label="Phone"] { order: 1; } #dash-people .data-table td[data-label="Email"] { order: 2; }
+      #dash-people .data-table td { order: 4; }
+      #dash-people .data-table tr::after { content: ""; order: 3; flex-basis: 100%; height: 0; } /* the tags start on their own line */
+      #dash-people .data-table td[data-label]:not(:first-child):not([data-label="Phone"]):not([data-label="Email"]) { background: var(--bg-surface-subtle, #F1F3F2) !important; border-radius: 999px; padding: 2px 9px !important; font-size: 12px; color: var(--text-primary); }
+      #dash-people .data-table td[data-label]:not(:first-child):not([data-label="Phone"]):not([data-label="Email"])::before { content: attr(data-label) " "; color: var(--text-muted); }
     }
     /* Phones (Sai's video, 7 Dec): less empty space. Cards, gaps and headers sized for a small screen */
     @media (max-width: 760px) {
@@ -2936,7 +2956,17 @@
       .dash-bar .sess-chip { flex: 0 0 auto; }
       .dash-bar .dash-bar-r { flex-wrap: nowrap; margin-left: 0; }
     }
-    @media (max-width: 860px) { .nav-pages { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 6px 28px; } .nav-pages .nav-sub { min-height: 40px; } }
+    @media (max-width: 860px) {
+      .flute-kids, .nav-row .nav-fold { display: none !important; }
+      .nav-pages { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 6px 18px; }
+      .nav-pages .nav-sub { min-height: 42px; }
+      .nt-flute { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; margin-top: 2px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: var(--text-primary); cursor: pointer; text-align: left; }
+      .nt-flute svg { color: var(--text-muted); transition: transform .15s; }
+      .nt-flute.open { background: rgba(255, 255, 255, .7); color: var(--accent); }
+      .nt-flute.open svg { transform: rotate(90deg); color: var(--accent); }
+      .nt-pages { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 14px; border-left: 2px solid var(--accent-soft, #E3F0EA); margin-left: 12px; }
+      .nt-setup { margin-top: 6px; border-top: 1px solid var(--border-subtle); padding-top: 4px; }
+    }
 
     /* Top bar in walnut, as in the FG pack; the page itself on light maple veneer */
     .appbar { background-color: #3A2A1F; background-image: linear-gradient(180deg, rgba(255,240,220,.06), rgba(0,0,0,0) 40%, rgba(0,0,0,.10)), var(--wood-walnut);
@@ -3399,14 +3429,15 @@
       if (screen === "lists" && state.callQueueOpen) return "";
       if (CUSTOMER_SCREENS.includes(screen)) return `
         <div class="page-head">
-          <h1>Customers</h1>
+          <h1>Customers <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
           <p>Every paid learner, in any batch. Search, open a learner to see their journey, and log a call.</p>
         </div>`;
       const tab = activeHackTab(screen);
       const f = FLUTES.find(x => x.phase === state.phase) || FLUTES[0];
       return `
         <div class="page-head">
-          <h1>Hackathon ${SETUP_SCREENS_GLOBAL.includes(screen) ? "" : `<span class="flute-pill" title="${esc(f.hint)}">${esc(f.label)}</span>`}</h1>
+          <h1>Hackathon ${SETUP_SCREENS_GLOBAL.includes(screen) ? "" : `<span class="flute-pill" title="${esc(f.hint)}">${esc(f.label)}</span>`}
+            <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}" title="${state.showNotes ? "Hide" : "Show"} the explanation lines">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
           <p>${esc(tab ? tab.desc : "")}</p>
         </div>`;
     }
@@ -3500,6 +3531,7 @@
       journeyFilter: {},           // learner id -> timeline tab (all / calls / sessions / notes / money)
       journeyOpen: new Set(),      // learner ids whose lead journey is open      // learner ids whose whole journey is shown            // learner id -> outcome chip picked in the Next up log
       // Overview: "simple" = five numbers only (remembered per viewer)
+      showNotes: safeGet("fg_show_notes") === "1", // phones: explanation lines under titles, off until the eye is tapped (Sai, 7 Dec)
       overviewSimple: false, // Overview always opens on Detailed
       overviewDash: true, // Harsh's dashboard (3 Dec) is the first view of the Overview
       dash: { flute: null, type: "learning", region: "All", show: "both" }, // show stays "both": the # / % switch was removed (7 Dec)
@@ -3678,6 +3710,7 @@
         settings: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
         sun: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
         moon: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+        eye: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
         menu: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>`,
         chevronLeft: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>`,
         chevronRight: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>`,
@@ -3758,14 +3791,15 @@
       return fmt(dd, dd === 1 ? "day" : "days");
     }
 
-    // Regularity bands, like a credit score for attendance: 90+ solid, under 50 slipping
+    // Regularity bands (score 0–100): plain words on screen (Sai, 7 Dec: "what is Slipping? simple words everywhere").
+    // key = the filter value, word = what people read
     function regularityBand(score) {
       const n = Number(score) || 0;
-      return n >= 90 ? { word: "Solid", cls: "band-solid" } : n >= 50 ? { word: "Okay", cls: "band-okay" } : { word: "Slipping", cls: "band-slip" };
+      return n >= 90 ? { key: "Solid", word: "Comes regularly", cls: "band-solid" } : n >= 50 ? { key: "Okay", word: "Comes sometimes", cls: "band-okay" } : { key: "Slipping", word: "Rarely comes", cls: "band-slip" };
     }
     function regularityChip(score) {
       const b = regularityBand(score);
-      return `<span class="band ${b.cls}" title="Regularity ${fmtNum(score)} of 100 · 90+ solid · under 50 slipping">${b.word}</span>`;
+      return `<span class="band ${b.cls}" title="Regularity ${fmtNum(score)} of 100 · 90+ comes regularly · 50–89 sometimes · under 50 rarely">${b.word}</span>`;
     }
 
     function weekdayOf(dateStr) { return new Date(dateStr + "T00:00:00Z").getUTCDay(); }
@@ -4710,7 +4744,7 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Weekly Attendance Funnel</h2>
+                <h2 class="card-title">Who came, week by week</h2>
                 ${canSessions ? `<button class="link-btn card-link" onclick="openSessionsType('Sunday Learning')">Open Sunday sessions →</button>` : ""}
                 <p class="card-subtitle">Sunday Learning · paid learners → joined → attended → stayed${funnel.unmatchedAttended ? ` · +${fmtNum(funnel.unmatchedAttended)} unmatched attendees not counted` : ""}</p>
               </div>
@@ -5351,7 +5385,7 @@
         <section class="card" id="dash-people">${head}
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people · ${fmtNum(ppl.filter(x => x.paid).length)} matched to a paid learner${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${eng ? `<th class="num">Classes</th><th class="num">Share</th><th class="num">Minutes</th>` : `<th class="num">Min. last week</th><th class="num">Min. this week</th><th class="num">Weeks joined</th>`}</tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${eng ? `<th class="num">Classes</th><th class="num">% of classes</th><th class="num">Minutes</th>` : `<th class="num">Min. last week</th><th class="num">Min. this week</th><th class="num">Weeks joined</th>`}</tr></thead>
             <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${eng
               ? `<td class="num">${fmtNum(x.sessions)}</td><td class="num">${fmtNum(x.consumption)}%</td><td class="num">${fmtNum(x.minutes)}</td>`
               : `<td class="num">${fmtNum(x.minutesBefore)}</td><td class="num">${fmtNum(x.minutesNow)}</td><td class="num">${fmtNum(x.weeksCame)}</td>`}</tr>`).join("")}</tbody>
@@ -6016,9 +6050,9 @@
       const openHash = s => `#/session/${encodeURIComponent(s.id)}`;
 
       let html = `
-        <section class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <section class="card sess-tools ${state.sessFiltersOpen || filtersOn ? "open" : ""}" style="display:flex;flex-direction:column;gap:12px;">
           <div class="toolbar" style="margin:0;">
-            <button class="btn btn-sm sess-filter-btn ${state.sessFiltersOpen || filtersOn ? "on" : ""}" onclick="toggleSessFilters()" aria-expanded="${!!state.sessFiltersOpen}">${iconSvg("list", 14)} Filters${filtersOn ? " · on" : ""}</button>
+            <button class="btn btn-sm sess-filter-btn ${state.sessFiltersOpen || filtersOn ? "on" : ""}" onclick="toggleSessFilters()" aria-expanded="${!!state.sessFiltersOpen}" title="Filters, grid or table, status counts and the Zoom account">${iconSvg("eye", 15)} ${state.sessFiltersOpen || filtersOn ? "Hide options" : "Show options"}${filtersOn ? " · filters on" : ""}</button>
             <div class="sess-filters ${state.sessFiltersOpen || filtersOn ? "" : "folded"}">
               <select class="select-control" aria-label="Session type" onchange="setSessFilter('type', this.value)">
                 ${opt("All", "All session types", f.type)}${SESS_TYPES.map(t => opt(t, t, f.type)).join("")}
@@ -7123,7 +7157,7 @@
         if (lf.called === "Called" && !c) return false;
         if (lf.practice === "Yes" && !r.practiceSinceLastSunday) return false;
         if (lf.practice === "No" && r.practiceSinceLastSunday) return false;
-        if (lf.band !== "All" && regularityBand(r.regularityScore).word !== lf.band) return false;
+        if (lf.band !== "All" && regularityBand(r.regularityScore).key !== lf.band) return false;
         if (lf.followup === "Due" && !(c && c.followUp && c.followUp <= todayL)) return false;
         if (lf.followup === "Set" && !(c && c.followUp)) return false;
         return true;
@@ -7219,7 +7253,7 @@
                 ${[
                   ["called", "Called", ["All", "Not called", "Called"]],
                   ["practice", "Came to practice", ["All", "Yes", "No"]],
-                  ["band", "Regularity", ["All", "Solid", "Okay", "Slipping"]],
+                  ["band", "How often they come", [["All", "All"], ["Solid", "Comes regularly"], ["Okay", "Comes sometimes"], ["Slipping", "Rarely comes"]]],
                   ["followup", "Follow-up", [["All", "All"], ["Due", "Due today or late"], ["Set", "Has a date"]]]
                 ].map(([k, label, opts]) => `
                   <label class="lw-f"><span>${esc(label)}</span>
@@ -8560,8 +8594,21 @@
                           <span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(f.label)}</span>
                         </button>`).join("")}
                     </div>
-                    <div class="nav-pages" role="group" aria-label="Hackathon pages">
-                      ${HACK_TABS.filter(t => allowed.includes(t.need)).map(t => `<button class="nav-sub ${hackOn && activeHackTab(screen) && activeHackTab(screen).id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}
+                    <div class="nav-pages" role="group" aria-label="Hackathon flutes and pages">
+                      ${(() => {
+                        // Phones (Sai, 7 Dec): each flute holds its own pages, like the desktop menu; Setup once at the end
+                        const cur = hackOn ? activeHackTab(screen) : null;
+                        const pages = HACK_TABS.filter(t => allowed.includes(t.need) && t.id !== "setup");
+                        const setup = HACK_TABS.find(t => t.id === "setup" && allowed.includes(t.need));
+                        return FLUTES.map(f => {
+                          const open = state.phase === f.phase;
+                          return `
+                          <button class="nt-flute ${open ? "open" : ""}" onclick="openMenuFlute('${f.phase}')" aria-expanded="${open}">
+                            <span class="nav-label">${esc(f.label)}</span>${iconSvg("chevronRight", 14)}
+                          </button>
+                          ${open ? `<div class="nt-pages">${pages.map(t => `<button class="nav-sub ${cur && cur.id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}</div>` : ""}`;
+                        }).join("") + (setup ? `<button class="nav-sub nt-setup ${cur && cur.id === "setup" ? "on" : ""}" onclick="toggleMobileMenu(false); ${setup.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(setup.label)}</span>${unmatched && isAdmin() ? `<span class="nav-badge amber">${fmtNum(unmatched)}</span>` : ""}</button>` : "");
+                      })()}
                     </div>
                     ${allowed.includes("learners") ? `
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
@@ -8737,6 +8784,7 @@
 
     function render() {
       const app = document.getElementById("app");
+      document.body.classList.toggle("notes-on", !!state.showNotes);
 
       if (state.authRequired) {
         const snap = lastRouteKey === "login" ? snapshotUi() : null;
@@ -8861,6 +8909,13 @@
         render();
       },
       dismissBanner() { state.bannerDismissed = true; render(); },
+      // Phone menu: choose a flute (it opens with its pages); the menu stays open until a page is tapped
+      toggleNotes() { state.showNotes = !state.showNotes; safeSet("fg_show_notes", state.showNotes ? "1" : "0"); render(); },
+      openMenuFlute(p) {
+        state.phase = p; state.parkedPhase = null; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE;
+        state.dash = { ...state.dash, flute: p === "Phase 2" ? "side" : p === "Phase 1" ? "straight" : null };
+        render();
+      },
       toggleHackMenu() { state.hackMenuOpen = !state.hackMenuOpen; safeSet("fg_hack_menu", state.hackMenuOpen ? "open" : "closed"); render(); },
       toggleListHelp() { state.listHelpOpen = !state.listHelpOpen; render(); },
       setNewRetFlute(fl) { state.newRetFlute = fl; render(); },

@@ -232,3 +232,22 @@ test("RULE every name in a dashboard people list opens that learner (Sai, 7 Dec)
   const trends = fs.readFileSync(path.join(ROOT, "server", "trends.js"), "utf8");
   assert.equal((trends.match(/learnerId: x\.p\.learnerId \?\? null/g) || []).length, 3, "every people list sends the learner id");
 });
+
+test("RULE phone menu: each flute holds its own pages; Setup once (Sai, 7 Dec)", () => {
+  assert.match(html, /onclick="openMenuFlute\('\$\{f\.phase\}'\)"/);
+  assert.match(html, /\$\{open \? `<div class="nt-pages">/);
+});
+
+test("RULE phones hide explanation text and extra controls until the eye is tapped (Sai, 7 Dec)", () => {
+  assert.match(html, /body:not\(\.notes-on\) \.card-subtitle/);
+  assert.match(html, /onclick="toggleNotes\(\)"/);
+  assert.match(html, /\.sess-tools:not\(\.open\) \.segmented, \.sess-tools:not\(\.open\) \.sess-chips \{ display: none; \}/);
+  assert.match(html, /@media \(min-width: 761px\) \{ \.sess-filter-btn \{ display: none !important; \} \}/);
+});
+
+test("RULE plain words on screen: no 'Solid / Okay / Slipping' (Sai, 7 Dec: simple words everywhere)", () => {
+  assert.match(html, /word: "Comes regularly"/);
+  assert.match(html, /word: "Comes sometimes"/);
+  assert.match(html, /word: "Rarely comes"/);
+  assert.doesNotMatch(html, /word: "Slipping"/);
+});
