@@ -4,7 +4,7 @@
 export const HELP_SECTIONS = {
   basics: `BASICS
 - The app is the Flute Gandharvas Hackathon attendance CRM. Attendance comes from Zoom; paid learners come from TagMango.
-- Each batch runs 7 teaching weeks. A group does Straight Flute in its first batch (weeks 1–7) and Side Flute in the next batch (weeks 8–14). So in any batch, Straight Flute = the group that started in this batch and Side Flute = the group that started one batch earlier. Straight and Side are never added into one percentage.
+- Each batch runs 7 teaching weeks. A group does Straight Flute in its first batch (weeks 1–7) and Side Flute in the next batch (weeks 8–14). So in any batch, Straight Flute = the group that started in this batch and Side Flute = the group that started one batch earlier. Side Flute's paid learners are that whole Straight paid group (also those who never came to a Side session, shown as "Paid, never came"), except people who restarted Straight Flute in this batch: they are counted in Straight only. Straight and Side are never added into one percentage.
 - Sessions: Sunday Learning (the main class), Tuesday Practice and Thursday Q&A.
 - Came / attended = 1+ minute in a session (Harsh's rule; Setup › Rules can change it). Rejoins in the same session are added together.
 - Retention (one rule everywhere): of the paid learners who came in the flute's first week (week 1 Straight, week 8 Side; any session), how many came in the latest week. "Sunday only" is shown as a second line. Paid, never came = never joined a class in the flute so far. Finished = came in the flute's last week (7 or 14).
