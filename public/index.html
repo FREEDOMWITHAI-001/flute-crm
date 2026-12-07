@@ -6443,6 +6443,8 @@
       const paidP1 = paidRows.filter(l => l.phase === "Phase 1").length, paidP2 = paidRows.filter(l => l.phase === "Phase 2").length;
       const refundedN = all.length - paidRows.length;
       const otherBatches = (boot.batches || []).filter(b => b.id !== bInfo.id);
+      // Side Flute people paid in the batch before this one (they are in weeks 8–14 now): name it, never call them this batch's payers
+      const prevB = (boot.batches || []).filter(b => b.startDate && bInfo.startDate && b.startDate < bInfo.startDate).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
       const batchCard = `
         <section class="card batch-card" aria-label="Batch details">
           <div class="bc-head">
@@ -6454,9 +6456,9 @@
             ${otherBatches.length ? `<div class="bc-switch"><span class="muted">Other batches:</span> ${otherBatches.map(b => `<button class="chip" onclick="changeBatch('${Number(b.id)}')">${esc(b.shortName || b.name)} · ${esc(b.status)}</button>`).join("")}</div>` : ""}
           </div>
           <dl class="bc-stats">
-            <div><dt>Paid learners</dt><dd>${fmtNum(paidRows.length)}</dd></div>
-            <div><dt>Straight Flute</dt><dd>${fmtNum(paidP1)}</dd></div>
-            <div><dt>Side Flute</dt><dd>${fmtNum(paidP2)}</dd></div>
+            <div title="Everyone in a class of this batch: Straight + Side. Nobody is counted twice."><dt>Learners in this batch</dt><dd>${fmtNum(paidRows.length)}</dd></div>
+            <div><dt>Straight Flute · paid for this batch</dt><dd>${fmtNum(paidP1)}</dd></div>
+            <div><dt>Side Flute · paid in ${esc(prevB ? prevB.shortName || prevB.name : "the previous batch")}</dt><dd>${fmtNum(paidP2)}</dd></div>
             <div><dt>Refunded (not counted)</dt><dd>${fmtNum(refundedN)}</dd></div>
             <div><dt>Zoom meetings linked</dt><dd>${fmtNum(bInfo.meetingsConfigured || 0)}</dd></div>
           </dl>
