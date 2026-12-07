@@ -306,3 +306,9 @@ test("RULE no '100 Comes regularly' after one week: it says 'First week' (Sai, 7
   assert.match(html, /if \(held != null && held <= 1\) return \{ key: "First", word: "First week"/);
   assert.match(html, /regularityChip\(l\.regularityScore, l\.weeksAttended, l\.heldWeeks\)/);
 });
+
+test("RULE the 'Paid, never came' list says it once: no 'Doing again' tag, no 'Not come yet' chip, no 'last came Never' (Sai, 7 Dec)", () => {
+  assert.equal((html.match(/false \/\* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked \*\/ \?/g) || []).length, 2, "no tag on call-list rows (table and phone)");
+  assert.match(html, /\$\{activeTab\.id === "never_started" \? "" : regularityChip\(/);
+  assert.match(html, /<div class="nc-meta">\$\{esc\(fluteLabel\(l\.phase\)\)\}\$\{activeTab\.id === "never_started" \? "" :/);
+});

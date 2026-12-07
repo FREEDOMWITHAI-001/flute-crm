@@ -7383,14 +7383,14 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${l.type === "Repeat" ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))} · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.id === "never_started" ? "" : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
                       ${activeTab.crossBatch ? `<td>${esc(b ? b.shortName : "–")}</td>` : ""}
                       <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                       <td class="pv-hide">${statusBadge(l.status)}</td>
-                      <td class="num col-reg" style="white-space:nowrap;">${l.weeksAttended && (l.heldWeeks || 0) > 1 ? `<strong>${fmtNum(l.regularityScore)}</strong> ` : ""}${regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)}</td>
+                      <td class="num col-reg" style="white-space:nowrap;">${l.weeksAttended && (l.heldWeeks || 0) > 1 ? `<strong>${fmtNum(l.regularityScore)}</strong> ` : ""}${activeTab.id === "never_started" ? "" : regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)}</td>
                       <td class="num col-lo">${fmtNum(l.totalMinutes)}m</td>
                       <td class="pv-hide" style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${esc(l.lastAttended)}</td>
                       <td class="call-cell">${call ? `${esc(call.outcome)}<div class="sub-cell">${esc(fmtDate(String(call.calledAt).slice(0, 10)))} · ${esc(call.callerName || "")}${call.callCount > 1 ? ` · ${fmtNum(call.callCount)} calls` : ""}${call.followUp ? ` · follow up ${esc(fmtDate(call.followUp))}` : ""}</div>` : `<span style="color:var(--text-muted);">Not called</span>`}${nudgeTagHtml((res.data.nudges || {})[l.id])}</td>
@@ -7414,7 +7414,7 @@
               return `
                 <div class="ph-row" role="listitem" tabindex="0" onclick="openCallDialog(${Number(l.id)}, ${Number(l.batchId) || "null"}, '${esc(l.phase)}')" onkeydown="if(event.key==='Enter')this.click()">
                   <div class="ph-main">
-                    <div class="ph-name">${esc(l.name)} <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(l.phase === "Phase 2" ? "Side" : "Straight")}</span>${l.type === "Repeat" ? ` ${againTag(l.repeatOf)}` : ""}</div>
+                    <div class="ph-name">${esc(l.name)} <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(l.phase === "Phase 2" ? "Side" : "Straight")}</span>${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? ` ${againTag(l.repeatOf)}` : ""}</div>
                     <div class="ph-why">${why}</div>
                     <div class="ph-meta">${tel ? `<span class="tabular">${esc(l.phone)}</span>` : ""} <span>${call ? esc(call.outcome) : "Not called"}</span></div>
                   </div>
