@@ -286,7 +286,7 @@ test("RULE phones: the Side week list is cards with minutes, where they came fro
 
 test("RULE someone who never came shows 'Not come yet', never 'Rarely comes' (Sai, 7 Dec)", () => {
   assert.match(html, /if \(weeks === 0 \|\| \(weeks == null && n === 0\)\) return \{ key: "None", word: "Not come yet"/);
-  assert.match(html, /regularityChip\(l\.regularityScore, l\.weeksAttended\)/);
+  assert.match(html, /regularityChip\(l\.regularityScore, l\.weeksAttended(, l\.heldWeeks)?\)/);
 });
 
 test("RULE the email-typo count is this batch's paid learners (and region), and the chip opens who they are (Sai, 7 Dec)", () => {
@@ -300,4 +300,9 @@ test("RULE 'Paid, never came' says it right for someone doing it again: they cam
   const model = fs.readFileSync(path.join(ROOT, "server", "model.js"), "utf8");
   assert.match(model, /r\.repeatOf \? `Came to Straight Flute in the \$\{fmtShortDate\(r\.repeatOf\)\} batch, signed up again, not in a class this batch yet\.`/);
   assert.doesNotMatch(model, /"Paid, never joined a class on Zoom\."/);
+});
+
+test("RULE no '100 Comes regularly' after one week: it says 'First week' (Sai, 7 Dec)", () => {
+  assert.match(html, /if \(held != null && held <= 1\) return \{ key: "First", word: "First week"/);
+  assert.match(html, /regularityChip\(l\.regularityScore, l\.weeksAttended, l\.heldWeeks\)/);
 });
