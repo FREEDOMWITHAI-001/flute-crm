@@ -355,6 +355,12 @@ test("chat: Team member gets call-list tools only; analytics blocked", async () 
   assert.deepEqual(ov, { error: "not allowed for your role" });
   assert.equal(find.matches[0].name, "Asha Rao");
   assert.ok(counts.groups);
+  // QA 8 Dec: "how many should I call today?" was answered 0 (from follow-ups). Today's calls = lists 1–5, and a caller gets their share
+  const g = counts.groups, five = Object.keys(g).filter(k => /^(1|2|3a|3b|4|5)\./.test(k));
+  assert.equal(five.length, 6);
+  assert.equal(counts.todaysCalls, five.reduce((t, k) => t + g[k], 0));
+  assert.ok(counts.you && counts.you.callsADayPerCaller > 0 && counts.you.yourShareOfTodaysCalls <= counts.todaysCalls);
+  assert.equal(counts.you.toCallTodayByYou, Math.min(counts.you.yourShareOfTodaysCalls, counts.you.callsADayPerCaller));
   assert.deepEqual(r.json.tools.sort(), ["find_learner", "list_counts"]);
 });
 

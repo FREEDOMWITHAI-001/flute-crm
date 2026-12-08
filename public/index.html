@@ -1358,8 +1358,12 @@
       .conc-k b { font-size: 18px; } .conc-k span, .conc-d span { font-size: 11px; }
     }
     @media print {
-      .appbar, .sidebar, .dash-bar, .view-toggle, .no-print, [class*="chat"], .page-head nav, .tabs, button.btn { display: none !important; }
+      .appbar, .sidebar, .dash-bar, .view-toggle, .no-print, [class*="chat"], .page-head nav, .tabs, button.btn, .tabbar, .hub-tabs { display: none !important; }
       body, .app-shell { background: #fff !important; }
+      /* QA 8 Dec: the PDF was one page, cut off: the app scrolls inside .main-column, so let the whole page flow onto paper */
+      html, body, .app-shell, .main-column, .content-area { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+      .app-shell { display: block !important; }
+      .content-area { padding-bottom: 0 !important; }
       .card, .dash-sec { break-inside: avoid; box-shadow: none !important; }
     }
     .dash-note { font-size: 12px; margin: 6px 0 0; }
@@ -3530,7 +3534,7 @@
         ${setup ? `
           <div class="setup-nav" role="group" aria-label="Setup">
             ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="chip" aria-pressed="${screen === sp.screen}" onclick="navigate('${sp.hash}')">${esc(sp.label)}${sp.screen === "review" && unmatched ? ` · ${fmtNum(unmatched)}` : ""}</button>`).join("")}
-            <span class="chip chip-locked" title="Coming soon. Calls first, messages next.">Messages ${iconSvg("lock", 12)}</span>
+            ${allowed.includes("settings") ? `<button class="chip" aria-pressed="false" onclick="openWhatsAppSetup()" title="WhatsApp messages: one approved template per call list">Messages</button>` : ""}
           </div>` : ""}`;
     }
 
@@ -3995,6 +3999,16 @@
       let param = parts[1] || null;
       if (param) { try { param = decodeURIComponent(param); } catch (_) { /* keep raw */ } }
       return { screen: parts[0] || "overview", param };
+    }
+
+    /** Setup › Messages (QA 8 Dec: was a locked "Coming soon" chip though WhatsApp is built): open Rules and team at the WhatsApp card. */
+    function openWhatsAppSetup() {
+      navigate("#/settings");
+      let tries = 0;
+      const t = setInterval(() => {
+        const el = document.getElementById("whatsapp");
+        if (el || ++tries > 40) { clearInterval(t); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      }, 150);
     }
 
     function navigate(hash) {

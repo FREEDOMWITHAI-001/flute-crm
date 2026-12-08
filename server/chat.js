@@ -124,7 +124,7 @@ const fluteProp = { type: "string", enum: ["straight", "side"], description: "st
 export const TOOL_DEFS = {
   list_batches: { description: "List all batches (id, name, start/end date, status) and which one is the current default.", parameters: P({}) },
   batch_overview: { description: "Overview numbers for a batch, per flute (never added together): paid learners, came in week 1, retention (of week-1 starters, any session, still coming in the latest week) plus the Sunday-only line, today's calls per call list, paid never came, finished, repeat students, came back after a call, last/next sessions.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
-  list_counts: { description: "Sizes of the 7 call lists (1 Missed last week, 2 Stopped after 3+ weeks, 3a Paid, never came, 3b Came before, skipped this batch, 4 Left class early, 5 Stopped after 1–2 weeks, 6 Paid late: move to next batch, 7 Coming every week), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
+  list_counts: { description: "Sizes of the 7 call lists (1 Missed last week, 2 Stopped after 3+ weeks, 3a Paid, never came, 3b Came before, skipped this batch, 4 Left class early, 5 Stopped after 1–2 weeks, 6 Paid late: move to next batch, 7 Coming every week), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due, and todaysCalls (lists 1–5 = who to call today; for a caller also their own share and the calls-a-day target). Use this for 'how many should I call today'.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
   week_query: {
     description: "Count people by weeks attended (any session, the came rule in Setup › Rules). mode all = came every listed week (\"week 2 and 5\"); any = unique people who came to at least one; none = came to none; new = first-timers in those weeks; exactly = came to exactly those weeks and no other.",
     parameters: P({ batchId: batchProp, flute: fluteProp, weeks: { type: "array", items: { type: "integer" }, description: "Week numbers. straight: 1–7. side: 1–14 (1–7 = their Straight weeks in the previous batch, 8–14 = Side weeks). If a user says 'side flute week 2' they usually mean the 2nd Side week = 9." }, mode: { type: "string", enum: ["all", "any", "none", "new", "exactly"] } }, ["flute", "weeks", "mode"])
@@ -184,11 +184,28 @@ const IMPL = {
     };
   },
 
-  async list_counts({ batchId, flute }) {
+  async list_counts({ batchId, flute }, { role, user } = {}) {
     const { batch } = await resolveBatch(batchId);
     const l = await store.lists(batch.id);
     const f = fluteOf(flute, { optional: true });
     const pick = arr => (arr || []).filter(r => !f || r.phase === FLUTES[f].phase).length;
+    // Today's calls = lists 1–5, the Overview headline (QA 8 Dec: "how many should I call today?" was answered 0 from follow-ups)
+    const todayRows = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop"]
+      .flatMap(k => (l.callLists?.[k] || []).filter(r => !f || r.phase === FLUTES[f].phase));
+    let caller;
+    if (role === "Team member" && user) {
+      // The page splits each list between the active team members by learner id (public/index.html callerFor)
+      const callers = await q(`SELECT id FROM users WHERE active AND role = 'Team member' ORDER BY id`);
+      const at = callers.findIndex(c => Number(c.id) === Number(user.id));
+      if (at >= 0) {
+        const target = Number((await store.getRules()).dailyCallTarget) || 40;
+        const share = todayRows.filter(r => Math.abs(Number(r.id)) % callers.length === at).length;
+        caller = {
+          yourShareOfTodaysCalls: share, callsADayPerCaller: target, toCallTodayByYou: Math.min(share, target), callers: callers.length,
+          means: `The person asking is a caller. "My list" / "should I call" = yourShareOfTodaysCalls (${share} people, split between ${callers.length} callers), and today they call up to ${target} of them. todaysCalls is the whole team's total.`
+        };
+      }
+    }
     const today = await store.today();
     const due = await q1(
       `SELECT count(*)::int AS n FROM (
@@ -212,6 +229,9 @@ const IMPL = {
         "Active only (all batches, last 14 days)": pick(l.activeOnly),
         "Do-not-contact": pick(l.doNotContact)
       },
+      todaysCalls: todayRows.length,
+      todaysCallsMeans: "Today's calls = lists 1 to 5 (1, 2, 3a, 3b, 4, 5), the number on the Overview and the Call list tab. Follow-ups due today are extra calls on top.",
+      ...(caller ? { you: caller } : {}),
       followUpsDueToday: due?.n ?? 0,
       page: "Call list (groups on the left)"
     };

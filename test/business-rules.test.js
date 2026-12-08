@@ -447,3 +447,16 @@ test("RULE Diamond Showcase = 3+ Sunday Learning sessions in a row, 60+ min each
   assert.equal(DEFAULT_RULES.regularStreakWeeks, 3);
   assert.equal(DEFAULT_RULES.regularMinMinutes, 60);
 });
+
+test("RULE Setup › Messages opens the WhatsApp card, no locked 'Coming soon' chip (QA 8 Dec)", () => {
+  assert.doesNotMatch(html, /Coming soon\. Calls first, messages next\./);
+  assert.match(html, /onclick="openWhatsAppSetup\(\)"/);
+  assert.match(html, /function openWhatsAppSetup\(\)/);
+  assert.match(html, /<section class="card" id="whatsapp">/);
+});
+
+test("RULE the Overview PDF prints the whole page, not one cut-off screen (QA 8 Dec: 1 page → 3)", () => {
+  const print = html.slice(html.indexOf("@media print {"), html.indexOf("@media print {") + 1200);
+  assert.match(print, /html, body, \.app-shell, \.main-column, \.content-area \{ height: auto !important; min-height: 0 !important; overflow: visible !important; \}/);
+  assert.match(print, /\.tabbar/);
+});
