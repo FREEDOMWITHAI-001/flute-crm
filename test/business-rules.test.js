@@ -300,10 +300,11 @@ test("RULE opening the app always starts on the Overview; links to one learner/s
   assert.match(html, /if \(startsHome\(location\.hash, Number\(safeGet\("fg_last_seen"\)\) \|\| 0, Date\.now\(\), true\)\)/);
 });
 
-test("RULE phones have ONE navigation: the side menu from the ☰ button, no bottom bar (Sai's video, 7 Dec)", () => {
+test("RULE phones: the ☰ menu AND a bottom bar Home, Calls, Retention, Ask, More (7 Dec no bar; audit 7 Dec + Sai 8 Dec 'fix everything': bar back)", () => {
   assert.match(html, /<button class="ab-menu" onclick="toggleMobileMenu\(true\)"/);
-  assert.doesNotMatch(html, /\$\{renderTabbar\(/);
-  assert.match(html, /\.tabbar \{ display: none !important; \}/);
+  assert.match(html, /\$\{renderTabbar\(visibleNav, screen, unmatched\)/);
+  assert.match(html, /const want = \["overview", "calls", "retention"\];/);
+  assert.doesNotMatch(html, /\.tabbar \{ display: none !important; \}/);
 });
 
 test("RULE Side week lists show where each person came from and their Straight weeks 1–7, not a fake 0 'last week' (Sai, 7 Dec)", () => {
@@ -393,4 +394,44 @@ test("RULE the 'Paid, never came' list says it once: no 'Doing again' tag, no 'N
   // 8 Dec: the same for both halves of the old list (3a never came, 3b came before)
   assert.match(html, /\$\{\["never_started", "came_before"\]\.includes\(activeTab\.id\) \? "" : regularityChip\(/);
   assert.match(html, /\$\{\["never_started", "came_before"\]\.includes\(activeTab\.id\) \? \(l\.paymentDate \? ` · paid/);
+});
+
+
+// ---- 8 Dec, "fix everything" from the audit PDF ----
+
+test("RULE Overview starts with Today: left before 45 min, paid not seen (3a + 3b), names to check with the owner, Start calling (audit 7 Dec U2)", () => {
+  assert.match(html, /el\.innerHTML = html \+ dashTodayHtml\(boot, res\.data\) \+ dashboardHtml\(meta, boot, res\.data\);/);
+  assert.match(html, /tile\(n\("never_started"\) \+ n\("came_before"\), "paid, not seen yet"/);
+  assert.match(html, /own && own\.name \? `Owner: /);
+});
+
+test("RULE a Brief view for Harsh: 3 numbers, 3 things to do, 1 chart (audit 7 Dec)", () => {
+  assert.match(html, /onclick="setOverviewBrief\(\)"/);
+  assert.match(html, /\.filter\(Boolean\)\.slice\(0, 3\);/);
+  assert.match(html, /<h2>This week in 60 seconds<\/h2>/);
+});
+
+test("RULE Simple view is plain sentences per flute, Side counts its own group only (audit 7 Dec U5)", () => {
+  assert.match(html, /paid learners came \(\$\{fmtPct\(c, x\.paid\)\}\)\$\{side \? ", this flute's own group only" : ""\}\./);
+  assert.match(html, /<h3>To do today<\/h3>/);
+});
+
+test("RULE Diamond: a table with a box to pick who to invite; before anyone qualifies, the people on track (audit 7 Dec U6)", () => {
+  const { b } = build({ regularMinMinutes: 60, regularStreakWeeks: 3 });
+  assert.ok(Array.isArray(b.lists.diamondOnTrack));
+  for (const r of b.lists.diamondOnTrack) assert.ok(!r.isRegular && r.regularRunNow === r.regularHeld && r.regularRunNow > 0);
+  assert.match(html, /onchange="diamondPick\(/);
+  assert.match(html, /t\.onTrack \? 0 : t\.totalBeforeLimit/, "on-track people are not counted as Showcase");
+});
+
+test("RULE Check names shows Zoom and learner side by side, and 'Confirm all 90%+' only for one clear learner (audit 7 Dec item 8)", () => {
+  assert.match(html, /<span class="rv-k">Zoom<\/span>/);
+  assert.match(html, /<span class="rv-k">Learner<\/span>/);
+  assert.match(html, /if \(!top \|\| \(top\.confidence \|\| 0\) < 90 \|\| top\.sameName\) return null;/);
+  assert.match(html, /if \(sg\[1\] && \(sg\[1\]\.confidence \|\| 0\) >= top\.confidence - 10\) return null;/);
+});
+
+test("RULE WhatsApp by list: every call list has its own Send, nothing automatic (audit 7 Dec)", () => {
+  assert.match(html, /const NUDGE_LIST_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"\];/);
+  assert.match(html, /WhatsApp this list<\/button>/);
 });

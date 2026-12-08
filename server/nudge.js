@@ -5,7 +5,19 @@ import { q, q1 } from "./db.js";
 import { normEmail, phoneKey } from "./match.js";
 import { addDays, weekday } from "./time.js";
 
-export const NUDGE_LISTS = ["just_slipped"];
+// Audit 7 Dec: "WhatsApp by segment". Every call list can get its own approved AiSensy template; a list can be
+// sent only once its template name is set in Setup (list 1 keeps the first template). Still never automatic.
+export const NUDGE_LISTS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"];
+// Suggested words per list (the real words are the approved AiSensy template; {{1}} = first name, {{2}} = class link)
+export const SEGMENT_MESSAGES = {
+  slipping: "Hi {{1}}, you came to so many flute classes and we miss you! 🎵 Pick up again this week, the recording and practice session will help you catch up: {{2}}",
+  never_started: "Hi {{1}}, welcome to the Flute Hackathon! 🎵 We have not seen you in a class yet. Here is your class link: {{2}} Reply here if anything is stopping you.",
+  came_before: "Hi {{1}}, you joined our flute classes last time and we would love to have you back. 🎵 This batch's class link: {{2}}",
+  dropped_class: "Hi {{1}}, we saw you had to leave the class early. Here is the link for the next class: {{2}} The recording covers the part you missed. 🎵",
+  early_drop: "Hi {{1}}, it is not too late to get back to the flute! 🎵 Join this week's class: {{2}}",
+  paid_after_start: "Hi {{1}}, thank you for joining! 🎵 Your batch starts fresh from week 1. Your class link: {{2}}",
+  steady: "Hi {{1}}, you have come every week, well done! 🎵 You are invited to the Diamond Showcase. Details: {{2}}"
+};
 export const AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2";
 // What the team sees as the message; the real words live in the AiSensy template ({{1}} = first name, {{2}} = link)
 export const DEFAULT_NUDGE = {
@@ -17,7 +29,16 @@ export const DEFAULT_NUDGE = {
 
 export async function getNudgeSettings() {
   const row = await q1(`SELECT value FROM settings WHERE key = 'whatsapp_nudge'`);
-  return { ...DEFAULT_NUDGE, ...(row?.value || {}) };
+  const s = { ...DEFAULT_NUDGE, ...(row?.value || {}) };
+  s.segments = { ...(s.segments || {}) };
+  return s;
+}
+
+/** The settings one list sends with: its own template and words; list 1 uses the first template. */
+export function segmentSettings(s, list) {
+  if (list === "just_slipped") return s;
+  const seg = (s.segments || {})[list] || {};
+  return { ...s, campaignName: seg.campaignName || "", message: seg.message || SEGMENT_MESSAGES[list] || s.message };
 }
 
 const cleanUrl = v => {
@@ -39,6 +60,15 @@ export async function saveNudgeSettings(body = {}) {
     const m = String(body.message || "").trim().slice(0, 1000);
     if (!m.includes("{{2}}")) throw Object.assign(new Error("The message must contain {{2}} where the class link goes"), { status: 400 });
     next.message = m;
+  }
+  if (body.segments && typeof body.segments === "object") {
+    next.segments = { ...(cur.segments || {}) };
+    for (const [k, v] of Object.entries(body.segments)) {
+      if (!NUDGE_LISTS.includes(k) || k === "just_slipped" || !v || typeof v !== "object") continue;
+      const m = String(v.message ?? "").trim().slice(0, 1000);
+      if (m && !m.includes("{{2}}")) throw Object.assign(new Error("Each message must contain {{2}} where the link goes"), { status: 400 });
+      next.segments[k] = { campaignName: String(v.campaignName || "").trim().slice(0, 120), message: m };
+    }
   }
   await q(`INSERT INTO settings (key, value) VALUES ('whatsapp_nudge', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(next)]);
   return next;

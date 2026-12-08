@@ -446,10 +446,10 @@ export function createApp() {
   // ---------- WhatsApp nudges (2 Dec): AiSensy template to call list 1, only when someone presses Send ----------
   // What would go out now: who is ready, who is left out and why, and the message as the learner reads it
   const nudgePlan = async (batchId, list) => {
-    if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp nudges go to the Missed last week list only");
+    if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp messages go to the call lists only");
     const lists = await store.lists(batchId);
     if (!lists) throw bad("Batch not found", 404);
-    const settings = await nudge.getNudgeSettings();
+    const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), list);
     const sunday = nudge.nudgeSunday(await store.today());
     // A send that never finished (server stopped mid-way) frees the learner again after 10 minutes
     await q(`UPDATE nudges SET status = 'failed', error = 'Stopped before AiSensy answered' WHERE status = 'sending' AND created_at < now() - interval '10 minutes'`);
@@ -472,7 +472,7 @@ export function createApp() {
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
     const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""));
-    if (!nudge.nudgeStatus(settings).connected) throw bad("WhatsApp is not connected yet: add the AiSensy key and template name in Setup", 409);
+    if (!nudge.nudgeStatus(settings).connected) throw bad("WhatsApp is not connected for this list yet: add the AiSensy key and this list's template name in Setup", 409);
     // Only the people the sender saw on the confirm screen (and still ready now): never more
     const wanted = new Set((Array.isArray(b.learnerIds) ? b.learnerIds : []).map(idOf).filter(Boolean));
     const ready = plan.ready.filter(p => wanted.has(p.id));
@@ -526,7 +526,9 @@ export function createApp() {
     if (!learner) throw bad("Learner not found", 404);
     const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
     const acts = await q(`SELECT id, channel, action, note, by_name AS "by", created_at AS "at" FROM activity_logs WHERE learner_id = $1`, [id]);
-    const nudges = await q(`SELECT status, error, link, for_sunday::text AS "forSunday", by_name AS "by", coalesce(sent_at, created_at) AS "at" FROM nudges WHERE learner_id = $1 AND status <> 'sending'`, [id]);
+    const nudges = await q(`SELECT status, error, link, call_list AS "callList", for_sunday::text AS "forSunday", by_name AS "by", coalesce(sent_at, created_at) AS "at" FROM nudges WHERE learner_id = $1 AND status <> 'sending'`, [id]);
+    // Which list's message it was (8 Dec: every call list can send its own template)
+    const nudgeTitle = x => (!x.callList || x.callList === "just_slipped" ? "WhatsApp: nudge sent (missed Sunday)" : `WhatsApp sent (${CALL_LISTS.find(l => l.key === x.callList)?.label || x.callList})`);
     const sessions = await store.learnerSessions(id);
     const life = await store.learnerLifeEvents(id);
     const cnt = (ch, a) => acts.filter(x => x.channel === ch && (!a || x.action === a)).length;
@@ -542,7 +544,7 @@ export function createApp() {
     const items = [
       ...calls.map(x => ({ kind: "call", at: new Date(x.at).toISOString(), title: `Call: ${x.outcome}`, detail: [x.reason, x.followUp ? `follow up ${x.followUp}` : null].filter(Boolean).join(" · "), note: x.note, by: x.by })),
       ...acts.map(x => ({ kind: x.channel, at: new Date(x.at).toISOString(), title: x.channel === "note" ? "Note" : `${{ whatsapp: "WhatsApp", email: "Email", meeting: "Meeting" }[x.channel]}: ${x.action}`, note: x.note, by: x.by })),
-      ...nudges.map(x => ({ kind: "whatsapp", at: new Date(x.at).toISOString(), title: x.status === "sent" ? "WhatsApp: nudge sent (missed Sunday)" : "WhatsApp: nudge failed", detail: x.status === "sent" ? `for Sunday ${x.forSunday} · ${x.link}` : x.error, by: x.by })),
+      ...nudges.map(x => ({ kind: "whatsapp", at: new Date(x.at).toISOString(), title: x.status === "sent" ? nudgeTitle(x) : "WhatsApp: nudge failed", detail: x.status === "sent" ? `for Sunday ${x.forSunday} · ${x.link}` : x.error, by: x.by })),
       ...life,
       ...sessions.map(s => ({ kind: "session", at: new Date(`${s.date}T${/^\d{1,2}:\d{2}$/.test(s.startTime || "") ? s.startTime.padStart(5, "0") : "00:00"}:00+05:30`).toISOString(), title: `${s.came ? "Came to" : "Joined"} ${s.type}, week ${s.week}`, detail: `${s.minutes} min · ${s.batch} batch`, came: s.came }))
     ].sort((a, b) => b.at.localeCompare(a.at));
@@ -582,7 +584,15 @@ export function createApp() {
     const lastEvent = await q1(`SELECT max(received_at) AS t FROM tagmango_events`);
     res.json({
       rules: await store.getRules(),
-      nudge: await (async () => { const s = await nudge.getNudgeSettings(); return { ...s, ...nudge.nudgeStatus(s) }; })(),
+      nudge: await (async () => {
+        const s = await nudge.getNudgeSettings();
+        // Per list: its template name, its words (or the suggested words) and whether it can be sent
+        const bySegment = Object.fromEntries(nudge.NUDGE_LISTS.filter(k => k !== "just_slipped").map(k => {
+          const x = nudge.segmentSettings(s, k);
+          return [k, { campaignName: x.campaignName, message: (s.segments[k] || {}).message || "", suggested: nudge.SEGMENT_MESSAGES[k], connected: nudge.nudgeStatus(x).connected }];
+        }));
+        return { ...s, ...nudge.nudgeStatus(s), bySegment };
+      })(),
       batches: batches.map(b => ({ ...b, status: summaries.get(b.id)?.status, meetings: meetings.filter(m => m.batchId === b.id) })),
       zoomAccounts: loadZoomAccounts().map(({ key, label, connected }) => ({ key, label, connected })),
       team: await q(`SELECT id, name, email, role, active FROM users ORDER BY id`),

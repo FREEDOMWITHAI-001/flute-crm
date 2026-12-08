@@ -2233,6 +2233,29 @@
     .rv-how p { margin: 6px 0 0; line-height: 1.55; } .rv-prog { font-weight: 600; }
     .rv-own { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .rv-own .input-control { width: auto; min-width: 140px; padding: 4px 8px; }
     .dash-cols { align-items: start; } .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
+    /* Audit 7 Dec (U4): the Assistant bubble sat on Log call at the right edge of the list; keep room for it */
+    @media (min-width: 861px) { .lw-main, .nu-log { padding-bottom: 84px; } .lists-table td:last-child { padding-right: 72px; } }
+    .simple-ss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+    .simple-s { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px 16px; }
+    .simple-s h3 { margin: 0 0 8px; font-size: 16px; } .simple-s p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; } .simple-s b { font-variant-numeric: tabular-nums; }
+    .td { display: grid; gap: 12px; } .td-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .td-h h2 { margin: 0; font-size: 18px; } .td-h span { color: var(--text-muted); font-size: 13px; }
+    .td-ts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; }
+    .td-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; background: var(--bg-surface); font: inherit; cursor: pointer; }
+    .td-t:disabled { cursor: default; } .td-t b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; } .td-t span { font-size: 13px; font-weight: 600; } .td-t small { font-size: 12px; color: var(--text-muted); }
+    .td-b { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bf { display: grid; gap: 10px; } .bf-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .bf-h h2 { margin: 0; font-size: 20px; } .bf-h span { color: var(--text-muted); font-size: 13px; }
+    .bf-ns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+    .bf-n { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px; } .bf-n b { font-size: 30px; line-height: 1.1; } .bf-n span { font-weight: 600; font-size: 13px; } .bf-n small { color: var(--text-muted); font-size: 12px; }
+    .bf-t { margin: 6px 0 0; font-size: 14px; } .bf-a { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+    .dia-note { background: #F5F0FF; border: 1px solid #E4D9FB; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 0 0 10px; }
+    .dia-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; font-size: 13px; } .dia-bar span { font-weight: 600; margin-right: 4px; }
+    .rv-cmp { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); gap: 2px 10px; font-size: 12.5px; margin-bottom: 4px; align-items: baseline; }
+    .rv-cmp .rv-k { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    .rv-cmp .rv-e { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 600px) { .rv-cmp { grid-template-columns: auto minmax(0, 1fr); } .rv-cmp .rv-e { grid-column: 2; } }
+    .seg-box { border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; } .seg-box summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+    .seg-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); } .seg-row textarea { min-height: 54px; }
+    .seg-h { display: flex; gap: 8px; align-items: center; font-size: 13px; } .seg-h .muted { font-size: 12px; }
     .rules-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin: 0 0 16px; }
     .rules-two > div { display: flex; gap: 10px; align-items: baseline; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
     .rules-two b { font-size: 18px; white-space: nowrap; }
@@ -2455,12 +2478,13 @@
     .ph-meta { font-size: 12.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
     .ph-call { min-height: 44px; min-width: 84px; padding: 0 14px; font-size: 15px; font-weight: 600; border-radius: 6px; flex-shrink: 0; text-decoration: none !important; }
 
-    .tabbar { display: none !important; }
+    .tabbar { display: none; } /* phones only (below); 8 Dec: bottom bar back, the ☰ menu stays too */
     .ab-menu { display: none; }
     @media (max-width: 860px) {
       .ab-menu { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -6px; border: 0; border-radius: 10px; background: transparent; color: #F4EDE1; cursor: pointer; flex: none; }
       .ab-menu:active { background: rgba(255,255,255,.12); }
-      .content-area { padding-bottom: 32px !important; }
+      .content-area { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; } /* room for the bottom bar */
+      .lw-views .lw-next { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 8px 20px -10px rgba(0,0,0,.4); } /* Start calling stays in reach */
       .toast-container { bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
     }
     @media (max-width: 860px) {
@@ -4482,14 +4506,20 @@
       html += `
         <div style="display:flex;justify-content:flex-end;">
           <div class="view-toggle" role="group" aria-label="Overview detail">
-            <button aria-pressed="${state.overviewDash}" onclick="setOverviewDash()">Dashboard</button>
-            <button aria-pressed="${!state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
-            <button aria-pressed="${!state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
+            <button aria-pressed="${!!state.overviewBrief}" onclick="setOverviewBrief()" title="One page for Harsh: 3 numbers, 3 things to do, 1 chart">Brief</button>
+            <button aria-pressed="${state.overviewDash && !state.overviewBrief}" onclick="setOverviewDash()">Dashboard</button>
+            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
+            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
           </div>
         </div>`;
 
+      if (state.overviewBrief) {
+        el.innerHTML = html + briefPageHtml(meta, boot, res.data);
+        renderDashboardCharts(meta);
+        return;
+      }
       if (state.overviewDash) {
-        el.innerHTML = html + dashboardHtml(meta, boot, res.data);
+        el.innerHTML = html + dashTodayHtml(boot, res.data) + dashboardHtml(meta, boot, res.data);
         renderDashboardCharts(meta);
         const y = state.dashScrollTo;
         if (y != null && dashTrend().r.data) { state.dashScrollTo = null; requestAnimationFrame(() => { pageScroller().scrollTop = y; }); }
@@ -4513,32 +4543,28 @@
           : !short.length ? "On or above goal"
           : short.map(([k, v]) => `${k ? k + " " : ""}${goal - v} points below`).join(" · ");
         const big = both ? `style="font-size:24px;"` : "";
+        // Audit 7 Dec (U5): plain sentences per flute instead of five tall cards (they wrapped and left half the screen empty)
+        const latestCame = x => (x && x.anyWeek ? (x.weeklyAnyAttended || [])[x.anyWeek - 1] : null);
+        const riskK = (need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`)).data || {}).risk || null;
+        const so = (need(`origin:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/side-origin?region=${encodeURIComponent(state.region)}`)).data || {}).origin || null;
+        const sentence = k => {
+          const x = psView[k];
+          if (!x) return "";
+          const side = k === "p2", c = latestCame(x), wkN = x.anyWeek ? x.anyWeek + (side ? 7 : 0) : null, r = anyRet(x);
+          const lines = [];
+          if (c != null) lines.push(`<b>${fmtNum(c)}</b> of <b>${fmtNum(x.paid)}</b> paid learners came (${fmtPct(c, x.paid)})${side ? ", this flute's own group only" : ""}.`);
+          else lines.push(`${fmtNum(x.paid)} paid learners. No class yet.`);
+          if (!side && riskK && riskK.flagged) lines.push(`<b>${fmtNum(riskK.flagged)}</b> left before 45 min on Sunday. Call them first.`);
+          if (side && so && so.origins && (so.origins.older || so.origins.otherPaid)) lines.push(`Plus ${fmtNum((so.origins.older || 0) + (so.origins.otherPaid || 0))} more paid learners from older batches or no batch.`);
+          lines.push(r != null ? `Still coming since the first week: <b class="${goal != null && r >= goal ? "text-green" : "text-amber"}">${r}%</b>, goal ${esc(goal ?? 60)}%.` : `Goal ${esc(goal ?? 60)}% by week ${side ? 14 : 7}. Fills in after week ${side ? 9 : 2}.`);
+          return `<div class="simple-s"><h3>${side ? "Side Flute" : "Straight Flute"}${wkN ? `, week ${wkN} of ${side ? 14 : 7}` : ""}</h3>${lines.map(l => `<p>${l}</p>`).join("")}</div>`;
+        };
         html += `
-          <section class="simple-grid" aria-label="Five key numbers">
-            <div class="simple-card ${canAccessHash("#/learners") ? "clickable" : ""}" ${canAccessHash("#/learners") ? `onclick="openPaidLearners()" title="See every paid learner in this batch"` : ""}>
-              <div class="simple-label">Paid learners</div>
-              <div class="simple-value" ${big}>${val(s => fmtNum(s.paid))}</div>
-              <div class="simple-foot">${fmtNum(agg.refunded)} refunded, not counted</div>
-            </div>
-            <div class="simple-card clickable" onclick="navigate('${canAccessHash("#/sessions") ? "#/sessions" : "#/journey"}')" title="${canAccessHash("#/sessions") ? "See week 1 and every session" : "See attendance week by week"}">
-              <div class="simple-label">Came in the flute's first week (any session)</div>
-              <div class="simple-value" ${big}>${val((s, k) => `${both ? `W${k === "p2" ? 8 : 1} ` : ""}${fmtPct(s.w1AnyAttended, s.paid)}`)}</div>
-              <div class="simple-foot">${val((s, k) => `${fmtNum(s.w1AnyAttended)} of ${fmtNum(s.paid)} paid (week ${k === "p2" ? 8 : 1})`)}</div>
-            </div>
-            <div class="simple-card ${canAccessHash("#/journey") ? "clickable" : ""}" ${canAccessHash("#/journey") ? `onclick="navigate('#/journey')" title="See retention week by week"` : ""}>
-              <div class="simple-label">Still coming since week 1 · goal ${esc(goal ?? 60)}%</div>
-              <div class="simple-value ${retClass}" ${big}>${val(s => fmtRet(anyRet(s)))}</div>
-              <div class="simple-foot">${esc(retFoot)}${rets.length ? ` · ${val(s => `${fmtNum(s.retainedNow)} of ${fmtNum(s.w1AnyAttended)}`)}` : ""}</div>
-            </div>
-            <div class="simple-card ${canLists ? "clickable" : ""}" ${canLists ? `onclick="openListTab(null)" title="Open the call lists"` : ""}>
-              <div class="simple-label">To call today</div>
-              <div class="simple-value">${fmtNum(callCount)}</div>
-              <div class="simple-foot">Call lists 1 to 5</div>
-            </div>
-            <div class="simple-card ${isAdmin() ? "clickable" : ""}" ${isAdmin() ? `onclick="navigate('#/review')" title="Open Review Queue"` : ""}>
-              <div class="simple-label">Unmatched</div>
-              <div class="simple-value ${unmatchedN ? "text-amber" : ""}">${fmtNum(unmatchedN)}</div>
-              <div class="simple-foot">Zoom names not linked to a paid learner</div>
+          <section class="simple-ss" aria-label="This batch in plain words">
+            ${keys.map(sentence).join("")}
+            <div class="simple-s simple-todo"><h3>To do today</h3>
+              <p>${canLists ? `<button class="link-btn" onclick="openListTab(null)"><b>${fmtNum(callCount)}</b> calls</button>` : `<b>${fmtNum(callCount)}</b> calls`}, ${isAdmin() ? `<button class="link-btn" onclick="navigate('#/review')"><b>${fmtNum(unmatchedN)}</b> names to check</button>` : `<b>${fmtNum(unmatchedN)}</b> names to check`}.</p>
+              <p class="muted">${fmtNum(agg.refunded)} refunded, not counted.</p>
             </div>
           </section>`;
         el.innerHTML = html;
@@ -4955,6 +4981,65 @@
         ${body}
       </section>`;
 
+    /**
+     * Audit 7 Dec (U2): the Overview starts with what to do today: who left early, who paid and was not seen,
+     * names to check (with their owner), and the two buttons. Numbers only; each tile opens its people.
+     */
+    function dashTodayHtml(boot, ov) {
+      const dh = (dashHealth().data || {}).dataHealth || null;
+      const rk = (need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`)).data || {}).risk || null;
+      const lists = (ov && ov.simple && ov.simple.callLists) || {};
+      const n = k => (lists[k] || []).filter(matchesPhaseRegion).length;
+      const ps = (ov && ov.batch && ov.batch.phaseSummary && (ov.batch.phaseSummary[state.region] || ov.batch.phaseSummary.All)) || {};
+      const wk = [ps.p1 && ps.p1.anyWeek && state.phase !== "Phase 2" ? `Straight week ${ps.p1.anyWeek} of 7` : "", ps.p2 && ps.p2.anyWeek && state.phase !== "Phase 1" ? `Side week ${ps.p2.anyWeek + 7} of 14` : ""].filter(Boolean).join(" · ");
+      const today = (boot.meta && boot.meta.today) || "";
+      const canLists = canAccessHash("#/lists");
+      const own = dh && dh.reviewOwner;
+      const tile = (v, label, sub, go) => `<button class="td-t" ${go ? `onclick="${go}"` : "disabled"}><b>${v == null ? "–" : fmtNum(v)}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
+      const tiles = [
+        state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left before ${DASH_RISK_MIN} min`, "Call first", canDashPeople() ? "pickDashRisk()" : "") : "",
+        tile(n("never_started") + n("came_before"), "paid, not seen yet", `3a ${fmtNum(n("never_started"))} · 3b ${fmtNum(n("came_before"))}`, canLists ? "openListTab('never_started')" : ""),
+        dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : ""
+      ].join("");
+      return `
+        <section class="card td" aria-label="Today">
+          <div class="td-h"><h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2><span>${esc(wk)}</span></div>
+          <div class="td-ts">${tiles}</div>
+          <div class="td-b">${canLists ? `<button class="btn btn-primary" onclick="openListTab(null); openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}${isAdmin() ? `<button class="btn" onclick="navigate('#/review')">Open Setup</button>` : ""}</div>
+        </section>`;
+    }
+    /** Audit 7 Dec: the 60-second brief for Harsh. 3 numbers, 3 things to do, 1 chart. */
+    function briefPageHtml(meta, boot, ov) {
+      dashTrend(); // the retention lines for the one chart
+      const dh = (dashHealth().data || {}).dataHealth || null;
+      const ps = (ov && ov.batch && ov.batch.phaseSummary && (ov.batch.phaseSummary[state.region] || ov.batch.phaseSummary.All)) || {};
+      const latest = s => (s && s.anyWeek ? (s.weeklyAnyAttended || [])[s.anyWeek - 1] : null);
+      const rk = (need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`)).data || {}).risk || null;
+      const lists = (ov && ov.simple && ov.simple.callLists) || {};
+      const n = k => (lists[k] || []).filter(matchesPhaseRegion).length;
+      const num = (v, l, sub) => `<div class="bf-n"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+      const s1 = ps.p1, s2 = ps.p2;
+      const nums = [
+        s1 && latest(s1) != null ? num(`${dashPct(latest(s1), s1.paid)}%`, `Straight Flute came, week ${s1.anyWeek}`, `${fmtNum(latest(s1))} of ${fmtNum(s1.paid)} paid`) : "",
+        s2 && latest(s2) != null ? num(`${dashPct(latest(s2), s2.paid)}%`, `Side Flute came, week ${s2.anyWeek + 7}`, `${fmtNum(latest(s2))} of ${fmtNum(s2.paid)} paid`) : "",
+        num(fmtNum(n("never_started") + n("came_before")), "paid, not seen yet", `3a ${fmtNum(n("never_started"))} new · 3b ${fmtNum(n("came_before"))} came before`)
+      ].join("");
+      const acts = [
+        rk && rk.flagged ? `Call the <b>${fmtNum(rk.flagged)}</b> who left before ${DASH_RISK_MIN} min on Sunday (8 in 10 like them leave in week 2).` : "",
+        n("never_started") + n("came_before") ? `Call the <b>${fmtNum(n("never_started"))}</b> who never came and the <b>${fmtNum(n("came_before"))}</b> who came last batch but not this one.` : "",
+        dh && dh.unmatched ? `Check <b>${fmtNum(dh.unmatched)}</b> Zoom names${dh.reviewOwner && dh.reviewOwner.name ? ` (${esc(dh.reviewOwner.name)})` : " (no owner yet)"}.` : "",
+        n("dropped_class") ? `Call the <b>${fmtNum(n("dropped_class"))}</b> who left a class in the middle.` : ""
+      ].filter(Boolean).slice(0, 3);
+      return `
+        <section class="card bf" aria-label="Brief">
+          <div class="bf-h"><h2>This week in 60 seconds</h2><span>${esc(((batchById(boot, state.batchId) || {}).name) || "")}</span></div>
+          <div class="bf-ns">${nums}</div>
+          <h3 class="bf-t">To do</h3>
+          <ol class="bf-a">${acts.map(a => `<li>${a}</li>`).join("") || "<li>Nothing urgent.</li>"}</ol>
+          <h3 class="bf-t">Retention · % of week 1${meta.goalRetentionPct != null ? ` · goal ${esc(meta.goalRetentionPct)}%` : ""}</h3>
+          <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
+        </section>`;
+    }
     function dashboardHtml(meta, boot, ov) {
       state.dash.region = state.region; // one region filter: the Region dropdown at the top and the chips below are the same
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
@@ -6926,11 +7011,12 @@
     // The call lists (server/model.js CALL_LISTS), in calling order. Lists 1–5 are today's rescue calls.
     const TODAY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop"];
     // WhatsApp nudges (2 Dec): the "we missed you Sunday" message goes to list 1 only
-    const NUDGE_LIST_KEYS = ["just_slipped"];
+    // Audit 7 Dec: WhatsApp by list. Every call list can send its own approved template (Setup › WhatsApp); nothing is automatic
+    const NUDGE_LIST_KEYS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"];
     function nudgeTagHtml(n) {
       if (!n) return "";
       return n.status === "sent"
-        ? `<div class="sub-cell"><span class="tag-soft" title="Missed-Sunday WhatsApp sent for ${esc(fmtDate(n.forSunday))}">WhatsApp sent ${esc(fmtDate(String(n.at).slice(0, 10)))}</span></div>`
+        ? `<div class="sub-cell"><span class="tag-soft" title="WhatsApp sent for Sunday ${esc(fmtDate(n.forSunday))}">WhatsApp sent ${esc(fmtDate(String(n.at).slice(0, 10)))}</span></div>`
         : `<div class="sub-cell"><span class="tag-soft" style="background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);" title="The last WhatsApp nudge did not go out">WhatsApp failed</span></div>`;
     }
     // Review 2 Dec (Kundan): call these first: missed last week, stopped after 3+ weeks, left a class early.
@@ -7000,6 +7086,11 @@
       const last = ((lists.calls || {})[learnerId]) || null;
       if (last && last.followUp && callers.some(c => c.id === last.callerId)) return callers.find(c => c.id === last.callerId);
       return callers[Math.abs(Number(learnerId)) % callers.length];
+    }
+    // A caller's first name, or the full name when two callers share it
+    function callerShort(lists, c) {
+      const first = n => String(n || "").trim().split(/\s+/)[0];
+      return ((lists && lists.callers) || []).filter(x => first(x.name) === first(c.name)).length > 1 ? c.name : first(c.name);
     }
     const isCaller = lists => !!(state.user && ((lists && lists.callers) || []).some(c => c.id === state.user.id));
     /**
@@ -7193,6 +7284,7 @@
       const typesText = arr => (arr && arr.length ? arr.join(" / ") : "Sunday Learning");
 
       const diamondAll = pick(lists.diamondShowcase);
+      const diamondTrack = pick(lists.diamondOnTrack); // every Sunday so far with the regular minutes, not the full run yet
       // The 7 call lists (review 1 Dec), each learner on one list only, in calling order
       const callTabs = CALL_LIST_META.map(m => ({
         id: m.key, label: `${m.n}. ${m.label}`, rows: callListRows(lists, m.key).filter(matchesPhaseRegion), callList: true,
@@ -7203,7 +7295,8 @@
       const tabs = [
         ...callTabs,
         {
-          id: "diamond", label: "Diamond Showcase", rows: diamondAll.slice(0, Math.max(1, state.diamondInviteLimit)), totalBeforeLimit: diamondAll.length,
+          id: "diamond", label: "Diamond Showcase", onTrack: !diamondAll.length && diamondTrack.length > 0,
+          rows: (diamondAll.length ? diamondAll : diamondTrack).slice(0, Math.max(1, state.diamondInviteLimit)), totalBeforeLimit: (diamondAll.length ? diamondAll : diamondTrack).length,
           how: [`${rules.regularStreakWeeks}+ Sundays in a row`, `${rules.regularMinMinutes}+ minutes each time`, "Ranked by how regular they are"],
           why: "Your most committed learners. Invite them to the Diamond Showcase first.",
           ruleText: `Most regular learners: ${rules.regularStreakWeeks}+ ${typesText(rules.regularSessionTypes)} sessions in a row with ≥${rules.regularMinMinutes} min each, ranked by regularity score.`
@@ -7280,7 +7373,7 @@
         { label: "Do not call", ids: ["dnc"] }
       ];
       const allMode = false;
-      const tabCount = t => (t.id === "diamond" ? t.totalBeforeLimit : t.rows.length);
+      const tabCount = t => (t.id === "diamond" ? (t.onTrack ? 0 : t.totalBeforeLimit) : t.rows.length); // on-track people are not in the Showcase yet
       const LIST_TITLES = { active_only: "Came to any class in the last 14 days, in any batch. Not a call list, so not in today's calls.", diamond: "Regular learners to invite to the Diamond Showcase", not_paid: "Came to a class but are not a paid learner" };
       const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
       const pvRow = state.listsPreview != null && !activeTab.zoomRows ? activeTab.rows.find(r => Number(r.id) === Number(state.listsPreview)) : null;
@@ -7333,7 +7426,7 @@
               </div>
               <details class="how lw-how" ${state.listHelpOpen ? "" : "hidden"}><summary>Exact rule</summary>
                 <p>${esc(activeTab.ruleText)}</p>
-                <p class="lw-note">${activeTab.id !== "dnc" && activeTab.id !== "not_paid" ? `Excluded (do-not-contact): ${fmtNum(lists.dncExcludedCount)} · ` : ""}${NUDGE_LIST_KEYS.includes(activeTab.id) ? "WhatsApp nudges go out only when someone presses Send WhatsApp nudge (one per learner per Sunday)" : "Export-only list: no messages are sent from this tool"}${esc(filterNote)}</p>
+                <p class="lw-note">${activeTab.id !== "dnc" && activeTab.id !== "not_paid" ? `Excluded (do-not-contact): ${fmtNum(lists.dncExcludedCount)} · ` : ""}${NUDGE_LIST_KEYS.includes(activeTab.id) ? "WhatsApp goes out only when someone presses WhatsApp this list (one message per learner per Sunday)" : "Export-only list: no messages are sent from this tool"}${esc(filterNote)}</p>
               </details>
             </div>
             <div class="lw-bar">
@@ -7341,7 +7434,7 @@
               ${activeTab.id === "diamond" ? `
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
               ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("list", 14)} Filters${nFilters ? ` · ${nFilters}` : ""}</button>` : ""}
-              ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Send the missed-Sunday WhatsApp to the people in this view">${iconSvg("message", 14)} Send WhatsApp nudge</button>` : ""}
+              ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Check who gets this list's WhatsApp and the message, then send">${iconSvg("message", 14)} WhatsApp this list</button>` : ""}
               ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
               <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>` : ""}
             </div>
@@ -7412,6 +7505,32 @@
             </table>
           </div>
         `;
+      } else if (activeTab.id === "diamond") {
+        // Audit 7 Dec (U6): a Diamond table with what the rule looks at, and a box to pick who to invite
+        const sel = state.diamondPick || (state.diamondPick = new Set());
+        const need = Number(rules.regularStreakWeeks) || 3;
+        html += `
+          ${activeTab.onTrack ? `<div class="dia-note"><b>Nobody has ${need} Sundays in a row yet.</b> These ${fmtNum(activeTab.totalBeforeLimit)} came every Sunday so far with ${esc(rules.regularMinMinutes)}+ min: they qualify if they keep it up${showcaseFirstDate(boot) ? ` (first possible: ${esc(fmtDate(showcaseFirstDate(boot)))})` : ""}.</div>` : ""}
+          <div class="dia-bar"><span>${fmtNum(sel.size)} picked to invite</span>
+            <button class="btn btn-sm" onclick="diamondPickAll(true)">Pick all shown</button>
+            <button class="btn btn-sm" ${sel.size ? "" : "disabled"} onclick="diamondPickAll(false)">Clear</button>
+            ${isAdmin() ? `<button class="btn btn-sm btn-primary" ${sel.size ? "" : "disabled"} onclick="copyDiamondPicked()">${iconSvg("copy", 14)} Copy their numbers</button>` : ""}</div>
+          <div class="table-wrap lists-table">
+            <table class="data-table">
+              <thead><tr><th><span class="visually-hidden">Invite</span></th><th>Learner</th><th class="pv-hide-sm">Phone</th><th class="pv-hide">Flute</th><th class="num">Regularity</th><th class="num">Sundays in a row</th><th class="num">Total min</th><th class="num">Q&amp;A weeks</th></tr></thead>
+              <tbody>${shown.map(l => `
+                <tr>
+                  <td><input type="checkbox" aria-label="Invite ${esc(l.name)}" ${sel.has(Number(l.id)) ? "checked" : ""} onchange="diamondPick(${Number(l.id)}, this.checked)" /></td>
+                  <td class="name-cell">${isAdmin() ? `<a class="nm" href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</td>
+                  <td class="tabular pv-hide-sm">${esc(l.phone || "–")}</td>
+                  <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
+                  <td class="num"><strong>${fmtNum(l.regularityScore)}</strong></td>
+                  <td class="num">${fmtNum(activeTab.onTrack ? l.regularRunNow : l.bestRegularRun)} of ${fmtNum(need)}</td>
+                  <td class="num">${fmtNum(l.totalMinutes)}</td>
+                  <td class="num">${fmtNum(l.qaWeeks || 0)}</td>
+                </tr>`).join("")}</tbody>
+            </table>
+          </div>`;
       } else {
         html += `
           <div class="table-wrap lists-table">
@@ -7439,7 +7558,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(String(callerFor(res.data, l.id).name || "").split(/\s+/)[0])}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -7674,6 +7793,16 @@
       if (box) box.innerHTML = reviewResultsHtml(idx, items[idx]);
     }
 
+    /** Check names items with one clear 90%+ learner (no second suggestion within 10 points): safe to confirm together. */
+    function sure90(items) {
+      return items.map(it => {
+        const sg = (it.suggestions || []).slice().sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
+        const top = sg[0];
+        if (!top || (top.confidence || 0) < 90 || top.sameName) return null;
+        if (sg[1] && (sg[1].confidence || 0) >= top.confidence - 10) return null;
+        return { item: it, learnerId: top.learnerId };
+      }).filter(Boolean);
+    }
     function renderReviewQueue(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
@@ -7707,6 +7836,7 @@
           <select class="select-control" aria-label="Suggested match" onchange="setReviewFilter('sugg', this.value)">
             ${[["All", "Suggested match: All"], ["Yes", "Has a suggested match"], ["No", "No suggestion"]].map(([v, t]) => `<option value="${v}" ${rf.sugg === v ? "selected" : ""}>${t}</option>`).join("")}
           </select>
+          ${(() => { const n = sure90(allItems).length; return `<button class="btn btn-sm ${n ? "btn-primary" : ""}" ${n && !state.reviewBulk ? "" : "disabled"} onclick="confirmAll90()" title="Confirm every match that is 90%+ the same and has no second learner close to it">${state.reviewBulk ? "Confirming…" : `Confirm all 90%+ (${fmtNum(n)})`}</button>`; })()}
           ${rq || rf.sugg !== "All" ? `<span class="muted" style="font-size:13px;">${fmtNum(queue.length)} of ${fmtNum(allItems.length)} shown · <button class="link-btn" onclick="setReviewFilter('clear')">Clear filters</button></span>` : ""}
         </div></div>
       `;
@@ -7749,11 +7879,13 @@
               <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);">Suggested learners</div>
               ${suggestions.length ? suggestions.map(sg => `
                 <div class="suggestion-row">
-                  <div style="min-width:0;">
-                    <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(sg.name)}</div>
+                  <div style="min-width:0;flex:1;">
+                    <div class="rv-cmp" aria-label="Zoom and learner side by side">
+                      <span class="rv-k">Zoom</span><span>${esc(item.zoomName)}</span><span class="rv-e">${esc(item.zoomEmail || "no email")}</span>
+                      <span class="rv-k">Learner</span><span><b>${esc(sg.name)}</b></span><span class="rv-e">${esc([sg.email, sg.phone].filter(Boolean).join(" · ") || "no email or phone")}</span>
+                    </div>
                     <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? esc(sg.reason) : `${fmtNum(sg.confidence)}% confidence · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}`}</div>
                     ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
-                    ${sg.email || sg.phone ? `<div style="font-size:11.5px;color:var(--text-muted);">${esc([sg.phone, sg.email].filter(Boolean).join(" · "))}</div>` : ""}
                   </div>
                   <button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>
                 </div>
@@ -8402,15 +8534,15 @@
         <section class="card" id="whatsapp">
           <div class="card-header">
             <div>
-              <h3 class="card-title">WhatsApp nudges</h3>
-              <p class="card-subtitle">"We missed you Sunday" message to call list 1, sent through an approved AiSensy template when someone presses Send WhatsApp nudge. Nothing is sent automatically.</p>
+              <h3 class="card-title">WhatsApp messages</h3>
+              <p class="card-subtitle">One approved AiSensy template per call list. Someone opens the list, checks who gets it and the message, then presses Send. Nothing is sent automatically.</p>
             </div>
             <span class="tag-soft" style="${nd.connected ? "" : "background:var(--bg-surface-subtle);color:var(--text-muted);"}">${nd.connected ? "Connected" : nd.keySet ? "Key set · add the template name" : "Not connected · AiSensy key missing"}</span>
           </div>
           <form onsubmit="event.preventDefault(); saveNudgeSettings();" style="display:flex;flex-direction:column;gap:16px;">
             <div class="form-grid">
               <div class="field-group">
-                <label class="field-label" for="nudge-campaign">AiSensy campaign (template) name</label>
+                <label class="field-label" for="nudge-campaign">List 1 · Missed last week: AiSensy campaign (template) name</label>
                 <input id="nudge-campaign" class="input-control" data-keep value="${esc(nd.campaignName || "")}" placeholder="e.g. missed_sunday_nudge" />
                 <span class="field-help">The API campaign in AiSensy that uses the approved template. The API key is set on the server (AISENSY_API_KEY), never here.</span>
               </div>
@@ -8424,10 +8556,20 @@
               </div>
             </div>
             <div class="field-group">
-              <label class="field-label" for="nudge-message">Message (as in the AiSensy template)</label>
+              <label class="field-label" for="nudge-message">List 1 · Missed last week: message (as in the AiSensy template)</label>
               <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;">${esc(nd.message || "")}</textarea>
               <span class="field-help">{{1}} = first name, {{2}} = the class link for their flute. Keep it the same as the approved template: this text is what the team sees before sending.</span>
             </div>
+            <details class="seg-box" ${Object.values(nd.bySegment || {}).some(x => x.campaignName) ? "open" : ""}>
+              <summary>The other call lists (${fmtNum(Object.values(nd.bySegment || {}).filter(x => x.connected).length)} of ${fmtNum(Object.keys(nd.bySegment || {}).length)} ready)</summary>
+              ${Object.entries(nd.bySegment || {}).map(([k, x]) => { const m = callListMeta(k); return `
+                <div class="seg-row">
+                  <div class="seg-h"><b>${esc(m.n)}. ${esc(m.short)}</b>${x.connected ? `<span class="tag-soft">Ready</span>` : `<span class="muted">Not ready: needs its template name</span>`}</div>
+                  <input id="seg-c-${k}" class="input-control" data-keep value="${esc(x.campaignName || "")}" placeholder="AiSensy campaign name for this list" aria-label="${esc(m.short)} template name" />
+                  <textarea id="seg-m-${k}" class="input-control" data-keep maxlength="1000" placeholder="${esc(x.suggested || "")}" aria-label="${esc(m.short)} message">${esc(x.message || "")}</textarea>
+                </div>`; }).join("")}
+              <span class="field-help">Empty message = the suggested words shown in grey. Each list's template is approved in AiSensy first.</span>
+            </details>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <button type="submit" class="btn btn-primary btn-sm" ${isBusy("nudge") ? "disabled" : ""}>${spinnerLabel(isBusy("nudge"), "Save", "Saving…")}</button>
               <input id="nudge-test-phone" class="input-control" style="max-width:200px;" placeholder="Your WhatsApp number" aria-label="Test number" />
@@ -8774,7 +8916,7 @@
               </main>
             </div>
           </div>
-          ${"" /* phones: one navigation, the side menu (Sai, 7 Dec); the bottom bar is gone */}
+          ${renderTabbar(visibleNav, screen, unmatched) /* phones: bottom bar Home, Calls, Retention, Ask, More (audit 7 Dec, back 8 Dec); the ☰ menu stays */}
         </div>
       `;
     }
@@ -8784,10 +8926,11 @@
     function renderTabbar(visibleNav, screen, unmatched) {
       const allowed = allowedScreens();
       const cur = activeHackTab(screen);
-      const want = ["overview", "calls", "sessions", "learners"];
-      const items = [...HACK_TABS, { id: "learners", label: "Customers", go: "navigate('#/learners')", screens: CUSTOMER_SCREENS, need: "learners" }]
-        .filter(t => want.includes(t.id) && allowed.includes(t.need));
-      const icons = { overview: "grid", calls: "phone", sessions: "calendar", learners: "users" };
+      // Audit 7 Dec: the call list, the screen a caller uses most, one tap away
+      const want = ["overview", "calls", "retention"];
+      const items = HACK_TABS.filter(t => want.includes(t.id) && allowed.includes(t.need))
+        .map(t => ({ ...t, label: { overview: "Home", calls: "Calls", retention: "Retention" }[t.id] || t.label }));
+      const icons = { overview: "grid", calls: "phone", retention: "list" };
       const more = HACK_TABS.some(t => !want.includes(t.id) && allowed.includes(t.need)) || allowed.includes("soon");
       if (items.length + (more ? 1 : 0) < 2) return "";
       const tab = (label, icon, go, on) => `
@@ -8796,9 +8939,9 @@
         </button>`;
       return `
         <nav class="tabbar" aria-label="Main pages">
-          ${items.map(t => tab(t.label, icons[t.id], t.go, t.id === "learners" ? CUSTOMER_SCREENS.includes(screen) : !!(cur && cur.id === t.id))).join("")}
+          ${items.map(t => tab(t.label, icons[t.id], t.go, !!(cur && cur.id === t.id))).join("")}
           ${tab("Ask", "message", "chatToggle()", chat.open)}
-          ${more ? tab("More", "menu", "toggleMobileMenu(true)", !CUSTOMER_SCREENS.includes(screen) && (!cur || !want.includes(cur.id))) : ""}
+          ${more ? tab("More", "menu", "toggleMobileMenu(true)", !cur || !want.includes(cur.id)) : ""}
         </nav>`;
     }
 
@@ -9120,8 +9263,9 @@
         navigate("#/learners");
       },
       toggleOverviewDetails() { state.overviewDetails = !state.overviewDetails; safeSet("fg_overview_details", state.overviewDetails ? "1" : "0"); render(); },
-      setOverviewSimple(on) { state.overviewDash = false; state.overviewSimple = !!on; render(); },
-      setOverviewDash() { state.overviewDash = true; render(); },
+      setOverviewSimple(on) { state.overviewBrief = false; state.overviewDash = false; state.overviewSimple = !!on; render(); },
+      setOverviewDash() { state.overviewBrief = false; state.overviewDash = true; render(); },
+      setOverviewBrief() { state.overviewBrief = true; state.overviewDash = true; render(); },
       setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; state.dashPick = null; render(); },
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
@@ -9349,10 +9493,10 @@
         d.innerHTML = `
           <div class="call-form">
             <div>
-              <h2>Send WhatsApp nudge</h2>
-              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">Missed last week · for Sunday ${esc(fmtDate(p.forSunday))}${p.campaignName ? ` · template ${esc(p.campaignName)}` : ""}</div>
+              <h2>Send WhatsApp to this list</h2>
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">${esc(callListMeta(list).n)}. ${esc(callListMeta(list).short)} · for Sunday ${esc(fmtDate(p.forSunday))}${p.campaignName ? ` · template ${esc(p.campaignName)}` : ""}</div>
             </div>
-            ${p.connected ? "" : `<div class="form-msg is-error" role="alert" style="display:block;">WhatsApp is not connected yet. ${isAdmin() ? `Add the AiSensy key and template name in <a href="#/settings" onclick="document.getElementById('call-dialog').close()">Setup › WhatsApp nudges</a>.` : "Ask an admin to connect AiSensy in Setup."} You can still check who would get it.</div>`}
+            ${p.connected ? "" : `<div class="form-msg is-error" role="alert" style="display:block;">WhatsApp is not connected for this list yet. ${isAdmin() ? `Add the AiSensy key and this list's template name in <a href="#/settings" onclick="document.getElementById('call-dialog').close()">Setup › WhatsApp messages</a>.` : "Ask an admin to connect AiSensy in Setup."} You can still check who would get it.</div>`}
             <div style="font-size:15px;"><b>${fmtNum(ready.length)}</b> ${ready.length === 1 ? "person" : "people"} will get the message</div>
             ${skippedLines.length ? `<ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);">${skippedLines.map(([n, why]) => `<li>${fmtNum(n)} left out: ${esc(why)}</li>`).join("")}</ul>` : ""}
             ${p.sample && first ? `<div class="queue-script" style="white-space:pre-wrap;"><p style="font-size:12px;color:var(--text-muted);">What ${esc(String(p.ready[0].name || "they").split(/\s+/)[0])} will read:</p>${esc(p.sample)}</div>` : ""}
@@ -9383,7 +9527,8 @@
       saveNudgeSettings() {
         const val = id => document.getElementById(id).value;
         setFormMsg("nudge", null);
-        return runWrite("nudge", () => apiFetch("PUT", "/api/settings/nudge", { campaignName: val("nudge-campaign"), linkStraight: val("nudge-link-p1"), linkSide: val("nudge-link-p2"), message: val("nudge-message") }), {
+        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => k !== "just_slipped" && document.getElementById("seg-c-" + k)).map(k => [k, { campaignName: val("seg-c-" + k), message: val("seg-m-" + k) }]));
+        return runWrite("nudge", () => apiFetch("PUT", "/api/settings/nudge", { campaignName: val("nudge-campaign"), linkStraight: val("nudge-link-p1"), linkSide: val("nudge-link-p2"), message: val("nudge-message"), segments }), {
           after: () => setFormMsg("nudge", "success", "Saved."), invalidates: ["settings"], onError: msg => setFormMsg("nudge", "error", msg)
         });
       },
@@ -9681,6 +9826,32 @@
         }
       },
 
+      diamondPick(id, on) { const s = state.diamondPick || (state.diamondPick = new Set()); on ? s.add(Number(id)) : s.delete(Number(id)); render(); },
+      diamondPickAll(on) {
+        const s = state.diamondPick || (state.diamondPick = new Set());
+        if (!on) s.clear(); else for (const r of ((window.__currentListData || {}).rows || [])) s.add(Number(r.id));
+        render();
+      },
+      copyDiamondPicked() {
+        const s = state.diamondPick || new Set();
+        const rows = ((window.__currentListData || {}).rows || []).filter(r => s.has(Number(r.id)) && r.phone);
+        copyNumbers(rows.map(r => r.phone));
+      },
+      async confirmAll90() {
+        const res = store.data.get("review:" + state.batchId) || {};
+        const todo = sure90((res.items || []).filter(matchesPhaseRegion));
+        if (!todo.length || state.reviewBulk) return;
+        state.reviewBulk = true; render();
+        let ok = 0;
+        for (const { item, learnerId } of todo) {
+          try { await apiFetch("POST", "/api/review/resolve", { identityKey: item.id, action: "match", learnerId: Number(learnerId) }); ok++; }
+          catch (e) { if (e.status === 401) break; }
+        }
+        state.reviewBulk = false;
+        showToast(`Confirmed ${fmtNum(ok)} of ${fmtNum(todo.length)} matches (90%+). Remembered for future syncs.`);
+        invalidate("review", "overview", "learners", "learner", "lists", "bootstrap", "sessions", "session");
+        render();
+      },
       async undoFuzzy(i) {
         const f = (window.__fuzzyLinks || [])[i];
         if (!f || state.reviewBusy.has(f.id)) return;

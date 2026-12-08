@@ -6,7 +6,7 @@ import { initDb, q, insertMany, db } from "../server/db.js";
 import { ensureFirstAdmin } from "../server/auth.js";
 import { createApp } from "../server/index.js";
 import { invalidate } from "../server/store.js";
-import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeSunday, DEFAULT_NUDGE } from "../server/nudge.js";
+import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeSunday, DEFAULT_NUDGE, segmentSettings, NUDGE_LISTS, SEGMENT_MESSAGES } from "../server/nudge.js";
 import { todayIst, addDays, weekday } from "../server/time.js";
 
 let server, base, admin = "", viewer = "", team = "";
@@ -132,7 +132,9 @@ test("nudges: settings are admin-only and checked (https link, {{2}} in the mess
 
 test("nudges: preview shows who is ready and why others are left out; Viewer cannot see it", async () => {
   assert.equal((await preview(viewer)).status, 403);
-  assert.equal((await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).status, 400, "list 1 only");
+  // 8 Dec (audit 7 Dec "WhatsApp by segment"): every call list can be previewed; anything else is refused
+  assert.equal((await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=diamond`, null, { asCookie: team })).status, 400, "call lists only");
+  assert.equal((await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).status, 200);
   const p = (await preview()).json;
   assert.equal(p.connected, false);
   assert.deepEqual(p.ready.map(r => r.id).sort(), [ids.ana, ids.bea, ids.eve].sort(), "dev is do-not-contact (never on a list), cal has no valid number, ok is still coming");
@@ -193,4 +195,38 @@ test("nudges: a test message is admin-only and goes to the typed number", async 
   assert.equal(sent.length, before + 1);
   assert.equal(sent.at(-1).destination, "919820000099");
   assert.equal(await q(`SELECT 1 FROM nudges WHERE phone = '919820000099'`).then(r => r.length), 0, "a test is not logged against a learner");
+});
+
+
+// ---- WhatsApp by list (audit 7 Dec, built 8 Dec) ----
+
+test("nudges by list: each call list has its own template and words; list 1 keeps the first template", () => {
+  assert.deepEqual(NUDGE_LISTS, ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"]);
+  for (const k of NUDGE_LISTS.slice(1)) assert.match(SEGMENT_MESSAGES[k], /\{\{1\}\}.*\{\{2\}\}/s, `${k} suggested words have the name and the link`);
+  const s = { ...DEFAULT_NUDGE, campaignName: "missed_sunday", segments: { came_before: { campaignName: "came_before_tpl", message: "Hi {{1}}, back? {{2}}" } } };
+  assert.equal(segmentSettings(s, "just_slipped").campaignName, "missed_sunday");
+  assert.deepEqual([segmentSettings(s, "came_before").campaignName, segmentSettings(s, "came_before").message], ["came_before_tpl", "Hi {{1}}, back? {{2}}"]);
+  // A list with no template of its own can never send with list 1's template
+  assert.equal(segmentSettings(s, "slipping").campaignName, "");
+  assert.equal(segmentSettings(s, "slipping").message, SEGMENT_MESSAGES.slipping);
+});
+
+test("nudges by list: a list without its own template is not connected and sends nothing; saving checks {{2}}", async () => {
+  process.env.AISENSY_API_KEY = "test-key";
+  const before = sent.length;
+  const pv = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
+  assert.equal(pv.connected, false, "list 1's template is not borrowed");
+  const r = await call("POST", `/api/batches/${ids.batch}/nudges/send`, { list: "steady", learnerIds: [ids.ok] }, { asCookie: team });
+  assert.equal(r.status, 409);
+  assert.equal(sent.length, before, "nothing went to AiSensy");
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "no link here" } } })).status, 400);
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "" } } }, { asCookie: team })).status, 403, "Admin only");
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "" } } })).status, 200);
+  const st = (await call("GET", "/api/settings")).json.nudge;
+  assert.equal(st.bySegment.steady.connected, true);
+  assert.equal(st.bySegment.slipping.connected, false);
+  assert.equal(st.campaignName, "missed_sunday", "list 1's template is unchanged");
+  const pv2 = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
+  assert.equal(pv2.connected, true);
+  assert.equal(pv2.campaignName, "showcase");
 });

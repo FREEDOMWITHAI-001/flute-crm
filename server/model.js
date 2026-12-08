@@ -639,6 +639,8 @@ export function buildBatchModel(input) {
         paidAfterStart: phase === "Phase 1" && !!learner.paymentDate && learner.paymentDate > batch.startDate,
         totalMinutes: mine.reduce((t, x) => t + x.minutes, 0),
         regularityScore, isRegular: bestRegularRun >= rules.regularStreakWeeks, bestRegularRun,
+        // Diamond on track (audit 7 Dec): Sundays in a row with the regular minutes up to now, and Sundays held
+        regularRunNow: run, regularHeld: regSeq.length,
         missedStreak,
         // Call list = just dropped off: missed the last N (or N+1) Sunday sessions in a row after attending before.
         // Missing more than that = "dropped off" (separate list); late joiners restart next batch instead.
@@ -852,6 +854,10 @@ export function buildBatchModel(input) {
     leftEarly: contactable.filter(r => r.leftClassEarly && r.status !== "moved")
       .sort((a, b) => b.leftClassEarly.date.localeCompare(a.leftClassEarly.date) || b.leftClassEarly.minutesBeforeEnd - a.leftClassEarly.minutesBeforeEnd),
     diamondShowcase: contactable.filter(r => r.isRegular).sort(qaFirst),
+    // On track for the Showcase (audit 7 Dec: the tab was empty until week 3): every Sunday so far with the regular
+    // minutes, not yet the full run. They qualify if they keep it up.
+    diamondOnTrack: contactable.filter(r => !r.isRegular && r.regularRunNow > 0 && r.regularRunNow === r.regularHeld && r.status !== "moved")
+      .sort((a, b) => b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes),
     lateJoiners: contactable.filter(r => r.status === "late_joiner" || r.status === "moved"),
     notPaid: unmatched.filter(u => u.sessionsAttended > 0).map(u => ({ ...u, note: "No TagMango match" })),
     doNotContact: learnerRows.filter(r => r.doNotContact)

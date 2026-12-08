@@ -423,7 +423,10 @@ export async function health(batchId, region = "All") {
   // Trust strip: this batch's paid learners whose email has a typo (gmial.com, gmail.cpm …) — these break matching
   const typoEmails = typoLearners(m, region).length;
   // Names to check = the same queue (and number) as Setup › Check names
-  return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
+  // Who clears Check names (Setup), for the Overview "Today" strip
+  const ownerRow = await q1(`SELECT value FROM settings WHERE key = 'review_owner'`);
+  const reviewOwner = ownerRow ? (typeof ownerRow.value === "string" ? JSON.parse(ownerRow.value) : ownerRow.value) : null;
+  return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length, reviewOwner } };
 }
 export async function weekOneRiskOf(batchId, region = "All") {
   const m = await modelFor(batchId);
