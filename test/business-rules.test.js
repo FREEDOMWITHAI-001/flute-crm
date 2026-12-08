@@ -442,3 +442,8 @@ test("RULE screen text follows the sync interval, never a fixed 'hourly' (8 Dec:
   assert.match(html, /the automatic sync does this \$\{syncEvery\(boot\)\.every\}/);
   assert.match(html, /up to \$\{syncEvery\(boot\)\.span\}/);
 });
+
+test("RULE Diamond Showcase = 3+ Sunday Learning sessions in a row, 60+ min each (audit 7 Dec p.4; Sai, 8 Dec: go with it)", () => {
+  assert.equal(DEFAULT_RULES.regularStreakWeeks, 3);
+  assert.equal(DEFAULT_RULES.regularMinMinutes, 60);
+});
