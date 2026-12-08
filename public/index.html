@@ -2243,6 +2243,11 @@
     .td-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; background: var(--bg-surface); font: inherit; cursor: pointer; }
     .td-t:disabled { cursor: default; } .td-t b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; } .td-t span { font-size: 13px; font-weight: 600; } .td-t small { font-size: 12px; color: var(--text-muted); }
     .td-b { display: flex; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 600px) {
+      .td-ts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .td-t { padding: 8px; } .td-t b { font-size: 20px; } .td-t span { font-size: 11.5px; line-height: 1.25; } .td-t small { font-size: 10.5px; line-height: 1.25; }
+      .td-b .btn { flex: 1; justify-content: center; }
+    }
     .bf { display: grid; gap: 10px; } .bf-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .bf-h h2 { margin: 0; font-size: 20px; } .bf-h span { color: var(--text-muted); font-size: 13px; }
     .bf-ns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
     .bf-n { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px; } .bf-n b { font-size: 30px; line-height: 1.1; } .bf-n span { font-weight: 600; font-size: 13px; } .bf-n small { color: var(--text-muted); font-size: 12px; }
@@ -2277,6 +2282,9 @@
 
 
     /* Lead workspace pattern: lists column | table | preview drawer */
+    @media (min-width: 861px) { .lw-views { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); overflow-y: auto; } }
+    .sess-more-row { text-align: center; padding: 10px 0 2px !important; border: 0 !important; background: transparent !important; }
+    .dash-wait { margin: 0; font-size: 13.5px; color: var(--text-muted); } .dash-waits { align-items: stretch; } .dash-waits > .card { margin: 0; }
     .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } .lw.no-rail > .lw-views { display: none; }
     .lw { display: grid; grid-template-columns: 216px minmax(0, 1fr); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; min-height: 60vh; }
     .lw.with-pv { grid-template-columns: 216px minmax(0, 1fr) 360px; }
@@ -5078,8 +5086,9 @@
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`);
-      html += dashMovementHtml(rows, off, boot);
-      html += dashEngagementHtml();
+      const mvH = dashMovementHtml(rows, off, boot), engH = dashEngagementHtml();
+      // Both still waiting for week 2: one row, not two half-empty cards
+      html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
       html += dashConcHtml(boot);
       html += `<section class="grid-2">
         ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
@@ -5279,6 +5288,8 @@
       if (!row) return "";
       const people = canDashPeople();
       const weeks = row.weeks.filter(Boolean);
+      // 8 Dec (empty space): in the first week there is nothing to compare, so one line instead of an empty chart
+      if (weeks.length < 2) return dashSection("dash-move-sec", "Who stayed, who left", esc(row.label), `<p class="dash-wait">Fills in after week ${2 + off}: who stayed, who is new, who came back and who left.</p>`);
       const after = weeks.filter(w => w.lost != null);
       const top = (arr, f) => arr.reduce((b, w) => (b == null || f(w) > f(b) ? w : b), null);
       const kept = w => { const prev = row.weeks[w.week - 2]; return prev && prev.came ? w.retained / prev.came : null; };
@@ -5389,6 +5400,8 @@
       if (!r.data) return dashSection("dash-eng", "Engagement", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : "Loading…"}</p>`);
       const e = r.data, people = canDashPeople();
       if (!e.total) return "";
+      // 8 Dec (empty space): with one class everyone is "core", so one line until the 2nd class
+      if (e.held < 2) return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} class`, `<p class="dash-wait">Fills in after the 2nd class: how many of the classes each person joins (core, engaged, active, light).</p>`);
       const high = e.levels.filter(l => l.key === "core" || l.key === "engaged").reduce((t, l) => t + l.count, 0);
       const card = l => {
         const [name, color, range] = DASH_LEVELS[l.key];
@@ -5769,6 +5782,7 @@
     /** Upcoming class: its registrations, in red with Sunday's number when its own link is far behind (audit 7 Dec). */
     function upcomingRegNote(s) {
       if (s.registered == null) return s.regLow ? "Not linked: no registration list for this Zoom link" : "no registrations yet";
+      if (s.regLow && s.sundayRegistered && !s.nextOfType) return `${fmtNum(s.registered)} registered`;
       if (s.regLow && s.sundayRegistered) return `only ${fmtNum(s.registered)} registered on this link (Sunday: ${fmtNum(s.sundayRegistered)}) · share the ${esc(s.day || "")} link`;
       return `${fmtNum(s.registered)} registered`;
     }
@@ -6234,6 +6248,16 @@
         return;
       }
 
+      // The next upcoming class of each type and flute: only it carries the red "share the link" note
+      {
+        const seen = new Set();
+        for (const x of [...shown].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+          if (x.view !== "Upcoming" && x.status !== "Upcoming") continue;
+          const k = `${x.phase}|${x.type}`;
+          x.nextOfType = !seen.has(k);
+          seen.add(k);
+        }
+      }
       if (state.sessionsView === "calendar") {
         const types = SESS_TYPES.filter(t => f.type === "All" || t === f.type);
         const phases = ["Phase 1", "Phase 2"].filter(p => state.phase === "All" || p === state.phase);
@@ -6247,7 +6271,7 @@
               : s.view === "Upcoming" ? upcomingRegNote(s)
               : s.view === "Sync failed" ? "Retry from Sync & Alerts" : "Report not pulled yet";
             return `
-              <td class="sess-cell ${dim} ${s.view === "Upcoming" && s.regLow ? "reg-low" : ""}" title="${esc(s.type)} · ${esc(when)}">
+              <td class="sess-cell ${dim} ${s.view === "Upcoming" && s.regLow && s.nextOfType ? "reg-low" : ""}" title="${esc(s.type)} · ${esc(when)}">
                 <div class="sess-state ${warn ? "warn" : ""}"><span class="sess-dot" style="background:${SESS_STATE_DOT[s.view]}"></span>${esc(s.view)}</div>
                 <div class="sess-sub">${esc(when)} · ${esc(note)}</div>
               </td>`;
@@ -6283,14 +6307,20 @@
                 <table class="sess-grid">
                   <thead><tr><th class="wk">Week</th>${types.map(t => `<th>${esc(t)}</th>`).join("")}</tr></thead>
                   <tbody>
-                    ${weeks.map((w, wi) => {
+                    ${(() => {
+                      // 8 Dec (empty space): five rows of "Upcoming" said nothing; show the weeks that ran and the next one
+                      const ranIdx = weeks.reduce((m, w, i) => (ps.some(s => s.week === w && s.view !== "Upcoming") ? i : m), -1);
+                      const keep = state.sessAllWeeks ? weeks.length : Math.max(1, ranIdx + 2);
+                      const hiddenN = weeks.length - keep;
+                      return weeks.slice(0, keep).map((w, wi) => {
                       const row = ps.filter(s => s.week === w);
                       const sun = row.find(s => s.type === "Sunday Learning") || row[0];
                       const nextSun = (ps.find(s => s.week === weeks[wi + 1] && s.type === "Sunday Learning") || {}).date;
                       const breaksAfter = breakSundays.filter(b => b > sun.date && (!nextSun || b < nextSun));
                       return `<tr><td><div class="sess-wk">W${esc(sun.weekLabel)}<small>${esc(fmtDate(sun.date))}</small></div></td>${types.map(t => cell(row.find(s => s.type === t))).join("")}</tr>`
                         + breaksAfter.map(b => `<tr><td><div class="sess-wk" style="color:var(--text-muted);">Break<small>${esc(fmtDate(b))}</small></div></td><td colspan="${types.length}" class="sess-cell" style="height:auto;text-align:center;color:var(--text-muted);font-size:12.5px;">Break week · no classes counted (a session held this week counts as a make-up for the week before)</td></tr>`).join("");
-                    }).join("")}
+                      }).join("") + (hiddenN > 0 || state.sessAllWeeks ? `<tr><td colspan="${types.length + 1}" class="sess-more-row"><button class="btn btn-sm" onclick="toggleSessAllWeeks()">${state.sessAllWeeks ? "Show fewer weeks" : `Show ${hiddenN} more upcoming ${hiddenN === 1 ? "week" : "weeks"}`}</button></td></tr>` : "");
+                    })()}
                   </tbody>
                 </table>
               </div>
@@ -7937,7 +7967,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <h2 class="card-title" style="margin:0;">Linked by a similar email or name · ${fmtNum(links.length)}</h2>
-              <p class="card-subtitle" style="margin:4px 0 0;">Their Zoom email is 80% or more the same as one paid learner's email (dots, Gmail vs Yahoo, a typo), or their name and email are both 80%+ the same with the same first name (a space in the name or different numbers in the email don't count), or the same email parts swapped (first.last = last.first), or the same name words in another order with the same email letters, or their whole name belongs to only one paid learner, so they are counted as that learner. Lowest match first. If one is the wrong person, press <b>Not this person</b> and they come back to the queue below.</p>
+              <p class="card-subtitle" style="margin:4px 0 0;">Linked on their own: email or name 80%+ the same as one learner. If one is wrong, press <b>Not this person</b>.</p>
             </div>
             <button class="btn btn-sm" onclick="state.fuzzyOpen=!state.fuzzyOpen;scheduleRender()">${open ? "Hide" : "Check them"}</button>
           </div>
