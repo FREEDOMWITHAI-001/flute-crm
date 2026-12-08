@@ -4,8 +4,8 @@ import { callGroupFor, weekCame, DEFAULT_RULES, CALL_LISTS } from "../server/mod
 
 const row = o => ({ phase: "Phase 1", weeksAttended: 3, attendedLastWeek: true, attendedWeekBefore: true, bestWeekStreak: 3, paidAfterStart: false, isRegular: false, ...o });
 
-test("call lists: seven lists in calling order, each with when to call and what to ask", () => {
-  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "never_started", "dropped_class", "early_drop", "paid_after_start", "steady"]);
+test("call lists: eight lists in calling order (3 split into 3a / 3b on 8 Dec), each with when to call and what to ask", () => {
+  assert.deepEqual(CALL_LISTS.map(l => l.key), ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"]);
   for (const l of CALL_LISTS) assert.ok(l.label && l.when && l.ask, l.key);
 });
 

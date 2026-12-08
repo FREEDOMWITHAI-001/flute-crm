@@ -187,7 +187,7 @@ test("call log: new answers are saved and counted; bad answers and 'will rejoin'
   assert.equal(cs.nextLevel.p1.bought, null, "not known from TagMango yet: never guessed");
   assert.deepEqual(cs.topReasons.map(r => r.reason).sort(), ["Did not get the link", "Money / price"]);
   const opts = (await call("GET", "/api/calls/options", null, { asCookie: team })).json;
-  assert.ok(opts.reasons.includes("Watching recordings instead") && opts.nextLevel.includes("Interested") && opts.lists.length === 7);
+  assert.ok(opts.reasons.includes("Watching recordings instead") && opts.nextLevel.includes("Interested") && opts.lists.length === 8);
 });
 
 test("no-answer rule data: two no-answers in 5 days are counted per learner", async () => {
@@ -236,7 +236,7 @@ test("alerts say which flute they are about; bootstrap carries the server's rule
   assert.match(dip.title, /^Straight Flute Sunday attendance down/);
   const boot = (await call("GET", "/api/bootstrap")).json;
   assert.deepEqual(boot.defaultRules, DEFAULT_RULES);
-  assert.equal(boot.callLists.length, 7);
+  assert.equal(boot.callLists.length, 8); // 3 split into 3a / 3b (audit 7 Dec)
 });
 
 test("security headers on the page and the API", async () => {

@@ -62,8 +62,8 @@ test("a class that has not run yet is null minutes, not 0 (learner page showed '
   assert.equal(w.thu, null);
 });
 
-test("call lists: 3 = Paid, never came, 4 = Left class early (audit LOGIC 7); every row says why in plain words", () => {
-  assert.deepEqual(CALL_LISTS.slice(2, 4).map(l => [l.key, l.label]), [["never_started", "Paid, never came"], ["dropped_class", "Left class early"]]);
+test("call lists: 3a = Paid, never came, 3b = Came before, 4 = Left class early (audit LOGIC 7; 3a/3b split 8 Dec); every row says why in plain words", () => {
+  assert.deepEqual(CALL_LISTS.slice(2, 5).map(l => [l.key, l.label]), [["never_started", "Paid, never came"], ["came_before", "Came before, skipped this batch"], ["dropped_class", "Left class early"]]);
   const L = build().lists.callLists;
   const why = id => [...L.never_started, ...L.dropped_class].find(r => r.id === id)?.callWhy;
   assert.equal(why(4), "Paid, has not joined a class yet.");

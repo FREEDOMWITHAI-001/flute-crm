@@ -248,12 +248,12 @@ export function createApp() {
     res.json(out);
   }));
   app.get("/api/batches/:id/week1-risk", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const out = await store.weekOneRiskOf(Number(req.params.id));
+    const out = await store.weekOneRiskOf(Number(req.params.id), trendOpts(req.query).region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));
   app.get("/api/batches/:id/week1-risk-people", requireRole("Admin", "Team member"), h(async (req, res) => {
-    const people = await store.weekOneRiskPeopleOf(Number(req.params.id));
+    const people = await store.weekOneRiskPeopleOf(Number(req.params.id), trendOpts(req.query).region);
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
@@ -320,6 +320,10 @@ export function createApp() {
     if (qs.region === "Unknown") where.push(`${REGION_SQL} IS NULL`);
     if (realDate(String(qs.paidFrom || ""))) add(`l.payment_date >= ?::date`, qs.paidFrom);
     if (realDate(String(qs.paidTo || ""))) add(`l.payment_date <= ?::date`, qs.paidTo);
+    // Staff and test buyers (audit 7 Dec): hidden by default, like every other count; "only" lists them, "all" shows everyone
+    const staffMode = ["only", "all"].includes(qs.staff) ? qs.staff : "hide";
+    const staffIds = (await store.staffPeople()).map(x => x.id);
+    if (staffMode !== "all") add(`${staffMode === "hide" ? "NOT " : ""}(l.id = ANY(?::int[]))`, staffIds);
     if (qs.called === "yes") where.push(`EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
     if (qs.called === "no") where.push(`NOT EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
     // In / not in the chosen batch (from its roster). Filtering needs the batch built; just showing the
@@ -344,8 +348,19 @@ export function createApp() {
               ${REGION_SQL} AS region,
               (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
          FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
-    res.json({ total, limit, offset, batchInfo: !!model, rows: rows.map(r => ({ ...r, batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
+    const staffSet = new Set(staffIds);
+    res.json({ total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
   }));
+  // Mark / unmark a learner as staff or test (true / false), or back to the automatic rule (null). Admin only.
+  app.post("/api/learners/:id/staff", ADMIN, h(async (req, res) => {
+    const id = idOf(req.params.id);
+    if (id == null || !(await q1(`SELECT id FROM learners WHERE id = $1`, [id]))) return res.status(404).json({ error: "Learner not found" });
+    const v = req.body?.staff;
+    if (!(v === true || v === false || v === null)) return res.status(400).json({ error: "staff must be true, false or null" });
+    await store.setStaff(id, v);
+    res.json({ ok: true, staff: v });
+  }));
+  app.get("/api/staff", ADMIN, h(async (req, res) => res.json({ people: await store.staffPeople() })));
   app.get("/api/learners/:id", ADMIN, h(async (req, res) => {
     const p = await store.learnerProfile(Number(req.params.id), Number(req.query.batchId));
     if (!p) return res.status(404).json({ error: "Learner not found" });
@@ -381,7 +396,10 @@ export function createApp() {
     const nudged = await q(
       `SELECT DISTINCT ON (learner_id) learner_id AS "learnerId", status, for_sunday::text AS "forSunday", coalesce(sent_at, created_at) AS "at"
          FROM nudges WHERE status <> 'sending' ORDER BY learner_id, created_at DESC`);
-    res.json({ ...out, today, followUpsDue, calls: Object.fromEntries(calls.map(c => [c.learnerId, c])), nudges: Object.fromEntries(nudged.map(n => [n.learnerId, n])) });
+    // Callers (audit 7 Dec: 1,683 calls in one pile, no owner): the active team members. The page splits each list
+    // between them by learner id, so everyone keeps the same people from day to day.
+    const callers = await q(`SELECT id, name FROM users WHERE active AND role = 'Team member' ORDER BY id`);
+    res.json({ ...out, today, followUpsDue, callers, calls: Object.fromEntries(calls.map(c => [c.learnerId, c])), nudges: Object.fromEntries(nudged.map(n => [n.learnerId, n])) });
   }));
 
   // ---------- Call outcomes (a person calls; the reason is logged; attendance is never rewritten) ----------
@@ -534,7 +552,20 @@ export function createApp() {
   app.get("/api/batches/:id/review", ADMIN, h(async (req, res) => {
     const items = await store.reviewItems(Number(req.params.id));
     if (!items) return res.status(404).json({ error: "Batch not found" });
-    res.json({ items, fuzzyLinks: await store.fuzzyLinks(Number(req.params.id)) });
+    // Audit 7 Dec: the queue needs an owner, a due date and a "12 of 39 done" line
+    const owner = (await q1(`SELECT value FROM settings WHERE key = 'review_owner'`))?.value || null;
+    const today = await store.today();
+    const doneToday = (await q1(`SELECT count(*)::int AS n FROM identity_links WHERE (decided_at AT TIME ZONE 'Asia/Kolkata')::date = $1::date`, [today])).n;
+    res.json({ items, fuzzyLinks: await store.fuzzyLinks(Number(req.params.id)), owner: typeof owner === "string" ? JSON.parse(owner) : owner, doneToday });
+  }));
+  // Who clears Check names, and by when (Admin)
+  app.put("/api/review-owner", ADMIN, h(async (req, res) => {
+    const name = String(req.body?.name || "").trim().slice(0, 80), due = String(req.body?.due || "").trim();
+    if (due && !realDate(due)) return res.status(400).json({ error: "due must be a date (YYYY-MM-DD)" });
+    const value = name || due ? { name, due } : null;
+    if (value) await q(`INSERT INTO settings (key, value) VALUES ('review_owner', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)]);
+    else await q(`DELETE FROM settings WHERE key = 'review_owner'`);
+    res.json({ ok: true, owner: value });
   }));
   app.get("/api/sync", ADMIN, h(async (req, res) => {
     res.json({ sources: await store.syncSources(), alerts: await store.alerts(await store.defaultBatchId()), logs: await store.syncLogs() });

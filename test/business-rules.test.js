@@ -58,7 +58,9 @@ function build(rules = {}) {
   const base = { links: new Map(), dnc: new Set(), learners, registrants: [], rules: { ...DEFAULT_RULES, ...rules }, today: "2026-12-07" };
   const a = buildBatchModel({ ...base, batch: A, meetings: meetingsA, instances: instA, rows: rowsA, prevBatchPhase1People: new Set() });
   const prevP1 = new Set(a.learners.filter(l => l.phase === "Phase 1").map(l => `learner:${l.id}`));
-  const b = buildBatchModel({ ...base, batch: B, meetings: meetingsB, instances: instB, rows: rowsB, prevBatchPhase1People: prevP1 });
+  const bInput = { ...base, batch: B, meetings: meetingsB, instances: instB, rows: rowsB, prevBatchPhase1People: prevP1 };
+  const b = buildBatchModel(bInput);
+  b.__input = bInput;
   return { a, b };
 }
 const inFlute = (m, phase) => m.learners.filter(l => l.phase === phase && l.status !== "refunded").map(l => l.id).sort();
@@ -119,15 +121,94 @@ test("RULE Side people who never came are on 'Paid, never came' with a Side sent
 
 // ---- Call lists (audit 7 Dec, LOGIC 7) ----
 
-test("RULE call list order: 1 Missed last week, 2 Stopped after 3+, 3 Paid never came, 4 Left class early (audit 7 Dec)", () => {
-  const order = [...html.matchAll(/\{ key: "(\w+)", n: (\d+), label: "([^"]+)"/g)].map(m => `${m[2]} ${m[1]} ${m[3]}`);
-  assert.deepEqual(order.slice(0, 4), [
+test("RULE call list order: 1 Missed last week, 2 Stopped after 3+, 3a Paid never came, 3b Came before, 4 Left class early (audit 7 Dec, split 8 Dec)", () => {
+  const order = [...html.matchAll(/\{ key: "(\w+)", n: "?(\w+)"?, label: "([^"]+)"/g)].map(m => `${m[2]} ${m[1]} ${m[3]}`);
+  assert.deepEqual(order.slice(0, 5), [
     "1 just_slipped Missed last week",
     "2 slipping Stopped after 3+ weeks",
-    "3 never_started Paid, never came",
+    "3a never_started Paid, never came",
+    "3b came_before Came before, skipped this batch",
     "4 dropped_class Left class early"
   ]);
-  assert.match(html, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "dropped_class"\]/);
+  assert.match(html, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class"\]/);
+});
+
+// ---- Audit 7 Dec (evening PDF), fixed 8 Dec ----
+
+test("RULE 'Paid, never came' is two lists: 3a never came to any class, 3b came to Straight in an earlier batch (audit 7 Dec)", () => {
+  const { a, b } = build();
+  const earlierStraightCame = new Map(a.learners.filter(l => l.phase === "Phase 1" && l.weeksAttended > 0).map(l => [l.id, A.startDate]));
+  const b2 = buildBatchModel({ ...b.__input, earlierStraightCame });
+  const p = b2.learners.find(l => l.id === 2); // came 7 weeks of A's Straight, nothing in B
+  assert.equal(p.callGroup, "came_before");
+  assert.match(p.callWhy, /Came to Straight Flute in the 11 Oct 2026 batch\. Not in a Side Flute class yet\./);
+  assert.ok(b2.lists.callLists.came_before.some(r => r.id === 2));
+  assert.ok(!b2.lists.callLists.never_started.some(r => r.id === 2), "never in both lists");
+});
+
+test("RULE lists 3a and 3b put the newest payment first (audit 7 Dec)", () => {
+  const ppl = [{ id: 1, name: "Old", email: "o@x.in", status: "paid", paymentDate: "2026-11-01" }, { id: 2, name: "New", email: "n@x.in", status: "paid", paymentDate: "2026-12-04" }, { id: 3, name: "Came", email: "c@x.in", status: "paid", paymentDate: "2026-11-20" }];
+  const m = buildBatchModel({ batch: B, links: new Map(), dnc: new Set(), learners: ppl, rules: DEFAULT_RULES, today: "2026-12-07",
+    meetings: [{ id: 20, slot: "learning_p1", zoomAccount: "z", meetingId: "B1", startTime: "19:00", durationMin: 90 }],
+    instances: [{ uuid: "B1-1", batchMeetingId: 20, startTime: at(sunday(B, 1), "13:30"), endTime: at(sunday(B, 1), "15:00") }],
+    rows: [{ instanceUuid: "B1-1", name: "Came", email: "c@x.in", joinTime: at(sunday(B, 1), "13:30"), leaveTime: at(sunday(B, 1), "15:00") }],
+    registrants: [{ meetingId: "B1", registrantId: "r1", email: "o@x.in" }, { meetingId: "B1", registrantId: "r2", email: "n@x.in" }, { meetingId: "B1", registrantId: "r3", email: "c@x.in" }] });
+  assert.deepEqual(m.lists.callLists.never_started.map(r => r.name), ["New", "Old"]);
+});
+
+test("RULE staff and test buyers are not learners: team email domains and test names, an Admin can override (audit 7 Dec)", async () => {
+  const { isStaff, autoStaffReason } = await import("../server/staff.js");
+  assert.ok(isStaff({ id: 1, name: "Ganesh kadali", email: "ganesh.kadali@freedomwithai.com" }));
+  assert.ok(isStaff({ id: 2, name: "HarshTEst", email: "connect@daveharsh.com" }));
+  assert.ok(isStaff({ id: 3, name: "Aniltest0211", email: "aniltest0211@gmail.com" }));
+  assert.ok(!isStaff({ id: 4, name: "Vinod Kumar Vij", email: "playthecontest@gmail.com" }), "'contest' in an email is not a test buyer");
+  assert.ok(!isStaff({ id: 1, name: "Ganesh kadali", email: "ganesh.kadali@freedomwithai.com" }, { 1: false }), "an Admin can say not staff");
+  assert.ok(isStaff({ id: 5, name: "Real Person", email: "real@gmail.com" }, { 5: true }), "an Admin can mark anyone");
+  assert.equal(autoStaffReason({ name: "Asha", email: "asha@gmail.com" }), null);
+});
+
+test("RULE the At-risk card follows the Region filter (audit 7 Dec: India still showed the all-region number)", async () => {
+  const { weekOneRisk } = await import("../server/trends.js");
+  const { b } = build();
+  const all = weekOneRisk(b, "straight", "All"), india = weekOneRisk(b, "straight", "India");
+  assert.ok(all.came > 0 && all.flagged > 0, "the fixture has someone at risk");
+  assert.equal(india.came, 0, "nobody in the fixture is in India");
+  assert.equal(india.flagged, 0);
+  assert.match(html, /week1-risk\?region=\$\{encodeURIComponent\(state\.region\)\}/);
+  assert.match(html, /week1-risk-people\?region=/);
+});
+
+test("RULE an upcoming Tue/Thu with far fewer registrations than Sunday is flagged in red (audit 7 Dec: '8 registered')", () => {
+  const regs = [];
+  for (let i = 0; i < 40; i++) regs.push({ meetingId: "B1", registrantId: `s${i}`, email: `s${i}@x.in` });
+  for (let i = 0; i < 3; i++) regs.push({ meetingId: "BP", registrantId: `p${i}`, email: `s${i}@x.in` });
+  const m = buildBatchModel({ batch: B, links: new Map(), dnc: new Set(), learners: [], rules: DEFAULT_RULES, today: "2026-12-07",
+    meetings: [{ id: 20, slot: "learning_p1", zoomAccount: "z", meetingId: "B1", startTime: "19:00", durationMin: 90 },
+      { id: 22, slot: "practice_p1", zoomAccount: "z", meetingId: "BP", startTime: "19:30", durationMin: 90 }],
+    instances: [], rows: [], registrants: regs });
+  const tue = m.sessions.find(s => s.type === "Tuesday Practice" && s.status === "Upcoming");
+  assert.equal(tue.registered, 3);
+  assert.equal(tue.sundayRegistered, 40);
+  assert.equal(tue.regLow, true);
+  assert.match(html, /function upcomingRegNote\(s\)/);
+});
+
+test("RULE calls a day per caller is a rule (default 40) and lists are split between the active team members (audit 7 Dec)", () => {
+  assert.equal(DEFAULT_RULES.dailyCallTarget, 40);
+  assert.match(html, /return callers\[Math\.abs\(Number\(learnerId\)\) % callers\.length\]/);
+  assert.match(html, /done today/);
+});
+
+test("RULE the Assistant's chat belongs to one login (audit 7 Dec: 'Hi Saikiran!' for another user)", () => {
+  assert.match(html, /if \(chat\.owner !== me\) \{ chat\.msgs = \[\]; chat\.owner = me; \}/);
+});
+
+test("RULE a payment date points to a batch: the first batch starting on or after it (audit 7 Dec: Side people in no batch)", async () => {
+  const { batchByPayment } = await import("../server/store.js");
+  const bs = [{ startDate: "2026-07-05" }, { startDate: "2026-08-23" }, { startDate: "2026-10-11" }, { startDate: "2026-12-06" }];
+  assert.equal(batchByPayment(bs, "2026-08-20"), "23 Aug 2026 batch");
+  assert.equal(batchByPayment(bs, "2026-12-07"), "6 Dec 2026 batch");
+  assert.match(batchByPayment(bs, "2024-11-09"), /before the CRM's first batch/);
 });
 
 // ---- TagMango (their note, 7 Dec) ----
@@ -309,6 +390,7 @@ test("RULE no '100 Comes regularly' after one week: it says 'First week' (Sai, 7
 
 test("RULE the 'Paid, never came' list says it once: no 'Doing again' tag, no 'Not come yet' chip, no 'last came Never' (Sai, 7 Dec)", () => {
   assert.equal((html.match(/false \/\* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked \*\/ \?/g) || []).length, 2, "no tag on call-list rows (table and phone)");
-  assert.match(html, /\$\{activeTab\.id === "never_started" \? "" : regularityChip\(/);
-  assert.match(html, /<div class="nc-meta">\$\{esc\(fluteLabel\(l\.phase\)\)\}\$\{activeTab\.id === "never_started" \? "" :/);
+  // 8 Dec: the same for both halves of the old list (3a never came, 3b came before)
+  assert.match(html, /\$\{\["never_started", "came_before"\]\.includes\(activeTab\.id\) \? "" : regularityChip\(/);
+  assert.match(html, /\$\{\["never_started", "came_before"\]\.includes\(activeTab\.id\) \? \(l\.paymentDate \? ` · paid/);
 });

@@ -184,7 +184,10 @@ test("ui: the summary line reads plainly from the week numbers", () => {
   assert.match(html, /Week 1: <b>970<\/b> came\. Latest week \(W2\): <b>768<\/b> came, 142 new this week\./);
   // Review 2 Dec: with the paid count, each line says what % of the paid learners came
   assert.match(retSummaryHtml(weeks, false, 1000), /Week 1: <b>970<\/b> came \(97% of 1,000 paid\)\. Latest week \(W2\): <b>768<\/b> came \(77% of 1,000 paid\), 142 new this week\./);
-  assert.match(html, /<b>1,112<\/b> different people came at least once · <b>626<\/b> never missed a week\./);
+  // Audit 7 Dec: "came at least once / never missed a week" says nothing before week 3, so it is hidden until then
+  assert.doesNotMatch(html, /never missed a week/);
+  const w3 = [...weeks.slice(0, 2), { week: 3, held: true, attended: 700, newThisWeek: 40, cumulativeUnique: 1152, allSoFar: 560 }];
+  assert.match(retSummaryHtml(w3, false), /<b>1,152<\/b> different people came at least once · <b>560<\/b> never missed a week\./);
   assert.equal(retSummaryHtml([{ week: 1, held: false }], false), "");
 });
 
@@ -258,7 +261,7 @@ test("ui (2 Dec): the week box on the Retention graph waits 1 second before clos
 test("ui (review 2 Dec): Overview graph is % of paid; call lists start with Priority calls", () => {
   assert.match(script, /Who came each week \(% of paid learners\)/);
   assert.match(script, /line\("Straight Flute \(% of paid, any session\)", agg\.p1, "weeklyAnyAttended"/);
-  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "dropped_class"\];/);
+  assert.match(script, /const PRIORITY_CALL_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class"\];/);
   assert.match(script, /\{ label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS \}/);
 });
 

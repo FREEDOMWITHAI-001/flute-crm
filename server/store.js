@@ -5,6 +5,7 @@ import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS,
 import { suggestLearners, nameEmailCandidates, sameFirstName, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
 import { todayIst, addDays, fmtShortDate } from "./time.js";
 import { loadZoomAccounts } from "./zoom.js";
+import { isStaff, isStaffEmail, autoStaffReason } from "./staff.js";
 import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople, sideOrigin } from "./trends.js";
 
 const cache = new Map();
@@ -65,13 +66,18 @@ export async function saveRules(rules) {
 async function loadCommon() {
   if (common && common.today !== todayIst()) invalidate(); // statuses depend on the date
   if (common) return common;
-  const [learners, linkRows, dncRows, rules, batches] = await Promise.all([
+  const [allLearners, linkRows, dncRows, rules, batches, staffOverrides] = await Promise.all([
     q(`SELECT id, name, email, phone, country, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", platform, status FROM learners`),
     q(`SELECT identity_key, decision, learner_id, decided_at FROM identity_links`),
     q(`SELECT key FROM dnc`),
     getRules(),
-    q(`SELECT id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", break_weeks AS "breakWeeksJson" FROM batches ORDER BY start_date`)
+    q(`SELECT id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", break_weeks AS "breakWeeksJson" FROM batches ORDER BY start_date`),
+    getStaffOverrides()
   ]);
+  // Staff and test buyers are not learners: left out of every count, list and match (audit 7 Dec)
+  for (const l of allLearners) l.staff = isStaff(l, staffOverrides);
+  const learners = allLearners.filter(l => !l.staff);
+  const staffEmails = new Set(allLearners.filter(l => l.staff && l.email).map(l => normEmail(l.email)));
   const links = new Map(linkRows.map(r => [r.identity_key, { decision: r.decision, learnerId: r.learner_id, decidedAt: r.decided_at }]));
   for (const b of batches) {
     try { b.breakWeeks = JSON.parse(b.breakWeeksJson || "[]"); } catch { b.breakWeeks = []; }
@@ -82,8 +88,27 @@ async function loadCommon() {
     const sync = await import("./sync.js");
     if (sync.lastErrorsByAccount) syncErrors = await sync.lastErrorsByAccount();
   } catch { /* sync module not ready yet */ }
-  common = { learners, links, dnc: new Set(dncRows.map(r => r.key)), rules, batches, syncErrors, today: todayIst() };
+  common = { learners, allLearners, staffEmails, staffOverrides, links, dnc: new Set(dncRows.map(r => r.key)), rules, batches, syncErrors, today: todayIst() };
   return common;
+}
+
+export async function getStaffOverrides() {
+  const row = await q1(`SELECT value FROM settings WHERE key = 'staff'`);
+  try { return row ? (typeof row.value === "string" ? JSON.parse(row.value) : row.value) || {} : {}; } catch { return {}; }
+}
+/** Admin: mark (true), unmark (false) or reset to the automatic rule (null) one learner as staff or test. */
+export async function setStaff(learnerId, value) {
+  const o = await getStaffOverrides();
+  if (value === null) delete o[String(learnerId)]; else o[String(learnerId)] = !!value;
+  await q(`INSERT INTO settings (key, value) VALUES ('staff', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(o)]);
+  invalidate();
+  return o;
+}
+/** Ids of everyone counted as staff or test now (Customers hides them by default), with why. */
+export async function staffPeople() {
+  const c = await loadCommon();
+  return c.allLearners.filter(l => l.staff).map(l => ({ id: l.id, name: l.name, email: l.email, phone: l.phone, paymentDate: l.paymentDate,
+    reason: typeof c.staffOverrides[String(l.id)] === "boolean" ? "marked by an Admin" : autoStaffReason(l) }));
 }
 
 export async function listBatches() {
@@ -400,15 +425,15 @@ export async function health(batchId, region = "All") {
   // Names to check = the same queue (and number) as Setup › Check names
   return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length } };
 }
-export async function weekOneRiskOf(batchId) {
+export async function weekOneRiskOf(batchId, region = "All") {
   const m = await modelFor(batchId);
-  return m ? { risk: weekOneRisk(m, "straight") } : null;
+  return m ? { risk: weekOneRisk(m, "straight", region) } : null;
 }
-export async function weekOneRiskPeopleOf(batchId) {
+export async function weekOneRiskPeopleOf(batchId, region = "All") {
   const m = await modelFor(batchId);
   if (!m) return null;
   const c = await loadCommon();
-  return weekOneRiskPeople(m, "straight", new Map(c.learners.map(l => [l.id, l])));
+  return weekOneRiskPeople(m, "straight", new Map(c.learners.map(l => [l.id, l])), region);
 }
 export async function engagementOf(batchId, flute, region = "All") {
   const m = await modelFor(batchId);
@@ -430,8 +455,20 @@ export async function sideOriginOf(batchId, opts = {}, withPeople = false) {
   const olderStraight = new Map(); // learnerId -> the latest older Straight group they were paid in
   for (const b of earlier.slice(0, -1)) for (const l of await straightOf(b)) olderStraight.set(l.id, fmtShortDate(b.startDate));
   const curStraight = new Set(m.learners.filter(l => l.phase === "Phase 1").map(l => l.id));
-  return sideOrigin(m, { prevStraight, olderStraight, curStraight, prevLabel: prevB ? fmtShortDate(prevB.startDate) : null }, opts,
+  const out = sideOrigin(m, { prevStraight, olderStraight, curStraight, prevLabel: prevB ? fmtShortDate(prevB.startDate) : null }, opts,
     withPeople ? new Map(c.learners.map(l => [l.id, l])) : null);
+  // "Paid, in no batch" (audit 7 Dec): name the batch their payment date points to, so each one can be placed
+  if (out?.people) for (const x of out.people) if (x.origin === "otherPaid") x.boughtFor = batchByPayment(c.batches, x.paymentDate);
+  return out;
+}
+/** The batch a payment date belongs to: the first batch starting on or after it (paid after the last start = that batch, late). */
+export function batchByPayment(batches, paymentDate) {
+  if (!paymentDate) return null;
+  const sorted = [...batches].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  if (!sorted.length) return null;
+  if (paymentDate < addDays(sorted[0].startDate, -120)) return `before the CRM's first batch (${fmtShortDate(sorted[0].startDate)})`;
+  const b = sorted.find(x => x.startDate >= paymentDate) || sorted[sorted.length - 1];
+  return `${fmtShortDate(b.startDate)} batch`;
 }
 export async function engagementPeopleOf(batchId, opts) {
   const m = await modelFor(batchId);
@@ -507,6 +544,7 @@ export function reviewItems(batchId) {
     if (!m) return null;
     const c = await loadCommon();
     const visible = m.unmatched.filter(u => {
+      if (u.zoomEmail && (isStaffEmail(u.zoomEmail) || c.staffEmails.has(normEmail(u.zoomEmail)))) return false; // the team, not a learner
       const link = c.links.get(u.id);
       return !(link && link.decision === "skip" && new Date(link.decidedAt).toISOString().slice(0, 10) >= u.lastSeen);
     });
@@ -555,7 +593,7 @@ export async function unmatchedCount() {
 export async function learnerLifeEvents(learnerId) {
   const c = await loadCommon();
   const id = Number(learnerId);
-  const learner = c.learners.find(l => l.id === id);
+  const learner = c.allLearners.find(l => l.id === id);
   if (!learner) return [];
   const ist = (date, time = "00:00") => new Date(`${date}T${time}:00+05:30`).toISOString();
   const out = [];
@@ -621,7 +659,7 @@ export async function learnerSessions(learnerId) {
 
 export async function learnerProfile(learnerId, batchId) {
   const c = await loadCommon();
-  const learner = c.learners.find(l => l.id === Number(learnerId));
+  const learner = c.allLearners.find(l => l.id === Number(learnerId));
   if (!learner) return null;
   const personKey = `learner:${learner.id}`;
   const appearances = [];
@@ -669,7 +707,9 @@ export async function learnerProfile(learnerId, batchId) {
     shownBatchId: chosen?.batch.id ?? null,
     sessionTimelines: timelines.slice(0, 8),
     batchHistory,
-    linkedZoomNames: [...linked.values()]
+    linkedZoomNames: [...linked.values()],
+    staff: !!learner.staff,
+    staffReason: learner.staff ? (typeof c.staffOverrides[String(learner.id)] === "boolean" ? "marked by an Admin" : autoStaffReason(learner)) : null
   };
 }
 

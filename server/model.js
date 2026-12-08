@@ -22,6 +22,8 @@ export const CALL_LISTS = [
   { key: "just_slipped", label: "Missed last week", when: "Within 48 hours, before the next Sunday", ask: "What changed this week: the time, health, the link, travel or the class? Will you join this Sunday? Do you want the recording?" },
   { key: "slipping", label: "Stopped after 3+ weeks", when: "Within 3 days", ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date." },
   { key: "never_started", label: "Paid, never came", when: "In the first week after payment", ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email?" },
+  // Audit 7 Dec: "Paid, never came" was two groups in one list; people who came to a class in an earlier batch need another call
+  { key: "came_before", label: "Came before, skipped this batch", when: "In the first week of the batch", ask: "You joined the classes last time. What stopped you this time: the time, the level, something at home? Will you join this Sunday?" },
   { key: "dropped_class", label: "Left class early", when: "Same day or the next day", ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed." },
   { key: "early_drop", label: "Stopped after 1–2 weeks", when: "Weekly, lower priority", ask: "Why did you stop after the first weeks? Too hard, wrong expectations, no time, tech trouble? Offer a restart with the next batch." },
   { key: "paid_after_start", label: "Paid late: move to next batch", when: "Move to the next batch", ask: "Offer to join the next batch from week 1. They are not counted against retention." },
@@ -43,6 +45,7 @@ export const DEFAULT_RULES = {
   regularMinMinutes: 60,
   missedTwiceCount: 2,
   activeWindowDays: 14,
+  dailyCallTarget: 40, // calls a day per caller (Start calling stops there; audit 7 Dec: a target and "23 of 40 done today")
   // "Needs attention" thresholds
   alertDipPct: 15, // Sunday attendance drop vs the previous Sunday
   alertStaleDays: 1, // days after a session before "no Zoom data yet" fires
@@ -455,6 +458,20 @@ export function buildBatchModel(input) {
     if (d) d.sharedLinkTypes = s.sharedLinkTypes;
   }
 
+  // Tue / Thu links fill up slower than Sunday's (audit 7 Dec: "8 registered" next to Sunday's 1,983 read like a
+  // broken sync; it was real, few had registered on the practice link). Each upcoming session carries its
+  // phase's Sunday registrations, and regLow when its own link has under a quarter of them, so the screen says so in red.
+  const sundayRegs = new Map();
+  for (const s of sessionList) if (s.type === "Sunday Learning" && s.registered != null) sundayRegs.set(s.phase, Math.max(sundayRegs.get(s.phase) || 0, s.registered));
+  for (const s of sessionList) {
+    if (s.status !== "Upcoming" || s.type === "Sunday Learning") continue;
+    const sun = sundayRegs.get(s.phase) || null;
+    s.sundayRegistered = sun;
+    s.regLow = s.registered == null || (sun != null && s.registered < sun / 4);
+    const d = sessionDetail.get(s.id);
+    if (d) Object.assign(d, { sundayRegistered: s.sundayRegistered, regLow: s.regLow });
+  }
+
   const heldByPhase = { "Phase 1": [], "Phase 2": [] };
   for (const s of sessionList) if (s.status === "Synced" && SESSION_TYPES.includes(s.type)) heldByPhase[s.phase].push(s);
 
@@ -785,8 +802,11 @@ export function buildBatchModel(input) {
   const callLists = Object.fromEntries(CALL_LISTS.map(l => [l.key, []]));
   for (const r of contactable) {
     if (r.status === "moved" || !r.heldWeeks) continue; // moved = restarted in the next batch; no week held = nothing to judge yet
-    const group = callGroupFor(r, { sideWeekNow });
+    let group = callGroupFor(r, { sideWeekNow });
     if (!group) continue;
+    // Never came this batch but came to a Straight Flute class in an earlier batch: list 3b, its own call
+    const cameBefore = earlierStraight.get(r.id) || null;
+    if (group === "never_started" && cameBefore && r.firstJoinedWeek == null) group = "came_before";
     r.callGroup = group;
     const wk = n => `week ${r.phase === "Phase 2" ? n + WEEKS : n}`;
     const came = `Came ${r.weeksAttended} of ${r.heldWeeks} weeks`;
@@ -802,6 +822,7 @@ export function buildBatchModel(input) {
         // Sai, 7 Dec: "never joined" + "Doing again" read as impossible; say they came in their earlier batch
         : r.repeatOf ? `Came last batch (${fmtShortDate(r.repeatOf).replace(/ \d{4}$/, "")}). Not in a class this batch yet.`
         : "Paid, has not joined a class yet.",
+      came_before: `Came to Straight Flute in the ${cameBefore ? fmtShortDate(cameBefore) : "earlier"} batch. ${r.phase === "Phase 2" ? "Not in a Side Flute class yet." : "Not in a class this batch yet."}`,
       paid_after_start: `Paid ${r.paymentDate ? fmtShortDate(r.paymentDate) : "late"}, after the batch started. ${r.weeksAttended ? "Came 1 week." : "Never came."}`,
       steady: `${r.bestRegularRun} Sundays in a row with ${rules.regularMinMinutes}+ min. ${came}.`
     }[group];
@@ -816,6 +837,10 @@ export function buildBatchModel(input) {
   for (const r of learnerRows) r.qaWeeks = r.weeks.filter(w => w.status !== "upcoming" && w.thu >= rules.attendedMinMinutes).length;
   const qaFirst = (a, b) => b.qaWeeks - a.qaWeeks || b.regularityScore - a.regularityScore || b.totalMinutes - a.totalMinutes;
   callLists.steady.sort(qaFirst);
+  // Never came (3a, 3b): the newest payment first (audit 7 Dec), the freshest money and the easiest call
+  const newestPaid = (a, b) => String(b.paymentDate || "").localeCompare(String(a.paymentDate || "")) || String(a.name || "").localeCompare(String(b.name || ""));
+  callLists.never_started.sort(newestPaid);
+  callLists.came_before.sort(newestPaid);
   const lists = {
     callLists,
     dncExcludedCount: learnerRows.filter(r => r.doNotContact).length,

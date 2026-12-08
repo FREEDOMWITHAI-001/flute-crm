@@ -25,12 +25,13 @@ export const HELP_SECTIONS = {
 - Seven call lists, each learner on one list only, called in this order ("came" in a week = 1+ min in any session, Setup › Rules):
   1 Missed last week: came the week before last, missed the latest week. Call within 48 hours.
   2 Stopped after 3+ weeks: came 3+ weeks, then missed the last 2+ weeks. Within 3 days.
-  3 Paid, never came: never joined a class in this flute yet. Check they have the Zoom link.
+  3a Paid, never came: never joined any class, in this batch or an earlier one. Check they have the Zoom link. Newest payment first.
+  3b Came before, skipped this batch: came to Straight Flute classes in an earlier batch, not in a class of this flute this batch yet. Ask what stopped them this time. Newest payment first.
   4 Left class early: joined a class (Sun, Tue or Thu) in the latest week, left in the middle and did not join it again; only if they left 30+ minutes before the end (Setup › Rules); leaving later than that doesn't count. Same day or the next day.
   5 Stopped after 1–2 weeks: came 1–2 weeks, then missed 2+ weeks. Weekly, lower priority.
   6 Paid late: move to next batch: paid after the first Sunday and came 0–1 week. Offer the next batch from week 1.
   7 Coming every week: regular and still coming. Showcase invite and next level.
-- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks, 3 Paid, never came and 4 Left class early; then "Also call today" = 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
+- Lists 1–5 are today's calls (the Overview headline counts them). The menu starts with "Priority calls: call first" = 1 Missed last week, 2 Stopped after 3+ weeks, 3a Paid, never came, 3b Came before, skipped this batch and 4 Left class early; then "Also call today" = 5. "Start calling" goes through follow-ups due, then lists 1–5 in order, up to 40 calls a day per caller. Two no-answers in 5 days = rest for the week; three no-answers in total = send a message instead.
 - Also: "Diamond Showcase", "Active only" (any session in the last 14 days, all batches), "Attended but not paid" (Zoom people who came but match no paid learner).
 - Excluded — "Do-not-contact": always left out of every list.
 - Each list shows "How this list is built" (3 bullets) and "What this tells you". "Exact rule" has the full rule.

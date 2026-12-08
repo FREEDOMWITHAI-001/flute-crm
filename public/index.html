@@ -1464,6 +1464,7 @@
     .sess-num span { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
     .sess-paid { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }
     .sess-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .sess-cell.reg-low .sess-sub { color: var(--red); font-weight: 600; }
     .sess-cell { height: auto; min-height: 74px; }
     .sess-bar { height: 4px; border-radius: 4px; background: var(--border-subtle); margin-top: 7px; overflow: hidden; }
     .sess-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
@@ -2228,6 +2229,18 @@
     .nu-after b { color: var(--text-primary); font-weight: 600; }
     .nu-side { display: flex; flex-direction: column; gap: 12px; }
     .nu-count { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+    .rv-how { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); } .rv-how summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
+    .rv-how p { margin: 6px 0 0; line-height: 1.55; } .rv-prog { font-weight: 600; }
+    .rv-own { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .rv-own .input-control { width: auto; min-width: 140px; padding: 4px 8px; }
+    .dash-cols { align-items: start; } .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
+    .rules-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin: 0 0 16px; }
+    .rules-two > div { display: flex; gap: 10px; align-items: baseline; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+    .rules-two b { font-size: 18px; white-space: nowrap; }
+    .tm-hook { display: flex; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 600; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; background: var(--bg-subtle, #F6F7F9); }
+    .tm-hook.red { color: var(--red); } .tm-hook.amber { color: var(--amber); } .tm-hook.green { color: var(--green, #067647); }
+    .cq-prog { height: 8px; border-radius: 99px; background: var(--border-subtle); margin-top: 10px; max-width: 360px; overflow: hidden; }
+    .cq-prog i { display: block; height: 100%; background: var(--teal, #0F766E); border-radius: 99px; }
+    .cq-prog-t { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
     .lw-empty { padding: 48px 16px; text-align: center; color: var(--text-muted); }
     .lw-empty b { display: block; color: var(--text-primary); font-size: 14px; margin-bottom: 4px; }
     @media (max-width: 1100px) { .nu-grid { grid-template-columns: 1fr; } }
@@ -2241,6 +2254,7 @@
 
 
     /* Lead workspace pattern: lists column | table | preview drawer */
+    .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } .lw.no-rail > .lw-views { display: none; }
     .lw { display: grid; grid-template-columns: 216px minmax(0, 1fr); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; min-height: 60vh; }
     .lw.with-pv { grid-template-columns: 216px minmax(0, 1fr) 360px; }
     .lw-views { background: #F7F8FA; border-right: 1px solid var(--border-subtle); padding: 12px 8px; display: flex; flex-direction: column; gap: 14px; border-radius: 6px 0 0 6px; }
@@ -3523,7 +3537,7 @@
       overviewFunnelWeek: null,
       // Learners
       custScope: "all",            // Customers: "all" (every paid learner) or "batch" (this batch's detailed view)
-      cust: { q: "", status: "all", inBatch: "any", type: "all", region: "all", called: "all", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
+      cust: { q: "", status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
       learnersFilter: { search: "", status: "All", regular: "All", missedTwice: "All", sortKey: "regularityScore", sortDir: "desc", selected: new Set() },
       learnersLimit: LEARNER_PAGE,
       // Lists
@@ -4507,8 +4521,8 @@
               <div class="simple-foot">${fmtNum(agg.refunded)} refunded, not counted</div>
             </div>
             <div class="simple-card clickable" onclick="navigate('${canAccessHash("#/sessions") ? "#/sessions" : "#/journey"}')" title="${canAccessHash("#/sessions") ? "See week 1 and every session" : "See attendance week by week"}">
-              <div class="simple-label">Came in week 1 (any session)</div>
-              <div class="simple-value" ${big}>${val(s => fmtPct(s.w1AnyAttended, s.paid))}</div>
+              <div class="simple-label">Came in the flute's first week (any session)</div>
+              <div class="simple-value" ${big}>${val((s, k) => `${both ? `W${k === "p2" ? 8 : 1} ` : ""}${fmtPct(s.w1AnyAttended, s.paid)}`)}</div>
               <div class="simple-foot">${val((s, k) => `${fmtNum(s.w1AnyAttended)} of ${fmtNum(s.paid)} paid (week ${k === "p2" ? 8 : 1})`)}</div>
             </div>
             <div class="simple-card ${canAccessHash("#/journey") ? "clickable" : ""}" ${canAccessHash("#/journey") ? `onclick="navigate('#/journey')" title="See retention week by week"` : ""}>
@@ -4875,7 +4889,7 @@
       const p = state.dashPick;
       if (!p) return { data: null };
       const fl = dashFlute(), { type, region } = state.dash;
-      if (p.risk) return need(`riskpeople:${p.batchId}`, () => getJSON(`/api/batches/${p.batchId}/week1-risk-people`));
+      if (p.risk) return need(`riskpeople:${p.batchId}:${region}`, () => getJSON(`/api/batches/${p.batchId}/week1-risk-people?region=${encodeURIComponent(region)}`));
       if (p.typo) return need(`typopeople:${p.batchId}:${region}`, () => getJSON(`/api/batches/${p.batchId}/typo-emails?region=${encodeURIComponent(region)}`));
       if (p.session) {
         const qs = p.at != null ? `at=${p.at}` : `from=${p.from}&to=${p.to}`;
@@ -5105,7 +5119,7 @@
     /** At risk after week 1: skipped Tue and Thu and stayed under 45 min on Sunday. 82–88% of them left in past batches. */
     const DASH_RISK_MIN = 45;
     function dashRiskHtml() {
-      const r = need(`week1risk:${state.batchId}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk`));
+      const r = need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`));
       const k = r.data && r.data.risk;
       if (!k || !k.flagged) return "";
       const people = canDashPeople();
@@ -5115,7 +5129,7 @@
           <div class="risk-main">
             <span class="risk-l">At risk after week 1 · Straight Flute</span>
             <span class="risk-v">${fmtNum(k.flagged)}<em>of ${fmtNum(k.came)}</em></span>
-            <span class="risk-s">${k.practiceHeld ? `Skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday` : `Under ${DASH_RISK_MIN} min on Sunday · Tue and Thu not held yet`}</span>
+            <span class="risk-s" title="Counted as came at ${minRule()} min. At risk means they left before ${DASH_RISK_MIN} of the 90 min on Sunday.">${k.practiceHeld ? `Skipped Tue and Thu, under ${DASH_RISK_MIN} min on Sunday` : `Under ${DASH_RISK_MIN} min on Sunday · Tue and Thu not held yet`}</span>
           </div>
           <div class="risk-proof">${k.week2Held
             ? `<b class="bad">${lostP}%</b><span>of them did not come in week 2</span><small>others: ${otherP}%</small>`
@@ -5169,8 +5183,9 @@
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
       // The flute chosen in the menu scopes the cards (audit 7 Dec); Both flutes shows both side by side
       const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
-      return head + `<div class="${showS && showD ? "grid-2" : ""}">${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`
-        + (showS ? dashRiskHtml() : "");
+      // Audit 7 Dec (U1): the At-risk card sits under the Straight card, in the space the taller Side card left empty
+      if (showS && showD) return head + `<div class="grid-2 dash-cols"><div class="dash-col">${flute("straight", "Straight Flute")}${dashRiskHtml()}</div>${flute("side", "Side Flute")}</div>`;
+      return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>` + (showS ? dashRiskHtml() : "");
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -5254,7 +5269,7 @@
     function dashConcHtml(boot) {
       const x = dashConcSession();
       if (x.none) return "";
-      const title = "Inside one class";
+      const title = "People in the room, minute by minute";
       if (!x.pick) return dashSection("dash-conc", title, "", `<p class="muted" style="margin:0;">${x.error ? "Couldn't load the classes." : "Loading…"}</p>`);
       const off = dashOff();
       const breaks = ((batchById(boot, state.batchId) || {}).breakWeeks) || [];
@@ -5370,8 +5385,8 @@
         <section class="card" id="dash-people">${head}
           <p class="muted" style="margin:0 0 8px;">${fmtNum(ppl.length)} people${ppl.length > shown.length ? ` · showing the first ${fmtNum(shown.length)}` : ""}</p>
           <div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Did Straight Flute in batch</th>" : ""}${pick.origin !== "unmatched" ? "<th>Paid on (TagMango)</th>" : ""}<th class="num">Minutes in this class</th></tr></thead>
-            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td><b>${esc(off7(x.fromGroup))}</b></td>` : ""}${pick.origin !== "unmatched" ? `<td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>` : ""}<td class="num">${x.minutes == null ? "–" : `${fmtNum(x.minutes)} min`}</td></tr>`).join("")}</tbody>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th>${pick.origin === "side" ? `<th>Straight weeks 1–7</th><th class="num">Came</th>` : pick.origin === "older" ? "<th>Did Straight Flute in batch</th>" : pick.origin === "otherPaid" ? `<th title="The batch their payment date points to">Bought for (by payment date)</th>` : ""}${pick.origin !== "unmatched" ? "<th>Paid on (TagMango)</th>" : ""}<th class="num">Minutes in this class</th></tr></thead>
+            <tbody>${shown.map(x => `<tr><td>${dashName(x)}</td><td>${esc(x.phone || "–")}</td><td>${esc(x.email || "–")}</td>${pick.origin === "side" ? `<td>${pattern(x)}</td><td class="num">${fmtNum(x.straightWeeks)} of 7</td>` : pick.origin === "older" ? `<td><b>${esc(off7(x.fromGroup))}</b></td>` : pick.origin === "otherPaid" ? `<td>${esc(x.boughtFor || "–")}</td>` : ""}${pick.origin !== "unmatched" ? `<td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>` : ""}<td class="num">${x.minutes == null ? "–" : `${fmtNum(x.minutes)} min`}</td></tr>`).join("")}</tbody>
           </table></div>
         </section>`;
       }
@@ -5666,9 +5681,15 @@
     /* =========================================================================
        7. SCREEN: SESSIONS (#/sessions) — Admin
        ========================================================================= */
+    /** Upcoming class: its registrations, in red with Sunday's number when its own link is far behind (audit 7 Dec). */
+    function upcomingRegNote(s) {
+      if (s.registered == null) return s.regLow ? "Not linked: no registration list for this Zoom link" : "no registrations yet";
+      if (s.regLow && s.sundayRegistered) return `only ${fmtNum(s.registered)} registered on this link (Sunday: ${fmtNum(s.sundayRegistered)}) · share the ${esc(s.day || "")} link`;
+      return `${fmtNum(s.registered)} registered`;
+    }
     function sessionStatusNote(s) {
       if (s.status === "Upcoming") {
-        return `<div style="font-size:12px;color:var(--text-muted);padding-top:6px;border-top:1px solid var(--border-subtle);">Upcoming · ${s.registered != null ? `${fmtNum(s.registered)} registered` : "no registrations yet"}</div>`;
+        return `<div style="font-size:12px;color:${s.regLow ? "var(--red)" : "var(--text-muted)"};padding-top:6px;border-top:1px solid var(--border-subtle);">Upcoming · ${upcomingRegNote(s)}</div>`;
       }
       if (s.status === "Sync failed") {
         return `<div style="font-size:12px;color:var(--red);padding-top:6px;border-top:1px solid var(--border-subtle);">Sync failed${s.syncError ? `: ${esc(s.syncError)}` : ""} · <a href="#/sync">Retry sync</a></div>`;
@@ -5780,7 +5801,8 @@
       } else {
         lines.push(`Week ${first.week}: <b>${fmtNum(first.attended)}</b> came${ofPaid(first.attended)}. Latest week (W${last.week}): <b>${fmtNum(last.attended)}</b> came${ofPaid(last.attended)}, ${fmtNum(last.newThisWeek)} new this week.`);
       }
-      lines.push(`<b>${fmtNum(last.cumulativeUnique)}</b> different people came at least once · <b>${fmtNum(last.allSoFar)}</b> never missed a week.`);
+      // Audit 7 Dec: after one or two weeks "came at least once" and "never missed a week" are the same number and say nothing
+      if (held.length >= 3) lines.push(`<b>${fmtNum(last.cumulativeUnique)}</b> different people came at least once · <b>${fmtNum(last.allSoFar)}</b> never missed a week.`);
       return `<div class="ret-sum">${lines.map(l => `<p>${l}</p>`).join("")}</div>`;
     }
 
@@ -6137,10 +6159,10 @@
           if (s.view !== "Synced") {
             const warn = s.view === "Awaiting data" || s.view === "Sync failed";
             const note = s.view === "No session" ? "Nothing in Zoom on this date"
-              : s.view === "Upcoming" ? (s.registered != null ? `${fmtNum(s.registered)} registered` : "no registrations yet")
+              : s.view === "Upcoming" ? upcomingRegNote(s)
               : s.view === "Sync failed" ? "Retry from Sync & Alerts" : "Report not pulled yet";
             return `
-              <td class="sess-cell ${dim}" title="${esc(s.type)} · ${esc(when)}">
+              <td class="sess-cell ${dim} ${s.view === "Upcoming" && s.regLow ? "reg-low" : ""}" title="${esc(s.type)} · ${esc(when)}">
                 <div class="sess-state ${warn ? "warn" : ""}"><span class="sess-dot" style="background:${SESS_STATE_DOT[s.view]}"></span>${esc(s.view)}</div>
                 <div class="sess-sub">${esc(when)} · ${esc(note)}</div>
               </td>`;
@@ -6485,7 +6507,7 @@
     }
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
-      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
       const key = "customers:" + params.toString();
       const res = need(key, () => getJSON(`/api/customers?${params}`));
       const bInfo = batchById(ctx.boot, state.batchId) || {};
@@ -6495,7 +6517,7 @@
             ${opts.map(([v, t]) => `<option value="${esc(v)}" ${c[field] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </label>`;
-      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0);
+      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0) + ((c.staff || "hide") !== "hide" ? 1 : 0);
       // One question per dropdown (review 1 Dec): are they in this batch? which flute? new or repeat?
       const inBatchVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? "yes" : c.inBatch;
       const fluteVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? c.inBatch : "any";
@@ -6521,6 +6543,7 @@
             ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
             ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
             ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
+            ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
             <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
             <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
             ${nOn ? `<button class="link-btn" onclick="clearCust()">Clear filters (${nOn})</button>` : ""}
@@ -6530,7 +6553,7 @@
       const d = res.data;
       const from = d.total ? d.offset + 1 : 0, to = d.offset + d.rows.length;
       el.innerHTML = head + `
-          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}</div>
+          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}${(c.staff || "hide") === "hide" && d.staffCount ? ` · <button class="link-btn" onclick="setCust('staff','only')" title="Team emails and test buyers, left out of every count and call list">${fmtNum(d.staffCount)} staff or test hidden</button>` : ""}</div>
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
@@ -6543,7 +6566,7 @@
                     <td><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
                     <td>${esc(r.region || "–")}</td>
                     <td class="tabular">${r.paymentDate ? esc(fmtDate(r.paymentDate)) : "–"}</td>
-                    <td>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
+                    <td>${r.staff ? '<span class="badge badge-slate" title="Team email or test buyer: not counted anywhere">Staff or test</span>' : r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
                     <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : d.batchInfo ? '<span class="muted">–</span>' : '<span class="muted" title="Still preparing this batch; reopen in a moment">…</span>'}</td>
                     <td>${r.batchType ? esc(r.batchType) : '<span class="muted">–</span>'}</td>
                     <td class="num">${r.callCount ? fmtNum(r.callCount) : '<span class="muted">0</span>'}</td>
@@ -6809,6 +6832,8 @@
                 <h2 style="margin:0;font-size:20px;word-break:break-word;">${esc(l.name)}</h2>
                 ${statusBadge(l.status)}
                 ${l.doNotContact ? `<span class="badge badge-red">Do-not-contact</span>` : ""}
+                ${l.staff ? `<span class="badge badge-slate" title="${esc(l.staffReason || "")}: not counted anywhere">Staff or test</span>` : ""}
+                <button class="link-btn" style="font-size:12px;" onclick="setStaff(${Number(l.id)}, ${l.staff ? "false" : "true"})" title="Staff and test buyers are left out of every count and call list">${l.staff ? "Not staff or test" : "Mark as staff or test"}</button>
               </div>
               ${l.phase === "Phase 1" || l.phase === "Phase 2" ? `
               <div class="lp-journey">
@@ -6899,7 +6924,7 @@
     // Outcomes that close a learner out of the daily queue (unless a follow-up date brings them back)
     const QUEUE_CLOSED = ["Reached – will rejoin", "Reached – not continuing", "Wrong or invalid number", "Asked not to be called"];
     // The call lists (server/model.js CALL_LISTS), in calling order. Lists 1–5 are today's rescue calls.
-    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "dropped_class", "early_drop"];
+    const TODAY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop"];
     // WhatsApp nudges (2 Dec): the "we missed you Sunday" message goes to list 1 only
     const NUDGE_LIST_KEYS = ["just_slipped"];
     function nudgeTagHtml(n) {
@@ -6910,7 +6935,7 @@
     }
     // Review 2 Dec (Kundan): call these first: missed last week, stopped after 3+ weeks, left a class early.
     // Audit 7 Dec: paid, never came is the revenue-critical list, so it is a priority call too.
-    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "dropped_class"];
+    const PRIORITY_CALL_KEYS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class"];
     const CALL_LIST_META = [
       { key: "just_slipped", n: 1, label: "Missed last week", short: "Missed last week", when: "Within 48 hours, before the next Sunday",
         how: ["Came the week before last", "Missed the latest week (no session at all)", "The cheapest group to win back"],
@@ -6920,10 +6945,15 @@
         how: ["Came 3 or more weeks in total", "Then missed the last 2 weeks or more in a row"],
         ask: "They invested. Ask what is keeping them, offer a catch-up (practice session or recording), ask if the pace is too fast. Set a follow-up date.",
         open: "Say who you are, say they did well in the first weeks, then ask what is keeping them away." },
-      { key: "never_started", n: 3, label: "Paid, never came", short: "Paid, never came", when: "In the first week after payment",
-        how: ["Paid before the batch started", "Never joined a class in this flute so far (Zoom)", "Refunded people are never here"],
+      { key: "never_started", n: "3a", label: "Paid, never came", short: "Paid, never came", when: "In the first week after payment",
+        how: ["Paid before the batch started", "Never joined any class, in this batch or an earlier one", "Newest payment first", "Refunded people are never here"],
         ask: "Did you get the Zoom link and the WhatsApp group? Is the Zoom email the same as the payment email? (Another email is why some names are unmatched.)",
         open: "Say who you are, then check they have the Zoom link and the WhatsApp group." },
+      // Audit 7 Dec: people who came in an earlier batch are a different call from someone who never came
+      { key: "came_before", n: "3b", label: "Came before, skipped this batch", short: "Came before, skipped this batch", when: "In the first week of the batch",
+        how: ["Came to Straight Flute classes in an earlier batch", "Not in a class of this flute this batch yet", "Newest payment first"],
+        ask: "You joined the classes last time. What stopped you this time: the time, the level, something at home? Will you join this Sunday?",
+        open: "Say who you are, say you remember them from the last batch, then ask what stopped them this time." },
       { key: "dropped_class", n: 4, label: "Left class early", short: "Left class early", when: "Same day or the next day",
         how: ["Joined a class in the latest week (Sun, Tue or Thu)", "Left in the middle and did not join that class again", "Left 30+ min before the end (Setup › Rules); leaving later doesn't count", "Each row says which class, when they left and how long they stayed"],
         ask: "Why did you leave the class? The time, the connection, the pace, or something at home? Offer the recording of the part they missed.",
@@ -6951,8 +6981,27 @@
         .finally(() => { callOptionsLoad = null; }));
     }
 
-    // Each caller works at most this many calls a day, so the list order (most urgent first) is kept
+    // Each caller works at most this many calls a day (Setup › Rules, default 40), so the list order (most urgent first) is kept
     const DAILY_CALL_CAP = 40;
+    const dailyCallTarget = () => Number(((store.data.get("bootstrap") || {}).rules || {}).dailyCallTarget) || DAILY_CALL_CAP;
+    /**
+     * Who calls whom (audit 7 Dec: one pile, no owner). The active team members split every list by learner id, so
+     * a caller keeps the same people from day to day; a follow-up stays with whoever made the last call.
+     */
+    /** Diamond Showcase: the Sunday of week N (N = Sundays in a row the rule needs), the first day anyone can qualify. */
+    function showcaseFirstDate(boot) {
+      const b = batchById(boot, state.batchId) || {};
+      const n = Number(((boot && boot.rules) || {}).regularStreakWeeks) || 3;
+      return b.startDate ? addDaysStr(b.startDate, (n - 1) * 7) : null;
+    }
+    function callerFor(lists, learnerId) {
+      const callers = (lists && lists.callers) || [];
+      if (!callers.length) return null;
+      const last = ((lists.calls || {})[learnerId]) || null;
+      if (last && last.followUp && callers.some(c => c.id === last.callerId)) return callers.find(c => c.id === last.callerId);
+      return callers[Math.abs(Number(learnerId)) % callers.length];
+    }
+    const isCaller = lists => !!(state.user && ((lists && lists.callers) || []).some(c => c.id === state.user.id));
     /**
      * Today's calls: follow-ups due first, then lists 1–5 in order (warmest first inside each), minus anyone
      * already called today. Two no-answers in 5 days: rest for the week. Three no-answers in total: send a
@@ -6977,6 +7026,8 @@
         seen.add(r.id);
         items.push(r);
       }
+      // A caller works their own share; an Admin sees everyone
+      if (isCaller(lists)) for (let i = items.length - 1; i >= 0; i--) if (callerFor(lists, items[i].id)?.id !== state.user.id) items.splice(i, 1);
       // Skipped people go to the back rather than disappearing
       return [...items.filter(i => !state.callQueueSkipped.has(Number(i.id))), ...items.filter(i => state.callQueueSkipped.has(Number(i.id)))];
     }
@@ -7000,7 +7051,8 @@
       const mineToday = Object.values(calls).filter(c => c.calledToday && c.callerId === myId).length;
       const fullQueue = buildCallQueue(lists);
       // Daily cap per caller: the most urgent people stay at the front, the rest wait for tomorrow
-      const capLeft = Math.max(0, DAILY_CALL_CAP - mineToday);
+      const target = dailyCallTarget();
+      const capLeft = Math.max(0, target - mineToday);
       const queue = fullQueue.slice(0, capLeft);
       const dueLeft = queue.filter(i => i.followUpDue).length;
       const resting = todayCallsOf(lists).filter(r => calls[r.id] && (calls[r.id].noAnswer5d >= 2 || calls[r.id].noAnswerTotal >= 3)).length;
@@ -7009,12 +7061,14 @@
           <div>
             <div class="kicker">${esc(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }))}</div>
             <h1>Hackathon · Calls today <span class="flute-pill">${esc(fluteLabel())}</span></h1>
-            <p class="muted" style="margin:4px 0 0;font-size:13px;">Follow-ups first, then lists 1 to 5 in order. Up to ${DAILY_CALL_CAP} calls a day each.${resting ? ` ${fmtNum(resting)} resting after no-answers (2 in 5 days, or 3 in total: send a message instead).` : ""}</p>
+            <p class="muted" style="margin:4px 0 0;font-size:13px;">Follow-ups first, then lists 1 to 5 in order. Up to ${target} calls a day each.${isCaller(lists) ? ` Your share of the lists (split between ${fmtNum(lists.callers.length)} callers).` : lists.callers && lists.callers.length ? ` Everyone's calls (Admin).` : ""}${resting ? ` ${fmtNum(resting)} resting after no-answers (2 in 5 days, or 3 in total: send a message instead).` : ""}</p>
+            <div class="cq-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(mineToday, target)}"><i style="width:${Math.min(100, Math.round((mineToday / target) * 100))}%"></i></div>
+            <div class="cq-prog-t"><b>${fmtNum(mineToday)} of ${fmtNum(target)}</b> done today</div>
           </div>
           <button class="btn btn-sm" onclick="closeCallQueue()">Back to lists</button>
         </div>`;
       if (!queue.length) return head + `
-        <div class="card"><div class="lw-empty"><b>${fullQueue.length ? `You reached today's ${DAILY_CALL_CAP} calls.` : "All clear: nobody is waiting to be called today."}</b>
+        <div class="card"><div class="lw-empty"><b>${fullQueue.length ? `You reached today's ${target} calls.` : "All clear: nobody is waiting to be called today."}</b>
           ${fullQueue.length ? `${fmtNum(fullQueue.length)} people are still waiting; they stay first in line tomorrow.` : "No follow-ups are due and everyone on lists 1 to 5 has been called."} You logged ${fmtNum(mineToday)} call${mineToday === 1 ? "" : "s"} today.
           <div style="margin-top:12px;"><button class="btn btn-sm" onclick="closeCallQueue()">Back to lists</button></div></div></div>`;
       const l = queue[0];
@@ -7221,16 +7275,18 @@
         { label: "Priority calls: call first", ids: PRIORITY_CALL_KEYS },
         { label: "Also call today", ids: TODAY_CALL_KEYS.filter(k => !PRIORITY_CALL_KEYS.includes(k)) },
         { label: "Next batch and invites", ids: ["paid_after_start", "steady"] },
-        { label: "Other lists", ids: ["diamond", "active_only", "not_paid"] },
+        // Audit 7 Dec: "Active, all batches 2,221" next to "1,683 to call" read as a mistake; these are not calls
+        { label: "Other lists (not in today's calls)", ids: ["diamond", "active_only", "not_paid"] },
         { label: "Do not call", ids: ["dnc"] }
       ];
       const allMode = false;
       const tabCount = t => (t.id === "diamond" ? t.totalBeforeLimit : t.rows.length);
+      const LIST_TITLES = { active_only: "Came to any class in the last 14 days, in any batch. Not a call list, so not in today's calls.", diamond: "Regular learners to invite to the Diamond Showcase", not_paid: "Came to a class but are not a paid learner" };
       const shortLabel = { ...Object.fromEntries(CALL_LIST_META.map(m => [m.key, `${m.n}. ${m.short}`])), diamond: "Diamond Showcase", active_only: "Active, all batches", not_paid: "Attended, not paid", dnc: "Do-not-contact" };
       const pvRow = state.listsPreview != null && !activeTab.zoomRows ? activeTab.rows.find(r => Number(r.id) === Number(state.listsPreview)) : null;
       const lastIsoL = boot.meta && boot.meta.lastSyncedIso;
       let html = `
-        <div class="lw ${pvRow ? "with-pv" : ""}">
+        <div class="lw ${pvRow ? "with-pv" : ""} ${activeTab.id === "diamond" ? "no-rail" : ""}">
           <div class="lw-pick">
             ${queue.length ? `<button class="btn btn-primary" onclick="openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}
             <button class="lw-pick-btn" onclick="openListSheet()" aria-haspopup="dialog">
@@ -7261,7 +7317,7 @@
               <div class="lw-group">
                 <h3>${esc(g.label)}</h3>
                 ${g.ids.map(id => tabs.find(t => t.id === id)).filter(Boolean).map(t => `
-                  <button class="lw-v ${!allMode && t.id === activeTab.id ? "on" : ""} ${t.id === "just_slipped" && tabCount(t) ? "urgent" : ""}" ${!allMode && t.id === activeTab.id ? 'aria-current="true"' : ""} onclick="setListsTab('${t.id}')">
+                  <button class="lw-v ${!allMode && t.id === activeTab.id ? "on" : ""} ${t.id === "just_slipped" && tabCount(t) ? "urgent" : ""}" ${!allMode && t.id === activeTab.id ? 'aria-current="true"' : ""} onclick="setListsTab('${t.id}')" ${LIST_TITLES[t.id] ? `title="${esc(LIST_TITLES[t.id])}"` : ""}>
                     <span>${esc(shortLabel[t.id] || t.label)}${fillsLater(t) ? `<small class="lw-later">fills in from week ${fillsLater(t)}</small>` : ""}</span><b>${fmtNum(tabCount(t))}</b>
                   </button>`).join("")}
               </div>`).join("")}
@@ -7318,7 +7374,7 @@
             <b>${q ? "Nothing matches that search" : `Nothing in ${esc(shortLabel[activeTab.id] || activeTab.label)}`}</b>
             <span>${q ? "Try a shorter search."
               : !(batchById(boot, state.batchId) || {}).hasData && activeTab.id !== "dnc" && !activeTab.crossBatch ? "This batch hasn't had a synced session yet. Lists fill in after the first Sunday's Zoom report is synced; the call list needs at least two Sundays."
-              : activeTab.id === "diamond" && activeTab.ruleText ? `Fills in as learners meet the rule: ${esc(activeTab.ruleText)}`
+              : activeTab.id === "diamond" && activeTab.ruleText ? `Rule: ${esc(String(activeTab.ruleText).replace(/.+$/, ""))}. ${showcaseFirstDate(boot) ? `First people can be eligible after week ${Number(rules.regularStreakWeeks) || 3} (${esc(fmtDate(showcaseFirstDate(boot)))}).` : ""}`
               : fillsLater(activeTab) ? `This list fills in from week ${fillsLater(activeTab)}: it needs ${fillsLater(activeTab) - 1} weeks of classes first. Now: week ${weekNow}.`
               : "Learners show up here when they match this list (with the current flute and region filters)."}</span>
           </div>
@@ -7383,14 +7439,14 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.id === "never_started" ? "" : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(String(callerFor(res.data, l.id).name || "").split(/\s+/)[0])}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
                       ${activeTab.crossBatch ? `<td>${esc(b ? b.shortName : "–")}</td>` : ""}
                       <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                       <td class="pv-hide">${statusBadge(l.status)}</td>
-                      <td class="num col-reg" style="white-space:nowrap;">${l.weeksAttended && (l.heldWeeks || 0) > 1 ? `<strong>${fmtNum(l.regularityScore)}</strong> ` : ""}${activeTab.id === "never_started" ? "" : regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)}</td>
+                      <td class="num col-reg" style="white-space:nowrap;">${l.weeksAttended && (l.heldWeeks || 0) > 1 ? `<strong>${fmtNum(l.regularityScore)}</strong> ` : ""}${["never_started", "came_before"].includes(activeTab.id) ? "" : regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)}</td>
                       <td class="num col-lo">${fmtNum(l.totalMinutes)}m</td>
                       <td class="pv-hide" style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${esc(l.lastAttended)}</td>
                       <td class="call-cell">${call ? `${esc(call.outcome)}<div class="sub-cell">${esc(fmtDate(String(call.calledAt).slice(0, 10)))} · ${esc(call.callerName || "")}${call.callCount > 1 ? ` · ${fmtNum(call.callCount)} calls` : ""}${call.followUp ? ` · follow up ${esc(fmtDate(call.followUp))}` : ""}</div>` : `<span style="color:var(--text-muted);">Not called</span>`}${nudgeTagHtml((res.data.nudges || {})[l.id])}</td>
@@ -7408,7 +7464,7 @@
               // What a caller needs on a phone: which flute, how many weeks, last came, and why they are on this list
               const lce = l.leftClassEarly;
               const why = l.callGroup === "dropped_class" && lce && lce.leftAt ? `Left ${esc(lce.type.replace(/^Sunday /, ""))} at ${esc(lce.leftAt)}, ${fmtNum(lce.minutesBeforeEnd)} min early · stayed ${fmtNum(lce.stayedMinutes)} min`
-                : l.callGroup === "never_started" && !l.totalMinutes ? `<span class="ph-em">${l.email ? esc(l.email) : "Never joined"}</span>`
+                : ["never_started", "came_before"].includes(l.callGroup) && !l.totalMinutes ? `<span class="ph-em">${l.email ? esc(l.email) : "Never joined"}</span>`
                 : l.callWhy ? `${esc(l.callWhy)}${l.practiceSinceLastSunday ? " · came to practice" : ""}`
                 : `Came ${fmtNum(l.weeksAttended)} of ${fmtNum(l.heldWeeks)} weeks · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}`;
               return `
@@ -7632,14 +7688,20 @@
         (rf.sugg === "All" || (rf.sugg === "Yes" ? (it.suggestions || []).length > 0 : !(it.suggestions || []).length)));
       window.__reviewItems = queue;
 
+      // Audit 7 Dec: two plain lines first, the matching rules folded away, an owner, a due date and progress
+      const own = res.data.owner || null, done = Number(res.data.doneToday) || 0;
+      const overdue = own && own.due && own.due < ((boot.meta && boot.meta.today) || "");
       let html = `
         <div class="alert-banner info">
           <div class="alert-banner-left">
             ${iconSvg("inbox", 18)}
-            <span><strong>Only people we couldn't match automatically</strong> (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, the same email parts swapped, the same name in another order with the same email letters, a whole name only one paid learner has, or a name and email both 80%+ the same with the same first name). Zoom gives no phone (not even on the registration form), so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</span>
+            <span><strong>${fmtNum(allItems.length)} ${allItems.length === 1 ? "person" : "people"} joined Zoom with a name we could not match.</strong> Pick the learner, or mark Not a learner.<br>
+              <span class="rv-prog">${fmtNum(done)} of ${fmtNum(done + allItems.length)} done today</span>
+              · ${own && own.name ? `Owner: <b>${esc(own.name)}</b>${own.due ? `, clear by <b class="${overdue ? "bad" : ""}">${esc(fmtDate(own.due))}</b>` : ""}` : `<span class="bad">No owner yet</span>`}
+              ${state.reviewOwnerEdit ? `<span class="rv-own"><input id="rv-own-name" class="input-control" placeholder="Name" value="${esc((own && own.name) || "")}" aria-label="Owner" /><input id="rv-own-due" type="date" class="input-control" value="${esc((own && own.due) || "")}" aria-label="Clear by" /><button class="btn btn-sm btn-primary" onclick="saveReviewOwner()">Save</button></span>` : `<button class="link-btn" onclick="editReviewOwner()">${own ? "Change" : "Set owner"}</button>`}</span>
           </div>
-          <span class="badge badge-amber">${fmtNum(allItems.length)} awaiting review</span>
         </div>
+        <details class="rv-how"><summary>How matching works</summary><p>Only people we couldn't match automatically are here (by email, a typo-fixed email, phone, a full name only one learner has, an email 80%+ the same as one learner's, the same email parts swapped, the same name in another order with the same email letters, a whole name only one paid learner has, or a name and email both 80%+ the same with the same first name). Zoom gives no phone (not even on the registration form), so phone can't match these. <b>Likely match</b> ones come first: tap Confirm if it's the same person. Confirm once and it's remembered for every future sync.</p></details>
         <div class="toolbar"><div class="toolbar-left">
           <input type="search" id="review-filter" data-keep class="search-input" style="width:260px;max-width:100%;" placeholder="Search Zoom name or email" aria-label="Search Zoom names" value="${esc(rf.q)}" oninput="setReviewFilter('q', this.value)" />
           <select class="select-control" aria-label="Suggested match" onchange="setReviewFilter('sugg', this.value)">
@@ -7947,10 +8009,11 @@
       { key: "attendedMinMinutes", id: "rule-attended-min", label: "Attended minimum minutes", min: 1, max: 600, help: "Rejoins inside the same session are summed together." },
       { key: "lateThresholdMinutes", id: "rule-late-min", label: "Late arrival threshold (minutes)", min: 0, max: 240, help: "First join after this many minutes counts as late." },
       { key: "leftEarlyMinutes", id: "rule-left-early", label: "Left-early threshold (minutes before end)", min: 0, max: 240, help: "Last leave more than this many minutes before the end counts as left early." },
-      { key: "dropOffMinutes", id: "rule-drop-off", label: "Dropped off from class: ignore the last (minutes)", min: 0, max: 240, help: "Call list 3. Someone who leaves a class earlier than this many minutes before its end, and doesn't come back, is on 'Dropped off from class'." },
+      { key: "dropOffMinutes", id: "rule-drop-off", label: "Dropped off from class: ignore the last (minutes)", min: 0, max: 240, help: "Call list 4. Someone who leaves a class earlier than this many minutes before its end, and doesn't come back, is on 'Left class early'." },
       { key: "regularStreakWeeks", id: "rule-reg-weeks", label: "Regular learner streak (sessions in a row)", min: 1, max: 30, help: "Consecutive qualifying sessions needed for Diamond Showcase." },
       { key: "regularMinMinutes", id: "rule-reg-min", label: "Regular learner min minutes / session", min: 1, max: 600, help: "Must stay at least this long in each streak session." },
       { key: "missedTwiceCount", id: "rule-missed-count", label: "Missed-twice threshold (in a row)", min: 1, max: 30, help: "Triggers inclusion in the \"Missed twice\" list." },
+      { key: "dailyCallTarget", id: "rule-call-target", label: "Calls a day per caller", min: 1, max: 300, help: "Start calling stops here for the day; the bar shows how many are done. Lists are split between the active team members." },
       { key: "activeWindowDays", id: "rule-active-days", label: "Active window (days)", min: 1, max: 365, help: "\"Active only\" list = attended any session in the last N days (all batches)." },
       { key: "alertDipPct", id: "rule-alert-dip", label: "Alert: Sunday attendance drop (%)", min: 1, max: 100, help: "Needs Attention flags a Sunday that is this much lower than the one before." },
       { key: "alertStaleDays", id: "rule-alert-stale", label: "Alert: days before missing Zoom data", min: 0, max: 30, help: "Flag a past session with no Zoom report after this many days." },
@@ -8062,6 +8125,10 @@
             </div>
           </div>
 
+          <div class="rules-two" aria-label="Two minute numbers">
+            <div><b>${esc(String(r.attendedMinMinutes ?? 1))} min</b><span>Counted as came (attended): joined the class for at least this long</span></div>
+            <div><b>45 min</b><span>At risk after week 1: left the Sunday class before 45 of the 90 min and skipped Tue and Thu</span></div>
+          </div>
           <div id="rules-confirm" class="rules-confirm" role="alertdialog" aria-live="polite" hidden></div>
           <form id="rules-form" onsubmit="event.preventDefault(); saveRulesFromForm();" style="display:flex;flex-direction:column;gap:20px;">
             <div class="form-grid">
@@ -8380,6 +8447,14 @@
               <p class="card-subtitle">Paid learners arrive by order/refund webhooks; past buyers can be imported as CSV on Sync &amp; Alerts</p>
             </div>
           </div>
+          ${(() => {
+            // Audit 7 Dec: say plainly whether new payments arrive in minutes (webhook) or only with the hourly pull
+            const recent = tm.lastEventIso && (Date.now() - new Date(tm.lastEventIso).getTime()) < 7 * 864e5;
+            const [tone, text] = recent ? ["green", `Webhook live · last event ${relTime(tm.lastEventIso)}`]
+              : tm.webhookUrl ? ["amber", tm.lastEventIso ? `Webhook set up, but no event for over a week (last ${relTime(tm.lastEventIso)}) · hourly pull is the backup` : "Webhook URL ready, no event from TagMango yet · press Register below, or add it in TagMango"]
+              : ["red", "Webhook not set up · new payments wait for the hourly pull (up to 1 hour). Needs PUBLIC_URL and TAGMANGO_WEBHOOK_SECRET on the server, then Register below"];
+            return `<div class="tm-hook ${tone}"><span class="status-dot ${tone}" aria-hidden="true"></span>${esc(text)}</div>`;
+          })()}
           <div class="form-grid">
             <div class="field-group" style="grid-column:1 / -1;">
               <span class="field-label">Webhook URL</span>
@@ -8736,8 +8811,19 @@
     try { chat.min = localStorage.getItem("fg_chat_min") === "1"; } catch (_) { chat.min = false; }
     const MASCOT = { s: "/mascot/avatar-56.png", s2: "/mascot/avatar-112.png", idle: "/mascot/idle.jpg", think: "/mascot/thinking.jpg" };
     const avatarImg = (cls = "", size = 28) => `<img class="${cls}" src="${MASCOT.s}" srcset="${MASCOT.s} 1x, ${MASCOT.s2} 2x" width="${size}" height="${size}" alt="" />`;
-    try { chat.msgs = JSON.parse(sessionStorage.getItem("fg_chat") || "[]").slice(-30); } catch (_) { chat.msgs = []; }
-    const saveChat = () => { try { sessionStorage.setItem("fg_chat", JSON.stringify(chat.msgs.slice(-30))); } catch (_) { /* storage off */ } };
+    // The conversation belongs to one login (audit 7 Dec: a second person on the same tab was greeted "Hi Saikiran!"
+    // from the first person's chat). It is kept with the user id and dropped when someone else signs in.
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("fg_chat") || "null");
+      chat.msgs = saved && !Array.isArray(saved) && saved.msgs ? saved.msgs.slice(-30) : [];
+      chat.owner = saved && !Array.isArray(saved) ? saved.user ?? null : null;
+    } catch (_) { chat.msgs = []; chat.owner = null; }
+    const chatMsgs = () => {
+      const me = state.user ? state.user.id : null;
+      if (chat.owner !== me) { chat.msgs = []; chat.owner = me; }
+      return chat.msgs;
+    };
+    const saveChat = () => { try { sessionStorage.setItem("fg_chat", JSON.stringify({ user: state.user ? state.user.id : null, msgs: chat.msgs.slice(-30) })); } catch (_) { /* storage off */ } };
     function chatSuggestions() {
       const role = (state.user || {}).role;
       if (role === "Viewer") return ["How did last Sunday go?", "What % of paid learners came each week?", "Who paid but never came?", "Compare with the last batch"];
@@ -8757,6 +8843,7 @@
       return html + (inList ? "</ul>" : "");
     }
     function renderChat() {
+      chatMsgs(); // another login on this tab starts with an empty chat
       let root = document.getElementById("chat-root");
       const show = !state.authRequired && !!state.user;
       if (!show) { if (root) root.innerHTML = ""; return; }
@@ -8986,7 +9073,7 @@
       chatToggle(v) { chat.open = typeof v === "boolean" ? v : !chat.open; chat.focusNext = chat.open; renderChat(); },
       chatClear() { chat.msgs = []; saveChat(); renderChat(); },
       chatMinimise(v) { chat.min = !!v; try { localStorage.setItem("fg_chat_min", v ? "1" : "0"); } catch (_) { /* storage off */ } renderChat(); },
-      chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chat.msgs.push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
+      chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chatMsgs().push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
       chatSend() { const inp = document.getElementById("chat-input"); const v = inp ? inp.value : ""; if (inp) inp.value = ""; window.chatAsk(v); },
       toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
       changeBatch(id) {
@@ -9006,7 +9093,7 @@
       setCustInBatch(v) { state.cust.inBatch = v; state.cust.offset = 0; render(); },
       setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
       toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
-      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", paidFrom: "", paidTo: "", offset: 0 }); render(); },
+      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
       custSearch(v) {
         clearTimeout(window.__custT);
@@ -9857,6 +9944,17 @@
       },
 
       // ----- Settings: do-not-contact -----
+      editReviewOwner() { state.reviewOwnerEdit = true; render(); },
+      saveReviewOwner() {
+        const name = (document.getElementById("rv-own-name") || {}).value || "", due = (document.getElementById("rv-own-due") || {}).value || "";
+        state.reviewOwnerEdit = false;
+        runWrite("review-owner", () => apiFetch("PUT", "/api/review-owner", { name, due }), { invalidates: ["review"] });
+      },
+      setStaff(id, value) {
+        runWrite("staff-" + id, () => apiFetch("POST", `/api/learners/${Number(id)}/staff`, { staff: value }), {
+          invalidates: ["learners", "learner", "lists", "overview", "bootstrap", "customers", "health", "week1risk"]
+        });
+      },
       addDnc() {
         const ta = document.getElementById("dnc-values");
         const noteEl = document.getElementById("dnc-note");

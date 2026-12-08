@@ -182,19 +182,20 @@ export function engagementList(m, { flute = "straight", level = null, sessions =
  * the week-2 Sunday (against 43–52% of everyone). Straight Flute, where the week-2 cliff is.
  */
 export const RISK_SHORT_MINUTES = 45;
-function weekOneRiskKeys(m, flute) {
+function weekOneRiskKeys(m, flute, region = "All") {
   const phase = PHASE_OF[flute] || "Phase 1";
   if (!heldWeek(m, phase, 1, TREND_TYPES.learning)) return null;
-  const sun = weekPeople(m, phase, 1, TREND_TYPES.learning);
+  // The Region filter scopes the card and its people (audit 7 Dec evening: India still showed the all-region 380 of 1,749)
+  const sun = new Map([...weekPeople(m, phase, 1, TREND_TYPES.learning)].filter(([, x]) => inRegion(region, x)));
   const practice = weekPeople(m, phase, 1, ["Tuesday Practice", "Thursday Q&A"]);
   const flagged = [...sun].filter(([k, x]) => !practice.has(k) && x.minutes < RISK_SHORT_MINUTES);
   return { phase, sun, practice, flagged };
 }
-export function weekOneRisk(m, flute = "straight") {
-  const r = weekOneRiskKeys(m, flute);
+export function weekOneRisk(m, flute = "straight", region = "All") {
+  const r = weekOneRiskKeys(m, flute, region);
   if (!r) return null;
   const out = {
-    flute, came: r.sun.size, flagged: r.flagged.length,
+    flute, region, came: r.sun.size, flagged: r.flagged.length,
     skippedPractice: [...r.sun.keys()].filter(k => !r.practice.has(k)).length,
     short: [...r.sun.values()].filter(x => x.minutes < RISK_SHORT_MINUTES).length,
     // Before Tuesday's class nobody can have skipped it: the card then says only "under 45 min on Sunday" (audit 7 Dec)
@@ -211,8 +212,8 @@ export function weekOneRisk(m, flute = "straight") {
   }
   return out;
 }
-export function weekOneRiskPeople(m, flute = "straight", learnerById = new Map()) {
-  const r = weekOneRiskKeys(m, flute);
+export function weekOneRiskPeople(m, flute = "straight", learnerById = new Map(), region = "All") {
+  const r = weekOneRiskKeys(m, flute, region);
   if (!r) return [];
   const w2 = heldWeek(m, r.phase, 2, TREND_TYPES.learning) ? weekPeople(m, r.phase, 2, TREND_TYPES.learning) : null;
   return r.flagged.map(([, x]) => {
