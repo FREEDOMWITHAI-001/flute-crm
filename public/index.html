@@ -2284,6 +2284,15 @@
     /* Lead workspace pattern: lists column | table | preview drawer */
     @media (min-width: 861px) { .lw-views { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); overflow-y: auto; } }
     .sess-more-row { text-align: center; padding: 10px 0 2px !important; border: 0 !important; background: transparent !important; }
+    .dash-head.slim { justify-content: flex-end; margin: 0; } .dash-head.slim .dash-head-r { width: 100%; justify-content: flex-start; }
+    .dash-kpis.two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .dash-nh { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px dashed var(--border-subtle); border-radius: 10px; color: var(--text-muted); }
+    .dash-nh b { font-size: 15px; color: var(--text-secondary); } .dash-nh small { font-size: 12px; } .dash-nh .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .side-mini { display: grid; gap: 4px; } .side-mini .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 2px; }
+    .sm-row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3.5em; align-items: center; gap: 8px; border: 0; background: transparent; font: inherit; font-size: 13px; text-align: left; padding: 3px 0; cursor: pointer; }
+    .sm-row i { display: block; height: 8px; border-radius: 4px; background: var(--accent); opacity: .7; } .sm-row b { text-align: right; font-variant-numeric: tabular-nums; } .sm-row:disabled { cursor: default; }
+    .dash-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .dash-picker .dash-type { width: auto; min-width: 150px; }
+    .td-h { position: relative; } .td-vt { order: 3; margin-left: auto; }
     .dash-wait { margin: 0; font-size: 13.5px; color: var(--text-muted); } .dash-waits { align-items: stretch; } .dash-waits > .card { margin: 0; }
     .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } .lw.no-rail > .lw-views { display: none; }
     .lw { display: grid; grid-template-columns: 216px minmax(0, 1fr); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; min-height: 60vh; }
@@ -4511,15 +4520,15 @@
         : (goal != null && retentionPct >= goal ? "badge-green" : "badge-amber");
       const canLists = canAccessHash("#/lists");
 
-      html += `
-        <div style="display:flex;justify-content:flex-end;">
+      const viewToggle = `
           <div class="view-toggle" role="group" aria-label="Overview detail">
             <button aria-pressed="${!!state.overviewBrief}" onclick="setOverviewBrief()" title="One page for Harsh: 3 numbers, 3 things to do, 1 chart">Brief</button>
             <button aria-pressed="${state.overviewDash && !state.overviewBrief}" onclick="setOverviewDash()">Dashboard</button>
             <button aria-pressed="${!state.overviewBrief && !state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
             <button aria-pressed="${!state.overviewBrief && !state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
-          </div>
-        </div>`;
+          </div>`;
+      // On the Dashboard the switch sits in the Today card; the other views keep it on its own row
+      if (!state.overviewDash || state.overviewBrief) html += `<div style="display:flex;justify-content:flex-end;">${viewToggle}</div>`;
 
       if (state.overviewBrief) {
         el.innerHTML = html + briefPageHtml(meta, boot, res.data);
@@ -4527,7 +4536,7 @@
         return;
       }
       if (state.overviewDash) {
-        el.innerHTML = html + dashTodayHtml(boot, res.data) + dashboardHtml(meta, boot, res.data);
+        el.innerHTML = html + dashTodayHtml(boot, res.data, viewToggle) + dashboardHtml(meta, boot, res.data);
         renderDashboardCharts(meta);
         const y = state.dashScrollTo;
         if (y != null && dashTrend().r.data) { state.dashScrollTo = null; requestAnimationFrame(() => { pageScroller().scrollTop = y; }); }
@@ -4993,7 +5002,7 @@
      * Audit 7 Dec (U2): the Overview starts with what to do today: who left early, who paid and was not seen,
      * names to check (with their owner), and the two buttons. Numbers only; each tile opens its people.
      */
-    function dashTodayHtml(boot, ov) {
+    function dashTodayHtml(boot, ov, viewToggle = "") {
       const dh = (dashHealth().data || {}).dataHealth || null;
       const rk = (need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`)).data || {}).risk || null;
       const lists = (ov && ov.simple && ov.simple.callLists) || {};
@@ -5011,7 +5020,7 @@
       ].join("");
       return `
         <section class="card td" aria-label="Today">
-          <div class="td-h"><h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2><span>${esc(wk)}</span></div>
+          <div class="td-h">${viewToggle ? `<div class="td-vt">${viewToggle}</div>` : ""}<h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2><span>${esc(wk)}</span></div>
           <div class="td-ts">${tiles}</div>
           <div class="td-b">${canLists ? `<button class="btn btn-primary" onclick="openListTab(null); openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}${isAdmin() ? `<button class="btn" onclick="navigate('#/review')">Open Setup</button>` : ""}</div>
         </section>`;
@@ -5053,15 +5062,13 @@
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
       const batch = batchById(boot, state.batchId) || {};
       let html = dashHealthHtml(batch, goal, boot, ov);
-      html += `
-        <section class="card dash-bar" aria-label="Choose what the charts show">
-          <div class="segmented" role="group" aria-label="Flute">
+      // 8 Dec (empty space): the flute and class picker sits in the Retention header, not on a strip of its own
+      const dashPicker = `<div class="dash-picker" aria-label="Choose what the charts show"><div class="segmented" role="group" aria-label="Flute">
             ${[["straight", "Straight Flute"], ["side", "Side Flute"]].map(([v, l]) => `<button class="seg-btn ${fl === v ? "active" : ""}" aria-pressed="${fl === v}" onclick="setDash('flute','${v}')">${l}</button>`).join("")}
           </div>
           <select class="select-control dash-type" aria-label="Class" onchange="setDash('type', this.value)">
             ${DASH_TYPES.map(([v, l]) => `<option value="${v}" ${state.dash.type === v ? "selected" : ""}>${esc(l)}</option>`).join("")}
-          </select>
-        </section>`;
+          </select></div>`;
       const { r } = dashTrend();
       if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
       if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
@@ -5078,14 +5085,14 @@
         return `<td class="num">${people ? `<button class="dash-cell" title="See the ${fmtNum(w.came)} who joined" onclick="pickDash(${row.batchId},${w.week},'came')">${inner}</button>` : inner}</td>`;
       };
       html += dashSection("dash-retention", "Retention",
-        `% of week ${1 + off}${goal != null ? ` · goal ${esc(goal)}%` : ""}`,
+        `% of week ${1 + off}${goal != null ? ` · goal ${esc(goal)}%` : ""} · these charts follow the flute and class picked here`,
         `<div class="dash-two">
           <div class="table-wrap"><table class="data-table dash-table">
             <thead><tr><th>${fl === "side" ? "Group" : "Hackathon"}</th>${Array.from({ length: 7 }, (_, i) => `<th class="num">W${i + 1 + off}</th>`).join("")}</tr></thead>
             <tbody>${rows.map(row => `<tr class="${row.batchId === state.batchId ? "dash-mine" : ""}"><td>${esc(row.label)}${fl === "side" ? `<small class="muted" title="Side Flute ran in the ${esc(row.ranIn)} batch"> · ${esc(row.ranIn)}</small>` : ""}</td>${row.weeks.map(w => cell(row, w, row.weeks[0] && row.weeks[0].came)).join("")}</tr>`).join("")}</tbody>
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
-        </div>`);
+        </div>`, dashPicker);
       const mvH = dashMovementHtml(rows, off, boot), engH = dashEngagementHtml();
       // Both still waiting for week 2: one row, not two half-empty cards
       html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
@@ -5173,6 +5180,14 @@
         <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches${Object.keys(o.olderGroups || {}).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g)}: ${fmtNum(n)}`).join(", ")})` : ""}, ${fmtNum(other)} paid but in no batch <span>See who they are ›</span>
       </button>`;
     }
+    /** The Side card's own short "who came" rows; the full chart stays lower on the page. */
+    function sideMiniHtml() {
+      const o = dashOrigin().data && dashOrigin().data.origin;
+      if (!o || !o.origins || !o.total) return "";
+      const keys = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).sort((a, b) => o.origins[b] - o.origins[a]);
+      const go = k => (canDashPeople() ? `onclick="pickDashOrigin('${k}')"` : "disabled");
+      return `<div class="side-mini"><div class="k-l">Who came in week ${esc(o.weekLabel)}</div>${keys.map(k => `<button class="sm-row" ${go(k)}><span>${esc(DASH_ORIGINS[k][0])}</span><i style="width:${Math.max(2, Math.round((o.origins[k] / o.total) * 100))}%"></i><b>${fmtNum(o.origins[k])}</b></button>`).join("")}</div>`;
+    }
     function dashOriginHtml() {
       const r = dashOrigin();
       const o = r.data && r.data.origin;
@@ -5236,8 +5251,7 @@
     function dashHealthHtml(batch, goal, boot, ov) {
       const r = dashHealth();
       const head = `
-        <section class="dash-head">
-          <div><h2>Weekly hackathon health</h2><p>${esc(batch.name || "")}</p></div>
+        <section class="dash-head slim">
           <div class="dash-head-r">${dashTrustHtml(boot, r.data && r.data.dataHealth)}<button class="btn btn-sm no-print" onclick="window.print()" title="Print this dashboard or save it as a PDF for the weekly call">${iconSvg("download", 14)} PDF</button></div>
         </section>
 `;
@@ -5268,10 +5282,12 @@
         return `
           <section class="card dash-flute">
             <div class="dash-flute-h"><h3>${label}</h3>${paidTotal != null ? `<b class="dash-paid" title="Everyone who paid for ${esc(label)} in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}">${fmtNum(paidTotal)} paid</b>` : ""}<span>Week ${h.week + off} of ${7 + off}</span></div>
-            <div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>
+            ${h.cards.practice.came == null && h.cards.qa.came == null
+              ? `<div class="dash-kpis two">${card("learning")}<div class="dash-nh"><span class="k-l">Practice · Q&amp;A</span><b>Not held yet</b><small>Tue and Thu of week ${h.week + off}</small></div></div>`
+              : `<div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>`}
 
             ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
-            ${key === "side" ? sideAlsoHtml() : ""}
+            ${key === "side" ? sideAlsoHtml() + sideMiniHtml() : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
