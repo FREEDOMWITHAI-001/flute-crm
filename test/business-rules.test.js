@@ -435,3 +435,10 @@ test("RULE WhatsApp by list: every call list has its own Send, nothing automatic
   assert.match(html, /const NUDGE_LIST_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"\];/);
   assert.match(html, /WhatsApp this list<\/button>/);
 });
+
+test("RULE screen text follows the sync interval, never a fixed 'hourly' (8 Dec: agent37 syncs every 30 min)", () => {
+  assert.doesNotMatch(html, /hourly/i);
+  assert.match(html, /function syncEvery\(boot\)/);
+  assert.match(html, /the automatic sync does this \$\{syncEvery\(boot\)\.every\}/);
+  assert.match(html, /up to \$\{syncEvery\(boot\)\.span\}/);
+});

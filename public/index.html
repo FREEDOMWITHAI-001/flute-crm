@@ -3846,6 +3846,13 @@
       return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST";
     }
 
+    /** How often the automatic sync runs (SYNC_INTERVAL_MINUTES on the server; 60 when not reported). */
+    function syncEvery(boot) {
+      const m = Number((((boot && boot.sync && boot.sync.sources) || []).find(s => s.intervalMinutes) || {}).intervalMinutes) || 60;
+      const span = m === 60 ? "1 hour" : m % 60 === 0 ? `${m / 60} hours` : `${m} minutes`;
+      return { every: m === 60 ? "every hour" : `every ${span}`, span };
+    }
+
     function relTime(iso) {
       if (!iso) return "never";
       const t = new Date(iso).getTime();
@@ -5153,7 +5160,7 @@
       }
       if (isAdmin() && allowedScreens().includes("sync")) {
         const busy = state.syncRunning.zoom;
-        items.push(`<button class="trust-i" ${busy ? "disabled" : ""} onclick="runSync('zoom')" title="Pull the latest Zoom reports now (the hourly sync does this on its own)">${busy ? `<span class="spinner" aria-hidden="true"></span> Syncing Zoom…` : `${iconSvg("refresh", 13)} Sync Zoom now`}</button>`);
+        items.push(`<button class="trust-i" ${busy ? "disabled" : ""} onclick="runSync('zoom')" title="Pull the latest Zoom reports now (the automatic sync does this ${syncEvery(boot).every})">${busy ? `<span class="spinner" aria-hidden="true"></span> Syncing Zoom…` : `${iconSvg("refresh", 13)} Sync Zoom now`}</button>`);
       }
       return items.length ? `<section class="trust" aria-label="Data health">${items.join("")}</section>` : "";
     }
@@ -8625,11 +8632,11 @@
             </div>
           </div>
           ${(() => {
-            // Audit 7 Dec: say plainly whether new payments arrive in minutes (webhook) or only with the hourly pull
+            // Audit 7 Dec: say plainly whether new payments arrive in minutes (webhook) or only with the automatic pull
             const recent = tm.lastEventIso && (Date.now() - new Date(tm.lastEventIso).getTime()) < 7 * 864e5;
             const [tone, text] = recent ? ["green", `Webhook live · last event ${relTime(tm.lastEventIso)}`]
-              : tm.webhookUrl ? ["amber", tm.lastEventIso ? `Webhook set up, but no event for over a week (last ${relTime(tm.lastEventIso)}) · hourly pull is the backup` : "Webhook URL ready, no event from TagMango yet · press Register below, or add it in TagMango"]
-              : ["red", "Webhook not set up · new payments wait for the hourly pull (up to 1 hour). Needs PUBLIC_URL and TAGMANGO_WEBHOOK_SECRET on the server, then Register below"];
+              : tm.webhookUrl ? ["amber", tm.lastEventIso ? `Webhook set up, but no event for over a week (last ${relTime(tm.lastEventIso)}) · the automatic pull (${syncEvery(boot).every}) is the backup` : "Webhook URL ready, no event from TagMango yet · press Register below"]
+              : ["red", `Webhook not set up · new payments wait for the automatic pull (up to ${syncEvery(boot).span}). Needs PUBLIC_URL and TAGMANGO_WEBHOOK_SECRET on the server, then Register below`];
             return `<div class="tm-hook ${tone}"><span class="status-dot ${tone}" aria-hidden="true"></span>${esc(text)}</div>`;
           })()}
           <div class="form-grid">
