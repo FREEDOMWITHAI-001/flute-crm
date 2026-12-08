@@ -4554,7 +4554,7 @@
         return;
       }
       if (state.overviewDash) {
-        el.innerHTML = html + dashTodayHtml(boot, res.data, viewToggle) + dashboardHtml(meta, boot, res.data);
+        el.innerHTML = html + dashHeadHtml(boot) + dashTodayHtml(boot, res.data, viewToggle) + dashboardHtml(meta, boot, res.data);
         renderDashboardCharts(meta);
         const y = state.dashScrollTo;
         if (y != null && dashTrend().r.data) { state.dashScrollTo = null; requestAnimationFrame(() => { pageScroller().scrollTop = y; }); }
@@ -5258,13 +5258,18 @@
     }
 
     /** Top: this week of each flute vs week 1 and last week, and Learning → Practice → Q&A. */
-    function dashHealthHtml(batch, goal, boot, ov) {
+    /** Data status chips + PDF (Sai, 8 Dec: on top of the Overview, above the Today card, not between Today and the flutes). */
+    function dashHeadHtml(boot) {
       const r = dashHealth();
-      const head = `
+      return `
         <section class="dash-head slim">
           <div class="dash-head-r">${dashTrustHtml(boot, r.data && r.data.dataHealth)}<button class="btn btn-sm no-print" onclick="window.print()" title="Print this dashboard or save it as a PDF for the weekly call">${iconSvg("download", 14)} PDF</button></div>
         </section>
 `;
+    }
+    function dashHealthHtml(batch, goal, boot, ov) {
+      const r = dashHealth();
+      const head = "";
       if (!r.data) return head + `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load this week." : "Loading this week…"}</p></section>`;
       const flute = (key, label) => {
         const h = r.data[key];

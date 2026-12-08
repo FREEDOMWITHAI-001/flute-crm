@@ -400,7 +400,8 @@ test("RULE the 'Paid, never came' list says it once: no 'Doing again' tag, no 'N
 // ---- 8 Dec, "fix everything" from the audit PDF ----
 
 test("RULE Overview starts with Today: left before 45 min, paid not seen (3a + 3b), names to check with the owner, Start calling (audit 7 Dec U2)", () => {
-  assert.match(html, /el\.innerHTML = html \+ dashTodayHtml\(boot, res\.data, viewToggle\) \+ dashboardHtml\(meta, boot, res\.data\);/);
+  // Sai, 8 Dec: the data status chips (Zoom, TagMango, names to check, email typos, Sync, PDF) sit on top, then Today, then the flutes
+  assert.ok(html.includes("el.innerHTML = html + dashHeadHtml(boot) + dashTodayHtml(boot, res.data, viewToggle) + dashboardHtml(meta, boot, res.data);"));
   assert.match(html, /tile\(n\("never_started"\) \+ n\("came_before"\), "paid, not seen yet"/);
   assert.match(html, /own && own\.name \? `Owner: /);
 });
