@@ -2288,9 +2288,6 @@
     .dash-kpis.two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
     .dash-nh { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px dashed var(--border-subtle); border-radius: 10px; color: var(--text-muted); }
     .dash-nh b { font-size: 15px; color: var(--text-secondary); } .dash-nh small { font-size: 12px; } .dash-nh .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-    .side-mini { display: grid; gap: 4px; } .side-mini .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 2px; }
-    .sm-row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3.5em; align-items: center; gap: 8px; border: 0; background: transparent; font: inherit; font-size: 13px; text-align: left; padding: 3px 0; cursor: pointer; }
-    .sm-row i { display: block; height: 8px; border-radius: 4px; background: var(--accent); opacity: .7; } .sm-row b { text-align: right; font-variant-numeric: tabular-nums; } .sm-row:disabled { cursor: default; }
     .dash-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .dash-picker .dash-type { width: auto; min-width: 150px; }
     .td-h { position: relative; } .td-vt { order: 3; margin-left: auto; }
     .dash-wait { margin: 0; font-size: 13.5px; color: var(--text-muted); } .dash-waits { align-items: stretch; } .dash-waits > .card { margin: 0; }
@@ -5180,14 +5177,6 @@
         <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches${Object.keys(o.olderGroups || {}).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g)}: ${fmtNum(n)}`).join(", ")})` : ""}, ${fmtNum(other)} paid but in no batch <span>See who they are ›</span>
       </button>`;
     }
-    /** The Side card's own short "who came" rows; the full chart stays lower on the page. */
-    function sideMiniHtml() {
-      const o = dashOrigin().data && dashOrigin().data.origin;
-      if (!o || !o.origins || !o.total) return "";
-      const keys = Object.keys(DASH_ORIGINS).filter(k => o.origins[k]).sort((a, b) => o.origins[b] - o.origins[a]);
-      const go = k => (canDashPeople() ? `onclick="pickDashOrigin('${k}')"` : "disabled");
-      return `<div class="side-mini"><div class="k-l">Who came in week ${esc(o.weekLabel)}</div>${keys.map(k => `<button class="sm-row" ${go(k)}><span>${esc(DASH_ORIGINS[k][0])}</span><i style="width:${Math.max(2, Math.round((o.origins[k] / o.total) * 100))}%"></i><b>${fmtNum(o.origins[k])}</b></button>`).join("")}</div>`;
-    }
     function dashOriginHtml() {
       const r = dashOrigin();
       const o = r.data && r.data.origin;
@@ -5287,7 +5276,7 @@
               : `<div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>`}
 
             ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
-            ${key === "side" ? sideAlsoHtml() + sideMiniHtml() : ""}
+            ${key === "side" ? sideAlsoHtml() : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;

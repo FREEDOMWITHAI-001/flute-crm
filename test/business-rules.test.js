@@ -277,7 +277,7 @@ test("RULE 80%+ name and email is approved even when the first names differ (Sai
 
 test("RULE Side paid = the previous batch's group only; other paying people in the Side class are shown, not added (Sai, 7 Dec)", () => {
   assert.match(html, /function sideAlsoHtml\(\)/);
-  assert.match(html, /\$\{key === "side" \? sideAlsoHtml\(\) \+ sideMiniHtml\(\) : ""\}/);
+  assert.match(html, /\$\{key === "side" \? sideAlsoHtml\(\) : ""\}/);
 });
 
 test("RULE 'where they came from' names the old batch and the payment date of each person (Sai, 7 Dec)", () => {
