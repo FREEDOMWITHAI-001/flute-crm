@@ -435,11 +435,3 @@ test("RULE WhatsApp by list: every call list has its own Send, nothing automatic
   assert.match(html, /const NUDGE_LIST_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"\];/);
   assert.match(html, /WhatsApp this list<\/button>/);
 });
-
-test("RULE the At-risk card shows how long they stayed (1–14, 15–29, 30–44 min), and the parts add up to the card's number (8 Dec)", async () => {
-  const { weekOneRisk } = await import("../server/trends.js");
-  const { b } = build();
-  const r = weekOneRisk(b, "straight", "All");
-  assert.deepEqual(r.stayed.map(x => [x.lo, x.hi]), [[1, 14], [15, 29], [30, 44]]);
-  assert.equal(r.stayed.reduce((t, x) => t + x.n, 0), r.flagged);
-});

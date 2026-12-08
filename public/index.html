@@ -2232,9 +2232,7 @@
     .rv-how { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); } .rv-how summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
     .rv-how p { margin: 6px 0 0; line-height: 1.55; } .rv-prog { font-weight: 600; }
     .rv-own { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .rv-own .input-control { width: auto; min-width: 140px; padding: 4px 8px; }
-    .dash-cols { align-items: stretch; } .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
-    .dash-col > .dash-risk { flex: 1; align-content: flex-start; } .dash-cols > .dash-flute { height: 100%; }
-    .risk-mini { flex-basis: 100%; margin-top: 4px; } .risk-mini .sm-row { cursor: default; }
+    .dash-cols { align-items: start; } .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
     /* Audit 7 Dec (U4): the Assistant bubble sat on Log call at the right edge of the list; keep room for it */
     @media (min-width: 861px) { .lw-main, .nu-log { padding-bottom: 84px; } .lists-table td:last-child { padding-right: 72px; } }
     .simple-ss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
@@ -5246,7 +5244,6 @@
             ? `<b class="bad">${lostP}%</b><span>of them did not come in week 2</span><small>others: ${otherP}%</small>`
             : `<b>82–88%</b><span>of people like this left in week 2</span><small>5 Jul, 23 Aug and 11 Oct batches</small>`}</div>
           ${people ? `<button class="btn btn-primary btn-sm" onclick="pickDashRisk()">${iconSvg("phone", 14)} See who to call</button>` : ""}
-          ${k.stayed && k.stayed.some(b => b.n) ? `<div class="side-mini risk-mini"><div class="k-l">How long they stayed on Sunday</div>${k.stayed.map(b => `<div class="sm-row"><span>${b.lo}–${b.hi} min</span><i style="width:${Math.max(2, Math.round((b.n / k.flagged) * 100))}%;background:#B45309;"></i><b>${fmtNum(b.n)}</b></div>`).join("")}</div>` : ""}
         </section>`;
     }
 

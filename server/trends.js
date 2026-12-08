@@ -196,8 +196,6 @@ export function weekOneRisk(m, flute = "straight", region = "All") {
   if (!r) return null;
   const out = {
     flute, region, came: r.sun.size, flagged: r.flagged.length,
-    // How long the at-risk people stayed on Sunday (8 Dec: fills the card; counts only, no names)
-    stayed: [[1, 14], [15, 29], [30, 44]].map(([lo, hi]) => ({ lo, hi, n: r.flagged.filter(([, x]) => x.minutes >= lo && x.minutes <= hi).length })),
     skippedPractice: [...r.sun.keys()].filter(k => !r.practice.has(k)).length,
     short: [...r.sun.values()].filter(x => x.minutes < RISK_SHORT_MINUTES).length,
     // Before Tuesday's class nobody can have skipped it: the card then says only "under 45 min on Sunday" (audit 7 Dec)
