@@ -9,9 +9,9 @@ function memStore() {
   return { row, calls,
     async load() { calls.load++; return row.data ? { ...row } : null; },
     async meta() { return { at: row.at, refreshing_since: row.refreshing_since, error: row.error }; },
-    async claim() { calls.claim++; if (row.refreshing_since && Date.now() - Date.parse(row.refreshing_since) < 8 * 60000) return false; row.refreshing_since = new Date().toISOString(); return true; },
+    async claim() { calls.claim++; if (row.refreshing_since && Date.now() - Date.parse(row.refreshing_since) < 8 * 60000) return false; row.refreshing_since = new Date().toISOString(); return true; }, // a future time (after a failure) also blocks
     async save(d) { calls.save++; row.data = JSON.parse(JSON.stringify(d)); row.at = new Date().toISOString(); row.refreshing_since = null; row.error = null; },
-    async fail(e) { row.refreshing_since = null; row.error = String(e); } };
+    async fail(e) { row.refreshing_since = new Date(Date.now() + 22 * 60000).toISOString(); row.error = String(e); } };
 }
 const freshCache = store => Object.assign(_test.cache, { data: null, at: null, format: null, error: null, loading: null, othersRefreshing: false, store });
 
@@ -241,7 +241,8 @@ test("GoSurila edge: refunded learners are left out, the Region filter applies, 
   const viewer = gosurilaReport(model, byEmail, { withPeople: false, today: "2026-12-09" });
   assert.equal(/9111|9333|9444|a@x\.in/.test(JSON.stringify(viewer)), false, "no phones or emails for Viewers");
   assert.equal(viewer.straight.people, undefined);
-  assert.ok(viewer.straight.cameSplit && viewer.straight.daily, "Viewers still get the graphs");
+  assert.ok(viewer.straight.cameSplit && viewer.straight.analytics, "Viewers still get the graphs");
+  assert.equal(all.both.people, undefined, "each person is sent once (the page joins Straight + Side for Both)");
 });
 
 test("GoSurila edge: lists, stages and graphs always add up to the paid number (300 mixed people)", () => {
@@ -306,8 +307,9 @@ test("GoSurila edge: GoSurila down during a refresh = the earlier copy stays, it
   assert.equal(after.funnel.activated, 1, "earlier copy kept");
   assert.equal(_test.cache.at, at);
   assert.match(_test.cache.error, /xp_ledger/);
-  assert.equal(store.row.refreshing_since, null, "a failed read frees the lock");
+  assert.ok(Date.parse(store.row.refreshing_since) > Date.now() + 20 * 60000, "after a failure nobody reads GoSurila for 30 minutes");
   assert.match(store.row.error, /xp_ledger/);
+  store.row.refreshing_since = new Date(Date.now() - 31 * 60000).toISOString(); // 30 minutes later
   await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
   assert.equal(_test.cache.error, null, "the next good refresh clears the error");
 });
@@ -493,4 +495,60 @@ test("GoSurila saved copy: a copy saved by the older version (no analytics) is r
   assert.equal(byEmail.get("a@x.in").activated, now.data.byEmail.get("a@x.in").activated);
   await _test.cache.loading;
   assert.equal(refreshed, 1, "an old-format copy is refreshed at once even though it is only 10 minutes old");
+});
+
+// ---------- Audit 9 Dec ----------
+
+test("GoSurila audit: after a failed read, opening the page does not start another read for 30 minutes (no hammering)", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  let reads = 0;
+  await refreshGosurila({ fetchImpl: async () => { reads++; return { ok: false, status: 401 }; }, pause: 0, retryWait: 0, log: {} });
+  const after = reads;
+  for (let i = 0; i < 5; i++) { await gosurilaNow(); await _test.cache.loading; }
+  assert.equal(reads, after, "five page opens, no new reads");
+  const now = await gosurilaNow();
+  assert.match(now.error, /refused the key/);
+  assert.equal(now.loading, false, "the page does not pretend a fresh copy is on its way");
+});
+
+test("GoSurila audit: a stale error is cleared once any server has refreshed fine", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  _test.cache.error = "old failure on this server";
+  store.row.data = { summary: { v: 2, active: [], quiet: [], catalog: { steps: [], exercises: [] } }, funnel: {}, rowCounts: {} };
+  store.row.at = new Date().toISOString();
+  const now = await gosurilaNow();
+  assert.equal(now.error, null);
+});
+
+test("GoSurila audit: rows added on top while paging do not push the oldest rows out of the read", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const base = Array.from({ length: 2000 }, (_, i) => ({ _id: `old${i}` }));
+  let call = 0;
+  const fetchImpl = async url => {
+    const u = new URL(url), offset = Number(u.searchParams.get("offset")), limit = Number(u.searchParams.get("limit"));
+    const rows = call++ === 0 ? base : Array.from({ length: 5 }, (_, i) => ({ _id: `new${i}` })).concat(base); // 5 sign-ups after page 1
+    return { ok: true, status: 200, json: async () => ({ data: { total: rows.length, rows: rows.slice(offset, offset + limit) } }) };
+  };
+  const t = await fetchTable("users", { fetchImpl, pause: 0, retryWait: 0 });
+  const ids = new Set(t.rows.map(r => r._id));
+  assert.ok(base.every(r => ids.has(r._id)), "every old row was read, including the last 5");
+});
+
+test("GoSurila audit: a read stops cleanly at its deadline instead of being cut off by Vercel", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  await assert.rejects(fetchTable("users", { fetchImpl: async () => { throw new Error("never called"); }, pause: 0, retryWait: 0, deadline: Date.now() - 1 }), /longer than 4 minutes/);
+});
+
+test("GoSurila audit: hardest exercises come from every exercise with 20+ recordings, not only the most practised", () => {
+  const catalog = { steps: [], exercises: Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, name: `Ex ${i}` })) };
+  const e = [];
+  for (let i = 0; i < 13; i++) for (let k = 0; k < 50; k++) e.push([i, 90, 29000000 + k]); // 13 popular, easy exercises
+  for (let k = 0; k < 25; k++) e.push([15, 10, 29000000 + k]);                            // a rarer, very hard one
+  const a = gsAnalytics([{ learnerId: 1, v: [], e, a: [] }], catalog, { today: "2026-12-09" });
+  assert.equal(a.evaluations.exercises.length, 12);
+  assert.ok(!a.evaluations.exercises.some(x => x.name === "Ex 15"));
+  assert.equal(a.evaluations.hardest[0].name, "Ex 15");
+  assert.equal(a.evaluations.hardest[0].passRate, 0);
 });

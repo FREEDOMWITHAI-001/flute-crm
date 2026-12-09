@@ -54,12 +54,14 @@ export const gosurilaConfigured = () => !!process.env.GOSURILA_API_KEY;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function getPage(table, limit, offset, fetchImpl, retryWait = 2000) {
+async function getPage(table, limit, offset, fetchImpl, retryWait = 2000, deadline = null) {
   let last = null;
   for (let i = 0; i < 5; i++) {
+    if (deadline && Date.now() > deadline) throw Object.assign(new Error("GoSurila read took longer than 4 minutes; stopped and will try again later"), { fatal: true });
     try {
+      const wait = deadline ? Math.max(1000, Math.min(60000, deadline - Date.now())) : 60000;
       const r = await fetchImpl(`${BASE()}/tables/${table}?limit=${limit}&offset=${offset}`, {
-        method: "GET", headers: { "X-API-Key": process.env.GOSURILA_API_KEY }, signal: AbortSignal.timeout(60000)
+        method: "GET", headers: { "X-API-Key": process.env.GOSURILA_API_KEY }, signal: AbortSignal.timeout(wait)
       });
       if (r.status === 401 || r.status === 403) throw Object.assign(new Error(`GoSurila refused the key (HTTP ${r.status})`), { fatal: true });
       if (r.ok) {
@@ -78,14 +80,19 @@ async function getPage(table, limit, offset, fetchImpl, retryWait = 2000) {
 }
 
 /** Every row of one table, a page at a time (one request at a time, so GoSurila is never flooded). */
-export async function fetchTable(table, { fetchImpl = fetch, pause = 200, retryWait = 2000 } = {}) {
+export async function fetchTable(table, { fetchImpl = fetch, pause = 200, retryWait = 2000, deadline = null } = {}) {
   const { limit, fields } = TABLES[table];
   const pick = r => Object.fromEntries(fields.map(k => [k, r[k] ?? null]));
-  const first = await getPage(table, limit, 0, fetchImpl, retryWait);
+  const first = await getPage(table, limit, 0, fetchImpl, retryWait, deadline);
   const rows = first.rows.map(pick);
-  for (let o = limit; o < first.total; o += limit) {
-    rows.push(...(await getPage(table, limit, o, fetchImpl, retryWait)).rows.map(pick));
-    if (pause) await sleep(pause);
+  // Newest first: rows added while we page push older rows down, so the last page is read until it comes back short
+  // (audit 9 Dec: stopping at the first page's total could miss the oldest rows). Repeats are removed by _id later.
+  let full = first.rows.length === limit;
+  for (let o = limit; full && o < first.total + 50 * limit; o += limit) {
+    const page = (await getPage(table, limit, o, fetchImpl, retryWait, deadline)).rows;
+    rows.push(...page.map(pick));
+    full = page.length === limit;
+    if (pause && full) await sleep(pause);
   }
   // Rows can be added while we page (newest first), so a page boundary may repeat a row; never fewer than the total
   if (rows.length < first.total) throw new Error(`GoSurila ${table}: got ${rows.length} of ${first.total} rows`);
@@ -249,6 +256,8 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
  * what the People list and the click-filters need (last active, days watched, videos watched, …).
  */
 const PASS_SCORE = 85; // GoSurila's own pass mark (its funnel_daily uses pass_score 85)
+/** Whole-number percent that never shows 100 unless it is everyone, nor 0 unless it is nobody (Sai, 9 Dec). */
+export const gsPctNum = (a, b) => (!b ? 0 : a === b ? 100 : Math.min(99, Math.max(a > 0 ? 1 : 0, Math.round((a / b) * 100))));
 export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { today = todayIst(), days = 28 } = {}) {
   const istDayOfMin = t => new Date((t + 330) * 60000).toISOString().slice(0, 10);
   const dayOfNum = n => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -290,10 +299,12 @@ export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { to
     for (const [n, m] of p.a) {
       const d = dayOfNum(n);
       seen(d); ad.add(d);
-      if (inWin.has(d)) { const x = aPerDay.get(d); x.people.add(p.learnerId); x.minutes += m; }
-      if (n > todayNum - 7) m7 += m;
+      const tenths = Math.round(m * 10); // minutes are kept to 0.1: add whole tenths so the total never depends on order
+      if (inWin.has(d)) { const x = aPerDay.get(d); x.people.add(p.learnerId); x.minutes += tenths; }
+      if (n > todayNum - 7) m7 += tenths;
     }
     minutes7 += m7;
+    m7 /= 10;
     p.lastActive = last;
     p.daysSince = last ? todayNum - Math.round(Date.parse(last + "T00:00:00Z") / 864e5) : null;
     p.minutes7 = Math.round(m7);
@@ -305,10 +316,11 @@ export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { to
     delete p.v; delete p.e; delete p.a;
   }
   const active = d => people.filter(p => p.daysSince != null && p.daysSince <= d).length;
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const pct = gsPctNum;
+  const exAll = [...byEx].map(([i, b]) => ({ ex: i, name: exName(i), attempts: b.attempts, people: b.people.size, avgScore: b.scored ? Math.round(b.sum / b.scored) : null, passRate: b.scored ? pct(b.passed, b.scored) : null }));
   return {
     days: window,
-    summary: { active7: active(6), activeToday: active(0), neverActive: people.filter(p => p.lastActive == null).length, minutes7: Math.round(minutes7) },
+    summary: { active7: active(6), activeToday: active(0), neverActive: people.filter(p => p.lastActive == null).length, minutes7: Math.round(minutes7 / 10) },
     videos: {
       views, viewers, perViewer: viewers ? Math.round((views / viewers) * 10) / 10 : 0,
       perDay: window.map(d => ({ day: d, views: vPerDay.get(d).views, viewers: vPerDay.get(d).viewers.size })),
@@ -320,12 +332,13 @@ export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { to
     evaluations: {
       recordings: recs, evaluators, scored, avgScore: scored ? Math.round(scoreSum / scored) : null, passRate: pct(passed, scored), passScore: PASS_SCORE,
       perDay: window.map(d => { const x = ePerDay.get(d); return { day: d, recordings: x.recs, avgScore: x.scored ? Math.round(x.sum / x.scored) : null }; }),
-      exercises: [...byEx].map(([i, b]) => ({ ex: i, name: exName(i), attempts: b.attempts, people: b.people.size, avgScore: b.scored ? Math.round(b.sum / b.scored) : null, passRate: b.scored ? pct(b.passed, b.scored) : null }))
-        .sort((a, b) => b.attempts - a.attempts).slice(0, 12)
+      exercises: [...exAll].sort((a, b) => b.attempts - a.attempts).slice(0, 12),
+      // Lowest pass rate among ALL exercises with 20+ recordings (audit 9 Dec: was only among the 12 most practised)
+      hardest: exAll.filter(x => x.passRate != null && x.attempts >= 20).sort((a, b) => a.passRate - b.passRate || b.attempts - a.attempts).slice(0, 8)
     },
     activity: {
-      perDay: window.map(d => ({ day: d, people: aPerDay.get(d).people.size, minutes: Math.round(aPerDay.get(d).minutes) })),
-      minutesPerActive7: active(6) ? Math.round(minutes7 / active(6)) : 0
+      perDay: window.map(d => ({ day: d, people: aPerDay.get(d).people.size, minutes: Math.round(aPerDay.get(d).minutes / 10) })),
+      minutesPerActive7: active(6) ? Math.round(minutes7 / 10 / active(6)) : 0
     }
   };
 }
@@ -342,7 +355,8 @@ export function gosurilaReport(model, byEmail, { region = "All", withPeople = fa
   for (const [key, phases] of [["straight", ["Phase 1"]], ["side", ["Phase 2"]], ["both", ["Phase 1", "Phase 2"]]]) {
     const r = learnersInGosurila(phases.flatMap(rowsOf), byEmail, opt);
     r.analytics = gsAnalytics(r.people, catalog, opt);
-    out[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily, analytics: r.analytics };
+    // People go out once (in straight / side; the page joins them for "both"); the old day-by-day series is unused
+    out[key] = { counts: r.counts, cameSplit: r.cameSplit, analytics: r.analytics, ...(withPeople && key !== "both" ? { people: r.people } : {}) };
   }
   return out;
 }
@@ -381,6 +395,7 @@ export function unpackSummary(p) {
 
 // The one database row. LOCK_MIN: a refresh that died (e.g. Vercel stopped it) frees the lock after this long.
 const LOCK_MIN = 8;
+const FAIL_WAIT_MIN = 30; // after a failed read, the next try waits this long (audit 9 Dec)
 const SAVED_FORMAT = 2; // packSummary's v: 2 = with the analytics events and the catalog
 const dbStore = {
   async load() {
@@ -405,7 +420,8 @@ const dbStore = {
   },
   async fail(error) {
     const { q } = await import("./db.js");
-    await q(`UPDATE gosurila_cache SET refreshing_since = NULL, error = $1 WHERE id = 1`, [String(error).slice(0, 500)]);
+    // The lock is set 22 min ahead, so with LOCK_MIN (8) nobody reads GoSurila again for 30 minutes after a failure
+    await q(`UPDATE gosurila_cache SET refreshing_since = now() + interval '${FAIL_WAIT_MIN - LOCK_MIN} minutes', error = $1 WHERE id = 1`, [String(error).slice(0, 500)]);
   }
 };
 
@@ -428,7 +444,7 @@ export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retry
   cache.loading = (async () => {
     try {
       if (!claimed && !(await cache.store.claim())) { cache.othersRefreshing = true; return cache.data; }
-      const opt = { fetchImpl, pause, retryWait };
+      const opt = { fetchImpl, pause, retryWait, deadline: Date.now() + 240000 };
       const [users, watched, xp, jobs, uploads, activity] = await Promise.all(["users", "watched_videos", "xp_ledger", "analysis_jobs", "uploads", "engagement_daily"].map(t => fetchTable(t, opt)));
       const evals = evaluationsOf(xp.rows, jobs.rows);
       const sum = summarize({ users: users.rows, watched: watched.rows, evals, activity: activity.rows });
@@ -471,14 +487,17 @@ export async function gosurilaNow({ force = false } = {}) {
     const m = await cache.store.meta();
     const savedAt = asIso(m?.at);
     if (savedAt && (!cache.at || savedAt > cache.at)) useSaved(await cache.store.load());
-    cache.othersRefreshing = !!m?.refreshing_since && Date.now() - Date.parse(asIso(m.refreshing_since)) < LOCK_MIN * 60000;
-    if (m?.error && !cache.loading) cache.error = m.error;
+    const since = m?.refreshing_since ? Date.parse(asIso(m.refreshing_since)) : null;
+    cache.locked = since != null && Date.now() - since < LOCK_MIN * 60000; // a refresh is running, or a failure's wait
+    cache.othersRefreshing = cache.locked && since <= Date.now();
+    // The saved row's error is the truth: cleared once any server refreshed fine (audit 9 Dec: a stale error stuck)
+    if (!cache.loading) cache.error = m?.error || null;
   } catch (e) {
     cache.error = `Couldn't read the saved GoSurila copy: ${e.message || e}`;
   }
   // A copy saved by an older version (no video/exercise names or events) is refreshed at once, not after 2 hours
   const old = !cache.at || (cache.format || 1) < SAVED_FORMAT || Date.now() - Date.parse(cache.at) > REFRESH_MIN() * 60000;
-  if ((force || old) && !cache.loading && !cache.othersRefreshing) refreshGosurila();
+  if ((force || old) && !cache.loading && !cache.locked) refreshGosurila();
   return base();
 }
 

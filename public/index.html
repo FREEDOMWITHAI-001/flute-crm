@@ -5369,7 +5369,9 @@
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
             ${c.came != null && c.avgMinutes != null ? `<span class="k-m" title="On average each of the ${fmtNum(c.came)} people stayed ${fmtNum(c.avgMinutes)} minutes in this class (rejoins added together)">avg ${fmtNum(c.avgMinutes)} min each</span>` : ""}
-            ${c.came != null && c.gosurila != null && allowedScreens().includes("gosurila") ? `<span class="k-m k-gs" role="link" tabindex="0" onclick="event.stopPropagation(); gsFromDash('${key}')" onkeydown="if(event.key==='Enter'){event.stopPropagation(); gsFromDash('${key}')}" title="Of the ${fmtNum(c.came)} who joined this class, ${fmtNum(c.gosurila)} have opened GoSurila (signed in at least once). Tap to see who came to class but has not.">${fmtNum(c.gosurila)} opened GoSurila</span>` : ""}
+            ${c.came != null && c.gosurila != null ? (isAdmin()
+              ? `<span class="k-m k-gs" role="link" tabindex="0" onclick="event.stopPropagation(); gsFromDash('${key}')" onkeydown="if(event.key==='Enter'){event.stopPropagation(); gsFromDash('${key}')}" title="Of the ${fmtNum(c.came)} who joined this class, ${fmtNum(c.gosurila)} have opened GoSurila (signed in at least once). Tap for the GoSurila list of paid learners who came to a class this batch but have not opened it yet.">${fmtNum(c.gosurila)} opened GoSurila</span>`
+              : `<span class="k-m" title="Of the ${fmtNum(c.came)} who joined this class, ${fmtNum(c.gosurila)} have opened GoSurila (signed in at least once)">${fmtNum(c.gosurila)} opened GoSurila</span>`) : ""}
             <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)}${paidTotal != null ? ` of ${fmtNum(paidTotal)}` : ""} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
@@ -7763,6 +7765,8 @@
     const gsWeekdayMon = day => (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7;
     // A share that is not all never shows as 100% (1,317 of 1,322 is 99%, not 100%), and a few never show as 0%
     const gsPct = (a, b) => { if (!b) return "0%"; if (a === b) return "100%"; const p = (a / b) * 100; return p > 0 && p < 1 ? "<1%" : Math.min(99, Math.round(p)) + "%"; };
+    // The same rule as a number, for the graphs (audit 9 Dec: a bar said 100% where the text said 99%)
+    const gsPctNum = (a, b) => (!b ? 0 : a === b ? 100 : Math.min(99, Math.max(a > 0 ? 1 : 0, Math.round((a / b) * 100))));
     const gsAgo = n => (n == null ? "Never" : n === 0 ? "Today" : n === 1 ? "Yesterday" : `${fmtNum(n)} days ago`);
     const gsState = () => (state.gs ||= { flute: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", tab: "summary", filter: "not_activated", limit: 50, q: "" });
     // A filter id → [label, test, one-line explanation]. Used by the chips and by every clickable number and bar.
@@ -7802,6 +7806,8 @@
       return (by[kind] || (() => fixed.not_activated))();
     }
     const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "inactive7", "all"];
+    // One flute's data; "both" gets its people from Straight + Side (each person is sent once)
+    const gsFluteData = (d, k) => { const f = d.flutes[k] || d.flutes.both; return k === "both" && (d.flutes.straight?.people || d.flutes.side?.people) ? { ...f, people: [...(d.flutes.straight?.people || []), ...(d.flutes.side?.people || [])] } : f; };
     let gsPollTimer = null;
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
@@ -7814,7 +7820,7 @@
       const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? " · getting a fresh copy…" : ` · refreshes every ${fmtNum(d.refreshMinutes)} min`}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && !d.loading ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
       if (!d.flutes) { el.innerHTML = `<section class="card">${status}</section>`; return; }
       const st = gsState();
-      const f = d.flutes[st.flute] || d.flutes.both;
+      const f = gsFluteData(d, st.flute);
       let html = `
         <div class="gs-top">
           <div class="gs-seg" role="group" aria-label="Flute">${GS_FLUTE_PICK.map(([id, l]) => `<button class="${st.flute === id ? "on" : ""}" aria-pressed="${st.flute === id}" onclick="gsFlute('${id}')">${esc(l)}</button>`).join("")}</div>
@@ -7905,7 +7911,6 @@
     }
     function gsEvalsHtml(d, f) {
       const e = f.analytics.evaluations;
-      const hard = e.exercises.filter(x => x.passRate != null && x.attempts >= 20).sort((a, b) => a.passRate - b.passRate).slice(0, 8);
       return `
         ${gsTiles([
           ["Recordings sent", fmtNum(e.recordings), "all time", "evaluated"],
@@ -7968,7 +7973,7 @@
             onClick: (e, els) => { if (els.length && onPick) { const s = sets[els[0].datasetIndex]; if (s.flute && s.flute !== st.flute && !both) return; const id = onPick(els[0].index, s); if (id) { if (both && s.flute) st.listFlute = s.flute; open(id); } } } }
         });
       };
-      const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+      const pctOf = gsPctNum;
       const days = f.analytics.days;
       // Summary
       bar("gs-c-funnel", ["Signed in", "Watched a video", "Did an evaluation"], series(x => [x.counts.activated, x.counts.watched, x.counts.evaluated].map(n => pctOf(n, x.counts.paid))),
@@ -7987,7 +7992,7 @@
       bar("gs-c-wday", GS_WEEKDAYS, series(x => x.analytics.videos.byWeekday), { labelsOn: true, onPick: i => `wday:${i}` });
       // Evaluations
       bar("gs-c-eday", days.map(fmtShortDay), series(x => x.analytics.evaluations.perDay.map(y => y.recordings)), { onPick: i => `eday:${days[i]}` });
-      const ex = f.analytics.evaluations.exercises.slice(0, 8), hard = f.analytics.evaluations.exercises.filter(x => x.passRate != null && x.attempts >= 20).sort((a, b) => a.passRate - b.passRate).slice(0, 8);
+      const ex = f.analytics.evaluations.exercises.slice(0, 8), hard = f.analytics.evaluations.hardest || [];
       bar("gs-c-ex", ex.map(x => x.name), [{ label: "Recordings", data: ex.map(x => x.attempts), color: both ? "#5b6b7f" : st.flute === "side" ? GS_ORANGE : GS_BLUE }], { horizontal: true, labelsOn: true, onPick: i => `ex:${ex[i].ex}` });
       bar("gs-c-hard", hard.map(x => x.name), [{ label: "Scored 85+", data: hard.map(x => x.passRate), color: "#b8641f" }], { horizontal: true, pct: true, labelsOn: true, onPick: i => `ex:${hard[i].ex}` });
       // Activity
@@ -8016,7 +8021,7 @@
       },
       gsExport() {
         const d = store.data.get(`gosurila:${state.batchId}:${state.region}`), s = gsState();
-        const f = d && d.flutes && d.flutes[s.flute];
+        const f = d && d.flutes && gsFluteData(d, s.flute);
         if (!f || !f.people) return;
         const stageWord = Object.fromEntries(d.stages || []);
         const [label, test] = gsFilterOf(s.filter, d);

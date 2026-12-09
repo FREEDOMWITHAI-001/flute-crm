@@ -430,7 +430,9 @@ export async function health(batchId, region = "All", { gosurila = null } = {}) 
   let opened = null;
   if (gosurila) {
     const emailOf = new Map(m.learners.map(l => [l.id, l.email]));
-    opened = p => !!gosurila.get(normEmail((p.learnerId != null && emailOf.get(p.learnerId)) || p.zoomEmail))?.activated;
+    const on = e => !!(e && gosurila.get(normEmail(e))?.activated);
+    // Paid email or the email they used on Zoom (audit 9 Dec: a learner who signed in with their Zoom email counted as not)
+    opened = p => on(p.learnerId != null ? emailOf.get(p.learnerId) : null) || on(p.zoomEmail);
   }
   return { ...weeklyHealth(m, region, { opened }), gosurilaOn: !!gosurila, dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length, reviewOwner } };
 }
