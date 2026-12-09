@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf } from "../server/gosurila.js";
+import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf, gosurilaReport, refreshGosurila, gosurilaNow, _test } from "../server/gosurila.js";
 
 const U = (id, email, extra = {}) => ({ _id: id, email, name: id, role: "student", is_guest: null, is_active: false, activated_at: null, created_at: "2026-11-20T00:00:00Z", ...extra });
 
@@ -31,12 +31,19 @@ test("GoSurila: guests and non-students are left out; videos and evaluations are
   assert.equal(a.lastEvalAt, "2026-12-05T00:00:00Z");
 });
 
-test("GoSurila: one email with two accounts keeps the account that went furthest", () => {
-  const { byEmail } = summarize({
-    users: [U("old", "Same@X.in"), U("new", "same@x.in ", { is_active: true })],
-    watched: [{ _id: "w", student_id: "new", watched_at: "2026-12-01T00:00:00Z" }], evals: []
+test("GoSurila: one email with two accounts = one person, activity added together", () => {
+  const { byEmail, students } = summarize({
+    users: [U("old", "Same@X.in", { is_active: true }), U("new", "same@x.in ", { is_active: false })],
+    watched: [{ _id: "w", student_id: "old", watched_at: "2026-12-01T00:00:00Z" }],
+    evals: [{ key: "e", student_id: "new", created_at: "2026-12-03T00:00:00Z", score: 55 }] // recording sent from the other account
   });
-  assert.equal(byEmail.get("same@x.in").id, "new");
+  const p = byEmail.get("same@x.in");
+  assert.equal(students.length, 2, "the app-wide numbers still count accounts");
+  assert.equal(p.accounts, 2);
+  assert.equal(p.activated, true);
+  assert.equal(p.videos, 1);
+  assert.equal(p.evals, 1, "the evaluation on the second account is not lost");
+  assert.equal(stageOf(p), "done");
 });
 
 test("GoSurila: where a person is = the first step not done yet", () => {
@@ -143,4 +150,165 @@ test("GoSurila graphs: came-to-class split and day-by-day first video / first ev
   assert.deepEqual(r.daily[0], { day: "2026-11-30", firstVideo: 0, firstEval: 0 });
   assert.deepEqual(r.daily.find(x => x.day === "2026-12-05"), { day: "2026-12-05", firstVideo: 1, firstEval: 1 });
   assert.deepEqual(r.daily[9], { day: "2026-12-09", firstVideo: r.counts.watched, firstEval: r.counts.evaluated }, "the last day equals today's totals");
+});
+
+// ---------- Edge cases (Sai, 9 Dec: "test with different test cases") ----------
+
+const ok = body => ({ ok: true, status: 200, json: async () => body });
+// A fake GoSurila: tables = { name: rows[] }
+function fakeGs(tables, { failTable = null, onCall = () => {} } = {}) {
+  return async url => {
+    const u = new URL(url), t = u.pathname.split("/").pop();
+    onCall(t, u);
+    if (failTable === t) return { ok: false, status: 503 };
+    const rows = tables[t] || [], offset = Number(u.searchParams.get("offset")), limit = Number(u.searchParams.get("limit"));
+    return ok({ success: true, data: { table: t, total: rows.length, limit, offset, rows: rows.slice(offset, offset + limit) } });
+  };
+}
+
+test("GoSurila edge: email matching ignores case and spaces; a learner without a usable email has no account", () => {
+  const { byEmail } = summarize({ users: [U("a", "  Ravi.K@Gmail.COM ", { is_active: true })], watched: [], evals: [] });
+  const r = learnersInGosurila([
+    { id: 1, name: "Ravi", email: "ravi.k@gmail.com", weeksAttended: 0 },
+    { id: 2, name: "Ravi again", email: "RAVI.K@GMAIL.COM  ", weeksAttended: 0 },
+    { id: 3, name: "No email", email: "", weeksAttended: 0 },
+    { id: 4, name: "Broken email", email: "not an email", weeksAttended: 0 }
+  ], byEmail);
+  assert.deepEqual(r.people.map(p => p.stage), ["no_video", "no_video", "no_account", "no_account"]);
+});
+
+test("GoSurila edge: a learner whose email belongs to a guest or staff account counts as no account", () => {
+  const { byEmail } = summarize({ users: [U("g", "g@x.in", { is_guest: true, is_active: true }), U("t", "t@x.in", { role: "guru", is_active: true })], watched: [], evals: [] });
+  const r = learnersInGosurila([{ id: 1, email: "g@x.in" }, { id: 2, email: "t@x.in" }], byEmail);
+  assert.equal(r.counts.byStage.no_account, 2);
+});
+
+test("GoSurila edge: videos and evaluations of deleted accounts (not in users) are ignored", () => {
+  const { students } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: [{ _id: "w", student_id: "gone", watched_at: "2026-12-01T00:00:00Z" }], evals: [{ key: "e", student_id: "gone", created_at: "2026-12-01T00:00:00Z" }] });
+  assert.equal(students[0].videos + students[0].evals, 0);
+  assert.equal(appFunnel(students).watched, 0);
+});
+
+test("GoSurila edge: an evaluation without a video still counts as evaluated (stage = no video yet)", () => {
+  const { byEmail } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: [], evals: [{ key: "e", student_id: "a", created_at: "2026-12-01T00:00:00Z", score: 0 }] });
+  const r = learnersInGosurila([{ id: 1, email: "a@x.in", weeksAttended: 1 }], byEmail);
+  assert.equal(r.people[0].stage, "no_video");
+  assert.equal(r.counts.evaluated, 1, "a score of 0 is still a scored recording");
+  assert.equal(r.counts.noEval, 0);
+});
+
+test("GoSurila edge: XP bonuses, challenge rewards, unscored attempts and unfinished server jobs are not evaluations", () => {
+  const ev = evaluationsOf(
+    [{ _id: "1", student_id: "a", reason: "bonus", score: null }, { _id: "2", student_id: "a", reason: "long_note_challenge", score: 90 }, { _id: "3", student_id: "a", reason: "attempt", score: null }],
+    [{ _id: "4", student_id: "a", status: "failed" }, { _id: "5", student_id: "a", status: "queued" }]
+  );
+  assert.equal(ev.length, 0);
+});
+
+test("GoSurila edge: the day-by-day graph uses India dates (1:15 am IST on the 5th counts on the 5th)", () => {
+  const { byEmail } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: [{ _id: "w", student_id: "a", watched_at: "2026-12-04T19:45:00Z" }], evals: [] });
+  const r = learnersInGosurila([{ id: 1, email: "a@x.in" }], byEmail, { today: "2026-12-06", days: 3 });
+  assert.deepEqual(r.daily.map(x => [x.day, x.firstVideo]), [["2026-12-04", 0], ["2026-12-05", 1], ["2026-12-06", 1]]);
+});
+
+test("GoSurila edge: refunded learners are left out, the Region filter applies, Straight and Side stay apart, only Admins get names", () => {
+  const { byEmail } = summarize({ users: [U("a", "a@x.in", { is_active: true }), U("b", "b@x.in")], watched: [], evals: [] });
+  const model = { learners: [
+    { id: 1, name: "A", email: "a@x.in", phone: "9111", phase: "Phase 1", status: "active", region: "India", weeksAttended: 1 },
+    { id: 2, name: "B", email: "b@x.in", phone: "9222", phase: "Phase 1", status: "refunded", region: "India", weeksAttended: 0 },
+    { id: 3, name: "C", email: "c@x.in", phone: "9333", phase: "Phase 1", status: "never_attended", region: "Overseas", weeksAttended: 0 },
+    { id: 4, name: "D", email: "b@x.in", phone: "9444", phase: "Phase 2", status: "active", region: "India", weeksAttended: 0 }
+  ] };
+  const all = gosurilaReport(model, byEmail, { withPeople: true, today: "2026-12-09" });
+  assert.equal(all.straight.counts.paid, 2, "refunded B is not counted");
+  assert.equal(all.side.counts.paid, 1);
+  assert.equal(gosurilaReport(model, byEmail, { region: "India" }).straight.counts.paid, 1);
+  assert.equal(gosurilaReport(model, byEmail, { region: "Overseas" }).straight.counts.paid, 1);
+  const viewer = gosurilaReport(model, byEmail, { withPeople: false, today: "2026-12-09" });
+  assert.equal(/9111|9333|9444|a@x\.in/.test(JSON.stringify(viewer)), false, "no phones or emails for Viewers");
+  assert.equal(viewer.straight.people, undefined);
+  assert.ok(viewer.straight.cameSplit && viewer.straight.daily, "Viewers still get the graphs");
+});
+
+test("GoSurila edge: lists, stages and graphs always add up to the paid number (300 mixed people)", () => {
+  const users = [], watched = [], evals = [], rows = [];
+  for (let i = 0; i < 300; i++) {
+    users.push(U(`u${i}`, `p${i}@x.in`, { is_active: i % 3 !== 0 }));
+    if (i % 4 === 0) watched.push({ _id: `w${i}`, student_id: `u${i}`, watched_at: `2026-11-${String(1 + (i % 28)).padStart(2, "0")}T10:00:00Z` });
+    if (i % 7 === 0) evals.push({ key: `e${i}`, student_id: `u${i}`, created_at: `2026-12-0${1 + (i % 8)}T10:00:00Z`, score: 50 });
+    rows.push({ id: i, email: i % 50 === 0 ? `missing${i}@x.in` : `p${i}@x.in`, weeksAttended: i % 2 });
+  }
+  const { byEmail } = summarize({ users, watched, evals });
+  const r = learnersInGosurila(rows, byEmail, { today: "2026-12-09", days: 40 });
+  const c = r.counts;
+  assert.equal(Object.values(c.byStage).reduce((t, n) => t + n, 0), c.paid);
+  assert.equal(c.activated + c.notActivated, c.paid);
+  assert.equal(c.watched + c.noVideo, c.paid);
+  assert.equal(c.evaluated + c.noEval, c.paid);
+  assert.equal(r.cameSplit.came.n + r.cameSplit.notCame.n, c.paid);
+  assert.equal(r.cameSplit.came.activated + r.cameSplit.notCame.activated, c.activated);
+  assert.equal(r.daily.at(-1).firstVideo, c.watched, "the graph ends at today's total");
+  assert.equal(r.daily.at(-1).firstEval, c.evaluated);
+  for (let i = 1; i < r.daily.length; i++) assert.ok(r.daily[i].firstVideo >= r.daily[i - 1].firstVideo, "a running total never goes down");
+});
+
+test("GoSurila edge: rows arriving while paging (a row repeated on two pages) are counted once", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  let call = 0;
+  const base = Array.from({ length: 1500 }, (_, i) => ({ _id: `w${i}`, student_id: "a", watched_at: "2026-12-01T00:00:00Z" }));
+  const fresh = ["n1", "n2", "n3"].map(id => ({ _id: id, student_id: "a", watched_at: "2026-12-09T00:00:00Z" }));
+  const fetchImpl = async url => {
+    const u = new URL(url), offset = Number(u.searchParams.get("offset")), limit = Number(u.searchParams.get("limit"));
+    const rows = call++ === 0 ? base : fresh.concat(base); // 3 new rows land on top after page 1
+    return ok({ success: true, data: { total: rows.length, limit, offset, rows: rows.slice(offset, offset + limit) } });
+  };
+  const t = await fetchTable("watched_videos", { fetchImpl, pause: 0, retryWait: 0 });
+  const { students } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: t.rows, evals: [] });
+  assert.equal(students[0].videos, 1500, "the 3 repeated rows are not counted twice");
+});
+
+test("GoSurila edge: fewer rows than GoSurila says it has = an error, never a silent undercount", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const fetchImpl = async url => { const offset = Number(new URL(url).searchParams.get("offset")); return ok({ success: true, data: { total: 1500, rows: offset === 0 ? Array.from({ length: 1000 }, (_, i) => ({ _id: `${i}` })) : [] } }); };
+  await assert.rejects(fetchTable("users", { fetchImpl, pause: 0, retryWait: 0 }), /got 1000 of 1500/);
+});
+
+test("GoSurila edge: an unexpected reply is tried 5 times, then reported", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  let n = 0;
+  const fetchImpl = async () => { n++; return ok({ success: false, message: "maintenance" }); };
+  await assert.rejects(fetchTable("users", { fetchImpl, pause: 0, retryWait: 0 }), /unexpected reply/);
+  assert.equal(n, 5);
+});
+
+test("GoSurila edge: GoSurila down during a refresh = the earlier copy stays, its time is not moved, the error shows", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  Object.assign(_test.cache, { data: null, at: null, error: null, loading: null });
+  const tables = { users: [U("a", "a@x.in", { is_active: true })], watched_videos: [], xp_ledger: [], analysis_jobs: [] };
+  const good = await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
+  assert.equal(good.funnel.activated, 1);
+  const at = _test.cache.at;
+  const after = await refreshGosurila({ fetchImpl: fakeGs(tables, { failTable: "xp_ledger" }), pause: 0, retryWait: 0, log: {} });
+  assert.equal(after.funnel.activated, 1, "earlier copy kept");
+  assert.equal(_test.cache.at, at);
+  assert.match(_test.cache.error, /xp_ledger/);
+  await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
+  assert.equal(_test.cache.error, null, "the next good refresh clears the error");
+});
+
+test("GoSurila edge: two refreshes at the same time = one read of GoSurila, not two", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  let reads = 0;
+  const f = fakeGs({ users: [U("a", "a@x.in")], watched_videos: [], xp_ledger: [], analysis_jobs: [] }, { onCall: () => reads++ });
+  const [x, y] = await Promise.all([refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} }), refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} })]);
+  assert.equal(x, y);
+  assert.equal(reads, 4, "one page per table, once");
+});
+
+test("GoSurila edge: no key = not connected and nothing is fetched", async () => {
+  const keep = process.env.GOSURILA_API_KEY;
+  delete process.env.GOSURILA_API_KEY;
+  assert.equal(await refreshGosurila({ fetchImpl: async () => { throw new Error("must not fetch"); } }), null);
+  assert.equal(gosurilaNow().configured, false);
+  process.env.GOSURILA_API_KEY = keep;
 });

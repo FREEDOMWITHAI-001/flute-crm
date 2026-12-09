@@ -13,7 +13,7 @@ import { weekday } from "./time.js";
 import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
-import { gosurilaNow, learnersInGosurila, GS_STAGES, refreshGosurila, gosurilaConfigured } from "./gosurila.js";
+import { gosurilaNow, gosurilaReport, GS_STAGES, refreshGosurila, gosurilaConfigured } from "./gosurila.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -244,12 +244,7 @@ export function createApp() {
     const withPeople = req.user.role === "Admin";
     out.app = g.data.funnel;
     out.rowCounts = g.data.rowCounts;
-    out.flutes = {};
-    for (const [key, phase] of [["straight", "Phase 1"], ["side", "Phase 2"]]) {
-      const rows = m.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
-      const r = learnersInGosurila(rows, g.data.byEmail);
-      out.flutes[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily };
-    }
+    out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople });
     res.json(out);
   }));
 

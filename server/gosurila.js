@@ -3,6 +3,7 @@
 // memory and refreshed in the background, so a slow or broken GoSurila never slows the CRM.
 // Sai, 9 Dec: who has not activated GoSurila, not watched any video, not done any evaluation; and the app's funnel.
 import { normEmail } from "./match.js";
+import { istDate, todayIst } from "./time.js";
 
 const BASE = () => (process.env.GOSURILA_URL || "https://gosurila.com/api/readonly").replace(/\/+$/, "");
 const REFRESH_MIN = () => Math.max(15, Number(process.env.GOSURILA_REFRESH_MINUTES) || 120);
@@ -55,7 +56,7 @@ async function getPage(table, limit, offset, fetchImpl, retryWait = 2000) {
 }
 
 /** Every row of one table, a page at a time (one request at a time, so GoSurila is never flooded). */
-export async function fetchTable(table, { fetchImpl = fetch, pause = 500, retryWait = 2000 } = {}) {
+export async function fetchTable(table, { fetchImpl = fetch, pause = 200, retryWait = 2000 } = {}) {
   const { limit, fields } = TABLES[table];
   const pick = r => Object.fromEntries(fields.map(k => [k, r[k] ?? null]));
   const first = await getPage(table, limit, 0, fetchImpl, retryWait);
@@ -109,13 +110,21 @@ export function summarize({ users, watched, evals }) {
     if (e.created_at && (!s.lastEvalAt || e.created_at > s.lastEvalAt)) s.lastEvalAt = e.created_at;
     if (typeof e.score === "number" && (s.bestScore == null || e.score > s.bestScore)) s.bestScore = e.score;
   }
-  // One email can have more than one account: keep the one that went furthest
+  // One email can have more than one account (e.g. videos on one, recordings on the other): one person, so their
+  // activity is added together — activated if any account is, videos and evaluations summed, earliest/latest dates kept
   const byEmail = new Map();
-  const rank = s => (s.evals ? 3 : 0) + (s.videos ? 2 : 0) + (s.activated ? 1 : 0);
+  const min = (a, b) => (!a ? b : !b ? a : a < b ? a : b), max = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
   for (const s of byId.values()) {
     if (!s.email) continue;
     const cur = byEmail.get(s.email);
-    if (!cur || rank(s) > rank(cur) || (rank(s) === rank(cur) && s.evals + s.videos > cur.evals + cur.videos)) byEmail.set(s.email, s);
+    if (!cur) { byEmail.set(s.email, { ...s, accounts: 1 }); continue; }
+    byEmail.set(s.email, {
+      ...cur, accounts: cur.accounts + 1, activated: cur.activated || s.activated, activatedAt: min(cur.activatedAt, s.activatedAt),
+      createdAt: min(cur.createdAt, s.createdAt), videos: cur.videos + s.videos, evals: cur.evals + s.evals,
+      firstVideoAt: min(cur.firstVideoAt, s.firstVideoAt), lastVideoAt: max(cur.lastVideoAt, s.lastVideoAt),
+      firstEvalAt: min(cur.firstEvalAt, s.firstEvalAt), lastEvalAt: max(cur.lastEvalAt, s.lastEvalAt),
+      bestScore: cur.bestScore == null ? s.bestScore : s.bestScore == null ? cur.bestScore : Math.max(cur.bestScore, s.bestScore)
+    });
   }
   return { students: [...byId.values()], byEmail };
 }
@@ -156,7 +165,7 @@ export function appFunnel(students) {
  * Our paid learners (rows from the batch model) matched to GoSurila by email.
  * → { counts, people: [{ learner fields…, stage, videos, evals, … }] }
  */
-export function learnersInGosurila(rows, byEmail, { today = new Date().toISOString().slice(0, 10), days = 28 } = {}) {
+export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 28 } = {}) {
   const people = rows.map(r => {
     const s = byEmail.get(normEmail(r.email)) || null;
     return {
@@ -186,31 +195,46 @@ export function learnersInGosurila(rows, byEmail, { today = new Date().toISOStri
       const g = people.filter(f);
       return [k, { n: g.length, activated: g.filter(p => p.activated).length, watched: g.filter(p => p.videos > 0).length, evaluated: g.filter(p => p.evals > 0).length }];
     })),
-    // Graph: day by day (UTC dates), how many had watched their first video / sent their first evaluation by then.
+    // Graph: day by day (India dates, like the rest of the app), how many had watched their first video / sent their
+    // first evaluation by the end of that day.
     // No activation line: GoSurila has no reliable activation date before 25 Nov.
     daily: Array.from({ length: days }, (_, i) => {
       const day = new Date(Date.parse(today + "T00:00:00Z") - (days - 1 - i) * 864e5).toISOString().slice(0, 10);
-      const by = k => people.filter(p => p[k] && p[k].slice(0, 10) <= day).length;
+      const by = k => people.filter(p => p[k] && istDate(p[k]) <= day).length;
       return { day, firstVideo: by("firstVideoAt"), firstEval: by("firstEvalAt") };
     }),
     people
   };
 }
 
+/**
+ * What the GoSurila page shows for one batch: each flute's paid learners (refunded left out, Region filter applied)
+ * matched to GoSurila. Names and phones only when withPeople (Admins); everyone else gets counts and graphs.
+ */
+export function gosurilaReport(model, byEmail, { region = "All", withPeople = false, today } = {}) {
+  const out = {};
+  for (const [key, phase] of [["straight", "Phase 1"], ["side", "Phase 2"]]) {
+    const rows = model.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
+    const r = learnersInGosurila(rows, byEmail, today ? { today } : {});
+    out[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily };
+  }
+  return out;
+}
+
 // ---------- In-memory copy, refreshed in the background ----------
 const cache = { data: null, at: null, loading: null, error: null, startedAt: null };
 
 /** Start a refresh if none is running; returns the running promise. */
-export function refreshGosurila({ fetchImpl = fetch, log = console } = {}) {
+export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retryWait } = {}) {
   if (!gosurilaConfigured()) return Promise.resolve(null);
   if (cache.loading) return cache.loading;
   cache.startedAt = new Date().toISOString();
   cache.loading = (async () => {
     try {
-      const users = await fetchTable("users", { fetchImpl });
-      const watched = await fetchTable("watched_videos", { fetchImpl });
-      const xp = await fetchTable("xp_ledger", { fetchImpl });
-      const jobs = await fetchTable("analysis_jobs", { fetchImpl });
+      const users = await fetchTable("users", { fetchImpl, pause, retryWait });
+      const watched = await fetchTable("watched_videos", { fetchImpl, pause, retryWait });
+      const xp = await fetchTable("xp_ledger", { fetchImpl, pause, retryWait });
+      const jobs = await fetchTable("analysis_jobs", { fetchImpl, pause, retryWait });
       const evals = evaluationsOf(xp.rows, jobs.rows);
       const sum = summarize({ users: users.rows, watched: watched.rows, evals });
       cache.data = { ...sum, funnel: appFunnel(sum.students), rowCounts: { users: users.total, watched: watched.total, evals: new Set(evals.map(e => e.key)).size } };
@@ -225,6 +249,8 @@ export function refreshGosurila({ fetchImpl = fetch, log = console } = {}) {
       cache.loading = null;
     }
   })();
+  // On Vercel the function may be paused once the reply is sent: ask it to keep this read running (up to its 300 s)
+  try { globalThis[Symbol.for("@vercel/request-context")]?.get?.()?.waitUntil?.(cache.loading); } catch { /* not on Vercel */ }
   return cache.loading;
 }
 
