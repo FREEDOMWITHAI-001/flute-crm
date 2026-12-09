@@ -1,7 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf, gosurilaReport, refreshGosurila, gosurilaNow, _test } from "../server/gosurila.js";
+import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf, gosurilaReport, refreshGosurila, gosurilaNow, packSummary, unpackSummary, _test } from "../server/gosurila.js";
+
+// A stand-in for the one gosurila_cache row in our database (tests never touch a real database)
+function memStore() {
+  const row = { data: null, at: null, refreshing_since: null, error: null }, calls = { claim: 0, save: 0, load: 0 };
+  return { row, calls,
+    async load() { calls.load++; return row.data ? { ...row } : null; },
+    async meta() { return { at: row.at, refreshing_since: row.refreshing_since, error: row.error }; },
+    async claim() { calls.claim++; if (row.refreshing_since && Date.now() - Date.parse(row.refreshing_since) < 8 * 60000) return false; row.refreshing_since = new Date().toISOString(); return true; },
+    async save(d) { calls.save++; row.data = JSON.parse(JSON.stringify(d)); row.at = new Date().toISOString(); row.refreshing_since = null; row.error = null; },
+    async fail(e) { row.refreshing_since = null; row.error = String(e); } };
+}
+const freshCache = store => Object.assign(_test.cache, { data: null, at: null, error: null, loading: null, othersRefreshing: false, store });
 
 const U = (id, email, extra = {}) => ({ _id: id, email, name: id, role: "student", is_guest: null, is_active: false, activated_at: null, created_at: "2026-11-20T00:00:00Z", ...extra });
 
@@ -110,10 +122,12 @@ test("GoSurila: a refused key stops at once (no retry loop)", async () => {
   assert.equal(n, 1);
 });
 
-test("GoSurila: the connector never writes (no POST/PUT/PATCH/DELETE) and stores nothing in our database", () => {
+test("GoSurila: the connector never writes to GoSurila (GET only) and in our database touches only its own gosurila_cache row", () => {
   const src = fs.readFileSync(new URL("../server/gosurila.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /method:\s*"(POST|PUT|PATCH|DELETE)"/);
-  assert.doesNotMatch(src, /from "\.\/db\.js"/);
+  const tables = [...src.matchAll(/(?:FROM|INTO|UPDATE)\s+(\w+)/g)].map(m => m[1]);
+  assert.ok(tables.length > 0);
+  assert.deepEqual([...new Set(tables)], ["gosurila_cache"]);
 });
 
 test("GoSurila: an evaluation = a scored recording from xp_ledger or analysis_jobs, one per attempt (not the 94 MB-a-page sessions table)", () => {
@@ -283,7 +297,7 @@ test("GoSurila edge: an unexpected reply is tried 5 times, then reported", async
 
 test("GoSurila edge: GoSurila down during a refresh = the earlier copy stays, its time is not moved, the error shows", async () => {
   process.env.GOSURILA_API_KEY = "gsr_ro_test";
-  Object.assign(_test.cache, { data: null, at: null, error: null, loading: null });
+  const store = memStore(); freshCache(store);
   const tables = { users: [U("a", "a@x.in", { is_active: true })], watched_videos: [], xp_ledger: [], analysis_jobs: [] };
   const good = await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
   assert.equal(good.funnel.activated, 1);
@@ -292,6 +306,8 @@ test("GoSurila edge: GoSurila down during a refresh = the earlier copy stays, it
   assert.equal(after.funnel.activated, 1, "earlier copy kept");
   assert.equal(_test.cache.at, at);
   assert.match(_test.cache.error, /xp_ledger/);
+  assert.equal(store.row.refreshing_since, null, "a failed read frees the lock");
+  assert.match(store.row.error, /xp_ledger/);
   await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
   assert.equal(_test.cache.error, null, "the next good refresh clears the error");
 });
@@ -299,6 +315,7 @@ test("GoSurila edge: GoSurila down during a refresh = the earlier copy stays, it
 test("GoSurila edge: two refreshes at the same time = one read of GoSurila, not two", async () => {
   process.env.GOSURILA_API_KEY = "gsr_ro_test";
   let reads = 0;
+  freshCache(memStore());
   const f = fakeGs({ users: [U("a", "a@x.in")], watched_videos: [], xp_ledger: [], analysis_jobs: [] }, { onCall: () => reads++ });
   const [x, y] = await Promise.all([refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} }), refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} })]);
   assert.equal(x, y);
@@ -309,6 +326,67 @@ test("GoSurila edge: no key = not connected and nothing is fetched", async () =>
   const keep = process.env.GOSURILA_API_KEY;
   delete process.env.GOSURILA_API_KEY;
   assert.equal(await refreshGosurila({ fetchImpl: async () => { throw new Error("must not fetch"); } }), null);
-  assert.equal(gosurilaNow().configured, false);
+  assert.equal((await gosurilaNow()).configured, false);
   process.env.GOSURILA_API_KEY = keep;
+});
+
+// ---------- Saved copy (Sai, 9 Dec: "taking so much time every time") ----------
+
+test("GoSurila saved copy: packing and unpacking gives exactly the same people and numbers", () => {
+  const users = [U("a", "a@x.in", { is_active: true }), U("b", "b@x.in", { is_active: true }), U("c", "c@x.in"), U("d", "d@x.in"), U("d2", "D@x.in ", { is_active: true })];
+  const { byEmail } = summarize({ users, watched: [{ _id: "w", student_id: "a", watched_at: "2026-12-01T10:00:00Z" }], evals: [{ key: "e", student_id: "a", created_at: "2026-12-02T10:00:00Z", score: 77 }] });
+  const back = unpackSummary(JSON.parse(JSON.stringify(packSummary(byEmail))));
+  const rows = ["a", "b", "c", "d", "z"].map((x, i) => ({ id: i, email: `${x}@x.in`, weeksAttended: i % 2 }));
+  assert.deepEqual(learnersInGosurila(rows, back, { today: "2026-12-09", days: 5 }), learnersInGosurila(rows, byEmail, { today: "2026-12-09", days: 5 }));
+  assert.equal(back.get("d@x.in").accounts, 2);
+  assert.ok(JSON.stringify(packSummary(byEmail)).length < 600, "people with no activity are stored as just their email");
+});
+
+test("GoSurila saved copy: a fresh server shows the saved numbers at once, without reading GoSurila", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  const tables = { users: [U("a", "a@x.in", { is_active: true })], watched_videos: [], xp_ledger: [], analysis_jobs: [] };
+  await refreshGosurila({ fetchImpl: fakeGs(tables), pause: 0, retryWait: 0, log: {} });
+  // another server starting cold: empty memory, same database row
+  freshCache(store);
+  const now = await gosurilaNow({ fetchImpl: async () => { throw new Error("must not read GoSurila"); } });
+  assert.equal(now.data.funnel.activated, 1);
+  assert.equal(now.loading, false, "no waiting");
+  assert.equal(store.calls.load, 1);
+});
+
+test("GoSurila saved copy: while one server refreshes, the others keep showing the saved copy and do not read GoSurila too", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  await refreshGosurila({ fetchImpl: fakeGs({ users: [U("a", "a@x.in", { is_active: true })], watched_videos: [], xp_ledger: [], analysis_jobs: [] }), pause: 0, retryWait: 0, log: {} });
+  store.row.at = new Date(Date.now() - 5 * 3600e3).toISOString(); // saved copy is 5 hours old
+  store.row.refreshing_since = new Date().toISOString();           // and another server is refreshing it right now
+  freshCache(store);
+  let reads = 0;
+  const r = await refreshGosurila({ fetchImpl: async () => { reads++; throw new Error("no"); }, pause: 0, retryWait: 0, log: {} });
+  assert.equal(reads, 0, "the lock is taken: this server does not read GoSurila");
+  assert.equal(r, null);
+  const now = await gosurilaNow();
+  assert.equal(now.loading, true, "the page says a fresh copy is on its way");
+  assert.equal(now.data.funnel.activated, 1, "and shows the saved numbers meanwhile");
+});
+
+test("GoSurila saved copy: a refresh that died frees its lock after 8 minutes", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  store.row.refreshing_since = new Date(Date.now() - 9 * 60000).toISOString();
+  await refreshGosurila({ fetchImpl: fakeGs({ users: [U("a", "a@x.in")], watched_videos: [], xp_ledger: [], analysis_jobs: [] }), pause: 0, retryWait: 0, log: {} });
+  assert.equal(store.calls.save, 1);
+  assert.equal(store.row.refreshing_since, null);
+});
+
+test("GoSurila: the four tables are read side by side, still one page at a time per table", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  freshCache(memStore());
+  let open = 0, most = 0;
+  const big = n => Array.from({ length: n }, (_, i) => ({ _id: `${i}`, student_id: "a", email: `${i}@x.in`, role: "student" }));
+  const base = fakeGs({ users: big(2500), watched_videos: big(2500), xp_ledger: big(2500), analysis_jobs: big(2500) });
+  const fetchImpl = async url => { open++; most = Math.max(most, open); await new Promise(r => setTimeout(r, 5)); try { return await base(url); } finally { open--; } };
+  await refreshGosurila({ fetchImpl, pause: 0, retryWait: 0, log: {} });
+  assert.equal(most, 4, "never more than one request per table at the same time");
 });

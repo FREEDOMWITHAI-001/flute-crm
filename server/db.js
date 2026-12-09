@@ -287,7 +287,17 @@ const MIGRATIONS = [
   // Audit 7 Dec: one "came" rule everywhere = 1+ minute in the class (Harsh's rule). Moves only the old 20-minute
   // default; any other value an admin chose in Setup › Rules stays as it is.
   `UPDATE settings SET value = jsonb_set(value, '{attendedMinMinutes}', '1'::jsonb)
-   WHERE key = 'rules' AND value->>'attendedMinMinutes' = '20'`
+   WHERE key = 'rules' AND value->>'attendedMinMinutes' = '20'`,
+  // GoSurila (9 Dec): one row with the summary of the last read, shared by every server, and a lock so only one
+  // server reads GoSurila at a time. Only our own copy: nothing is written to GoSurila.
+  `CREATE TABLE IF NOT EXISTS gosurila_cache (
+     id INTEGER PRIMARY KEY CHECK (id = 1),
+     data JSONB,
+     at TIMESTAMPTZ,
+     refreshing_since TIMESTAMPTZ,
+     error TEXT
+   );
+   ALTER TABLE gosurila_cache ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

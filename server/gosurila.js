@@ -1,6 +1,6 @@
 // GoSurila (the practice app) — READ-ONLY. Its read-only API key (GOSURILA_API_KEY) can only read; this file only
-// ever sends GET requests. Nothing is written to GoSurila and nothing is stored in our database: the data is kept in
-// memory and refreshed in the background, so a slow or broken GoSurila never slows the CRM.
+// ever sends GET requests and nothing is written to GoSurila. A summary of the last read is saved in our own database
+// (one row in gosurila_cache) so every server shows it at once; a slow or broken GoSurila never slows the CRM.
 // Sai, 9 Dec: who has not activated GoSurila, not watched any video, not done any evaluation; and the app's funnel.
 import { normEmail } from "./match.js";
 import { istDate, todayIst } from "./time.js";
@@ -171,7 +171,7 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
     return {
       learnerId: r.id, name: r.name, email: r.email, phone: r.phone, region: r.region, phase: r.phase,
       weeksAttended: r.weeksAttended, heldWeeks: r.heldWeeks,
-      stage: stageOf(s), hasAccount: !!s, activated: !!s?.activated, joinedAppAt: s?.createdAt || null,
+      stage: stageOf(s), hasAccount: !!s, activated: !!s?.activated,
       videos: s?.videos || 0, evals: s?.evals || 0, lastVideoAt: s?.lastVideoAt || null, lastEvalAt: s?.lastEvalAt || null,
       firstVideoAt: s?.firstVideoAt || null, firstEvalAt: s?.firstEvalAt || null,
       bestScore: s?.bestScore ?? null
@@ -221,29 +221,93 @@ export function gosurilaReport(model, byEmail, { region = "All", withPeople = fa
   return out;
 }
 
-// ---------- In-memory copy, refreshed in the background ----------
-const cache = { data: null, at: null, loading: null, error: null, startedAt: null };
+// ---------- Saved copy (Sai, 9 Dec: "taking so much time every time") ----------
+// Every Vercel instance used to start empty and re-read GoSurila (~4 min). Now the summary of the last read is kept in
+// our own database (one row, gosurila_cache): any instance shows it at once, and when it is older than REFRESH_MIN one
+// instance (a lock in the same row) refreshes it in the background while everyone keeps seeing the saved numbers.
+// Nothing is ever written to GoSurila.
 
-/** Start a refresh if none is running; returns the running promise. */
-export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retryWait } = {}) {
+/** Summary → small JSON (people with no activity are just an email). */
+export function packSummary(byEmail) {
+  const active = [], quiet = [];
+  for (const [email, s] of byEmail) {
+    if (!s.activated && !s.videos && !s.evals) quiet.push(email);
+    else active.push([email, s.activated ? 1 : 0, s.videos, s.evals, s.firstVideoAt, s.lastVideoAt, s.firstEvalAt, s.lastEvalAt, s.createdAt, s.accounts || 1, s.bestScore ?? null]);
+  }
+  return { v: 1, active, quiet };
+}
+export function unpackSummary(p) {
+  const byEmail = new Map();
+  for (const e of p.quiet || []) byEmail.set(e, { email: e, activated: false, videos: 0, evals: 0, firstVideoAt: null, lastVideoAt: null, firstEvalAt: null, lastEvalAt: null, createdAt: null, accounts: 1, bestScore: null });
+  for (const [email, a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore] of p.active || [])
+    byEmail.set(email, { email, activated: !!a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore });
+  return byEmail;
+}
+
+// The one database row. LOCK_MIN: a refresh that died (e.g. Vercel stopped it) frees the lock after this long.
+const LOCK_MIN = 8;
+const dbStore = {
+  async load() {
+    const { q1 } = await import("./db.js");
+    return q1(`SELECT data, at, refreshing_since, error FROM gosurila_cache WHERE id = 1`);
+  },
+  async meta() {
+    const { q1 } = await import("./db.js");
+    return q1(`SELECT at, refreshing_since, error FROM gosurila_cache WHERE id = 1`);
+  },
+  // true = this instance may refresh now (nobody else is, or their refresh died)
+  async claim() {
+    const { q, q1 } = await import("./db.js");
+    await q(`INSERT INTO gosurila_cache (id) VALUES (1) ON CONFLICT (id) DO NOTHING`);
+    const row = await q1(`UPDATE gosurila_cache SET refreshing_since = now()
+      WHERE id = 1 AND (refreshing_since IS NULL OR refreshing_since < now() - interval '${LOCK_MIN} minutes') RETURNING id`);
+    return !!row;
+  },
+  async save(data) {
+    const { q } = await import("./db.js");
+    await q(`UPDATE gosurila_cache SET data = $1, at = now(), refreshing_since = NULL, error = NULL WHERE id = 1`, [JSON.stringify(data)]);
+  },
+  async fail(error) {
+    const { q } = await import("./db.js");
+    await q(`UPDATE gosurila_cache SET refreshing_since = NULL, error = $1 WHERE id = 1`, [String(error).slice(0, 500)]);
+  }
+};
+
+const cache = { data: null, at: null, loading: null, error: null, startedAt: null, othersRefreshing: false, store: dbStore };
+const asIso = v => (v == null ? null : v instanceof Date ? v.toISOString() : new Date(v).toISOString());
+function useSaved(row) {
+  if (!row || !row.data) return false;
+  const p = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+  cache.data = { byEmail: unpackSummary(p.summary), funnel: p.funnel, rowCounts: p.rowCounts };
+  cache.at = asIso(row.at);
+  return true;
+}
+
+/** Read GoSurila (the 4 tables side by side, one page at a time each), save the summary, free the lock. */
+export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retryWait, claimed = false } = {}) {
   if (!gosurilaConfigured()) return Promise.resolve(null);
   if (cache.loading) return cache.loading;
   cache.startedAt = new Date().toISOString();
   cache.loading = (async () => {
     try {
-      const users = await fetchTable("users", { fetchImpl, pause, retryWait });
-      const watched = await fetchTable("watched_videos", { fetchImpl, pause, retryWait });
-      const xp = await fetchTable("xp_ledger", { fetchImpl, pause, retryWait });
-      const jobs = await fetchTable("analysis_jobs", { fetchImpl, pause, retryWait });
+      if (!claimed && !(await cache.store.claim())) { cache.othersRefreshing = true; return cache.data; }
+      const opt = { fetchImpl, pause, retryWait };
+      const [users, watched, xp, jobs] = await Promise.all(["users", "watched_videos", "xp_ledger", "analysis_jobs"].map(t => fetchTable(t, opt)));
       const evals = evaluationsOf(xp.rows, jobs.rows);
       const sum = summarize({ users: users.rows, watched: watched.rows, evals });
-      cache.data = { ...sum, funnel: appFunnel(sum.students), rowCounts: { users: users.total, watched: watched.total, evals: new Set(evals.map(e => e.key)).size } };
+      const funnel = appFunnel(sum.students), rowCounts = { users: users.total, watched: watched.total, evals: new Set(evals.map(e => e.key)).size };
+      // Through the same pack/unpack as every other instance, so all show exactly the same numbers
+      const saved = { summary: packSummary(sum.byEmail), funnel, rowCounts };
+      await cache.store.save(saved);
+      cache.data = { byEmail: unpackSummary(saved.summary), funnel, rowCounts };
       cache.at = new Date().toISOString();
       cache.error = null;
+      cache.othersRefreshing = false;
       return cache.data;
     } catch (e) {
       cache.error = e.message || String(e);
       log.warn?.(`[gosurila] ${cache.error}`);
+      try { await cache.store.fail(cache.error); } catch { /* the lock frees itself after LOCK_MIN */ }
       return cache.data;
     } finally {
       cache.loading = null;
@@ -254,14 +318,28 @@ export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retry
   return cache.loading;
 }
 
-/** What we have now (never waits for GoSurila); starts a refresh when the copy is missing or old. */
-export function gosurilaNow({ force = false } = {}) {
+/**
+ * What to show now. Waits only for our own database (well under a second), never for GoSurila: loads the saved copy
+ * when this instance has none or another instance saved a newer one, and starts a background refresh when it is old.
+ */
+export async function gosurilaNow({ force = false } = {}) {
+  const base = () => ({
+    configured: gosurilaConfigured(), data: cache.data, at: cache.at, error: cache.error, refreshMinutes: REFRESH_MIN(),
+    loading: !!cache.loading || cache.othersRefreshing, startedAt: cache.loading ? cache.startedAt : null
+  });
+  if (!gosurilaConfigured()) return base();
+  try {
+    const m = await cache.store.meta();
+    const savedAt = asIso(m?.at);
+    if (savedAt && (!cache.at || savedAt > cache.at)) useSaved(await cache.store.load());
+    cache.othersRefreshing = !!m?.refreshing_since && Date.now() - Date.parse(asIso(m.refreshing_since)) < LOCK_MIN * 60000;
+    if (m?.error && !cache.loading) cache.error = m.error;
+  } catch (e) {
+    cache.error = `Couldn't read the saved GoSurila copy: ${e.message || e}`;
+  }
   const old = !cache.at || Date.now() - Date.parse(cache.at) > REFRESH_MIN() * 60000;
-  if (gosurilaConfigured() && (force || old) && !cache.loading) refreshGosurila();
-  return {
-    configured: gosurilaConfigured(), data: cache.data, at: cache.at, loading: !!cache.loading,
-    startedAt: cache.loading ? cache.startedAt : null, error: cache.error, refreshMinutes: REFRESH_MIN()
-  };
+  if ((force || old) && !cache.loading && !cache.othersRefreshing) refreshGosurila();
+  return base();
 }
 
-export const _test = { cache, TABLES };
+export const _test = { cache, TABLES, dbStore };

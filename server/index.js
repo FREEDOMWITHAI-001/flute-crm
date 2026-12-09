@@ -13,7 +13,7 @@ import { weekday } from "./time.js";
 import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
-import { gosurilaNow, gosurilaReport, GS_STAGES, refreshGosurila, gosurilaConfigured } from "./gosurila.js";
+import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./gosurila.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -237,7 +237,7 @@ export function createApp() {
   // GoSurila app (Sai, 9 Dec): our paid learners matched to their GoSurila account by email. READ-ONLY on GoSurila;
   // answers at once with the in-memory copy (refreshing in the background), names and phones for Admins only.
   app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer"), withBatch(async (req, res, m) => {
-    const g = gosurilaNow({ force: req.query.refresh === "1" && req.user.role === "Admin" });
+    const g = await gosurilaNow({ force: req.query.refresh === "1" && req.user.role === "Admin" });
     const out = { configured: g.configured, at: g.at, loading: g.loading, startedAt: g.startedAt, error: g.error, refreshMinutes: g.refreshMinutes, stages: GS_STAGES };
     if (!g.data) return res.json(out);
     const region = ["India", "Overseas"].includes(req.query.region) ? req.query.region : "All";
@@ -843,7 +843,7 @@ async function main() {
   store.warmUp();
   scheduleSync();
   // GoSurila: fetch a first copy a few seconds after start (read-only, in memory); later copies refresh on use
-  if (gosurilaConfigured()) setTimeout(() => refreshGosurila(), 5000);
+  if (gosurilaConfigured()) setTimeout(() => gosurilaNow().catch(() => {}), 5000);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
