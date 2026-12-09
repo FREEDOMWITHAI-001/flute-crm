@@ -7763,8 +7763,9 @@
     // A share that is not all never shows as 100% (1,317 of 1,322 is 99%, not 100%), and a few never show as 0%
     const gsPct = (a, b) => { if (!b) return "0%"; if (a === b) return "100%"; const p = (a / b) * 100; return p > 0 && p < 1 ? "<1%" : Math.min(99, Math.round(p)) + "%"; };
     const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "all"];
-    const GS_TABS = [["straight", "Straight Flute"], ["side", "Side Flute"], ["graphs", "Graphs"], ["app", "All of GoSurila"]];
-    const gsState = () => (state.gs ||= { tab: state.phase === "Phase 2" ? "side" : "straight", filter: "not_activated", limit: 50, q: "" });
+    // Same order as the Hackathon menu (Both flutes, Straight, Side); no separate Graphs tab: the graphs sit under "Both flutes" (Sai, 9 Dec)
+    const GS_TABS = [["both", "Both flutes"], ["straight", "Straight Flute"], ["side", "Side Flute"], ["app", "All of GoSurila"]];
+    const gsState = () => (state.gs ||= { tab: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", filter: "not_activated", limit: 50, q: "" });
     let gsPollTimer = null;
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
@@ -7785,10 +7786,10 @@
         </nav>
         ${status}`;
       if (st.tab === "straight" || st.tab === "side") html += gsFluteHtml(st.tab, d, stageWord);
-      else if (st.tab === "graphs") html += gsGraphsHtml(d);
+      else if (st.tab === "both") html += gsBothHtml(d) + gsGraphsHtml(d);
       else html += gsAppHtml(d);
       el.innerHTML = html;
-      if (st.tab === "graphs") gsCharts(d);
+      if (st.tab === "both") gsCharts(d);
     }
     // One flute: the numbers (each opens its people) and the list
     function gsFluteHtml(k, d, stageWord) {
@@ -7834,7 +7835,22 @@
           })()}
         </section>`;
     }
-    // Graphs tab (Sai, 9 Dec): Straight and Side together in every graph, always Straight (blue) first, Side (orange) second
+    // "Both flutes": each flute's numbers (a tap opens that flute's people), Straight first, then Side
+    function gsBothHtml(d) {
+      return GS_FLUTES.filter(([k]) => d.flutes[k]).map(([k, label]) => {
+        const c = d.flutes[k].counts, go = id => `gsFilter('${k}','${id}')`;
+        const steps = [["all", "Paid", c.paid], ["has_account", "Has a GoSurila account", c.hasAccount], ["activated", "Activated (signed in)", c.activated], ["watched", "Watched a video", c.watched], ["evaluated", "Did an evaluation", c.evaluated]];
+        return `
+          <section class="card gs-flute">
+            <div class="dash-flute-h"><h3>${esc(label)}</h3><b class="dash-paid">${fmtNum(c.paid)} paid</b><button class="gs-link" onclick="gsTab('${k}')">See the list</button></div>
+            <div class="gs-funnel">${steps.map(([id, l, n], i) => `
+              <button class="gs-step" onclick="${go(id)}" title="See the ${fmtNum(n)}"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${gsPct(n, c.paid)} of paid</small>` : "<small>this batch</small>"}<i style="width:${c.paid ? (n / c.paid) * 100 : 0}%"></i></button>`).join("")}
+            </div>
+            <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.noVideo], ["no_eval", c.noEval]].map(([id, n]) => `<button class="gs-chip" onclick="${go(id)}">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
+          </section>`;
+      }).join("");
+    }
+    // Graphs under "Both flutes" (Sai, 9 Dec): Straight and Side together in every graph, always Straight (blue) first, Side (orange) second
     const GS_FLUTES = [["straight", "Straight Flute"], ["side", "Side Flute"]];
     function gsGraphsHtml(d) {
       const fl = GS_FLUTES.filter(([k]) => d.flutes[k]);
@@ -7844,7 +7860,7 @@
       const starts = (k, key) => { const a = d.flutes[k].daily || []; return a.length >= 15 ? a[a.length - 1][key] - a[a.length - 15][key] : a.length ? a[a.length - 1][key] : 0; };
       const legend = `<div class="gs-legend">${fl.map(([k, l]) => `<span><i style="background:${k === "side" ? GS_ORANGE : GS_BLUE}"></i>${esc(l)}</span>`).join("")}</div>`;
       return `
-        <p class="gs-note gs-tap">Blue = Straight Flute, orange = Side Flute. Tap any bar to see the people behind it.</p>
+        <p class="gs-note gs-tap">In the graphs blue = Straight Flute, orange = Side Flute. Tap any number or bar to see the people behind it.</p>
         <section class="card gs-graph">
           <h3>How far have our paid learners got on GoSurila?</h3>
           <p class="gs-say">${fl.map(([k, l]) => line(k, l)).join("<br>")}</p>
