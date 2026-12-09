@@ -1294,7 +1294,11 @@
     .gs-status { font-size: 13px; color: var(--text-muted); margin: 2px 2px 0; }
     .gs-tabs { margin-top: 0; }
     .gs-graph h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
-    .gs-say { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); }
+    .gs-say { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
+    .gs-tap { margin: 0 2px; }
+    .gs-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+    .gs-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .gs-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
     .gs-status .bad { color: var(--danger, #B42318); }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -7723,7 +7727,7 @@
 
     /** A module that is not open yet: what it will do, back to Hackathon, and the whole Office map. */
     /* GoSurila app (Sai, 9 Dec): our paid learners in the practice app. Read-only from GoSurila.
-       Tabs (Sai, 9 Dec: one long page was confusing): Straight Flute · Side Flute · Graphs · All of GoSurila.
+       Tabs (Sai, 9 Dec: one long page was confusing): Straight Flute · Side Flute · Graphs · All of GoSurila (no numbers on the tabs).
        Every number, bar and badge is clickable: it opens the people behind it. */
     const GS_STEPS = [["activated", "Activated", p => p.activated], ["watched", "Watched a video", p => p.videos > 0], ["evaluated", "Did an evaluation", p => p.evals > 0]];
     // A filter id → [label, test, one-line explanation]
@@ -7760,7 +7764,7 @@
     const gsPct = (a, b) => { if (!b) return "0%"; if (a === b) return "100%"; const p = (a / b) * 100; return p > 0 && p < 1 ? "<1%" : Math.min(99, Math.round(p)) + "%"; };
     const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "all"];
     const GS_TABS = [["straight", "Straight Flute"], ["side", "Side Flute"], ["graphs", "Graphs"], ["app", "All of GoSurila"]];
-    const gsState = () => (state.gs ||= { tab: state.phase === "Phase 2" ? "side" : "straight", graphFlute: state.phase === "Phase 2" ? "side" : "straight", filter: "not_activated", limit: 50, q: "" });
+    const gsState = () => (state.gs ||= { tab: state.phase === "Phase 2" ? "side" : "straight", filter: "not_activated", limit: 50, q: "" });
     let gsPollTimer = null;
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
@@ -7775,17 +7779,16 @@
       if (!d.flutes) { el.innerHTML = `<section class="card">${status}</section>`; return; }
       const st = gsState();
       const stageWord = Object.fromEntries(d.stages || []);
-      const tabN = { straight: d.flutes.straight?.counts.notActivated, side: d.flutes.side?.counts.notActivated };
       let html = `
         <nav class="hub-tabs gs-tabs" aria-label="GoSurila">
-          ${GS_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="gsTab('${id}')">${esc(l)}${tabN[id] != null ? ` <span class="hub-n" title="Not activated">${fmtNum(tabN[id])}</span>` : ""}</button>`).join("")}
+          ${GS_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="gsTab('${id}')">${esc(l)}</button>`).join("")}
         </nav>
         ${status}`;
       if (st.tab === "straight" || st.tab === "side") html += gsFluteHtml(st.tab, d, stageWord);
       else if (st.tab === "graphs") html += gsGraphsHtml(d);
       else html += gsAppHtml(d);
       el.innerHTML = html;
-      if (st.tab === "graphs" && d.flutes[st.graphFlute]) gsCharts(st.graphFlute, d.flutes[st.graphFlute], stageWord);
+      if (st.tab === "graphs") gsCharts(d);
     }
     // One flute: the numbers (each opens its people) and the list
     function gsFluteHtml(k, d, stageWord) {
@@ -7831,31 +7834,37 @@
           })()}
         </section>`;
     }
-    // Graphs tab: three plain questions, one flute at a time
+    // Graphs tab (Sai, 9 Dec): Straight and Side together in every graph, always Straight (blue) first, Side (orange) second
+    const GS_FLUTES = [["straight", "Straight Flute"], ["side", "Side Flute"]];
     function gsGraphsHtml(d) {
-      const st = gsState(), k = st.graphFlute, f = d.flutes[k];
-      const pick = `<div class="gs-chips">${[["straight", "Straight Flute"], ["side", "Side Flute"]].map(([id, l]) => `<button class="gs-chip ${k === id ? "on" : ""}" onclick="gsGraphFlute('${id}')">${esc(l)}</button>`).join("")}</div>`;
-      if (!f) return `<section class="card">${pick}<p class="muted">No learners in this flute.</p></section>`;
-      const c = f.counts, cs = f.cameSplit;
-      const came = cs ? gsPct(cs.came.activated, cs.came.n) : "–", notCame = cs ? gsPct(cs.notCame.activated, cs.notCame.n) : "–";
-      const last = (f.daily || []).slice(-14), news = last.map((x, i) => { const prev = i ? last[i - 1] : (f.daily || [])[f.daily.length - 15] || { firstVideo: 0, firstEval: 0 }; return { v: x.firstVideo - prev.firstVideo, e: x.firstEval - prev.firstEval }; });
-      const sumV = news.reduce((t, x) => t + x.v, 0), sumE = news.reduce((t, x) => t + x.e, 0);
+      const fl = GS_FLUTES.filter(([k]) => d.flutes[k]);
+      if (!fl.length) return `<section class="card"><p class="muted" style="margin:0;">No learners in this batch yet.</p></section>`;
+      const line = (k, l) => { const c = d.flutes[k].counts; return `<b>${esc(l)}</b>: ${fmtNum(c.activated)} of ${fmtNum(c.paid)} signed in (${gsPct(c.activated, c.paid)}), ${fmtNum(c.watched)} watched a video (${gsPct(c.watched, c.paid)}), ${fmtNum(c.evaluated)} sent a recording (${gsPct(c.evaluated, c.paid)}).`; };
+      const cameLine = (k, l) => { const s = d.flutes[k].cameSplit; return s ? `<b>${esc(l)}</b>: ${gsPct(s.came.activated, s.came.n)} of the ${fmtNum(s.came.n)} who came to class signed in, against ${gsPct(s.notCame.activated, s.notCame.n)} of the ${fmtNum(s.notCame.n)} who did not.` : ""; };
+      const starts = (k, key) => { const a = d.flutes[k].daily || []; return a.length >= 15 ? a[a.length - 1][key] - a[a.length - 15][key] : a.length ? a[a.length - 1][key] : 0; };
+      const legend = `<div class="gs-legend">${fl.map(([k, l]) => `<span><i style="background:${k === "side" ? GS_ORANGE : GS_BLUE}"></i>${esc(l)}</span>`).join("")}</div>`;
       return `
-        <section class="card gs-flute">${pick}<p class="gs-note">Tap any bar to see the people behind it.</p></section>
+        <p class="gs-note gs-tap">Blue = Straight Flute, orange = Side Flute. Tap any bar to see the people behind it.</p>
         <section class="card gs-graph">
-          <h3>How far have our ${fmtNum(c.paid)} paid ${k === "side" ? "Side" : "Straight"} Flute learners got on GoSurila?</h3>
-          <p class="gs-say">${fmtNum(c.activated)} signed in (${gsPct(c.activated, c.paid)}), ${fmtNum(c.watched)} watched a video (${gsPct(c.watched, c.paid)}) and ${fmtNum(c.evaluated)} sent a recording for evaluation (${gsPct(c.evaluated, c.paid)}).</p>
-          <div class="chart-box gs-box"><canvas id="gs-funnel-${k}" role="img" aria-label="Paid, activated, watched a video, did an evaluation"></canvas></div>
+          <h3>How far have our paid learners got on GoSurila?</h3>
+          <p class="gs-say">${fl.map(([k, l]) => line(k, l)).join("<br>")}</p>
+          <div class="chart-box gs-box"><canvas id="gs-g-funnel" role="img" aria-label="Signed in, watched a video, did an evaluation: Straight and Side Flute"></canvas></div>${legend}
         </section>
-        ${cs ? `<section class="card gs-graph">
-          <h3>Does coming to class help?</h3>
-          <p class="gs-say">Of the ${fmtNum(cs.came.n)} who came to a Zoom class this batch, <b>${came}</b> signed in to GoSurila. Of the ${fmtNum(cs.notCame.n)} who did not come, <b>${notCame}</b> did.</p>
-          <div class="chart-box gs-box"><canvas id="gs-came-${k}" role="img" aria-label="Signed in, watched, evaluated: came to class vs did not"></canvas></div>
-        </section>` : ""}
         <section class="card gs-graph">
-          <h3>How many start each day?</h3>
-          <p class="gs-say">In the last 14 days, ${fmtNum(sumV)} watched their first GoSurila video and ${fmtNum(sumE)} sent their first recording for evaluation (India dates).</p>
-          <div class="chart-box gs-box"><canvas id="gs-daily-${k}" role="img" aria-label="New first videos and first evaluations per day"></canvas></div>
+          <h3>Does coming to class help?</h3>
+          <p class="gs-say">${fl.map(([k, l]) => cameLine(k, l)).join("<br>")}</p>
+          <div class="chart-box gs-box"><canvas id="gs-g-came" role="img" aria-label="Signed in to GoSurila: came to class vs did not, Straight and Side Flute"></canvas></div>
+          <div class="gs-legend"><span><i style="background:${GS_BLUE}"></i>Came to class (dark)</span><span><i style="background:${GS_BLUE_LIGHT}"></i>Did not come (light)</span></div>
+        </section>
+        <section class="card gs-graph">
+          <h3>How many watched their first video each day?</h3>
+          <p class="gs-say">Last 14 days (India dates): ${fl.map(([k, l]) => `${esc(l)} ${fmtNum(starts(k, "firstVideo"))}`).join(", ")}.</p>
+          <div class="chart-box gs-box"><canvas id="gs-g-video" role="img" aria-label="First videos per day, Straight and Side Flute"></canvas></div>${legend}
+        </section>
+        <section class="card gs-graph">
+          <h3>How many sent their first recording each day?</h3>
+          <p class="gs-say">Last 14 days (India dates): ${fl.map(([k, l]) => `${esc(l)} ${fmtNum(starts(k, "firstEval"))}`).join(", ")}.</p>
+          <div class="chart-box gs-box"><canvas id="gs-g-eval" role="img" aria-label="First evaluations per day, Straight and Side Flute"></canvas></div>${legend}
         </section>`;
     }
     function gsAppHtml(d) {
@@ -7881,60 +7890,67 @@
       }));
       ctx.restore();
     } });
-    // Blue = slot 1, orange = slot 2 (validated for colour-blind readers)
-    const GS_BLUE = "#2a78d6", GS_ORANGE = "#eb6834";
-    function gsCharts(k, f) {
+    // Blue = Straight Flute, orange = Side Flute (validated for colour-blind readers); light = "did not come"
+    const GS_BLUE = "#2a78d6", GS_ORANGE = "#eb6834", GS_BLUE_LIGHT = "#9ec5f4", GS_ORANGE_LIGHT = "#f5b59b";
+    function gsCharts(d) {
       if (typeof Chart === "undefined") return;
       const grid = getCssVar("--chart-grid"), tick = getCssVar("--chart-tick");
+      const fl = GS_FLUTES.filter(([k]) => d.flutes[k]);
+      const col = k => (k === "side" ? GS_ORANGE : GS_BLUE);
       // Re-draw after Chart.js has finished handling the click (destroying a chart inside its own click handler throws)
-      const open = id => setTimeout(() => window.gsFilter(k, id), 0);
+      const open = (k, id) => setTimeout(() => window.gsFilter(k, id), 0);
       const hover = (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; };
-      const c = f.counts;
-      const fu = document.getElementById(`gs-funnel-${k}`);
+      const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+      const base = { responsive: true, maintainAspectRatio: false, onHover: hover };
+      const legendOff = { legend: { display: false } };
+
+      const fu = document.getElementById("gs-g-funnel");
       if (fu) {
-        const steps = [["all", "Paid", c.paid], ["activated", "Signed in", c.activated], ["watched", "Watched a video", c.watched], ["evaluated", "Did an evaluation", c.evaluated]];
-        state.charts[`gsFunnel_${k}`] = new Chart(fu, {
-          type: "bar", plugins: [gsBarLabels((ds, i) => `${fmtNum(steps[i][2])}${i ? ` · ${gsPct(steps[i][2], c.paid)}` : ""}`)],
-          data: { labels: steps.map(s => s[1]), datasets: [{ data: steps.map(s => s[2]), backgroundColor: GS_BLUE, borderRadius: 4, borderSkipped: "start", barPercentage: 0.65 }] },
-          options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, layout: { padding: { right: 90 } },
-            plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => `${fmtNum(x.parsed.x)} people`, footer: () => "Click to see them" } } },
-            scales: { x: { beginAtZero: true, display: false }, y: { grid: { display: false }, ticks: { color: tick, font: { size: 13 } } } },
-            onHover: hover, onClick: (e, els) => { if (els.length) open(steps[els[0].index][0]); } }
-        });
-      }
-      const cm = document.getElementById(`gs-came-${k}`);
-      if (cm && f.cameSplit) {
-        const src = { came: f.cameSplit.came, notcame: f.cameSplit.notCame };
-        const groups = [["came", `Came to class (${fmtNum(src.came.n)})`, GS_BLUE], ["notcame", `Did not come (${fmtNum(src.notcame.n)})`, GS_ORANGE]];
-        state.charts[`gsCame_${k}`] = new Chart(cm, {
+        const steps = [["activated", "Signed in"], ["watched", "Watched a video"], ["evaluated", "Did an evaluation"]];
+        state.charts.gsGFunnel = new Chart(fu, {
           type: "bar", plugins: [gsBarLabels((ds, i) => `${ds.data[i]}%`)],
-          data: { labels: ["Signed in", "Watched a video", "Did an evaluation"], datasets: groups.map(([g, l, col]) => ({ label: l, group: g, data: GS_STEPS.map(s => (src[g].n ? Math.round((src[g][s[0]] / src[g].n) * 100) : 0)), backgroundColor: col, borderRadius: 4, borderSkipped: "start", barPercentage: 0.8, categoryPercentage: 0.6 })) },
-          options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
-            plugins: { legend: { position: "bottom", labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
-              tooltip: { callbacks: { label: x => { const g = src[x.dataset.group], s = GS_STEPS[x.dataIndex][0]; return `${fmtNum(g[s])} of ${fmtNum(g.n)} (${x.parsed.y}%)`; }, footer: () => "Click to see them" } } },
+          data: { labels: steps.map(s => s[1]), datasets: fl.map(([k, l]) => ({ label: l, flute: k, data: steps.map(([s]) => pctOf(d.flutes[k].counts[s], d.flutes[k].counts.paid)), backgroundColor: col(k), borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.6 })) },
+          options: { ...base, layout: { padding: { top: 18 } },
+            plugins: { ...legendOff, tooltip: { callbacks: { label: x => { const c = d.flutes[x.dataset.flute].counts; return `${x.dataset.label}: ${fmtNum(c[steps[x.dataIndex][0]])} of ${fmtNum(c.paid)} (${x.parsed.y}%)`; }, footer: () => "Click to see them" } } },
             scales: { y: { beginAtZero: true, max: 100, grid: { color: grid }, ticks: { color: tick, callback: v => v + "%" } }, x: { grid: { display: false }, ticks: { color: tick, font: { size: 13 } } } },
-            onHover: hover, onClick: (e, els) => { if (els.length) open(`${groups[els[0].datasetIndex][0]}:${GS_STEPS[els[0].index][0]}`); } }
+            onClick: (e, els) => { if (els.length) open(fl[els[0].datasetIndex][0], steps[els[0].index][0]); } }
         });
       }
-      const dl = document.getElementById(`gs-daily-${k}`);
-      if (dl && f.daily) {
-        const all = f.daily, last = all.slice(-14), start = all.length - 14;
-        const delta = (i, key) => all[start + i][key] - (start + i > 0 ? all[start + i - 1][key] : 0);
-        const series = [["video", "First video", "firstVideo", GS_BLUE], ["eval", "First evaluation", "firstEval", GS_ORANGE]];
-        state.charts[`gsDaily_${k}`] = new Chart(dl, {
+      const cm = document.getElementById("gs-g-came");
+      if (cm) {
+        const split = fl.filter(([k]) => d.flutes[k].cameSplit);
+        const sets = [["came", "Came to class", [GS_BLUE, GS_ORANGE]], ["notcame", "Did not come", [GS_BLUE_LIGHT, GS_ORANGE_LIGHT]]];
+        const grp = (k, g) => (g === "came" ? d.flutes[k].cameSplit.came : d.flutes[k].cameSplit.notCame);
+        state.charts.gsGCame = new Chart(cm, {
+          type: "bar", plugins: [gsBarLabels((ds, i) => `${ds.data[i]}%`)],
+          data: { labels: split.map(([, l]) => l), datasets: sets.map(([g, l, cols]) => ({ label: l, group: g, data: split.map(([k]) => pctOf(grp(k, g).activated, grp(k, g).n)), backgroundColor: split.map(([k]) => cols[k === "side" ? 1 : 0]), borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.6 })) },
+          options: { ...base, layout: { padding: { top: 18 } },
+            plugins: { ...legendOff, tooltip: { callbacks: { label: x => { const s = grp(split[x.dataIndex][0], x.dataset.group); return `${x.dataset.label}: ${fmtNum(s.activated)} of ${fmtNum(s.n)} signed in (${x.parsed.y}%)`; }, footer: () => "Click to see them" } } },
+            scales: { y: { beginAtZero: true, max: 100, grid: { color: grid }, ticks: { color: tick, callback: v => v + "%" } }, x: { grid: { display: false }, ticks: { color: tick, font: { size: 13 } } } },
+            onClick: (e, els) => { if (els.length) open(split[els[0].index][0], `${sets[els[0].datasetIndex][0]}:activated`); } }
+        });
+      }
+      // New starts per day, last 14 days: the change in each flute's running total
+      const perDay = (id, key, kind, chartKey) => {
+        const el = document.getElementById(id);
+        const ref = fl.find(([k]) => (d.flutes[k].daily || []).length);
+        if (!el || !ref) return;
+        const days = d.flutes[ref[0]].daily.slice(-14).map(x => x.day);
+        const series = k => { const a = d.flutes[k].daily || [], byDay = new Map(a.map((x, i) => [x.day, x[key] - (i ? a[i - 1][key] : x[key])])); return days.map(day => byDay.get(day) ?? 0); };
+        state.charts[chartKey] = new Chart(el, {
           type: "bar",
-          data: { labels: last.map(x => fmtShortDay(x.day)), datasets: series.map(([id, l, key, col]) => ({ label: l, kind: id, data: last.map((x, i) => delta(i, key)), backgroundColor: col, borderRadius: 3, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.7 })) },
-          options: { responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { position: "bottom", labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
-              tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmtNum(x.parsed.y)} ${x.parsed.y === 1 ? "person" : "people"}`, footer: () => "Click to see them" } } },
+          data: { labels: days.map(fmtShortDay), datasets: fl.map(([k, l]) => ({ label: l, flute: k, data: series(k), backgroundColor: col(k), borderRadius: 3, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.75 })) },
+          options: { ...base,
+            plugins: { ...legendOff, tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmtNum(x.parsed.y)} ${x.parsed.y === 1 ? "person" : "people"}`, footer: () => "Click to see them" } } },
             scales: { y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, precision: 0 } }, x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } } },
-            onHover: hover, onClick: (e, els) => { if (els.length) open(`day:${series[els[0].datasetIndex][0]}:${last[els[0].index].day}`); } }
+            onClick: (e, els) => { if (els.length) open(fl[els[0].datasetIndex][0], `day:${kind}:${days[els[0].index]}`); } }
         });
-      }
+      };
+      perDay("gs-g-video", "firstVideo", "video", "gsGVideo");
+      perDay("gs-g-eval", "firstEval", "eval", "gsGEval");
     }
     Object.assign(window, {
       gsTab(id) { gsState().tab = id; render(); },
-      gsGraphFlute(k) { gsState().graphFlute = k; render(); },
       gsFilter(k, id) {
         const s = gsState();
         s.tab = k; s.filter = id; s.limit = 50;
