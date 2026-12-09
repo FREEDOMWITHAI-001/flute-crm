@@ -381,6 +381,7 @@ export function unpackSummary(p) {
 
 // The one database row. LOCK_MIN: a refresh that died (e.g. Vercel stopped it) frees the lock after this long.
 const LOCK_MIN = 8;
+const SAVED_FORMAT = 2; // packSummary's v: 2 = with the analytics events and the catalog
 const dbStore = {
   async load() {
     const { q1 } = await import("./db.js");
@@ -408,13 +409,14 @@ const dbStore = {
   }
 };
 
-const cache = { data: null, at: null, loading: null, error: null, startedAt: null, othersRefreshing: false, store: dbStore };
+const cache = { data: null, at: null, format: null, loading: null, error: null, startedAt: null, othersRefreshing: false, store: dbStore };
 const asIso = v => (v == null ? null : v instanceof Date ? v.toISOString() : new Date(v).toISOString());
 function useSaved(row) {
   if (!row || !row.data) return false;
   const p = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
   cache.data = { byEmail: unpackSummary(p.summary), catalog: p.summary.catalog || { steps: [], exercises: [] }, funnel: p.funnel, rowCounts: p.rowCounts };
   cache.at = asIso(row.at);
+  cache.format = Number(p.summary?.v) || 1;
   return true;
 }
 
@@ -436,6 +438,7 @@ export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retry
       const saved = { summary: packSummary(sum.byEmail, catalog), funnel, rowCounts };
       await cache.store.save(saved);
       cache.data = { byEmail: unpackSummary(saved.summary), catalog: saved.summary.catalog, funnel, rowCounts };
+      cache.format = saved.summary.v;
       cache.at = new Date().toISOString();
       cache.error = null;
       cache.othersRefreshing = false;
@@ -473,7 +476,8 @@ export async function gosurilaNow({ force = false } = {}) {
   } catch (e) {
     cache.error = `Couldn't read the saved GoSurila copy: ${e.message || e}`;
   }
-  const old = !cache.at || Date.now() - Date.parse(cache.at) > REFRESH_MIN() * 60000;
+  // A copy saved by an older version (no video/exercise names or events) is refreshed at once, not after 2 hours
+  const old = !cache.at || (cache.format || 1) < SAVED_FORMAT || Date.now() - Date.parse(cache.at) > REFRESH_MIN() * 60000;
   if ((force || old) && !cache.loading && !cache.othersRefreshing) refreshGosurila();
   return base();
 }

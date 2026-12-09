@@ -13,7 +13,7 @@ function memStore() {
     async save(d) { calls.save++; row.data = JSON.parse(JSON.stringify(d)); row.at = new Date().toISOString(); row.refreshing_since = null; row.error = null; },
     async fail(e) { row.refreshing_since = null; row.error = String(e); } };
 }
-const freshCache = store => Object.assign(_test.cache, { data: null, at: null, error: null, loading: null, othersRefreshing: false, store });
+const freshCache = store => Object.assign(_test.cache, { data: null, at: null, format: null, error: null, loading: null, othersRefreshing: false, store });
 
 const U = (id, email, extra = {}) => ({ _id: id, email, name: id, role: "student", is_guest: null, is_active: false, activated_at: null, created_at: "2026-11-20T00:00:00Z", ...extra });
 
@@ -477,4 +477,20 @@ test("GoSurila analytics: 'both' = Straight + Side, and Viewers get analytics wi
   assert.equal(r.both.counts.paid, r.straight.counts.paid + r.side.counts.paid);
   assert.equal(r.both.analytics.videos.views, r.straight.analytics.videos.views + r.side.analytics.videos.views);
   assert.equal(/9111|9222|a@x\.in/.test(JSON.stringify(r)), false);
+});
+
+test("GoSurila saved copy: a copy saved by the older version (no analytics) is refreshed at once, and its numbers show meanwhile", async () => {
+  process.env.GOSURILA_API_KEY = "gsr_ro_test";
+  const store = memStore(); freshCache(store);
+  const { byEmail } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: [], evals: [] });
+  const oldSummary = { v: 1, active: [["a@x.in", 1, 0, 0, null, null, null, null, null, 1, null]], quiet: [] };
+  store.row.data = { summary: oldSummary, funnel: { activated: 1 }, rowCounts: {} };
+  store.row.at = new Date(Date.now() - 10 * 60000).toISOString(); // only 10 minutes old
+  let refreshed = 0;
+  store.claim = async () => { refreshed++; return false; };      // count the refresh attempt, let "someone else" do it
+  const now = await gosurilaNow();
+  assert.equal(now.data.funnel.activated, 1, "the old copy's numbers show meanwhile");
+  assert.equal(byEmail.get("a@x.in").activated, now.data.byEmail.get("a@x.in").activated);
+  await _test.cache.loading;
+  assert.equal(refreshed, 1, "an old-format copy is refreshed at once even though it is only 10 minutes old");
 });
