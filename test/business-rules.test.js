@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
 import { FREE_PRODUCTS } from "../server/tagmango.js";
+import { weeklyHealth } from "../server/trends.js";
 import { nameEmailMatch, buildLearnerIndex, resolveIdentity, suggestLearners } from "../server/match.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -221,6 +222,17 @@ test("RULE the free 'Flute Expression Mastery Introduction' product never makes 
 
 test("RULE no 100% in a flute's first week anywhere (Kundan / audit 7 Dec)", () => {
   assert.match(html, /c\.week != null && c\.week !== c\.firstWeek \? dashPct/);
+});
+
+test("RULE each class box shows the average minutes per person who joined, as small text under the count (Harsh, 9 Dec)", () => {
+  const { b } = build();
+  // B Straight week 1: 90 + 90 + 1 minutes (1 min still counts as came) = 181 / 3 = 60
+  const c = weeklyHealth(b).straight.cards.learning;
+  assert.equal(c.came, 3);
+  assert.equal(c.avgMinutes, 60);
+  assert.match(html, /<span class="k-m"[^>]*>avg \$\{fmtNum\(c\.avgMinutes\)\} min each<\/span>/);
+  // The week-by-week minutes chart stays, at the bottom of the Dashboard (after the region card)
+  assert.ok(html.indexOf('dashSection("dash-minutes"') > html.indexOf("html += dashRegionHtml(off);"));
 });
 
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {

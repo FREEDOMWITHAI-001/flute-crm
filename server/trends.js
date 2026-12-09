@@ -107,9 +107,12 @@ export function weeklyHealth(m, region = "All") {
       const w = ran[ran.length - 1];
       // How many of the people who joined are this flute's own paid learners (the number the other pages count)
       const roster = new Set((m.learners || []).filter(l => l.phase === phase && l.status !== "refunded").map(l => l.id));
-      const paid = [...weekPeople(m, phase, w, TREND_TYPES[key])].filter(([, x]) => inRegion(region, x) && roster.has(x.p.learnerId)).length;
+      const joined = [...weekPeople(m, phase, w, TREND_TYPES[key])].filter(([, x]) => inRegion(region, x));
+      const paid = joined.filter(([, x]) => roster.has(x.p.learnerId)).length;
+      // Minutes per person who joined (Harsh, 9 Dec: engagement per viewer as small text under the count)
+      const avgMinutes = joined.length ? Math.round(joined.reduce((t, [, x]) => t + x.minutes, 0) / joined.length) : null;
       cards[key] = {
-        week: w, came: keysOf(key, w).size, paid, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
+        week: w, came: keysOf(key, w).size, paid, avgMinutes, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
         prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null
       };
     }

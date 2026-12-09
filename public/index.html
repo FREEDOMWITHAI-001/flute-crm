@@ -1288,6 +1288,7 @@
     .dash-kpi .k-v { font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
     .dash-kpi .k-v em { font-style: normal; font-size: 15px; font-weight: 600; }
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
+    .dash-kpi .k-m { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: -2px; font-variant-numeric: tabular-nums; }
     .dash-back { margin: 4px 0 12px; }
     .sess-chip.brk { border-style: dashed; color: var(--text-muted); background: transparent; }
     .brk-row td { font-size: 12px; color: var(--text-muted); background: var(--bg-surface-subtle); text-align: center; }
@@ -5115,12 +5116,11 @@
       // Both still waiting for week 2: one row, not two half-empty cards
       html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
       html += dashConcHtml(boot);
-      html += `<section class="grid-2">
-        ${dashSection("dash-minutes", "Minutes per person", "", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`)}
-        ${dashRegionHtml(off)}
-      </section>`;
+      html += dashRegionHtml(off);
       // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
       if (state.phase !== "Phase 1") html += dashOriginHtml();
+      // Harsh, 9 Dec: minutes each now sit under the counts at the top; the week-by-week chart moves to the bottom
+      html += dashSection("dash-minutes", "Average minutes per person, week by week", "How long each person who joined stayed in the class, on average. One line per hackathon.", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`);
       return html;
     }
 
@@ -5290,6 +5290,7 @@
           return `<button class="dash-kpi" ${open} title="${c.came == null ? "Not held yet" : canDashPeople() ? `See the ${fmtNum(c.came)} who joined` : `See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week`}">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
+            ${c.came != null && c.avgMinutes != null ? `<span class="k-m" title="On average each of the ${fmtNum(c.came)} people stayed ${fmtNum(c.avgMinutes)} minutes in this class (rejoins added together)">avg ${fmtNum(c.avgMinutes)} min each</span>` : ""}
             <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)}${paidTotal != null ? ` of ${fmtNum(paidTotal)}` : ""} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };

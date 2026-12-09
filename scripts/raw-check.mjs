@@ -42,7 +42,13 @@ function people(batch, slot, dayFilter) {
 }
 const sundays = (b, flute) => {
   const days = people(b.id, SLOT[flute].learning, r => r.dow === 7 && r.inst_min >= 3);
-  return [...days.keys()].filter(d => d >= b.startDate).sort().slice(0, 7).map(d => new Set([...days.get(d)].filter(([, m]) => m >= 1).map(([w]) => w)));
+  return [...days.keys()].filter(d => d >= b.startDate).sort().slice(0, 7).map(d => {
+    const came = [...days.get(d)].filter(([, m]) => m >= 1);
+    const set = new Set(came.map(([w]) => w));
+    // Average minutes per person who came (Harsh, 9 Dec: "avg X min each" under the count)
+    set.avgMinutes = came.length ? Math.round(came.reduce((t, [, m]) => t + m, 0) / came.length) : null;
+    return set;
+  });
 };
 
 let pass = 0, fail = 0;
@@ -63,6 +69,7 @@ for (const flute of ["straight", "side"]) {
     weeks.forEach((set, i) => {
       const w = row && row.weeks[i];
       console.log(line(`  W${i + 1 + (flute === "side" ? 7 : 0)} came`, set.size, w ? w.came : null));
+      console.log(line(`  W${i + 1 + (flute === "side" ? 7 : 0)} avg min each`, set.avgMinutes, w ? w.avgMinutes : null));
       if (prev) {
         const stayed = [...set].filter(k => prev.has(k)).length;
         console.log(line(`  W${i + 1 + (flute === "side" ? 7 : 0)} lost (came last week, not now)`, prev.size - stayed, w ? w.lost : null));
