@@ -269,6 +269,16 @@ test("RULE GoSurila: activated = signed in (is_active), matched to paid learners
   assert.match(server, /const withPeople = req\.user\.role === "Admin";/);
 });
 
+test("RULE a share that is not everyone never shows as 100% (Sai, 9 Dec: 1,317 of 1,322 showed 100%)", () => {
+  const line = html.match(/const gsPct = .+/)[0];
+  const gsPct = new Function(`${line}; return gsPct;`)();
+  assert.equal(gsPct(1317, 1322), "99%");
+  assert.equal(gsPct(1322, 1322), "100%");
+  assert.equal(gsPct(1, 400), "<1%");
+  assert.equal(gsPct(0, 400), "0%");
+  assert.equal(gsPct(1104, 1952), "57%");
+});
+
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
   assert.match(html, /class="dash-paid"/);
   assert.match(html, /paidTotal = psR && psR\[key === "side" \? "p2" : "p1"\]/);
@@ -286,7 +296,8 @@ test("RULE Straight and Side are never added into one percentage (30 Nov review)
 });
 
 test("RULE phones: one navigation (bottom bar), list picker sheet, no cut-off chips (Sai's photos, 7 Dec)", () => {
-  assert.match(html, /@media \(max-width: 820px\) \{\s*\.hub-tabs \{ display: none !important; \}/);
+  // The Hackathon tab strip stays hidden on phones; only the GoSurila page's own tabs show (not in the bottom bar, 9 Dec)
+  assert.match(html, /@media \(max-width: 820px\) \{\s*\.hub-tabs:not\(\.gs-tabs\) \{ display: none !important; \}/);
   assert.match(html, /class="lsheet" id="lw-sheet"/);
   assert.match(html, /\.lw-views \{ display: none !important; \}/);
 });
