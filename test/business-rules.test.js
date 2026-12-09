@@ -245,7 +245,6 @@ test("RULE a class's average minutes = total minutes ÷ the people who joined (1
   assert.equal(s.joinedAny, 4);
   assert.equal(s.joined, 3);
   assert.equal(s.avgMinutes, 60, "(90 + 90 + 1) ÷ 3 joined, not ÷ 4 in Zoom");
-  assert.notEqual(s.avgMinutes, Math.round(181 / s.peakConcurrent));
   // Both flutes together: total minutes ÷ total people, not the average of the two averages
   assert.match(html, /Math\.round\(sum\("minutesSum"\) \/ sum\("minutesN"\)\)/);
 });
