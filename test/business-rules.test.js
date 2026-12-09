@@ -235,6 +235,21 @@ test("RULE each class box shows the average minutes per person who joined, as sm
   assert.ok(html.indexOf('dashSection("dash-minutes"') > html.indexOf("html += dashRegionHtml(off);"));
 });
 
+test("RULE a class's average minutes = total minutes ÷ the people who joined (1+ min), never the peak or under-1-minute visits (Sai, 9 Dec)", () => {
+  const { b } = build();
+  const inp = b.__input;
+  // A 30-second visit: shows in Zoom, but did not join the class
+  const rows = [...inp.rows, { instanceUuid: "B1-1", name: "Quick Visit", email: "qv@x.in", joinTime: at(sunday(B, 1), "13:40"), leaveTime: `${sunday(B, 1)}T13:40:30Z` }];
+  const m = buildBatchModel({ ...inp, rows });
+  const s = m.sessions.find(x => x.slot === "learning_p1");
+  assert.equal(s.joinedAny, 4);
+  assert.equal(s.joined, 3);
+  assert.equal(s.avgMinutes, 60, "(90 + 90 + 1) ÷ 3 joined, not ÷ 4 in Zoom");
+  assert.notEqual(s.avgMinutes, Math.round(181 / s.peakConcurrent));
+  // Both flutes together: total minutes ÷ total people, not the average of the two averages
+  assert.match(html, /Math\.round\(sum\("minutesSum"\) \/ sum\("minutesN"\)\)/);
+});
+
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
   assert.match(html, /class="dash-paid"/);
   assert.match(html, /paidTotal = psR && psR\[key === "side" \? "p2" : "p1"\]/);

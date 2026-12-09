@@ -4334,8 +4334,9 @@
         retained,
         currentWeek,
         current: currentWeek ? weekly[currentWeek - 1] : null,
-        avgMinutes: avgOf("avgMinutes"),
-        stayed60Pct: avgOf("stayed60Pct")
+        // Both flutes together: total minutes ÷ total people (Sai, 9 Dec), not the average of the two averages
+        avgMinutes: withData.some(p => p.minutesN != null) ? (sum("minutesN") ? Math.round(sum("minutesSum") / sum("minutesN")) : null) : avgOf("avgMinutes"),
+        stayed60Pct: withData.some(p => p.minutesN != null) ? (sum("minutesN") ? Math.round((sum("stayed60N") / sum("minutesN")) * 100) : null) : avgOf("stayed60Pct")
       };
     }
 

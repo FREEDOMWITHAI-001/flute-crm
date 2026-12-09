@@ -398,6 +398,7 @@ export function buildBatchModel(input) {
       personSessions.get(personKey).push({ sessionId: s.id, minutes: total, segments, week: s.week, type: s.type, phase: s.phase, date: s.date, startTime, durationMin });
     }
 
+    const joinedPeople = participants.filter(p => p.totalMinutes >= 1);
     const attended = participants.filter(p => p.totalMinutes >= rules.attendedMinMinutes);
     // Paid = matched to a TagMango learner who isn't refunded; everyone else is reported separately
     const isPaid = p => p.learnerId != null && index.byId.get(p.learnerId)?.status !== "refunded";
@@ -424,13 +425,14 @@ export function buildBatchModel(input) {
       syncError: status === "Sync failed" ? input.syncErrors.get(s.zoomAccount) : null,
       registered: registeredMap ? registeredMap.size : null, // null = this session's Zoom link has no registrations
       // Joined = 1+ minute in the class, the dashboard's number; visits under a minute are left out everywhere (audit 7 Dec)
-      joined: s.hasData ? participants.filter(p => p.totalMinutes >= 1).length : null,
+      joined: s.hasData ? joinedPeople.length : null,
       joinedAny: s.hasData ? participants.length : null,
       attended: s.hasData ? attended.length : null,
       paidAttended: s.hasData ? paidAttended : null,
       unmatchedAttended: s.hasData ? unmatchedAttended : null,
       cohort: null, // paid learners in this phase; filled in once rosters are known
-      avgMinutes: s.hasData && participants.length ? Math.round(participants.reduce((t, p) => t + p.totalMinutes, 0) / participants.length) : null,
+      // Total minutes ÷ the people who joined (1+ min, the "joined" number above), never the peak or the under-1-minute visits (Sai, 9 Dec)
+      avgMinutes: s.hasData && joinedPeople.length ? Math.round(joinedPeople.reduce((t, p) => t + p.totalMinutes, 0) / joinedPeople.length) : null,
       peakConcurrent: s.hasData ? curve.reduce((mx, pt) => Math.max(mx, pt.count), 0) : null,
       classStartOffset, endCapped,
       pctLate: s.hasData ? (pct(participants.filter(p => p.late).length, participants.length) ?? 0) : null,
@@ -749,6 +751,7 @@ export function buildBatchModel(input) {
         currentWeek,
         currentWeekAttended: currentWeek ? weekly[currentWeek - 1] : 0,
         avgMinutes: minutesN ? Math.round(minutesSum / minutesN) : 0,
+        minutesSum, minutesN, stayed60N: stayed, // so both flutes together are total ÷ people, not an average of averages
         stayed60Pct: minutesN ? Math.round((stayed / minutesN) * 100) : 0,
         lateJoiners: rows_.filter(r => r.status === "late_joiner" || r.status === "moved").length,
         weeklySundayAttended: weekly,
