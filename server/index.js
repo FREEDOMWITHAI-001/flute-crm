@@ -244,7 +244,9 @@ export function createApp() {
     const withPeople = req.user.role === "Admin";
     out.app = g.data.funnel;
     out.rowCounts = g.data.rowCounts;
-    out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople });
+    out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople, catalog: g.data.catalog });
+    // Names only (videos, exercises), for the labels of what a click opened
+    out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: x.name })) };
     res.json(out);
   }));
 

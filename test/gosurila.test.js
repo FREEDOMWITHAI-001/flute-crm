@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf, gosurilaReport, refreshGosurila, gosurilaNow, packSummary, unpackSummary, _test } from "../server/gosurila.js";
+import { fetchTable, summarize, stageOf, appFunnel, learnersInGosurila, evaluationsOf, gosurilaReport, refreshGosurila, gosurilaNow, packSummary, unpackSummary, buildCatalog, gsAnalytics, _test } from "../server/gosurila.js";
 
 // A stand-in for the one gosurila_cache row in our database (tests never touch a real database)
 function memStore() {
@@ -319,7 +319,7 @@ test("GoSurila edge: two refreshes at the same time = one read of GoSurila, not 
   const f = fakeGs({ users: [U("a", "a@x.in")], watched_videos: [], xp_ledger: [], analysis_jobs: [] }, { onCall: () => reads++ });
   const [x, y] = await Promise.all([refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} }), refreshGosurila({ fetchImpl: f, pause: 0, retryWait: 0, log: {} })]);
   assert.equal(x, y);
-  assert.equal(reads, 4, "one page per table, once");
+  assert.equal(reads, 6, "one page per table (6 tables), once");
 });
 
 test("GoSurila edge: no key = not connected and nothing is fetched", async () => {
@@ -337,7 +337,8 @@ test("GoSurila saved copy: packing and unpacking gives exactly the same people a
   const { byEmail } = summarize({ users, watched: [{ _id: "w", student_id: "a", watched_at: "2026-12-01T10:00:00Z" }], evals: [{ key: "e", student_id: "a", created_at: "2026-12-02T10:00:00Z", score: 77 }] });
   const back = unpackSummary(JSON.parse(JSON.stringify(packSummary(byEmail))));
   const rows = ["a", "b", "c", "d", "z"].map((x, i) => ({ id: i, email: `${x}@x.in`, weeksAttended: i % 2 }));
-  assert.deepEqual(learnersInGosurila(rows, back, { today: "2026-12-09", days: 5 }), learnersInGosurila(rows, byEmail, { today: "2026-12-09", days: 5 }));
+  const strip = r => ({ ...r, people: r.people.map(({ v, e, a, ...p }) => p) }); // the saved copy also carries each person's events
+  assert.deepEqual(strip(learnersInGosurila(rows, back, { today: "2026-12-09", days: 5 })), strip(learnersInGosurila(rows, byEmail, { today: "2026-12-09", days: 5 })));
   assert.equal(back.get("d@x.in").accounts, 2);
   assert.ok(JSON.stringify(packSummary(byEmail)).length < 600, "people with no activity are stored as just their email");
 });
@@ -380,13 +381,100 @@ test("GoSurila saved copy: a refresh that died frees its lock after 8 minutes", 
   assert.equal(store.row.refreshing_since, null);
 });
 
-test("GoSurila: the four tables are read side by side, still one page at a time per table", async () => {
+test("GoSurila: the tables are read side by side, still one page at a time per table", async () => {
   process.env.GOSURILA_API_KEY = "gsr_ro_test";
   freshCache(memStore());
   let open = 0, most = 0;
   const big = n => Array.from({ length: n }, (_, i) => ({ _id: `${i}`, student_id: "a", email: `${i}@x.in`, role: "student" }));
-  const base = fakeGs({ users: big(2500), watched_videos: big(2500), xp_ledger: big(2500), analysis_jobs: big(2500) });
+  const base = fakeGs({ users: big(2500), watched_videos: big(2500), xp_ledger: big(2500), analysis_jobs: big(2500), uploads: [], engagement_daily: big(2500) });
   const fetchImpl = async url => { open++; most = Math.max(most, open); await new Promise(r => setTimeout(r, 5)); try { return await base(url); } finally { open--; } };
   await refreshGosurila({ fetchImpl, pause: 0, retryWait: 0, log: {} });
-  assert.equal(most, 4, "never more than one request per table at the same time");
+  assert.equal(most, 6, "never more than one request per table at the same time (6 tables)");
+});
+
+// ---------- Detailed analytics (Sai, 9 Dec: "we need so many analytics… when they watched") ----------
+
+function analyticsFixture() {
+  const uploads = [
+    { kind: "main", type: "module", level: "l1_level_2", module_order: 1, display_name: "Basics", steps: [{ id: "v2", name: "Second video" }] },
+    { kind: "main", type: "module", level: "l1_level_1", module_order: 1, display_name: "Welcome", steps: [{ id: "v1", name: "Welcome video" }], exercise_id: "ex1" }
+  ];
+  const catalog = buildCatalog(uploads, [{ exercise_id: "ex2", display_name: "Hard tune" }]);
+  const users = [U("a", "a@x.in", { is_active: true }), U("b", "b@x.in", { is_active: true }), U("c", "c@x.in")];
+  const watched = [
+    { _id: "w1", student_id: "a", step_id: "v1", watched_at: "2026-12-08T14:00:00Z" }, // 19:30 IST, Tuesday 8 Dec
+    { _id: "w2", student_id: "a", step_id: "v2", watched_at: "2026-12-08T19:00:00Z" }, // 00:30 IST Wednesday 9 Dec
+    { _id: "w3", student_id: "b", step_id: "v1", watched_at: "2026-11-20T04:30:00Z" }  // 10:00 IST Friday 20 Nov (then stopped)
+  ];
+  const evals = [
+    { key: "t1", student_id: "a", ex: "ex2", score: 90, created_at: "2026-12-08T15:00:00Z" },
+    { key: "t2", student_id: "a", ex: "ex2", score: 40, created_at: "2026-12-08T15:10:00Z" },
+    { key: "t3", student_id: "b", ex: "ex1", score: null, created_at: "2026-11-20T05:00:00Z" } // scored on the server, no score kept
+  ];
+  const activity = [{ _id: "d1", user_id: "a", day: "2026-12-08", engaged_min: 25, app_opens: 2 }, { _id: "d2", user_id: "b", day: "2026-11-20", engaged_min: 0, app_opens: 0 }];
+  const sum = summarize({ users, watched, evals, activity });
+  const packed = JSON.parse(JSON.stringify(packSummary(sum.byEmail, catalog)));
+  return { byEmail: unpackSummary(packed), catalog: packed.catalog, rows: [{ id: 1, email: "a@x.in", weeksAttended: 1 }, { id: 2, email: "b@x.in", weeksAttended: 0 }, { id: 3, email: "c@x.in", weeksAttended: 0 }] };
+}
+
+test("GoSurila analytics: course order, video and exercise names", () => {
+  const { catalog } = analyticsFixture();
+  assert.deepEqual(catalog.steps.map(x => x.name), ["Welcome video", "Second video"], "level 1 before level 2");
+  assert.deepEqual(catalog.exercises.map(x => x.name), ["Welcome", "Hard tune"]);
+});
+
+test("GoSurila analytics: videos by day, hour and weekday in India time; most watched; where people stop", () => {
+  const { byEmail, catalog, rows } = analyticsFixture();
+  const r = learnersInGosurila(rows, byEmail, { today: "2026-12-09" });
+  const a = gsAnalytics(r.people, catalog, { today: "2026-12-09", days: 28 });
+  assert.equal(a.videos.views, 3);
+  assert.equal(a.videos.viewers, 2);
+  assert.deepEqual(a.videos.perDay.slice(-2).map(x => [x.day, x.views]), [["2026-12-08", 1], ["2026-12-09", 1]], "00:30 IST counts on the 9th");
+  assert.equal(a.videos.byHour[19], 1);
+  assert.equal(a.videos.byHour[0], 1);
+  assert.equal(a.videos.byHour[10], 1);
+  assert.deepEqual(a.videos.byWeekday, [0, 1, 1, 0, 1, 0, 0], "Monday first: Tue, Wed, Fri");
+  assert.deepEqual(a.videos.top.map(x => [x.name, x.viewers]), [["Welcome video", 2], ["Second video", 1]]);
+  assert.deepEqual(a.videos.stopAt.map(x => [x.name, x.people]), [["Welcome video", 1]], "b stopped after the welcome video 19 days ago; a is still active");
+});
+
+test("GoSurila analytics: evaluations — recordings, average score, pass rate (85+), per exercise", () => {
+  const { byEmail, catalog, rows } = analyticsFixture();
+  const r = learnersInGosurila(rows, byEmail, { today: "2026-12-09" });
+  const e = gsAnalytics(r.people, catalog, { today: "2026-12-09" }).evaluations;
+  assert.equal(e.recordings, 3);
+  assert.equal(e.evaluators, 2);
+  assert.equal(e.scored, 2, "a server-scored recording without a kept score is counted but not averaged");
+  assert.equal(e.avgScore, 65);
+  assert.equal(e.passRate, 50);
+  const hard = e.exercises.find(x => x.name === "Hard tune");
+  assert.deepEqual([hard.attempts, hard.people, hard.avgScore, hard.passRate], [2, 1, 65, 50]);
+});
+
+test("GoSurila analytics: activity — active in the last 7 days, last active, minutes; a day with no use is not activity", () => {
+  const { byEmail, catalog, rows } = analyticsFixture();
+  const r = learnersInGosurila(rows, byEmail, { today: "2026-12-09" });
+  const a = gsAnalytics(r.people, catalog, { today: "2026-12-09" });
+  assert.equal(a.summary.active7, 1);
+  assert.equal(a.summary.activeToday, 1);
+  assert.equal(a.summary.neverActive, 1);
+  assert.equal(a.summary.minutes7, 25);
+  const by = Object.fromEntries(r.people.map(p => [p.learnerId, p]));
+  assert.deepEqual([by[1].lastActive, by[1].daysSince, by[1].lastVideo], ["2026-12-09", 0, "Second video"]);
+  assert.deepEqual([by[2].lastActive, by[2].daysSince], ["2026-11-20", 19]);
+  assert.equal(by[3].lastActive, null);
+  assert.deepEqual(a.activity.perDay.find(x => x.day === "2026-12-08"), { day: "2026-12-08", people: 1, minutes: 25 });
+  assert.equal(by[1].v, undefined, "raw events are not sent to the page");
+});
+
+test("GoSurila analytics: 'both' = Straight + Side, and Viewers get analytics without names", () => {
+  const { byEmail, catalog } = analyticsFixture();
+  const model = { learners: [
+    { id: 1, name: "A", email: "a@x.in", phone: "9111", phase: "Phase 1", status: "active", region: "India", weeksAttended: 1 },
+    { id: 2, name: "B", email: "b@x.in", phone: "9222", phase: "Phase 2", status: "active", region: "India", weeksAttended: 0 }
+  ] };
+  const r = gosurilaReport(model, byEmail, { withPeople: false, catalog, today: "2026-12-09" });
+  assert.equal(r.both.counts.paid, r.straight.counts.paid + r.side.counts.paid);
+  assert.equal(r.both.analytics.videos.views, r.straight.analytics.videos.views + r.side.analytics.videos.views);
+  assert.equal(/9111|9222|a@x\.in/.test(JSON.stringify(r)), false);
 });

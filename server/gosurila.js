@@ -11,20 +11,42 @@ const REFRESH_MIN = () => Math.max(15, Number(process.env.GOSURILA_REFRESH_MINUT
 // Only the fields we use; everything else (scores detail, audio, tokens) is dropped on arrival
 const TABLES = {
   users: { limit: 1000, fields: ["_id", "email", "name", "role", "is_guest", "is_active", "activated_at", "created_at"] },
-  watched_videos: { limit: 1000, fields: ["_id", "student_id", "watched_at"] },
+  watched_videos: { limit: 1000, fields: ["_id", "student_id", "step_id", "watched_at"] },
   // Evaluations (checked 9 Dec). NOT the "sessions" table: each of its rows carries the full note-by-note scoring
   // (500 rows = 94 MB, deep pages fail with HTTP 500), so reading it would take ~15 GB and strain GoSurila.
   // Instead: xp_ledger "attempt" rows (one per scored recording, every one has a score; from 16 Aug) and
   // analysis_jobs (recordings scored on GoSurila's server; from 22 Jul). Same attempt_id in both, counted once.
-  xp_ledger: { limit: 1000, fields: ["_id", "student_id", "attempt_id", "reason", "score", "created_at"] },
-  analysis_jobs: { limit: 1000, fields: ["_id", "student_id", "attempt_id", "status", "created_at"] }
+  xp_ledger: { limit: 1000, fields: ["_id", "student_id", "attempt_id", "reason", "score", "exercise_id", "created_at"] },
+  analysis_jobs: { limit: 1000, fields: ["_id", "student_id", "attempt_id", "status", "exercise_id", "display_name", "created_at"] },
+  // Analytics (Sai, 9 Dec: "we need so many analytics"): the course list (video and exercise names, 196 rows) and
+  // each person's minutes in the app per day (engagement_daily, ~19k small rows)
+  uploads: { limit: 200, fields: ["_id", "kind", "type", "week", "level", "steps", "display_name", "exercise_id", "module_order", "drill_order"] },
+  engagement_daily: { limit: 1000, fields: ["_id", "user_id", "day", "engaged_min", "app_opens"] }
 };
+
+/** Names for the analytics: every video (step) in course order, and every exercise. */
+export function buildCatalog(uploads = [], jobs = []) {
+  const lv = l => { const m = String(l || "").match(/(\d+)\D+(\d+)/); return m ? Number(m[1]) * 1000 + Number(m[2]) : 0; };
+  const sorted = [...uploads].sort((a, b) => lv(a.level) - lv(b.level) || (a.week ?? 0) - (b.week ?? 0) || (a.module_order ?? 0) - (b.module_order ?? 0) || (a.drill_order ?? 0) - (b.drill_order ?? 0));
+  const steps = [], seen = new Set(), exercises = new Map();
+  for (const u of sorted) {
+    for (const st of Array.isArray(u.steps) ? u.steps : []) {
+      const id = st && typeof st === "object" ? st.id : st;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      steps.push({ id: String(id), name: (st && st.name) || u.display_name || String(id), module: u.display_name || "" });
+    }
+    if (u.exercise_id && u.display_name) exercises.set(u.exercise_id, u.display_name);
+  }
+  for (const j of jobs) if (j.exercise_id && j.display_name && !exercises.has(j.exercise_id)) exercises.set(j.exercise_id, j.display_name);
+  return { steps, exercises: [...exercises].map(([id, name]) => ({ id, name })) };
+}
 
 /** Scored recordings from both tables, one row per attempt: [{ key, student_id, created_at, score }]. */
 export function evaluationsOf(xpRows, jobRows) {
   const out = [];
-  for (const x of xpRows) if (x.reason === "attempt" && x.score != null) out.push({ key: x.attempt_id || x._id, student_id: x.student_id, created_at: x.created_at, score: x.score });
-  for (const j of jobRows) if (!j.status || j.status === "done") out.push({ key: j.attempt_id || j._id, student_id: j.student_id, created_at: j.created_at, score: null });
+  for (const x of xpRows) if (x.reason === "attempt" && x.score != null) out.push({ key: x.attempt_id || x._id, student_id: x.student_id, created_at: x.created_at, score: x.score, ex: x.exercise_id || null });
+  for (const j of jobRows) if (!j.status || j.status === "done") out.push({ key: j.attempt_id || j._id, student_id: j.student_id, created_at: j.created_at, score: null, ex: j.exercise_id || null });
   return out;
 }
 
@@ -74,7 +96,7 @@ export async function fetchTable(table, { fetchImpl = fetch, pause = 200, retryW
  * One record per GoSurila student: activated or not, how many videos watched, how many evaluations done.
  * users / watched / evals = raw rows (see TABLES). Guests and staff (role other than student) are left out.
  */
-export function summarize({ users, watched, evals }) {
+export function summarize({ users, watched, evals, activity = [] }) {
   const byId = new Map();
   for (const u of users) {
     if (u.is_guest || (u.role && u.role !== "student")) continue;
@@ -84,7 +106,8 @@ export function summarize({ users, watched, evals }) {
       // blank); checked 9 Dec: all 23,988 is_active=false accounts show no use at all (no video, onboarding, verified
       // email or email-code sign-in), and every video watcher is is_active=true.
       activated: u.is_active === true, activatedAt: u.activated_at || null,
-      videos: 0, firstVideoAt: null, lastVideoAt: null, evals: 0, firstEvalAt: null, lastEvalAt: null, bestScore: null
+      videos: 0, firstVideoAt: null, lastVideoAt: null, evals: 0, firstEvalAt: null, lastEvalAt: null, bestScore: null,
+      vids: [], evs: [], act: [] // events for the analytics: [step, time], [exercise, score, time], [day, minutes]
     });
   }
   const seenVideo = new Set();
@@ -95,6 +118,7 @@ export function summarize({ users, watched, evals }) {
     if (seenVideo.has(k)) continue; // a row repeated across two pages
     seenVideo.add(k);
     s.videos++;
+    if (w.watched_at) s.vids.push([w.step_id ?? null, w.watched_at]);
     if (w.watched_at && (!s.firstVideoAt || w.watched_at < s.firstVideoAt)) s.firstVideoAt = w.watched_at;
     if (w.watched_at && (!s.lastVideoAt || w.watched_at > s.lastVideoAt)) s.lastVideoAt = w.watched_at;
   }
@@ -106,9 +130,19 @@ export function summarize({ users, watched, evals }) {
     if (seenEval.has(k)) continue;
     seenEval.add(k);
     s.evals++;
+    if (e.created_at) s.evs.push([e.ex ?? null, typeof e.score === "number" ? e.score : null, e.created_at]);
     if (e.created_at && (!s.firstEvalAt || e.created_at < s.firstEvalAt)) s.firstEvalAt = e.created_at;
     if (e.created_at && (!s.lastEvalAt || e.created_at > s.lastEvalAt)) s.lastEvalAt = e.created_at;
     if (typeof e.score === "number" && (s.bestScore == null || e.score > s.bestScore)) s.bestScore = e.score;
+  }
+  const seenAct = new Set();
+  for (const a of activity) {
+    const s = byId.get(a.user_id);
+    if (!s || !a.day || !((a.engaged_min || 0) > 0 || (a.app_opens || 0) > 0)) continue;
+    const k = a._id || `${a.user_id}|${a.day}`;
+    if (seenAct.has(k)) continue;
+    seenAct.add(k);
+    s.act.push([String(a.day).slice(0, 10), Math.round((a.engaged_min || 0) * 10) / 10]);
   }
   // One email can have more than one account (e.g. videos on one, recordings on the other): one person, so their
   // activity is added together — activated if any account is, videos and evaluations summed, earliest/latest dates kept
@@ -123,7 +157,8 @@ export function summarize({ users, watched, evals }) {
       createdAt: min(cur.createdAt, s.createdAt), videos: cur.videos + s.videos, evals: cur.evals + s.evals,
       firstVideoAt: min(cur.firstVideoAt, s.firstVideoAt), lastVideoAt: max(cur.lastVideoAt, s.lastVideoAt),
       firstEvalAt: min(cur.firstEvalAt, s.firstEvalAt), lastEvalAt: max(cur.lastEvalAt, s.lastEvalAt),
-      bestScore: cur.bestScore == null ? s.bestScore : s.bestScore == null ? cur.bestScore : Math.max(cur.bestScore, s.bestScore)
+      bestScore: cur.bestScore == null ? s.bestScore : s.bestScore == null ? cur.bestScore : Math.max(cur.bestScore, s.bestScore),
+      vids: [...cur.vids, ...s.vids], evs: [...cur.evs, ...s.evs], act: [...cur.act, ...s.act]
     });
   }
   return { students: [...byId.values()], byEmail };
@@ -174,6 +209,7 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
       stage: stageOf(s), hasAccount: !!s, activated: !!s?.activated,
       videos: s?.videos || 0, evals: s?.evals || 0, lastVideoAt: s?.lastVideoAt || null, lastEvalAt: s?.lastEvalAt || null,
       firstVideoAt: s?.firstVideoAt || null, firstEvalAt: s?.firstEvalAt || null,
+      v: s?.v || [], e: s?.e || [], a: s?.a || [],
       bestScore: s?.bestScore ?? null
     };
   });
@@ -208,15 +244,105 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
 }
 
 /**
+ * Detailed analytics for one group of paid learners (Sai, 9 Dec): Videos, Evaluations, Activity, all in India time.
+ * people = learnersInGosurila(...).people (each with compact events v/e/a from the saved copy). Adds to each person
+ * what the People list and the click-filters need (last active, days watched, videos watched, …).
+ */
+const PASS_SCORE = 85; // GoSurila's own pass mark (its funnel_daily uses pass_score 85)
+export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { today = todayIst(), days = 28 } = {}) {
+  const istDayOfMin = t => new Date((t + 330) * 60000).toISOString().slice(0, 10);
+  const dayOfNum = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const todayNum = Math.round(Date.parse(today + "T00:00:00Z") / 864e5);
+  const window = Array.from({ length: days }, (_, i) => dayOfNum(todayNum - (days - 1 - i)));
+  const inWin = new Set(window);
+  const stepName = i => catalog.steps[i]?.name || "Unknown video";
+  const exName = i => catalog.exercises[i]?.name || "Unknown exercise";
+  const vPerDay = new Map(window.map(d => [d, { views: 0, viewers: new Set() }]));
+  const ePerDay = new Map(window.map(d => [d, { recs: 0, sum: 0, scored: 0 }]));
+  const aPerDay = new Map(window.map(d => [d, { people: new Set(), minutes: 0 }]));
+  const byStep = new Map(), stopAt = new Map(), byEx = new Map();
+  const byHour = Array(24).fill(0), byWeekday = Array(7).fill(0); // Monday first
+  let views = 0, viewers = 0, recs = 0, scored = 0, scoreSum = 0, passed = 0, evaluators = 0, minutes7 = 0;
+  for (const p of people) {
+    const vd = new Set(), st = new Set(), hr = new Set(), ed = new Set(), ex = new Set(), ad = new Set();
+    let last = null, lastV = null;
+    const seen = d => { if (!last || d > last) last = d; };
+    for (const [si, t] of p.v) {
+      const d = istDayOfMin(t), ist = new Date((t + 330) * 60000);
+      views++; vd.add(d); st.add(si); seen(d);
+      const h = ist.getUTCHours(); hr.add(h); byHour[h]++; byWeekday[(ist.getUTCDay() + 6) % 7]++;
+      if (!lastV || t > lastV[1]) lastV = [si, t];
+      const b = byStep.get(si) || byStep.set(si, { viewers: new Set(), views: 0 }).get(si);
+      b.views++; b.viewers.add(p.learnerId);
+      if (inWin.has(d)) { const x = vPerDay.get(d); x.views++; x.viewers.add(p.learnerId); aPerDay.get(d).people.add(p.learnerId); }
+    }
+    if (p.v.length) viewers++;
+    for (const [ei, score, t] of p.e) {
+      const d = istDayOfMin(t);
+      recs++; ed.add(d); ex.add(ei); seen(d);
+      const b = byEx.get(ei) || byEx.set(ei, { attempts: 0, people: new Set(), sum: 0, scored: 0, passed: 0 }).get(ei);
+      b.attempts++; b.people.add(p.learnerId);
+      if (score != null) { scored++; scoreSum += score; b.sum += score; b.scored++; if (score >= PASS_SCORE) { passed++; b.passed++; } }
+      if (inWin.has(d)) { const x = ePerDay.get(d); x.recs++; if (score != null) { x.sum += score; x.scored++; } aPerDay.get(d).people.add(p.learnerId); }
+    }
+    if (p.e.length) evaluators++;
+    let m7 = 0;
+    for (const [n, m] of p.a) {
+      const d = dayOfNum(n);
+      seen(d); ad.add(d);
+      if (inWin.has(d)) { const x = aPerDay.get(d); x.people.add(p.learnerId); x.minutes += m; }
+      if (n > todayNum - 7) m7 += m;
+    }
+    minutes7 += m7;
+    p.lastActive = last;
+    p.daysSince = last ? todayNum - Math.round(Date.parse(last + "T00:00:00Z") / 864e5) : null;
+    p.minutes7 = Math.round(m7);
+    p.lastVideo = lastV ? stepName(lastV[0]) : null;
+    if (lastV && p.daysSince >= 7) { const b = stopAt.get(lastV[0]) || stopAt.set(lastV[0], new Set()).get(lastV[0]); b.add(p.learnerId); }
+    p.stopStep = lastV && p.daysSince >= 7 ? lastV[0] : null;
+    // for the click-filters in the page
+    Object.assign(p, { vd: [...vd], st: [...st], hr: [...hr], ed: [...ed], ex: [...ex], ad: [...ad].filter(d => inWin.has(d)) });
+    delete p.v; delete p.e; delete p.a;
+  }
+  const active = d => people.filter(p => p.daysSince != null && p.daysSince <= d).length;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  return {
+    days: window,
+    summary: { active7: active(6), activeToday: active(0), neverActive: people.filter(p => p.lastActive == null).length, minutes7: Math.round(minutes7) },
+    videos: {
+      views, viewers, perViewer: viewers ? Math.round((views / viewers) * 10) / 10 : 0,
+      perDay: window.map(d => ({ day: d, views: vPerDay.get(d).views, viewers: vPerDay.get(d).viewers.size })),
+      top: [...byStep].map(([i, b]) => ({ step: i, name: stepName(i), module: catalog.steps[i]?.module || "", viewers: b.viewers.size, views: b.views }))
+        .sort((a, b) => b.viewers - a.viewers || b.views - a.views).slice(0, 10),
+      stopAt: [...stopAt].map(([i, s]) => ({ step: i, name: stepName(i), module: catalog.steps[i]?.module || "", people: s.size })).sort((a, b) => b.people - a.people).slice(0, 8),
+      byHour, byWeekday
+    },
+    evaluations: {
+      recordings: recs, evaluators, scored, avgScore: scored ? Math.round(scoreSum / scored) : null, passRate: pct(passed, scored), passScore: PASS_SCORE,
+      perDay: window.map(d => { const x = ePerDay.get(d); return { day: d, recordings: x.recs, avgScore: x.scored ? Math.round(x.sum / x.scored) : null }; }),
+      exercises: [...byEx].map(([i, b]) => ({ ex: i, name: exName(i), attempts: b.attempts, people: b.people.size, avgScore: b.scored ? Math.round(b.sum / b.scored) : null, passRate: b.scored ? pct(b.passed, b.scored) : null }))
+        .sort((a, b) => b.attempts - a.attempts).slice(0, 12)
+    },
+    activity: {
+      perDay: window.map(d => ({ day: d, people: aPerDay.get(d).people.size, minutes: Math.round(aPerDay.get(d).minutes) })),
+      minutesPerActive7: active(6) ? Math.round(minutes7 / active(6)) : 0
+    }
+  };
+}
+
+/**
  * What the GoSurila page shows for one batch: each flute's paid learners (refunded left out, Region filter applied)
  * matched to GoSurila. Names and phones only when withPeople (Admins); everyone else gets counts and graphs.
  */
-export function gosurilaReport(model, byEmail, { region = "All", withPeople = false, today } = {}) {
+export function gosurilaReport(model, byEmail, { region = "All", withPeople = false, today, catalog } = {}) {
   const out = {};
-  for (const [key, phase] of [["straight", "Phase 1"], ["side", "Phase 2"]]) {
-    const rows = model.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
-    const r = learnersInGosurila(rows, byEmail, today ? { today } : {});
-    out[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily };
+  const opt = today ? { today } : {};
+  const rowsOf = phase => model.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
+  // "both" = Straight and Side together (a learner is in one flute per batch, so nobody is counted twice)
+  for (const [key, phases] of [["straight", ["Phase 1"]], ["side", ["Phase 2"]], ["both", ["Phase 1", "Phase 2"]]]) {
+    const r = learnersInGosurila(phases.flatMap(rowsOf), byEmail, opt);
+    r.analytics = gsAnalytics(r.people, catalog, opt);
+    out[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily, analytics: r.analytics };
   }
   return out;
 }
@@ -228,19 +354,28 @@ export function gosurilaReport(model, byEmail, { region = "All", withPeople = fa
 // Nothing is ever written to GoSurila.
 
 /** Summary → small JSON (people with no activity are just an email). */
-export function packSummary(byEmail) {
+const toMin = iso => Math.round(Date.parse(iso) / 60000);
+const toDayNum = d => Math.round(Date.parse(String(d).slice(0, 10) + "T00:00:00Z") / 864e5);
+export function packSummary(byEmail, catalog = { steps: [], exercises: [] }) {
+  const steps = catalog.steps.map(x => ({ ...x })), exercises = catalog.exercises.map(x => ({ ...x }));
+  const si = new Map(steps.map((x, i) => [x.id, i])), ei = new Map(exercises.map((x, i) => [x.id, i]));
+  const stepIdx = id => { if (id == null) return -1; if (!si.has(id)) { si.set(id, steps.length); steps.push({ id: String(id), name: "Video " + id, module: "" }); } return si.get(id); };
+  const exIdx = id => { if (id == null) return -1; if (!ei.has(id)) { ei.set(id, exercises.length); exercises.push({ id, name: String(id) }); } return ei.get(id); };
   const active = [], quiet = [];
   for (const [email, s] of byEmail) {
-    if (!s.activated && !s.videos && !s.evals) quiet.push(email);
-    else active.push([email, s.activated ? 1 : 0, s.videos, s.evals, s.firstVideoAt, s.lastVideoAt, s.firstEvalAt, s.lastEvalAt, s.createdAt, s.accounts || 1, s.bestScore ?? null]);
+    if (!s.activated && !s.videos && !s.evals && !(s.act || []).length) { quiet.push(email); continue; }
+    active.push([email, s.activated ? 1 : 0, s.videos, s.evals, s.firstVideoAt, s.lastVideoAt, s.firstEvalAt, s.lastEvalAt, s.createdAt, s.accounts || 1, s.bestScore ?? null,
+      (s.vids || []).map(([st, t]) => [stepIdx(st), toMin(t)]),
+      (s.evs || []).map(([ex, sc, t]) => [exIdx(ex), sc, toMin(t)]),
+      (s.act || []).map(([d, m]) => [toDayNum(d), m])]);
   }
-  return { v: 1, active, quiet };
+  return { v: 2, active, quiet, catalog: { steps, exercises } };
 }
 export function unpackSummary(p) {
   const byEmail = new Map();
   for (const e of p.quiet || []) byEmail.set(e, { email: e, activated: false, videos: 0, evals: 0, firstVideoAt: null, lastVideoAt: null, firstEvalAt: null, lastEvalAt: null, createdAt: null, accounts: 1, bestScore: null });
-  for (const [email, a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore] of p.active || [])
-    byEmail.set(email, { email, activated: !!a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore });
+  for (const [email, a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore, v, e, act] of p.active || [])
+    byEmail.set(email, { email, activated: !!a, videos, evals, firstVideoAt, lastVideoAt, firstEvalAt, lastEvalAt, createdAt, accounts, bestScore, v: v || [], e: e || [], a: act || [] });
   return byEmail;
 }
 
@@ -278,7 +413,7 @@ const asIso = v => (v == null ? null : v instanceof Date ? v.toISOString() : new
 function useSaved(row) {
   if (!row || !row.data) return false;
   const p = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
-  cache.data = { byEmail: unpackSummary(p.summary), funnel: p.funnel, rowCounts: p.rowCounts };
+  cache.data = { byEmail: unpackSummary(p.summary), catalog: p.summary.catalog || { steps: [], exercises: [] }, funnel: p.funnel, rowCounts: p.rowCounts };
   cache.at = asIso(row.at);
   return true;
 }
@@ -292,14 +427,15 @@ export function refreshGosurila({ fetchImpl = fetch, log = console, pause, retry
     try {
       if (!claimed && !(await cache.store.claim())) { cache.othersRefreshing = true; return cache.data; }
       const opt = { fetchImpl, pause, retryWait };
-      const [users, watched, xp, jobs] = await Promise.all(["users", "watched_videos", "xp_ledger", "analysis_jobs"].map(t => fetchTable(t, opt)));
+      const [users, watched, xp, jobs, uploads, activity] = await Promise.all(["users", "watched_videos", "xp_ledger", "analysis_jobs", "uploads", "engagement_daily"].map(t => fetchTable(t, opt)));
       const evals = evaluationsOf(xp.rows, jobs.rows);
-      const sum = summarize({ users: users.rows, watched: watched.rows, evals });
+      const sum = summarize({ users: users.rows, watched: watched.rows, evals, activity: activity.rows });
+      const catalog = buildCatalog(uploads.rows, jobs.rows);
       const funnel = appFunnel(sum.students), rowCounts = { users: users.total, watched: watched.total, evals: new Set(evals.map(e => e.key)).size };
       // Through the same pack/unpack as every other instance, so all show exactly the same numbers
-      const saved = { summary: packSummary(sum.byEmail), funnel, rowCounts };
+      const saved = { summary: packSummary(sum.byEmail, catalog), funnel, rowCounts };
       await cache.store.save(saved);
-      cache.data = { byEmail: unpackSummary(saved.summary), funnel, rowCounts };
+      cache.data = { byEmail: unpackSummary(saved.summary), catalog: saved.summary.catalog, funnel, rowCounts };
       cache.at = new Date().toISOString();
       cache.error = null;
       cache.othersRefreshing = false;

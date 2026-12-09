@@ -1296,6 +1296,21 @@
     .gs-graph h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
     .gs-say { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
     .gs-tap { margin: 0 2px; }
+    .gs-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .gs-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 3px; background: var(--bg-surface); }
+    .gs-seg button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--text-secondary); padding: 6px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+    .gs-seg button.on { background: var(--accent); color: #fff; }
+    .gs-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .gs-tile { font: inherit; text-align: left; color: inherit; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .gs-tile:hover:not([disabled]) { border-color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .gs-tile[disabled] { cursor: default; }
+    .gs-tile .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .gs-tile b { font-size: 26px; font-weight: 600; line-height: 1.15; }
+    .gs-tile small { font-size: 12px; color: var(--text-secondary); }
+    .gs-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .gs-grid2 > .gs-graph { margin: 0; }
+    .gs-foot { margin: 4px 2px 0; font-size: 12.5px; color: var(--text-muted); }
+    .gs-sub { display: block; font-size: 11.5px; color: var(--text-muted); }
     .gs-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
     .gs-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .gs-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
@@ -1333,6 +1348,12 @@
     .gs-stage.s-done { background: #E3F3EA; color: #17663A; }
     @media (max-width: 760px) {
       .gs-funnel, .gs-funnel.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gs-grid2 { grid-template-columns: 1fr; }
+      .gs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gs-tile b { font-size: 21px; }
+      .gs-top { flex-direction: column; align-items: stretch; }
+      .gs-seg { justify-content: space-between; }
+      .gs-seg button { flex: 1; padding: 6px 8px; }
       .gs-step b { font-size: 20px; }
       body:not(.notes-on) .gs-note { display: none; }
     }
@@ -7727,173 +7748,187 @@
 
     /** A module that is not open yet: what it will do, back to Hackathon, and the whole Office map. */
     /* GoSurila app (Sai, 9 Dec): our paid learners in the practice app. Read-only from GoSurila.
-       Tabs (Sai, 9 Dec: one long page was confusing): Straight Flute · Side Flute · Graphs · All of GoSurila (no numbers on the tabs).
-       Every number, bar and badge is clickable: it opens the people behind it. */
-    const GS_STEPS = [["activated", "Activated", p => p.activated], ["watched", "Watched a video", p => p.videos > 0], ["evaluated", "Did an evaluation", p => p.evals > 0]];
-    // A filter id → [label, test, one-line explanation]
-    function gsFilterOf(id, stageWord = {}) {
+       Flute picked once at the top (Both · Straight · Side, like the Hackathon menu), then one topic per tab:
+       Summary · People to help · Videos · Evaluations · Activity. A few big numbers on top of each tab, then simple
+       graphs. Every number and bar opens the people behind it in "People to help". */
+    const GS_BLUE = "#2a78d6", GS_ORANGE = "#eb6834", GS_BLUE_LIGHT = "#9ec5f4", GS_ORANGE_LIGHT = "#f5b59b"; // Straight, Side (colour-blind checked)
+    const GS_FLUTES = [["straight", "Straight Flute"], ["side", "Side Flute"]];
+    const GS_FLUTE_PICK = [["both", "Both flutes"], ["straight", "Straight Flute"], ["side", "Side Flute"]];
+    const GS_TABS = [["summary", "Summary"], ["people", "People to help"], ["videos", "Videos"], ["evals", "Evaluations"], ["activity", "Activity"]];
+    const GS_WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const istDay = iso => new Date(Date.parse(iso) + 330 * 60000).toISOString().slice(0, 10);
+    const fmtShortDay = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    const gsWeekdayMon = day => (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7;
+    // A share that is not all never shows as 100% (1,317 of 1,322 is 99%, not 100%), and a few never show as 0%
+    const gsPct = (a, b) => { if (!b) return "0%"; if (a === b) return "100%"; const p = (a / b) * 100; return p > 0 && p < 1 ? "<1%" : Math.min(99, Math.round(p)) + "%"; };
+    const gsAgo = n => (n == null ? "Never" : n === 0 ? "Today" : n === 1 ? "Yesterday" : `${fmtNum(n)} days ago`);
+    const gsState = () => (state.gs ||= { flute: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", tab: "summary", filter: "not_activated", limit: 50, q: "" });
+    // A filter id → [label, test, one-line explanation]. Used by the chips and by every clickable number and bar.
+    function gsFilterOf(id, d) {
+      const cat = (d && d.catalog) || { steps: [], exercises: [] }, stageWord = Object.fromEntries((d && d.stages) || []);
       const fixed = {
         not_activated: ["Not activated", p => !p.activated, "Never signed in to GoSurila (or no account with their email)."],
         no_video: ["No video watched", p => !p.videos, "Have not watched any GoSurila video yet."],
         no_eval: ["No evaluation", p => !p.evals, "Have not sent any recording for evaluation yet."],
         came_not_activated: ["Came to class, not activated", p => p.weeksAttended > 0 && !p.activated, "Joined a Zoom class this batch but never signed in to GoSurila: easy to help on a call."],
-        all: ["Everyone", () => true, "Every paid learner of this flute."],
+        inactive7: ["Signed in, then stopped (7+ days)", p => p.activated && (p.daysSince == null || p.daysSince >= 7), "Signed in to GoSurila before but not used it in the last 7 days."],
+        all: ["Everyone", () => true, "Every paid learner."],
         has_account: ["Has a GoSurila account", p => p.hasAccount, "Have a GoSurila account with the email they paid with."],
         activated: ["Activated", p => p.activated, "Signed in to GoSurila at least once."],
         watched: ["Watched a video", p => p.videos > 0, "Watched at least one GoSurila video."],
-        evaluated: ["Did an evaluation", p => p.evals > 0, "Sent at least one recording that GoSurila scored."]
+        evaluated: ["Did an evaluation", p => p.evals > 0, "Sent at least one recording for evaluation."],
+        active7: ["Active in the last 7 days", p => p.daysSince != null && p.daysSince <= 6, "Used GoSurila (opened it, watched or recorded) in the last 7 days."],
+        active0: ["Active today", p => p.daysSince === 0, "Used GoSurila today."],
+        passed: ["Scored 85+ at least once", p => p.bestScore != null && p.bestScore >= 85, "Best evaluation score is 85 or more (GoSurila's pass mark)."]
       };
       if (fixed[id]) return fixed[id];
-      const [kind, k, day] = String(id).split(":");
-      if (kind === "stage") return [stageWord[k] || k, p => p.stage === k, "Where they are now: the first step they have not done yet."];
-      if (kind === "day") {
-        const f = k === "video" ? "firstVideoAt" : "firstEvalAt";
-        return [`First ${k === "video" ? "video" : "evaluation"} on ${fmtShortDay(day)}`, p => p[f] && istDay(p[f]) === day, `Watched their very first GoSurila ${k === "video" ? "video" : "evaluation"} on this day (India time).`];
-      }
-      const step = GS_STEPS.find(x => x[0] === k);
-      if (step && (kind === "came" || kind === "notcame")) {
-        const came = kind === "came";
-        return [`${came ? "Came to class" : "Did not come to class"} · ${step[1].toLowerCase()}`, p => (p.weeksAttended > 0) === came && step[2](p),
-          `${came ? "Joined a Zoom class this batch" : "Have not joined a Zoom class this batch"} and ${step[1].toLowerCase()} on GoSurila.`];
-      }
-      return fixed.not_activated;
+      const [kind, a] = String(id).split(":");
+      const day = a, n = Number(a);
+      const by = {
+        stage: () => [stageWord[a] || a, p => p.stage === a, "Where they are now: the first step they have not done yet."],
+        vday: () => [`Watched on ${fmtShortDay(day)}`, p => (p.vd || []).includes(day), "Watched at least one GoSurila video that day (India time)."],
+        eday: () => [`Sent a recording on ${fmtShortDay(day)}`, p => (p.ed || []).includes(day), "Sent at least one recording for evaluation that day (India time)."],
+        aday: () => [`Active on ${fmtShortDay(day)}`, p => (p.ad || []).includes(day) || (p.vd || []).includes(day) || (p.ed || []).includes(day), "Used GoSurila that day (India time)."],
+        step: () => [`Watched “${cat.steps[n]?.name || "this video"}”`, p => (p.st || []).includes(n), "Watched this video at least once."],
+        stop: () => [`Stopped after “${cat.steps[n]?.name || "this video"}”`, p => p.stopStep === n, "This was the last video they watched, and they have not used GoSurila for 7+ days."],
+        hour: () => [`Watch around ${String(n).padStart(2, "0")}:00`, p => (p.hr || []).includes(n), "Watched a video in this hour of the day at least once (India time)."],
+        wday: () => [`Watch on ${GS_WEEKDAYS[n]}`, p => (p.vd || []).some(x => gsWeekdayMon(x) === n), "Watched a video on this day of the week at least once."],
+        ex: () => [`Recorded “${cat.exercises[n]?.name || "this exercise"}”`, p => (p.ex || []).includes(n), "Sent this exercise for evaluation at least once."],
+        came: () => ["Came to class · signed in", p => p.weeksAttended > 0 && p.activated, "Joined a Zoom class this batch and signed in to GoSurila."],
+        notcame: () => ["Did not come to class · signed in", p => !(p.weeksAttended > 0) && p.activated, "Have not joined a Zoom class this batch but signed in to GoSurila."]
+      };
+      return (by[kind] || (() => fixed.not_activated))();
     }
-    const istDay = iso => new Date(Date.parse(iso) + 330 * 60000).toISOString().slice(0, 10);
-    const fmtShortDay = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-    // A share that is not all never shows as 100% (1,317 of 1,322 is 99%, not 100%), and a few never show as 0%
-    const gsPct = (a, b) => { if (!b) return "0%"; if (a === b) return "100%"; const p = (a / b) * 100; return p > 0 && p < 1 ? "<1%" : Math.min(99, Math.round(p)) + "%"; };
-    const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "all"];
-    // Same order as the Hackathon menu (Both flutes, Straight, Side); no separate Graphs tab: the graphs sit under "Both flutes" (Sai, 9 Dec)
-    const GS_TABS = [["both", "Both flutes"], ["straight", "Straight Flute"], ["side", "Side Flute"], ["app", "All of GoSurila"]];
-    const gsState = () => (state.gs ||= { tab: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", filter: "not_activated", limit: 50, q: "" });
+    const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "inactive7", "all"];
     let gsPollTimer = null;
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
       const r = need(key, () => getJSON(`/api/batches/${state.batchId}/gosurila?region=${encodeURIComponent(state.region)}`));
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load GoSurila. Reload the page." : "Loading…"}</p></section>`; return; }
       const d = r.data;
-      // While the server is still fetching from GoSurila, look again every 15 seconds
       clearTimeout(gsPollTimer);
       if (d.loading) gsPollTimer = setTimeout(() => { if (getRoute().screen === "gosurila") invalidate("gosurila"); }, 15000);
       if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">GoSurila is not connected</h2><p class="muted" style="margin:0;">Add the read-only key as GOSURILA_API_KEY in the server settings (.env) and restart.</p></section>`; return; }
-      const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? " · getting a fresh copy…" : ` · refreshes every ${fmtNum(d.refreshMinutes)} min`}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1–2 minutes); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && !d.loading ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
+      const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? " · getting a fresh copy…" : ` · refreshes every ${fmtNum(d.refreshMinutes)} min`}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && !d.loading ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
       if (!d.flutes) { el.innerHTML = `<section class="card">${status}</section>`; return; }
       const st = gsState();
-      const stageWord = Object.fromEntries(d.stages || []);
+      const f = d.flutes[st.flute] || d.flutes.both;
       let html = `
+        <div class="gs-top">
+          <div class="gs-seg" role="group" aria-label="Flute">${GS_FLUTE_PICK.map(([id, l]) => `<button class="${st.flute === id ? "on" : ""}" aria-pressed="${st.flute === id}" onclick="gsFlute('${id}')">${esc(l)}</button>`).join("")}</div>
+          ${status}
+        </div>
         <nav class="hub-tabs gs-tabs" aria-label="GoSurila">
           ${GS_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="gsTab('${id}')">${esc(l)}</button>`).join("")}
-        </nav>
-        ${status}`;
-      if (st.tab === "straight" || st.tab === "side") html += gsFluteHtml(st.tab, d, stageWord);
-      else if (st.tab === "both") html += gsBothHtml(d) + gsGraphsHtml(d);
-      else html += gsAppHtml(d);
+        </nav>`;
+      html += ({ summary: gsSummaryHtml, people: gsPeopleHtml, videos: gsVideosHtml, evals: gsEvalsHtml, activity: gsActivityHtml }[st.tab] || gsSummaryHtml)(d, f);
       el.innerHTML = html;
-      if (st.tab === "both") gsCharts(d);
+      gsDrawCharts(d, f);
     }
-    // One flute: the numbers (each opens its people) and the list
-    function gsFluteHtml(k, d, stageWord) {
-      const f = d.flutes[k], st = gsState();
-      if (!f) return `<section class="card"><p class="muted" style="margin:0;">No ${k === "side" ? "Side" : "Straight"} Flute learners in this batch.</p></section>`;
-      const c = f.counts, label = k === "side" ? "Side Flute" : "Straight Flute";
-      const people = isAdmin() && f.people;
-      const go = id => `gsFilter('${k}','${id}')`;
-      const [fLabel, fTest, fNote] = gsFilterOf(st.filter, stageWord);
-      const steps = [["all", "Paid", c.paid], ["has_account", "Has a GoSurila account", c.hasAccount], ["activated", "Activated (signed in)", c.activated], ["watched", "Watched a video", c.watched], ["evaluated", "Did an evaluation", c.evaluated]];
-      const cameNotAct = f.cameSplit ? f.cameSplit.came.n - f.cameSplit.came.activated : null;
-      const chipN = { not_activated: c.notActivated, no_video: c.noVideo, no_eval: c.noEval, all: c.paid, came_not_activated: cameNotAct };
-      const ago = iso => (iso ? relTime(iso) : "–");
+    // Big number tiles; each opens its people
+    const gsTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, filter]) => `
+      <button class="gs-tile" ${filter ? `onclick="gsOpen('${filter}')"` : "disabled"} title="${filter ? "See the people" : ""}"><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`).join("")}</div>`;
+    const gsCard = (title, say, canvasId, h = 240) => `<section class="card gs-graph"><h3>${esc(title)}</h3>${say ? `<p class="gs-say">${say}</p>` : ""}<div class="chart-box" style="height:${h}px"><canvas id="${canvasId}" role="img" aria-label="${esc(title)}"></canvas></div></section>`;
+    const gsBoth = () => gsState().flute === "both";
+    function gsSummaryHtml(d, f) {
+      const c = f.counts, a = f.analytics.summary;
+      const lines = (gsBoth() ? GS_FLUTES : GS_FLUTES.filter(([k]) => k === gsState().flute)).filter(([k]) => d.flutes[k]).map(([k, l]) => {
+        const s = d.flutes[k].cameSplit;
+        return s ? `<b>${esc(l)}</b>: ${gsPct(s.came.activated, s.came.n)} of the ${fmtNum(s.came.n)} who came to class signed in, against ${gsPct(s.notCame.activated, s.notCame.n)} of the ${fmtNum(s.notCame.n)} who did not.` : "";
+      }).join("<br>");
       return `
-        <section class="card gs-flute" id="gs-${k}">
-          <div class="dash-flute-h"><h3>${esc(label)}</h3><b class="dash-paid">${fmtNum(c.paid)} paid</b><span>${state.region !== "All" ? esc(state.region) : "All regions"}</span></div>
-          <div class="gs-funnel">${steps.map(([id, l, n], i) => `
-            <button class="gs-step ${st.filter === id ? "on" : ""}" onclick="${go(id)}" title="See the ${fmtNum(n)}"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${gsPct(n, c.paid)} of paid</small>` : "<small>this batch</small>"}<i style="width:${c.paid ? (n / c.paid) * 100 : 0}%"></i></button>`).join("")}
-          </div>
-          <p class="gs-note">"Activated" = signed in to GoSurila at least once. Matched by the email they paid with${c.hasAccount < c.paid ? `; <button class="gs-link" onclick="${go("stage:no_account")}">${fmtNum(c.paid - c.hasAccount)} have no GoSurila account with that email</button>` : ""}.${f.cameSplit ? ` Of the ${fmtNum(f.cameSplit.came.n)} who came to a class this batch (Sunday or Tuesday, 1+ min), <button class="gs-link" onclick="${go("came_not_activated")}">${fmtNum(cameNotAct)} have not activated</button>.` : ""}</p>
-          <div class="gs-chips" role="tablist">${GS_CHIPS.map(id => chipN[id] == null ? "" : `<button class="gs-chip ${st.filter === id ? "on" : ""}" role="tab" aria-selected="${st.filter === id}" onclick="${go(id)}">${esc(gsFilterOf(id)[0])} <b>${fmtNum(chipN[id])}</b></button>`).join("")}</div>
-          ${!people ? `<p class="muted" style="margin:0;">Names and phones are shown to admins.</p>` : (() => {
-            const q = st.q.toLowerCase();
-            const list = f.people.filter(fTest).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
-              .sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)));
-            const shown = list.slice(0, st.limit);
-            return `
-              <div class="gs-listhead" id="gs-list-${k}"><b>${esc(fLabel)}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="${go("not_activated")}">clear</button>`}<p class="gs-note">${esc(fNote)}</p></div>
-              <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
-                <button class="btn btn-sm" onclick="gsExport('${k}')">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
-              <div class="table-wrap"><table class="data-table gs-table">
-                <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Where they are</th><th class="num">Videos</th><th class="num">Evaluations</th><th class="num">Classes came</th><th>Last video</th></tr></thead>
-                <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
-                  <td><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a></td>
-                  <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
-                  <td>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : "–"}</td>
-                  <td><button class="gs-stage s-${esc(p.stage)}" onclick="${go(`stage:${p.stage}`)}" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
-                  <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td>
-                  <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td>
-                  <td>${esc(ago(p.lastVideoAt))}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
-              </table></div>
-              ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="gsMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}`;
-          })()}
-        </section>`;
+        ${gsTiles([
+          ["Paid learners", fmtNum(c.paid), c.hasAccount < c.paid ? `${fmtNum(c.paid - c.hasAccount)} with no GoSurila account` : "all have a GoSurila account", "all"],
+          ["Signed in", fmtNum(c.activated), `${gsPct(c.activated, c.paid)} of paid`, "activated"],
+          ["Watched a video", fmtNum(c.watched), `${gsPct(c.watched, c.paid)} of paid`, "watched"],
+          ["Did an evaluation", fmtNum(c.evaluated), `${gsPct(c.evaluated, c.paid)} of paid`, "evaluated"],
+          ["Active last 7 days", fmtNum(a.active7), `${fmtNum(a.activeToday)} today`, "active7"]
+        ])}
+        <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.noVideo], ["no_eval", c.noEval]].map(([id, n]) => `<button class="gs-chip" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
+        <div class="gs-grid2">
+          ${gsCard("How far have they got?", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
+          ${gsCard("Does coming to class help?", lines, "gs-c-came")}
+        </div>
+        ${d.app ? `<p class="gs-foot">Whole GoSurila app, for context: ${fmtNum(d.app.students)} accounts, ${fmtNum(d.app.activated)} signed in, ${fmtNum(d.app.watched)} watched a video, ${fmtNum(d.app.evaluated)} did an evaluation (all batches and free trials).</p>` : ""}`;
     }
-    // "Both flutes": each flute's numbers (a tap opens that flute's people), Straight first, then Side
-    function gsBothHtml(d) {
-      return GS_FLUTES.filter(([k]) => d.flutes[k]).map(([k, label]) => {
-        const c = d.flutes[k].counts, go = id => `gsFilter('${k}','${id}')`;
-        const steps = [["all", "Paid", c.paid], ["has_account", "Has a GoSurila account", c.hasAccount], ["activated", "Activated (signed in)", c.activated], ["watched", "Watched a video", c.watched], ["evaluated", "Did an evaluation", c.evaluated]];
-        return `
-          <section class="card gs-flute">
-            <div class="dash-flute-h"><h3>${esc(label)}</h3><b class="dash-paid">${fmtNum(c.paid)} paid</b><button class="gs-link" onclick="gsTab('${k}')">See the list</button></div>
-            <div class="gs-funnel">${steps.map(([id, l, n], i) => `
-              <button class="gs-step" onclick="${go(id)}" title="See the ${fmtNum(n)}"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${gsPct(n, c.paid)} of paid</small>` : "<small>this batch</small>"}<i style="width:${c.paid ? (n / c.paid) * 100 : 0}%"></i></button>`).join("")}
-            </div>
-            <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.noVideo], ["no_eval", c.noEval]].map(([id, n]) => `<button class="gs-chip" onclick="${go(id)}">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
-          </section>`;
-      }).join("");
-    }
-    // Graphs under "Both flutes" (Sai, 9 Dec): Straight and Side together in every graph, always Straight (blue) first, Side (orange) second
-    const GS_FLUTES = [["straight", "Straight Flute"], ["side", "Side Flute"]];
-    function gsGraphsHtml(d) {
-      const fl = GS_FLUTES.filter(([k]) => d.flutes[k]);
-      if (!fl.length) return `<section class="card"><p class="muted" style="margin:0;">No learners in this batch yet.</p></section>`;
-      const line = (k, l) => { const c = d.flutes[k].counts; return `<b>${esc(l)}</b>: ${fmtNum(c.activated)} of ${fmtNum(c.paid)} signed in (${gsPct(c.activated, c.paid)}), ${fmtNum(c.watched)} watched a video (${gsPct(c.watched, c.paid)}), ${fmtNum(c.evaluated)} sent a recording (${gsPct(c.evaluated, c.paid)}).`; };
-      const cameLine = (k, l) => { const s = d.flutes[k].cameSplit; return s ? `<b>${esc(l)}</b>: ${gsPct(s.came.activated, s.came.n)} of the ${fmtNum(s.came.n)} who came to class signed in, against ${gsPct(s.notCame.activated, s.notCame.n)} of the ${fmtNum(s.notCame.n)} who did not.` : ""; };
-      const starts = (k, key) => { const a = d.flutes[k].daily || []; return a.length >= 15 ? a[a.length - 1][key] - a[a.length - 15][key] : a.length ? a[a.length - 1][key] : 0; };
-      const legend = `<div class="gs-legend">${fl.map(([k, l]) => `<span><i style="background:${k === "side" ? GS_ORANGE : GS_BLUE}"></i>${esc(l)}</span>`).join("")}</div>`;
-      return `
-        <p class="gs-note gs-tap">In the graphs blue = Straight Flute, orange = Side Flute. Tap any number or bar to see the people behind it.</p>
-        <section class="card gs-graph">
-          <h3>How far have our paid learners got on GoSurila?</h3>
-          <p class="gs-say">${fl.map(([k, l]) => line(k, l)).join("<br>")}</p>
-          <div class="chart-box gs-box"><canvas id="gs-g-funnel" role="img" aria-label="Signed in, watched a video, did an evaluation: Straight and Side Flute"></canvas></div>${legend}
-        </section>
-        <section class="card gs-graph">
-          <h3>Does coming to class help?</h3>
-          <p class="gs-say">${fl.map(([k, l]) => cameLine(k, l)).join("<br>")}</p>
-          <div class="chart-box gs-box"><canvas id="gs-g-came" role="img" aria-label="Signed in to GoSurila: came to class vs did not, Straight and Side Flute"></canvas></div>
-          <div class="gs-legend"><span><i style="background:${GS_BLUE}"></i>Came to class (dark)</span><span><i style="background:${GS_BLUE_LIGHT}"></i>Did not come (light)</span></div>
-        </section>
-        <section class="card gs-graph">
-          <h3>How many watched their first video each day?</h3>
-          <p class="gs-say">Last 14 days (India dates): ${fl.map(([k, l]) => `${esc(l)} ${fmtNum(starts(k, "firstVideo"))}`).join(", ")}.</p>
-          <div class="chart-box gs-box"><canvas id="gs-g-video" role="img" aria-label="First videos per day, Straight and Side Flute"></canvas></div>${legend}
-        </section>
-        <section class="card gs-graph">
-          <h3>How many sent their first recording each day?</h3>
-          <p class="gs-say">Last 14 days (India dates): ${fl.map(([k, l]) => `${esc(l)} ${fmtNum(starts(k, "firstEval"))}`).join(", ")}.</p>
-          <div class="chart-box gs-box"><canvas id="gs-g-eval" role="img" aria-label="First evaluations per day, Straight and Side Flute"></canvas></div>${legend}
-        </section>`;
-    }
-    function gsAppHtml(d) {
-      const a = d.app;
-      if (!a) return "";
+    function gsPeopleHtml(d, f) {
+      const st = gsState(), c = f.counts;
+      if (!isAdmin() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
+      const [fLabel, fTest, fNote] = gsFilterOf(st.filter, d);
+      const chipN = { not_activated: c.notActivated, no_video: c.noVideo, no_eval: c.noEval, all: c.paid,
+        came_not_activated: f.people.filter(gsFilterOf("came_not_activated")[1]).length, inactive7: f.people.filter(gsFilterOf("inactive7")[1]).length };
+      const q = st.q.toLowerCase();
+      const list = f.people.filter(fTest).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
+        .sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)));
+      const shown = list.slice(0, st.limit), stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
       return `
         <section class="card gs-flute">
-          <div class="dash-flute-h"><h3>Everyone on GoSurila</h3><span>All batches and free trials</span></div>
-          <div class="gs-funnel four">${[["Accounts", a.students], ["Activated (signed in)", a.activated], ["Watched a video", a.watched], ["Did an evaluation", a.evaluated]].map(([l, n], i) => `
-            <div class="gs-step static"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${gsPct(n, a.students)} of accounts</small>` : "<small>students, not guests</small>"}<i style="width:${a.students ? (n / a.students) * 100 : 0}%"></i></div>`).join("")}
-          </div>
-          <p class="gs-note">The whole app, for context: not only our paid learners, so there is no list behind these. A GoSurila account is made for every TagMango buyer, so most accounts are people who never signed in. Read from ${fmtNum(d.rowCounts?.users)} accounts, ${fmtNum(d.rowCounts?.watched)} videos watched and ${fmtNum(d.rowCounts?.evals)} evaluations.</p>
+          <div class="gs-chips" role="tablist">${GS_CHIPS.map(id => `<button class="gs-chip ${st.filter === id ? "on" : ""}" role="tab" aria-selected="${st.filter === id}" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(chipN[id])}</b></button>`).join("")}</div>
+          <div class="gs-listhead" id="gs-list"><b>${esc(fLabel)}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}</p></div>
+          <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
+            <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
+          <div class="table-wrap"><table class="data-table gs-table">
+            <thead><tr><th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
+            <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
+              <td><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
+              <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              ${both ? `<td>${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
+              <td><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
+              <td title="${esc(p.lastVideo ? "Last video: " + p.lastVideo : "")}">${esc(gsAgo(p.daysSince))}</td>
+              <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td><td class="num">${p.bestScore == null ? "–" : fmtNum(p.bestScore)}</td>
+              <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">Nobody here.</td></tr>`}</tbody>
+          </table></div>
+          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="gsMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
         </section>`;
+    }
+    function gsVideosHtml(d, f) {
+      const v = f.analytics.videos, last7 = v.perDay.slice(-7).reduce((t, x) => t + x.views, 0);
+      const peak = v.byHour.indexOf(Math.max(...v.byHour)), peakDay = v.byWeekday.indexOf(Math.max(...v.byWeekday));
+      return `
+        ${gsTiles([
+          ["Video views", fmtNum(v.views), "all time", "watched"],
+          ["People who watched", fmtNum(v.viewers), `${gsPct(v.viewers, f.counts.paid)} of paid`, "watched"],
+          ["Videos per person", String(v.perViewer).replace(".0", ""), "among those who watched", "watched"],
+          ["Views last 7 days", fmtNum(last7), "India dates", null]
+        ])}
+        ${gsCard("Video views per day", "Last 28 days. Tap a day to see who watched.", "gs-c-vday")}
+        <div class="gs-grid2">
+          ${gsCard("Most watched videos", "How many people watched each video. Tap one to see them.", "gs-c-top", 330)}
+          ${gsCard("Where people stop", "The last video before they stopped using GoSurila for 7+ days.", "gs-c-stop", 330)}
+        </div>
+        <div class="gs-grid2">
+          ${gsCard("What time do they watch?", v.views ? `Busiest around <b>${String(peak).padStart(2, "0")}:00</b> (India time).` : "", "gs-c-hour")}
+          ${gsCard("Which day do they watch?", v.views ? `Busiest on <b>${GS_WEEKDAYS[peakDay]}</b>.` : "", "gs-c-wday")}
+        </div>`;
+    }
+    function gsEvalsHtml(d, f) {
+      const e = f.analytics.evaluations;
+      const hard = e.exercises.filter(x => x.passRate != null && x.attempts >= 20).sort((a, b) => a.passRate - b.passRate).slice(0, 8);
+      return `
+        ${gsTiles([
+          ["Recordings sent", fmtNum(e.recordings), "all time", "evaluated"],
+          ["People who sent one", fmtNum(e.evaluators), `${gsPct(e.evaluators, f.counts.paid)} of paid`, "evaluated"],
+          ["Average score", e.avgScore == null ? "–" : fmtNum(e.avgScore), "out of 100", null],
+          ["Pass rate", `${fmtNum(e.passRate)}%`, `recordings scoring ${e.passScore}+`, "passed"]
+        ])}
+        ${gsCard("Recordings per day", "Last 28 days. Tap a day to see who sent one.", "gs-c-eday")}
+        <div class="gs-grid2">
+          ${gsCard("Most practised exercises", "Recordings sent per exercise. Tap one to see who recorded it.", "gs-c-ex", 340)}
+          ${gsCard("Hardest exercises", `Lowest share of recordings scoring ${e.passScore}+ (exercises with 20+ recordings).`, "gs-c-hard", 340)}
+        </div>`;
+    }
+    function gsActivityHtml(d, f) {
+      const a = f.analytics.summary, act = f.analytics.activity;
+      return `
+        ${gsTiles([
+          ["Active today", fmtNum(a.activeToday), "opened, watched or recorded", "active0"],
+          ["Active last 7 days", fmtNum(a.active7), `${gsPct(a.active7, f.counts.paid)} of paid`, "active7"],
+          ["Minutes in the app", fmtNum(a.minutes7), "last 7 days, all together", "active7"],
+          ["Minutes per active person", fmtNum(act.minutesPerActive7), "last 7 days", "active7"]
+        ])}
+        ${gsCard("Active learners per day", "Last 28 days: people who opened GoSurila, watched or recorded. Tap a day to see them.", "gs-c-aday")}
+        ${gsCard("Minutes in the app per day", "Last 28 days, all learners together.", "gs-c-amin")}
+        <div class="gs-chips"><button class="gs-chip" onclick="gsOpen('inactive7')">${esc(gsFilterOf("inactive7")[0])}</button><button class="gs-chip" onclick="gsOpen('not_activated')">Never signed in</button></div>`;
     }
     // Numbers written at the end of each bar, so nobody has to read the axis
     const gsBarLabels = fmt => ({ id: "gsBarLabels", afterDatasetsDraw(chart) {
@@ -7906,73 +7941,67 @@
       }));
       ctx.restore();
     } });
-    // Blue = Straight Flute, orange = Side Flute (validated for colour-blind readers); light = "did not come"
-    const GS_BLUE = "#2a78d6", GS_ORANGE = "#eb6834", GS_BLUE_LIGHT = "#9ec5f4", GS_ORANGE_LIGHT = "#f5b59b";
-    function gsCharts(d) {
+    function gsDrawCharts(d, f) {
       if (typeof Chart === "undefined") return;
       const grid = getCssVar("--chart-grid"), tick = getCssVar("--chart-tick");
-      const fl = GS_FLUTES.filter(([k]) => d.flutes[k]);
-      const col = k => (k === "side" ? GS_ORANGE : GS_BLUE);
-      // Re-draw after Chart.js has finished handling the click (destroying a chart inside its own click handler throws)
-      const open = (k, id) => setTimeout(() => window.gsFilter(k, id), 0);
-      const hover = (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; };
-      const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-      const base = { responsive: true, maintainAspectRatio: false, onHover: hover };
-      const legendOff = { legend: { display: false } };
-
-      const fu = document.getElementById("gs-g-funnel");
-      if (fu) {
-        const steps = [["activated", "Signed in"], ["watched", "Watched a video"], ["evaluated", "Did an evaluation"]];
-        state.charts.gsGFunnel = new Chart(fu, {
-          type: "bar", plugins: [gsBarLabels((ds, i) => `${ds.data[i]}%`)],
-          data: { labels: steps.map(s => s[1]), datasets: fl.map(([k, l]) => ({ label: l, flute: k, data: steps.map(([s]) => pctOf(d.flutes[k].counts[s], d.flutes[k].counts.paid)), backgroundColor: col(k), borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.6 })) },
-          options: { ...base, layout: { padding: { top: 18 } },
-            plugins: { ...legendOff, tooltip: { callbacks: { label: x => { const c = d.flutes[x.dataset.flute].counts; return `${x.dataset.label}: ${fmtNum(c[steps[x.dataIndex][0]])} of ${fmtNum(c.paid)} (${x.parsed.y}%)`; }, footer: () => "Click to see them" } } },
-            scales: { y: { beginAtZero: true, max: 100, grid: { color: grid }, ticks: { color: tick, callback: v => v + "%" } }, x: { grid: { display: false }, ticks: { color: tick, font: { size: 13 } } } },
-            onClick: (e, els) => { if (els.length) open(fl[els[0].datasetIndex][0], steps[els[0].index][0]); } }
-        });
-      }
-      const cm = document.getElementById("gs-g-came");
-      if (cm) {
-        const split = fl.filter(([k]) => d.flutes[k].cameSplit);
-        const sets = [["came", "Came to class", [GS_BLUE, GS_ORANGE]], ["notcame", "Did not come", [GS_BLUE_LIGHT, GS_ORANGE_LIGHT]]];
-        const grp = (k, g) => (g === "came" ? d.flutes[k].cameSplit.came : d.flutes[k].cameSplit.notCame);
-        state.charts.gsGCame = new Chart(cm, {
-          type: "bar", plugins: [gsBarLabels((ds, i) => `${ds.data[i]}%`)],
-          data: { labels: split.map(([, l]) => l), datasets: sets.map(([g, l, cols]) => ({ label: l, group: g, data: split.map(([k]) => pctOf(grp(k, g).activated, grp(k, g).n)), backgroundColor: split.map(([k]) => cols[k === "side" ? 1 : 0]), borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.6 })) },
-          options: { ...base, layout: { padding: { top: 18 } },
-            plugins: { ...legendOff, tooltip: { callbacks: { label: x => { const s = grp(split[x.dataIndex][0], x.dataset.group); return `${x.dataset.label}: ${fmtNum(s.activated)} of ${fmtNum(s.n)} signed in (${x.parsed.y}%)`; }, footer: () => "Click to see them" } } },
-            scales: { y: { beginAtZero: true, max: 100, grid: { color: grid }, ticks: { color: tick, callback: v => v + "%" } }, x: { grid: { display: false }, ticks: { color: tick, font: { size: 13 } } } },
-            onClick: (e, els) => { if (els.length) open(split[els[0].index][0], `${sets[els[0].datasetIndex][0]}:activated`); } }
-        });
-      }
-      // New starts per day, last 14 days: the change in each flute's running total
-      const perDay = (id, key, kind, chartKey) => {
+      const st = gsState(), both = st.flute === "both";
+      // Series: in "Both flutes" one bar per flute (Straight blue, Side orange); for one flute, that flute's colour
+      const series = (pick) => both ? GS_FLUTES.filter(([k]) => d.flutes[k]).map(([k, l]) => ({ label: l, flute: k, data: pick(d.flutes[k]), color: k === "side" ? GS_ORANGE : GS_BLUE }))
+        : [{ label: st.flute === "side" ? "Side Flute" : "Straight Flute", flute: st.flute, data: pick(f), color: st.flute === "side" ? GS_ORANGE : GS_BLUE }];
+      // Open the people after Chart.js has finished its click (destroying a chart inside its own click throws)
+      const open = id => setTimeout(() => window.gsOpen(id), 0);
+      const bar = (id, labels, sets, { horizontal = false, pct = false, labelsOn = false, onPick = null, height } = {}) => {
         const el = document.getElementById(id);
-        const ref = fl.find(([k]) => (d.flutes[k].daily || []).length);
-        if (!el || !ref) return;
-        const days = d.flutes[ref[0]].daily.slice(-14).map(x => x.day);
-        const series = k => { const a = d.flutes[k].daily || [], byDay = new Map(a.map((x, i) => [x.day, x[key] - (i ? a[i - 1][key] : x[key])])); return days.map(day => byDay.get(day) ?? 0); };
-        state.charts[chartKey] = new Chart(el, {
-          type: "bar",
-          data: { labels: days.map(fmtShortDay), datasets: fl.map(([k, l]) => ({ label: l, flute: k, data: series(k), backgroundColor: col(k), borderRadius: 3, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: 0.75 })) },
-          options: { ...base,
-            plugins: { ...legendOff, tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmtNum(x.parsed.y)} ${x.parsed.y === 1 ? "person" : "people"}`, footer: () => "Click to see them" } } },
-            scales: { y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, precision: 0 } }, x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } } },
-            onClick: (e, els) => { if (els.length) open(fl[els[0].datasetIndex][0], `day:${kind}:${days[els[0].index]}`); } }
+        if (!el) return;
+        state.charts[id] = new Chart(el, {
+          type: "bar", plugins: labelsOn ? [gsBarLabels((ds, i) => (ds.data[i] == null ? "" : pct ? `${ds.data[i]}%` : fmtNum(ds.data[i])))] : [],
+          data: { labels, datasets: sets.map(s => ({ label: s.label, data: s.data, backgroundColor: s.colors || s.color, borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: sets.length > 1 ? 0.7 : 0.8 })) },
+          options: { indexAxis: horizontal ? "y" : "x", responsive: true, maintainAspectRatio: false, layout: { padding: horizontal ? { right: 44 } : { top: labelsOn ? 18 : 0 } },
+            plugins: { legend: { display: sets.length > 1, position: "bottom", labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
+              tooltip: { callbacks: { label: x => `${x.dataset.label}: ${pct ? x.raw + "%" : fmtNum(x.raw)}`, footer: () => (onPick ? "Tap to see the people" : "") } } },
+            scales: horizontal
+              ? { x: { beginAtZero: true, display: false, max: pct ? 100 : undefined }, y: { grid: { display: false }, ticks: { color: tick, font: { size: 12 }, callback(v) { const s = this.getLabelForValue(v); return s.length > 28 ? s.slice(0, 27) + "…" : s; } } } }
+              : { y: { beginAtZero: true, max: pct ? 100 : undefined, grid: { color: grid }, ticks: { color: tick, precision: 0, callback: v => (pct ? v + "%" : fmtNum(v)) } }, x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } } },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && onPick ? "pointer" : "default"; },
+            onClick: (e, els) => { if (els.length && onPick) { const s = sets[els[0].datasetIndex]; if (s.flute && s.flute !== st.flute && !both) return; const id = onPick(els[0].index, s); if (id) { if (both && s.flute) st.listFlute = s.flute; open(id); } } } }
         });
       };
-      perDay("gs-g-video", "firstVideo", "video", "gsGVideo");
-      perDay("gs-g-eval", "firstEval", "eval", "gsGEval");
+      const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+      const days = f.analytics.days;
+      // Summary
+      bar("gs-c-funnel", ["Signed in", "Watched a video", "Did an evaluation"], series(x => [x.counts.activated, x.counts.watched, x.counts.evaluated].map(n => pctOf(n, x.counts.paid))),
+        { pct: true, labelsOn: true, onPick: i => ["activated", "watched", "evaluated"][i] });
+      const cs = (both ? GS_FLUTES : GS_FLUTES.filter(([k]) => k === st.flute)).filter(([k]) => d.flutes[k] && d.flutes[k].cameSplit);
+      bar("gs-c-came", cs.map(([, l]) => l), [
+        { label: "Came to class", data: cs.map(([k]) => pctOf(d.flutes[k].cameSplit.came.activated, d.flutes[k].cameSplit.came.n)), colors: cs.map(([k]) => (k === "side" ? GS_ORANGE : GS_BLUE)) },
+        { label: "Did not come", data: cs.map(([k]) => pctOf(d.flutes[k].cameSplit.notCame.activated, d.flutes[k].cameSplit.notCame.n)), colors: cs.map(([k]) => (k === "side" ? GS_ORANGE_LIGHT : GS_BLUE_LIGHT)) }
+      ], { pct: true, labelsOn: true, onPick: (i, s) => { if (both) st.listFlute = cs[i][0]; return s.label === "Came to class" ? "came:activated" : "notcame:activated"; } });
+      // Videos
+      bar("gs-c-vday", days.map(fmtShortDay), series(x => x.analytics.videos.perDay.map(y => y.views)), { onPick: i => `vday:${days[i]}` });
+      const top = f.analytics.videos.top, stop = f.analytics.videos.stopAt;
+      bar("gs-c-top", top.map(x => x.name), [{ label: "People", data: top.map(x => x.viewers), color: both ? "#5b6b7f" : st.flute === "side" ? GS_ORANGE : GS_BLUE }], { horizontal: true, labelsOn: true, onPick: i => `step:${top[i].step}` });
+      bar("gs-c-stop", stop.map(x => x.name), [{ label: "People", data: stop.map(x => x.people), color: both ? "#5b6b7f" : st.flute === "side" ? GS_ORANGE : GS_BLUE }], { horizontal: true, labelsOn: true, onPick: i => `stop:${stop[i].step}` });
+      bar("gs-c-hour", Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0")), series(x => x.analytics.videos.byHour), { onPick: i => `hour:${i}` });
+      bar("gs-c-wday", GS_WEEKDAYS, series(x => x.analytics.videos.byWeekday), { labelsOn: true, onPick: i => `wday:${i}` });
+      // Evaluations
+      bar("gs-c-eday", days.map(fmtShortDay), series(x => x.analytics.evaluations.perDay.map(y => y.recordings)), { onPick: i => `eday:${days[i]}` });
+      const ex = f.analytics.evaluations.exercises.slice(0, 8), hard = f.analytics.evaluations.exercises.filter(x => x.passRate != null && x.attempts >= 20).sort((a, b) => a.passRate - b.passRate).slice(0, 8);
+      bar("gs-c-ex", ex.map(x => x.name), [{ label: "Recordings", data: ex.map(x => x.attempts), color: both ? "#5b6b7f" : st.flute === "side" ? GS_ORANGE : GS_BLUE }], { horizontal: true, labelsOn: true, onPick: i => `ex:${ex[i].ex}` });
+      bar("gs-c-hard", hard.map(x => x.name), [{ label: "Scored 85+", data: hard.map(x => x.passRate), color: "#b8641f" }], { horizontal: true, pct: true, labelsOn: true, onPick: i => `ex:${hard[i].ex}` });
+      // Activity
+      bar("gs-c-aday", days.map(fmtShortDay), series(x => x.analytics.activity.perDay.map(y => y.people)), { onPick: i => `aday:${days[i]}` });
+      bar("gs-c-amin", days.map(fmtShortDay), series(x => x.analytics.activity.perDay.map(y => y.minutes)));
     }
     Object.assign(window, {
+      gsFlute(id) { const s = gsState(); s.flute = id; s.limit = 50; render(); },
       gsTab(id) { gsState().tab = id; render(); },
-      gsFilter(k, id) {
+      // Any number, chip or bar: open "People to help" with exactly those people
+      gsOpen(id) {
         const s = gsState();
-        s.tab = k; s.filter = id; s.limit = 50;
+        if (s.listFlute) { s.flute = s.listFlute; s.listFlute = null; }
+        s.tab = "people"; s.filter = id; s.limit = 50;
         render();
-        // Bring the list into view so the click visibly opens the people
-        requestAnimationFrame(() => document.getElementById(`gs-list-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        requestAnimationFrame(() => document.getElementById("gs-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
       },
       gsMore() { gsState().limit += 100; render(); },
       gsSearch(v) { clearTimeout(window.__gsT); window.__gsT = setTimeout(() => { gsState().q = v.trim(); gsState().limit = 50; render(); }, 300); },
@@ -7981,16 +8010,17 @@
         catch (e) { showToast(e.message || "Couldn't start the refresh", "error"); }
         invalidate("gosurila");
       },
-      gsExport(k) {
-        const d = store.data.get(`gosurila:${state.batchId}:${state.region}`);
-        const f = d && d.flutes && d.flutes[k];
+      gsExport() {
+        const d = store.data.get(`gosurila:${state.batchId}:${state.region}`), s = gsState();
+        const f = d && d.flutes && d.flutes[s.flute];
         if (!f || !f.people) return;
         const stageWord = Object.fromEntries(d.stages || []);
-        const [label, test] = gsFilterOf(gsState().filter, stageWord);
-        const q = gsState().q.toLowerCase();
+        const [label, test] = gsFilterOf(s.filter, d);
+        const q = s.q.toLowerCase();
         const list = f.people.filter(test).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q));
-        exportCSV(`gosurila-${k}-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-batch-${state.batchId}.csv`, ["Name", "Phone", "Email", "Region", "Where they are", "Videos", "Evaluations", "Classes came", "First video", "Last video", "First evaluation"],
-          list.map(p => [p.name, p.phone, p.email, p.region, stageWord[p.stage] || p.stage, p.videos, p.evals, p.weeksAttended, p.firstVideoAt || "", p.lastVideoAt || "", p.firstEvalAt || ""]));
+        exportCSV(`gosurila-${s.flute}-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}-batch-${state.batchId}.csv`,
+          ["Name", "Phone", "Email", "Flute", "Region", "Where they are", "Last used", "Last video", "Videos", "Recordings", "Best score", "Classes came"],
+          list.map(p => [p.name, p.phone, p.email, p.phase === "Phase 2" ? "Side" : "Straight", p.region, stageWord[p.stage] || p.stage, p.lastActive || "", p.lastVideo || "", p.videos, p.evals, p.bestScore ?? "", p.weeksAttended]));
       }
     });
 
