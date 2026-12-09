@@ -1312,6 +1312,12 @@
     .gs-grid2 > .gs-graph { margin: 0; }
     .gs-foot { margin: 4px 2px 0; font-size: 12.5px; color: var(--text-muted); }
     .gs-sub { display: block; font-size: 11.5px; color: var(--text-muted); }
+    .gs-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-subtle, #F6F7F9); }
+    .gs-f { display: flex; flex-direction: column; gap: 3px; min-width: 140px; flex: 1 1 140px; max-width: 220px; }
+    .gs-f span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .gs-f select { width: 100%; height: 34px; font-size: 13px; }
+    .gs-f select.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .gs-filters .gs-link { align-self: center; white-space: nowrap; }
     .gs-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
     .gs-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .gs-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
@@ -1350,6 +1356,8 @@
     @media (max-width: 760px) {
       .gs-funnel, .gs-funnel.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .gs-grid2 { grid-template-columns: 1fr; }
+      .gs-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gs-f { max-width: none; min-width: 0; }
       .gs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .gs-tile b { font-size: 21px; }
       .gs-top { flex-direction: column; align-items: stretch; }
@@ -7859,20 +7867,54 @@
         </div>
         ${d.app ? `<p class="gs-foot">Whole GoSurila app, for context: ${fmtNum(d.app.students)} accounts, ${fmtNum(d.app.activated)} signed in, ${fmtNum(d.app.watched)} watched a video, ${fmtNum(d.app.evaluated)} did an evaluation (all batches and free trials).</p>` : ""}`;
     }
+    // People to help: filters on top of the chip (Sai, 9 Dec). Each: [key, label, options [value, text], test(person, value)]
+    const GS_PF = [
+      ["flute", "Flute", [["", "Both flutes"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]], (p, v) => p.phase === v],
+      ["stage", "Where they are", null, (p, v) => p.stage === v],
+      ["last", "Last used", [["", "Any time"], ["0", "Today"], ["7", "Last 7 days"], ["30", "8–30 days ago"], ["old", "Over 30 days ago"], ["never", "Never"]],
+        (p, v) => v === "never" ? p.daysSince == null : p.daysSince != null && (v === "0" ? p.daysSince === 0 : v === "7" ? p.daysSince <= 6 : v === "30" ? p.daysSince >= 7 && p.daysSince <= 30 : p.daysSince > 30)],
+      ["came", "Zoom classes", [["", "Came or not"], ["yes", "Came to a class"], ["no", "Not come yet"]], (p, v) => (p.weeksAttended > 0) === (v === "yes")],
+      ["videos", "Videos", [["", "Any videos"], ["0", "None"], ["1", "1–5"], ["6", "6–20"], ["21", "More than 20"]],
+        (p, v) => v === "0" ? !p.videos : v === "1" ? p.videos >= 1 && p.videos <= 5 : v === "6" ? p.videos >= 6 && p.videos <= 20 : p.videos > 20],
+      ["recs", "Recordings", [["", "Any recordings"], ["0", "None"], ["1", "1–10"], ["11", "More than 10"]],
+        (p, v) => v === "0" ? !p.evals : v === "1" ? p.evals >= 1 && p.evals <= 10 : p.evals > 10],
+      ["score", "Best score", [["", "Any score"], ["85", "85+ (pass)"], ["50", "50–84"], ["low", "Under 50"], ["none", "No score yet"]],
+        (p, v) => v === "none" ? p.bestScore == null : p.bestScore != null && (v === "85" ? p.bestScore >= 85 : v === "50" ? p.bestScore >= 50 && p.bestScore < 85 : p.bestScore < 50)]
+    ];
+    const GS_SORT = [["classes", "Most classes first"], ["recent", "Used most recently"], ["stale", "Not used for longest"], ["videos", "Most videos"], ["recs", "Most recordings"], ["score", "Best score"], ["name", "Name A–Z"]];
+    const gsSorter = k => ({
+      recent: (a, b) => (a.daysSince ?? 1e9) - (b.daysSince ?? 1e9),
+      stale: (a, b) => (b.daysSince ?? 1e9) - (a.daysSince ?? 1e9),
+      videos: (a, b) => b.videos - a.videos, recs: (a, b) => b.evals - a.evals,
+      score: (a, b) => (b.bestScore ?? -1) - (a.bestScore ?? -1),
+      name: () => 0
+    }[k] || ((a, b) => b.weeksAttended - a.weeksAttended));
+    /** The list the table and the CSV show: chip, then every filter, then the search, sorted. */
+    function gsPeopleList(d, f) {
+      const st = gsState(), pf = st.pf || {}, q = st.q.toLowerCase(), sort = gsSorter(st.sort);
+      const tests = GS_PF.filter(([k]) => pf[k] && (k !== "flute" || gsBoth())).map(([k, , , t]) => p => t(p, pf[k]));
+      return f.people.filter(gsFilterOf(st.filter, d)[1]).filter(p => tests.every(t => t(p))).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
+        .sort((a, b) => sort(a, b) || String(a.name).localeCompare(String(b.name)));
+    }
     function gsPeopleHtml(d, f) {
       const st = gsState(), c = f.counts;
       if (!isAdmin() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
       const [fLabel, fTest, fNote] = gsFilterOf(st.filter, d);
       const chipN = { not_activated: c.notActivated, no_video: c.noVideo, no_eval: c.noEval, all: c.paid,
         came_not_activated: f.people.filter(gsFilterOf("came_not_activated")[1]).length, inactive7: f.people.filter(gsFilterOf("inactive7")[1]).length };
-      const q = st.q.toLowerCase();
-      const list = f.people.filter(fTest).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
-        .sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)));
+      const base = f.people.filter(fTest).length;
+      const list = gsPeopleList(d, f);
       const shown = list.slice(0, st.limit), stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
+      const pf = st.pf || {}, nOn = GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).length;
+      const filters = GS_PF.filter(([k]) => k !== "flute" || both).map(([k, label, opts]) => {
+        const o = opts || [["", "Any step"], ...(d.stages || [])];
+        return `<label class="gs-f"><span>${esc(label)}</span><select class="select-control ${pf[k] ? "on" : ""}" onchange="gsPf('${k}', this.value)">${o.map(([v, t]) => `<option value="${esc(v)}" ${String(pf[k] || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+      }).join("") + `<label class="gs-f"><span>Sort</span><select class="select-control" onchange="gsSort(this.value)">${GS_SORT.map(([v, t]) => `<option value="${v}" ${(st.sort || "classes") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
       return `
         <section class="card gs-flute">
           <div class="gs-chips" role="tablist">${GS_CHIPS.map(id => `<button class="gs-chip ${st.filter === id ? "on" : ""}" role="tab" aria-selected="${st.filter === id}" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(chipN[id])}</b></button>`).join("")}</div>
-          <div class="gs-listhead" id="gs-list"><b>${esc(fLabel)}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}</p></div>
+          <div class="gs-filters">${filters}${nOn ? `<button class="gs-link" onclick="gsPfClear()">Clear ${nOn === 1 ? "filter" : `${nOn} filters`}</button>` : ""}</div>
+          <div class="gs-listhead" id="gs-list"><b>${esc(fLabel)}</b> · ${nOn || st.q ? `${fmtNum(list.length)} of ${fmtNum(base)}` : fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}${nOn ? ` Filtered by: ${GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).map(([k, l, o]) => `${l} = ${((o || d.stages || []).find(x => x[0] === pf[k]) || [, pf[k]])[1]}`).join(", ")}.` : ""}</p></div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
@@ -8013,6 +8055,9 @@
         requestAnimationFrame(() => document.getElementById("gs-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
       },
       gsMore() { gsState().limit += 100; render(); },
+      gsPf(k, v) { const s = gsState(); s.pf = { ...(s.pf || {}), [k]: v }; s.limit = 50; render(); },
+      gsPfClear() { const s = gsState(); s.pf = {}; s.limit = 50; render(); },
+      gsSort(v) { gsState().sort = v; gsState().limit = 50; render(); },
       gsSearch(v) { clearTimeout(window.__gsT); window.__gsT = setTimeout(() => { gsState().q = v.trim(); gsState().limit = 50; render(); }, 300); },
       async gsRefresh() {
         try { await getJSON(`/api/batches/${state.batchId}/gosurila?refresh=1`); showToast("Getting a fresh copy from GoSurila…"); }
@@ -8024,9 +8069,8 @@
         const f = d && d.flutes && gsFluteData(d, s.flute);
         if (!f || !f.people) return;
         const stageWord = Object.fromEntries(d.stages || []);
-        const [label, test] = gsFilterOf(s.filter, d);
-        const q = s.q.toLowerCase();
-        const list = f.people.filter(test).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q));
+        const [label] = gsFilterOf(s.filter, d);
+        const list = gsPeopleList(d, f); // exactly what the table shows: chip, filters, search, sort
         exportCSV(`gosurila-${s.flute}-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}-batch-${state.batchId}.csv`,
           ["Name", "Phone", "Email", "Flute", "Region", "Where they are", "Last used", "Last video", "Videos", "Recordings", "Best score", "Classes came"],
           list.map(p => [p.name, p.phone, p.email, p.phase === "Phase 2" ? "Side" : "Straight", p.region, stageWord[p.stage] || p.stage, p.lastActive || "", p.lastVideo || "", p.videos, p.evals, p.bestScore ?? "", p.weeksAttended]));
