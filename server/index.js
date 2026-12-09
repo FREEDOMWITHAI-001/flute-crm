@@ -248,7 +248,7 @@ export function createApp() {
     for (const [key, phase] of [["straight", "Phase 1"], ["side", "Phase 2"]]) {
       const rows = m.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
       const r = learnersInGosurila(rows, g.data.byEmail);
-      out.flutes[key] = withPeople ? r : { counts: r.counts };
+      out.flutes[key] = withPeople ? r : { counts: r.counts, cameSplit: r.cameSplit, daily: r.daily };
     }
     res.json(out);
   }));

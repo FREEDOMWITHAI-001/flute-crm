@@ -125,3 +125,22 @@ test("GoSurila: an evaluation = a scored recording from xp_ledger or analysis_jo
   const src = fs.readFileSync(new URL("../server/gosurila.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /fetchTable\("sessions"/, "never page through the heavy sessions table");
 });
+
+test("GoSurila graphs: came-to-class split and day-by-day first video / first evaluation add up", () => {
+  const { byEmail } = summarize({
+    users: [U("a", "a@x.in", { is_active: true }), U("b", "b@x.in", { is_active: true }), U("c", "c@x.in")],
+    watched: [{ _id: "w1", student_id: "a", watched_at: "2026-12-02T10:00:00Z" }, { _id: "w2", student_id: "b", watched_at: "2026-12-08T10:00:00Z" }],
+    evals: [{ key: "e1", student_id: "a", created_at: "2026-12-05T10:00:00Z", score: 70 }]
+  });
+  const rows = [
+    { id: 1, name: "A", email: "a@x.in", weeksAttended: 1 },
+    { id: 2, name: "B", email: "b@x.in", weeksAttended: 0 },
+    { id: 3, name: "C", email: "c@x.in", weeksAttended: 1 }
+  ];
+  const r = learnersInGosurila(rows, byEmail, { today: "2026-12-09", days: 10 });
+  assert.deepEqual(r.cameSplit, { came: { n: 2, activated: 1, watched: 1, evaluated: 1 }, notCame: { n: 1, activated: 1, watched: 1, evaluated: 0 } });
+  assert.equal(r.daily.length, 10);
+  assert.deepEqual(r.daily[0], { day: "2026-11-30", firstVideo: 0, firstEval: 0 });
+  assert.deepEqual(r.daily.find(x => x.day === "2026-12-05"), { day: "2026-12-05", firstVideo: 1, firstEval: 1 });
+  assert.deepEqual(r.daily[9], { day: "2026-12-09", firstVideo: r.counts.watched, firstEval: r.counts.evaluated }, "the last day equals today's totals");
+});

@@ -156,7 +156,7 @@ export function appFunnel(students) {
  * Our paid learners (rows from the batch model) matched to GoSurila by email.
  * → { counts, people: [{ learner fields…, stage, videos, evals, … }] }
  */
-export function learnersInGosurila(rows, byEmail) {
+export function learnersInGosurila(rows, byEmail, { today = new Date().toISOString().slice(0, 10), days = 28 } = {}) {
   const people = rows.map(r => {
     const s = byEmail.get(normEmail(r.email)) || null;
     return {
@@ -164,6 +164,7 @@ export function learnersInGosurila(rows, byEmail) {
       weeksAttended: r.weeksAttended, heldWeeks: r.heldWeeks,
       stage: stageOf(s), hasAccount: !!s, activated: !!s?.activated, joinedAppAt: s?.createdAt || null,
       videos: s?.videos || 0, evals: s?.evals || 0, lastVideoAt: s?.lastVideoAt || null, lastEvalAt: s?.lastEvalAt || null,
+      firstVideoAt: s?.firstVideoAt || null, firstEvalAt: s?.firstEvalAt || null,
       bestScore: s?.bestScore ?? null
     };
   });
@@ -180,6 +181,18 @@ export function learnersInGosurila(rows, byEmail) {
       noEval: n(p => !p.evals),
       byStage: Object.fromEntries(GS_STAGES.map(([k]) => [k, n(p => p.stage === k)]))
     },
+    // Graph: people who came to a Zoom class this batch vs those who did not, and how far each got in the app
+    cameSplit: Object.fromEntries([["came", p => p.weeksAttended > 0], ["notCame", p => !(p.weeksAttended > 0)]].map(([k, f]) => {
+      const g = people.filter(f);
+      return [k, { n: g.length, activated: g.filter(p => p.activated).length, watched: g.filter(p => p.videos > 0).length, evaluated: g.filter(p => p.evals > 0).length }];
+    })),
+    // Graph: day by day (UTC dates), how many had watched their first video / sent their first evaluation by then.
+    // No activation line: GoSurila has no reliable activation date before 25 Nov.
+    daily: Array.from({ length: days }, (_, i) => {
+      const day = new Date(Date.parse(today + "T00:00:00Z") - (days - 1 - i) * 864e5).toISOString().slice(0, 10);
+      const by = k => people.filter(p => p[k] && p[k].slice(0, 10) <= day).length;
+      return { day, firstVideo: by("firstVideoAt"), firstEval: by("firstEvalAt") };
+    }),
     people
   };
 }
