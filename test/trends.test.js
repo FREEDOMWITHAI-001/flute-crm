@@ -66,8 +66,8 @@ test("weekly health: latest week vs week 1 and last week, and Learning → Pract
   const h = weeklyHealth(m);
   assert.equal(h.side, null);
   assert.equal(h.straight.week, 2);
-  assert.deepEqual(h.straight.cards.learning, { week: 2, came: 2, paid: 0, avgMinutes: 90, firstWeek: 1, base: 3, prev: 3 });
-  assert.deepEqual(h.straight.cards.practice, { week: 2, came: 2, paid: 0, avgMinutes: 50, firstWeek: 1, base: 1, prev: 1 });
+  assert.deepEqual(h.straight.cards.learning, { week: 2, came: 2, paid: 0, avgMinutes: 90, gosurila: null, firstWeek: 1, base: 3, prev: 3 });
+  assert.deepEqual(h.straight.cards.practice, { week: 2, came: 2, paid: 0, avgMinutes: 50, gosurila: null, firstWeek: 1, base: 1, prev: 1 });
   assert.equal(h.straight.cards.qa.came, null);
   assert.deepEqual(h.straight.conversion.learningToPractice, { week: 2, of: 2, both: 1 }); // a did both, b only learning
   assert.equal(h.straight.conversion.learningToQa, null);

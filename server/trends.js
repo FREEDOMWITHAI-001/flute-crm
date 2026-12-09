@@ -91,7 +91,7 @@ const PHASE_OF = { straight: "Phase 1", side: "Phase 2" };
  * Weekly hackathon health (Harsh's overview): for each flute, the latest week of Learning, Practice and Q&A
  * against week 1 and the week before, plus how many Learning people also came to Practice / Q&A that week.
  */
-export function weeklyHealth(m, region = "All") {
+export function weeklyHealth(m, region = "All", { opened = null } = {}) {
   const out = { region };
   for (const [flute, phase] of Object.entries(PHASE_OF)) {
     const held = m.sessions.filter(s => s.phase === phase && s.status === "Synced");
@@ -111,8 +111,10 @@ export function weeklyHealth(m, region = "All") {
       const paid = joined.filter(([, x]) => roster.has(x.p.learnerId)).length;
       // Minutes per person who joined (Harsh, 9 Dec: engagement per viewer as small text under the count)
       const avgMinutes = joined.length ? Math.round(joined.reduce((t, [, x]) => t + x.minutes, 0) / joined.length) : null;
+      // Kundan, 9 Dec: next to how many joined the class, how many of them have opened GoSurila (signed in at least once)
+      const gosurila = opened ? joined.filter(([, x]) => opened(x.p)).length : null;
       cards[key] = {
-        week: w, came: keysOf(key, w).size, paid, avgMinutes, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
+        week: w, came: keysOf(key, w).size, paid, avgMinutes, gosurila, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
         prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null
       };
     }

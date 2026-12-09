@@ -417,7 +417,7 @@ export async function typoPeopleOf(batchId, region = "All") {
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 
-export async function health(batchId, region = "All") {
+export async function health(batchId, region = "All", { gosurila = null } = {}) {
   const m = await modelFor(batchId);
   if (!m) return null;
   // Trust strip: this batch's paid learners whose email has a typo (gmial.com, gmail.cpm …) — these break matching
@@ -426,7 +426,13 @@ export async function health(batchId, region = "All") {
   // Who clears Check names (Setup), for the Overview "Today" strip
   const ownerRow = await q1(`SELECT value FROM settings WHERE key = 'review_owner'`);
   const reviewOwner = ownerRow ? (typeof ownerRow.value === "string" ? JSON.parse(ownerRow.value) : ownerRow.value) : null;
-  return { ...weeklyHealth(m, region), dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length, reviewOwner } };
+  // GoSurila (Kundan, 9 Dec): a joiner "opened GoSurila" = their paid email (or Zoom email) has a signed-in GoSurila account
+  let opened = null;
+  if (gosurila) {
+    const emailOf = new Map(m.learners.map(l => [l.id, l.email]));
+    opened = p => !!gosurila.get(normEmail((p.learnerId != null && emailOf.get(p.learnerId)) || p.zoomEmail))?.activated;
+  }
+  return { ...weeklyHealth(m, region, { opened }), gosurilaOn: !!gosurila, dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length, reviewOwner } };
 }
 export async function weekOneRiskOf(batchId, region = "All") {
   const m = await modelFor(batchId);

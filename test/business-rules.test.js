@@ -279,6 +279,19 @@ test("RULE a share that is not everyone never shows as 100% (Sai, 9 Dec: 1,317 o
   assert.equal(gsPct(1104, 1952), "57%");
 });
 
+test("RULE a class box shows how many of its joiners opened GoSurila, matched by paid email or Zoom email (Kundan, 9 Dec)", () => {
+  const { b } = build();
+  // B Straight week 1 joiners: r3, r5, r6 (r6 stayed 1 minute: still joined). r3 and r6 signed in to GoSurila.
+  const signedIn = new Set(["r3@x.in", "r6@x.in"]);
+  const emailOf = new Map(b.learners.map(l => [l.id, l.email]));
+  const opened = p => signedIn.has(String((p.learnerId != null && emailOf.get(p.learnerId)) || p.zoomEmail || "").toLowerCase());
+  const c = weeklyHealth(b, "All", { opened }).straight.cards.learning;
+  assert.equal(c.came, 3);
+  assert.equal(c.gosurila, 2);
+  assert.equal(weeklyHealth(b).straight.cards.learning.gosurila, null, "no GoSurila data = no line");
+  assert.match(html, /\$\{fmtNum\(c\.gosurila\)\} opened GoSurila/);
+});
+
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
   assert.match(html, /class="dash-paid"/);
   assert.match(html, /paidTotal = psR && psR\[key === "side" \? "p2" : "p1"\]/);

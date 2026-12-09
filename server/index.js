@@ -251,7 +251,9 @@ export function createApp() {
   }));
 
   app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const out = await store.health(Number(req.params.id), trendOpts(req.query).region);
+    // GoSurila's saved copy (one quick read of our own database, never a wait for GoSurila); none → no GoSurila line
+    const g = await gosurilaNow().catch(() => null);
+    const out = await store.health(Number(req.params.id), trendOpts(req.query).region, { gosurila: g && g.data ? g.data.byEmail : null });
     if (!out) return res.status(404).json({ error: "Batch not found" });
     res.json(out);
   }));

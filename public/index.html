@@ -1289,6 +1289,7 @@
     .dash-kpi .k-v em { font-style: normal; font-size: 15px; font-weight: 600; }
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
     .dash-kpi .k-m { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: -2px; font-variant-numeric: tabular-nums; }
+    .dash-kpi .k-gs { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .dash-back { margin: 4px 0 12px; }
     /* GoSurila app page (Sai, 9 Dec) */
     .gs-status { font-size: 13px; color: var(--text-muted); margin: 2px 2px 0; }
@@ -5368,6 +5369,7 @@
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
             <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
             ${c.came != null && c.avgMinutes != null ? `<span class="k-m" title="On average each of the ${fmtNum(c.came)} people stayed ${fmtNum(c.avgMinutes)} minutes in this class (rejoins added together)">avg ${fmtNum(c.avgMinutes)} min each</span>` : ""}
+            ${c.came != null && c.gosurila != null && allowedScreens().includes("gosurila") ? `<span class="k-m k-gs" role="link" tabindex="0" onclick="event.stopPropagation(); gsFromDash('${key}')" onkeydown="if(event.key==='Enter'){event.stopPropagation(); gsFromDash('${key}')}" title="Of the ${fmtNum(c.came)} who joined this class, ${fmtNum(c.gosurila)} have opened GoSurila (signed in at least once). Tap to see who came to class but has not.">${fmtNum(c.gosurila)} opened GoSurila</span>` : ""}
             <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)}${paidTotal != null ? ` of ${fmtNum(paidTotal)}` : ""} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
@@ -7993,6 +7995,8 @@
       bar("gs-c-amin", days.map(fmtShortDay), series(x => x.analytics.activity.perDay.map(y => y.minutes)));
     }
     Object.assign(window, {
+      // From a Dashboard class box (Kundan, 9 Dec): the GoSurila page at "came to class but has not opened GoSurila"
+      gsFromDash(k) { Object.assign(gsState(), { flute: k, tab: "people", filter: "came_not_activated", limit: 50, q: "" }); navigate("#/gosurila"); },
       gsFlute(id) { const s = gsState(); s.flute = id; s.limit = 50; render(); },
       gsTab(id) { gsState().tab = id; render(); },
       // Any number, chip or bar: open "People to help" with exactly those people
