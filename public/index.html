@@ -1364,6 +1364,10 @@
       .gs-seg { justify-content: space-between; }
       .gs-seg button { flex: 1; padding: 6px 8px; }
       .gs-step b { font-size: 20px; }
+      /* Chips in one row that swipes sideways, not one per line (Sai, 9 Dec phone photo) */
+      .gs-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; scroll-padding: 0 14px; }
+      .gs-chips::-webkit-scrollbar { display: none; }
+      .gs-chip { flex: none; white-space: nowrap; }
       body:not(.notes-on) .gs-note { display: none; }
     }
     .sess-chip.brk { border-style: dashed; color: var(--text-muted); background: transparent; }
@@ -7839,6 +7843,9 @@
         </nav>`;
       html += ({ summary: gsSummaryHtml, people: gsPeopleHtml, videos: gsVideosHtml, evals: gsEvalsHtml, activity: gsActivityHtml }[st.tab] || gsSummaryHtml)(d, f);
       el.innerHTML = html;
+      // On phones the chips swipe sideways: keep the chosen one in view after a redraw
+      const onChip = el.querySelector(".gs-chips .gs-chip.on");
+      if (onChip && onChip.parentElement.scrollWidth > onChip.parentElement.clientWidth) onChip.parentElement.scrollLeft = onChip.offsetLeft - onChip.parentElement.offsetLeft - 14;
       gsDrawCharts(d, f);
     }
     // Big number tiles; each opens its people
