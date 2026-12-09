@@ -247,6 +247,9 @@ test("RULE a class's average minutes = total minutes ÷ the people who joined (1
   assert.equal(s.avgMinutes, 60, "(90 + 90 + 1) ÷ 3 joined, not ÷ 4 in Zoom");
   // Both flutes together: total minutes ÷ total people, not the average of the two averages
   assert.match(html, /Math\.round\(sum\("minutesSum"\) \/ sum\("minutesN"\)\)/);
+  // The session page never puts the average under a "Peak" label
+  assert.doesNotMatch(html, /Avg Minutes · Peak/);
+  assert.match(html, /each of the \$\{fmtNum\(s\.joined\)\} who joined/);
 });
 
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {

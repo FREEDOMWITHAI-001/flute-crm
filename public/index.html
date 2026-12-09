@@ -4769,13 +4769,13 @@
           </div>
 
           <div class="kpi-card clickable" onclick="${canSessions ? "openSessionsType('All')" : "navigate('#/journey')"}" title="See minutes per session">
-            <div class="kpi-label"><span>Avg minutes / attendee</span></div>
+            <div class="kpi-label"><span>Avg minutes per person</span></div>
             <div class="kpi-value-row">
               <span class="kpi-primary tabular">${agg.avgMinutes == null ? "–" : agg.avgMinutes + "m"}</span>
               <span class="kpi-counts">${agg.stayed60Pct == null ? "–" : agg.stayed60Pct + "%"} stayed ${esc(rules.regularMinMinutes)}+ min</span>
             </div>
             <div class="kpi-foot">Across synced Sunday sessions</div>
-            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>Average minutes per person across synced Sunday sessions, counting only people who attended. Rejoins in the same session are added together.</p></details>
+            <details class="how" onclick="event.stopPropagation()"><summary>How this number is built</summary><p>Total minutes of everyone who joined the Sunday classes (1+ minute, paid or not) ÷ the number of people who joined. Not the peak. Rejoins in the same class are added together.</p></details>
           </div>
 
           <div class="kpi-card ${canLists ? "clickable" : ""}" ${canLists ? `onclick="openListTab('paid_after_start')" title="Open the Paid late list"` : ""}>
@@ -6497,8 +6497,9 @@
             <div class="kpi-value-row"><span class="kpi-primary tabular">${fmtNum(s.joined)}</span><span class="kpi-counts">people · ${s.registered != null ? `${fmtNum(s.registered)} registered for this Zoom link` : "no Zoom registration for this session"}</span></div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Avg Minutes · Peak</div>
-            <div class="kpi-value-row"><span class="kpi-primary tabular">${s.avgMinutes == null ? "–" : s.avgMinutes + "m"}</span><span class="kpi-counts">Peak ${fmtNum(s.peakConcurrent)} concurrent</span></div>
+            <div class="kpi-label">Avg minutes per person</div>
+            <div class="kpi-value-row"><span class="kpi-primary tabular">${s.avgMinutes == null ? "–" : s.avgMinutes + "m"}</span><span class="kpi-counts">each of the ${fmtNum(s.joined)} who joined</span></div>
+            <div class="kpi-foot" title="The most people in the room at the same moment. Not used for the average.">Most in the room at once: ${fmtNum(s.peakConcurrent)}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Late (&gt;${esc(rules.lateThresholdMinutes)}m) · Left early (&gt;${esc(rules.leftEarlyMinutes)}m before end)</div>

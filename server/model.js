@@ -702,7 +702,8 @@ export function buildBatchModel(input) {
         att.forEach(p => seen.add(p.personKey));
         newVsRet.push({ week: w, label: phase === "Phase 2" ? w + WEEKS : w, newCount, returningCount: att.length - newCount });
         funnel[w] = { cohort, registered, joined: parts.length, attended20: att.length, stayed60: parts.filter(p => p.totalMinutes >= rules.regularMinMinutes).length, unmatchedAttended: weeklyUnmatched[w - 1] };
-        for (const p of att) { minutesSum += p.totalMinutes; minutesN++; if (p.totalMinutes >= rules.regularMinMinutes) stayed++; }
+        // Average minutes: everyone who joined the class (1+ min, paid or not), total minutes ÷ people (Sai, 9 Dec)
+        for (const p of everyone) { if (p.totalMinutes < 1) continue; minutesSum += p.totalMinutes; minutesN++; if (p.totalMinutes >= rules.regularMinMinutes) stayed++; }
       }
       const heldIdx = weekly.map((v, i) => (v == null ? -1 : i)).filter(i => i >= 0);
       const currentWeek = heldIdx.length ? heldIdx[heldIdx.length - 1] + 1 : 0;
