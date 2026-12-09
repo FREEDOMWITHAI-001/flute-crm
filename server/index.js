@@ -13,6 +13,7 @@ import { weekday } from "./time.js";
 import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
+import { gosurilaNow, learnersInGosurila, GS_STAGES, refreshGosurila, gosurilaConfigured } from "./gosurila.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -233,6 +234,25 @@ export function createApp() {
     if (!people) return res.status(404).json({ error: "Batch not found" });
     res.json({ people });
   }));
+  // GoSurila app (Sai, 9 Dec): our paid learners matched to their GoSurila account by email. READ-ONLY on GoSurila;
+  // answers at once with the in-memory copy (refreshing in the background), names and phones for Admins only.
+  app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer"), withBatch(async (req, res, m) => {
+    const g = gosurilaNow({ force: req.query.refresh === "1" && req.user.role === "Admin" });
+    const out = { configured: g.configured, at: g.at, loading: g.loading, startedAt: g.startedAt, error: g.error, refreshMinutes: g.refreshMinutes, stages: GS_STAGES };
+    if (!g.data) return res.json(out);
+    const region = ["India", "Overseas"].includes(req.query.region) ? req.query.region : "All";
+    const withPeople = req.user.role === "Admin";
+    out.app = g.data.funnel;
+    out.rowCounts = g.data.rowCounts;
+    out.flutes = {};
+    for (const [key, phase] of [["straight", "Phase 1"], ["side", "Phase 2"]]) {
+      const rows = m.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
+      const r = learnersInGosurila(rows, g.data.byEmail);
+      out.flutes[key] = withPeople ? r : { counts: r.counts };
+    }
+    res.json(out);
+  }));
+
   app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const out = await store.health(Number(req.params.id), trendOpts(req.query).region);
     if (!out) return res.status(404).json({ error: "Batch not found" });
@@ -827,6 +847,8 @@ async function main() {
   createApp().listen(port, () => console.log(`Flute Gandharvas CRM on http://localhost:${port}`));
   store.warmUp();
   scheduleSync();
+  // GoSurila: fetch a first copy a few seconds after start (read-only, in memory); later copies refresh on use
+  if (gosurilaConfigured()) setTimeout(() => refreshGosurila(), 5000);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

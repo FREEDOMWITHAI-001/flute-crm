@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { buildBatchModel, DEFAULT_RULES } from "../server/model.js";
 import { FREE_PRODUCTS } from "../server/tagmango.js";
 import { weeklyHealth } from "../server/trends.js";
+import { summarize as gsSummarize, learnersInGosurila } from "../server/gosurila.js";
 import { nameEmailMatch, buildLearnerIndex, resolveIdentity, suggestLearners } from "../server/match.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -250,6 +251,22 @@ test("RULE a class's average minutes = total minutes ÷ the people who joined (1
   // The session page never puts the average under a "Peak" label
   assert.doesNotMatch(html, /Avg Minutes · Peak/);
   assert.match(html, /each of the \$\{fmtNum\(s\.joined\)\} who joined/);
+});
+
+test("RULE GoSurila: activated = signed in (is_active), matched to paid learners by email; only GET, only Admins see names (Sai, 9 Dec)", () => {
+  const users = [
+    { _id: "a", email: "r3@x.in", role: "student", is_active: true, activated_at: null },   // used the app before activated_at existed
+    { _id: "b", email: "r5@x.in", role: "student", is_active: false, activated_at: null }  // account made from TagMango, never signed in
+  ];
+  const { byEmail } = gsSummarize({ users, watched: [{ _id: "w", student_id: "a", watched_at: "2026-09-01T00:00:00Z" }], evals: [] });
+  const { b } = build();
+  const r = learnersInGosurila(b.learners.filter(l => l.phase === "Phase 1" && l.status !== "refunded"), byEmail);
+  const by = Object.fromEntries(r.people.map(p => [p.learnerId, p.stage]));
+  assert.equal(by[3], "no_eval", "activated + watched, no evaluation");
+  assert.equal(by[5], "not_activated");
+  assert.equal(by[6], "no_account");
+  const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.match(server, /const withPeople = req\.user\.role === "Admin";/);
 });
 
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {

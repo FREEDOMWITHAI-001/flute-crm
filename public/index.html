@@ -1290,6 +1290,36 @@
     .dash-kpi .k-s { font-size: 12px; color: var(--text-secondary); }
     .dash-kpi .k-m { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: -2px; font-variant-numeric: tabular-nums; }
     .dash-back { margin: 4px 0 12px; }
+    /* GoSurila app page (Sai, 9 Dec) */
+    .gs-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; color: var(--text-secondary); }
+    .gs-status .bad { color: var(--danger, #B42318); }
+    .gs-flute { display: flex; flex-direction: column; gap: 12px; }
+    .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .gs-funnel.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .gs-step { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 16px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface); }
+    .gs-step .k-l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .gs-step b { font-size: 24px; font-weight: 600; line-height: 1.15; }
+    .gs-step small { font-size: 12px; color: var(--text-secondary); }
+    .gs-step i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); opacity: .75; }
+    .gs-note { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+    .gs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .gs-chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-secondary); cursor: pointer; }
+    .gs-chip b { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+    .gs-chip.on { border-color: var(--accent); background: var(--accent-soft, #E3F0EA); color: var(--accent); }
+    .gs-chip.on b { color: var(--accent); }
+    .gs-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .gs-tools .search-input { flex: 1 1 220px; min-width: 0; }
+    .gs-stage { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: #EEF0F2; color: #555; }
+    .gs-stage.s-not_activated, .gs-stage.s-no_account { background: #FDECEC; color: #9B1C1C; }
+    .gs-stage.s-no_video { background: #FDF1E3; color: #8A4B08; }
+    .gs-stage.s-no_eval { background: #E8F0FC; color: #1F4F99; }
+    .gs-stage.s-done { background: #E3F3EA; color: #17663A; }
+    @media (max-width: 760px) {
+      .gs-funnel, .gs-funnel.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gs-step b { font-size: 20px; }
+      .gs-status { flex-direction: column; align-items: flex-start; }
+      body:not(.notes-on) .gs-note { display: none; }
+    }
     .sess-chip.brk { border-style: dashed; color: var(--text-muted); background: transparent; }
     .brk-row td { font-size: 12px; color: var(--text-muted); background: var(--bg-surface-subtle); text-align: center; }
     .dash-empty { display: flex; flex-direction: column; gap: 4px; } .dash-empty b { font-size: 18px; } .dash-empty span { color: var(--text-secondary); font-size: 13px; }
@@ -3357,9 +3387,9 @@
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon"],
+      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila"],
       "Team member": ["lists"], // callers: the call lists only (no learner directory)
-      "Viewer": ["overview", "journey", "soon"]
+      "Viewer": ["overview", "journey", "soon", "gosurila"]
     };
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
@@ -3443,6 +3473,8 @@
     ];
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
+    // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila"];
 
     const COMING_SOON = [
       { label: "Webinars", icon: "video" },
@@ -3502,6 +3534,11 @@
     function pageHeadHtml(screen, lastIso) {
       if (screen === "soon") return "";
       if (screen === "lists" && state.callQueueOpen) return "";
+      if (screen === "gosurila") return `
+        <div class="page-head">
+          <h1>GoSurila app <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
+          <p>Who has not activated GoSurila, not watched a video, or not done an evaluation yet. Read from GoSurila; nothing is changed there.</p>
+        </div>`;
       if (CUSTOMER_SCREENS.includes(screen)) return `
         <div class="page-head">
           <h1>Customers <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
@@ -3517,7 +3554,7 @@
         </div>`;
     }
     function hackTabsHtml(screen, boot) {
-      if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) return "";
+      if (screen === "soon" || OWN_SCREENS.includes(screen)) return "";
       const allowed = allowedScreens();
       const tabs = HACK_TABS.filter(t => allowed.includes(t.need));
       const cur = activeHackTab(screen);
@@ -7671,6 +7708,107 @@
     }
 
     /** A module that is not open yet: what it will do, back to Hackathon, and the whole Office map. */
+    /* GoSurila app (Sai, 9 Dec): our paid learners in the practice app. Read-only from GoSurila. */
+    const GS_FILTERS = [
+      ["not_activated", "Not activated", p => !p.activated, "Never signed in to GoSurila (or no account with their email)."],
+      ["no_video", "No video watched", p => !p.videos, "Have not watched any GoSurila video yet."],
+      ["no_eval", "No evaluation", p => !p.evals, "Have not sent any recording for evaluation yet."],
+      ["came_not_activated", "Came to class, not activated", p => p.weeksAttended > 0 && !p.activated, "Joined a Zoom class this batch but never signed in to GoSurila: easy to help on a call."],
+      ["all", "Everyone", () => true, "Every paid learner of this flute."]
+    ];
+    const gsState = () => (state.gs ||= { filter: "not_activated", limit: 50, q: "" });
+    let gsPollTimer = null;
+    function renderGosurila(el) {
+      const key = `gosurila:${state.batchId}:${state.region}`;
+      const r = need(key, () => getJSON(`/api/batches/${state.batchId}/gosurila?region=${encodeURIComponent(state.region)}`));
+      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load GoSurila. Reload the page." : "Loading…"}</p></section>`; return; }
+      const d = r.data;
+      // While the server is still fetching from GoSurila, look again every 15 seconds
+      clearTimeout(gsPollTimer);
+      if (d.loading) gsPollTimer = setTimeout(() => { if (getRoute().screen === "gosurila") invalidate("gosurila"); }, 15000);
+      if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">GoSurila is not connected</h2><p class="muted" style="margin:0;">Add the read-only key as GOSURILA_API_KEY in the server settings (.env) and restart.</p></section>`; return; }
+      const status = `<section class="card gs-status"><div>${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? " · getting a fresh copy…" : ` · refreshes every ${fmtNum(d.refreshMinutes)} min`}` : d.loading ? "<b>Getting the data from GoSurila…</b> The first time takes a few minutes (about 110,000 rows, read one page at a time). This page fills in by itself." : "No GoSurila data yet."}${d.error ? `<br><span class="bad">Last try failed: ${esc(d.error)}${d.at ? " · showing the earlier copy" : ""}</span>` : ""}</div>${isAdmin() && !d.loading ? `<button class="btn btn-sm" onclick="gsRefresh()">${iconSvg("refresh", 14)} Refresh now</button>` : ""}</section>`;
+      if (!d.flutes) { el.innerHTML = status; return; }
+      const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+      const flutes = state.phase === "Phase 2" ? [["side", "Side Flute"]] : state.phase === "Phase 1" ? [["straight", "Straight Flute"]] : [["straight", "Straight Flute"], ["side", "Side Flute"]];
+      const st = gsState();
+      const flt = GS_FILTERS.find(f => f[0] === st.filter) || GS_FILTERS[0];
+      const stageWord = Object.fromEntries(d.stages || []);
+      const ago = iso => (iso ? relTime(iso) : "–");
+      let html = status;
+      for (const [k, label] of flutes) {
+        const f = d.flutes[k];
+        if (!f) continue;
+        const c = f.counts;
+        const steps = [["Paid", c.paid], ["Has a GoSurila account", c.hasAccount], ["Activated (signed in)", c.activated], ["Watched a video", c.watched], ["Did an evaluation", c.evaluated]];
+        const came = f.people ? f.people.filter(p => p.weeksAttended > 0) : null;
+        const chipN = { not_activated: c.notActivated, no_video: c.noVideo, no_eval: c.noEval, all: c.paid, came_not_activated: f.people ? f.people.filter(p => p.weeksAttended > 0 && !p.activated).length : null };
+        html += `
+          <section class="card gs-flute">
+            <div class="dash-flute-h"><h3>${esc(label)}</h3><b class="dash-paid">${fmtNum(c.paid)} paid</b><span>${state.region !== "All" ? esc(state.region) : "All regions"}</span></div>
+            <div class="gs-funnel">${steps.map(([l, n], i) => `
+              <div class="gs-step"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${pct(n, c.paid)}% of paid</small>` : "<small>this batch</small>"}<i style="width:${pct(n, c.paid)}%"></i></div>`).join("")}
+            </div>
+            <p class="gs-note">"Activated" = signed in to GoSurila at least once. Matched by the email they paid with${c.hasAccount < c.paid ? `; ${fmtNum(c.paid - c.hasAccount)} have no GoSurila account with that email` : ""}.${came ? ` Of the ${fmtNum(came.length)} who came to a class this batch, ${fmtNum(came.filter(p => !p.activated).length)} have not activated.` : ""}</p>
+            <div class="gs-chips" role="tablist">${GS_FILTERS.map(([id, l]) => chipN[id] == null ? "" : `<button class="gs-chip ${st.filter === id ? "on" : ""}" role="tab" aria-selected="${st.filter === id}" onclick="gsFilter('${id}')">${esc(l)} <b>${fmtNum(chipN[id])}</b></button>`).join("")}</div>
+            ${f.people ? (() => {
+              const q = st.q.toLowerCase();
+              const list = f.people.filter(flt[2]).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
+                .sort((a, b) => b.weeksAttended - a.weeksAttended || String(a.name).localeCompare(String(b.name)));
+              const shown = list.slice(0, st.limit);
+              return `
+                <p class="gs-note">${esc(flt[3])}</p>
+                <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
+                  <button class="btn btn-sm" onclick="gsExport('${k}')">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
+                <div class="table-wrap"><table class="data-table gs-table">
+                  <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Where they are</th><th class="num">Videos</th><th class="num">Evaluations</th><th class="num">Classes came</th><th>Last video</th></tr></thead>
+                  <tbody>${shown.map(p => `<tr>
+                    <td>${p.learnerId != null ? `<a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a>` : esc(p.name || "–")}</td>
+                    <td>${esc(p.phone || "–")}</td><td>${esc(p.email || "–")}</td>
+                    <td><span class="gs-stage s-${esc(p.stage)}">${esc(stageWord[p.stage] || p.stage)}</span></td>
+                    <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td>
+                    <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td>
+                    <td>${esc(ago(p.lastVideoAt))}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
+                </table></div>
+                ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="gsMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}`;
+            })() : `<p class="muted">Names are shown to admins.</p>`}
+          </section>`;
+      }
+      if (d.app) {
+        const a = d.app;
+        html += `
+          <section class="card gs-flute">
+            <div class="dash-flute-h"><h3>Everyone on GoSurila</h3><span>All batches and free trials</span></div>
+            <div class="gs-funnel four">${[["Accounts", a.students], ["Activated (signed in)", a.activated], ["Watched a video", a.watched], ["Did an evaluation", a.evaluated]].map(([l, n], i) => `
+              <div class="gs-step"><span class="k-l">${esc(l)}</span><b class="tabular">${fmtNum(n)}</b>${i ? `<small>${pct(n, a.students)}% of accounts</small>` : "<small>students, not guests</small>"}<i style="width:${pct(n, a.students)}%"></i></div>`).join("")}
+            </div>
+            <p class="gs-note">A GoSurila account is made for every TagMango buyer, so most accounts are people who never signed in. Read from ${fmtNum(d.rowCounts?.users)} accounts, ${fmtNum(d.rowCounts?.watched)} videos watched and ${fmtNum(d.rowCounts?.evals)} evaluations.</p>
+          </section>`;
+      }
+      el.innerHTML = html;
+    }
+    Object.assign(window, {
+      gsFilter(id) { gsState().filter = id; gsState().limit = 50; render(); },
+      gsMore() { gsState().limit += 100; render(); },
+      gsSearch(v) { clearTimeout(window.__gsT); window.__gsT = setTimeout(() => { gsState().q = v.trim(); gsState().limit = 50; render(); }, 300); },
+      async gsRefresh() {
+        try { await getJSON(`/api/batches/${state.batchId}/gosurila?refresh=1`); showToast("Getting a fresh copy from GoSurila…"); }
+        catch (e) { showToast(e.message || "Couldn't start the refresh", "error"); }
+        invalidate("gosurila");
+      },
+      gsExport(k) {
+        const d = store.data.get(`gosurila:${state.batchId}:${state.region}`);
+        const f = d && d.flutes && d.flutes[k];
+        if (!f || !f.people) return;
+        const flt = GS_FILTERS.find(x => x[0] === gsState().filter) || GS_FILTERS[0];
+        const stageWord = Object.fromEntries(d.stages || []);
+        const q = gsState().q.toLowerCase();
+        const list = f.people.filter(flt[2]).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q));
+        exportCSV(`gosurila-${k}-${flt[0]}-batch-${state.batchId}.csv`, ["Name", "Phone", "Email", "Region", "Where they are", "Videos", "Evaluations", "Classes came", "Last video"],
+          list.map(p => [p.name, p.phone, p.email, p.region, stageWord[p.stage] || p.stage, p.videos, p.evals, p.weeksAttended, p.lastVideoAt || ""]));
+      }
+    });
+
     function renderSoon(el, ctx) {
       const hit = findSoon(state.soonSlug);
       if (!hit) { el.innerHTML = `<div class="card"><div class="lw-empty"><b>That page does not exist</b><button class="btn btn-sm btn-primary" style="margin-top:10px;" onclick="navigate('#/overview')">Go to Hackathon</button></div></div>`; return; }
@@ -7696,7 +7834,7 @@
           <p class="card-subtitle" style="margin:4px 0 14px;">New parts open one at a time. Hackathon is ready now.</p>
           <div class="office-map">
             <div><h4>Ready now</h4><a class="om-row open" href="${home}">${iconSvg("calendar", 14)} <b>Hackathon</b><span class="om-open">Open</span></a></div>
-            ${OFFICE_GROUPS.map(g => `<div><h4>${esc(g.label)}</h4>${g.mods.map(m => `<a class="om-row ${m[0] === slug ? "here" : ""}" href="#/soon/${m[0]}">${m[0] === slug ? `<b>${esc(m[1])}</b>` : esc(m[1])}<span class="om-lock">${iconSvg("lock", 12)}</span></a>`).join("")}</div>`).join("")}
+            ${OFFICE_GROUPS.map(g => `<div><h4>${esc(g.label)}</h4>${g.mods.map(m => m[0] === "gosurila" ? `<a class="om-row open" href="#/gosurila">${esc(m[1])}<span class="om-open">Open</span></a>` : `<a class="om-row ${m[0] === slug ? "here" : ""}" href="#/soon/${m[0]}">${m[0] === slug ? `<b>${esc(m[1])}</b>` : esc(m[1])}<span class="om-lock">${iconSvg("lock", 12)}</span></a>`).join("")}</div>`).join("")}
           </div>
         </section>`;
     }
@@ -8842,7 +8980,8 @@
       const canSync = allowed.includes("sync");
       const syncLabel = lastIso ? `Data as of ${relTime(lastIso)}` : "Not synced yet";
 
-      const hackOn = screen !== "soon" && !CUSTOMER_SCREENS.includes(screen);
+      const hackOn = screen !== "soon" && !OWN_SCREENS.includes(screen);
+      const gsOn = screen === "gosurila";
       const custOn = CUSTOMER_SCREENS.includes(screen);
       const gs = state.gsearch;
       const ovCache = store.data.get("overview:" + state.batchId), lsCache = store.data.get("lists:" + state.batchId);
@@ -8936,6 +9075,11 @@
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
                         <span class="nav-icon">${iconSvg("users", 18)}</span>
                         <span class="nav-label">Customers</span>
+                      </a>` : ""}
+                    ${allowed.includes("gosurila") ? `
+                      <a href="#/gosurila" class="nav-item ${gsOn ? "active" : ""}" ${gsOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="GoSurila app: who activated, watched, did an evaluation">
+                        <span class="nav-icon">${iconSvg("video", 18)}</span>
+                        <span class="nav-label">GoSurila app</span>
                       </a>` : ""}
                   </nav>
                 </div>
@@ -9152,6 +9296,8 @@
       if (!ids.includes(state.batchId)) state.batchId = boot.defaultBatchId != null && ids.includes(boot.defaultBatchId) ? boot.defaultBatchId : (ids[0] ?? null);
 
       let { screen, param } = getRoute();
+      // The GoSurila module is open now: its old "Coming soon" address goes to the real page
+      if (screen === "soon" && param === "gosurila") { window.location.hash = "#/gosurila"; return; }
       if (screen === "soon") {
         // Open the page's group once when you arrive; after that the group folds and unfolds on click
         if (state.soonSlug !== param) { const hit = findSoon(param); if (hit) state.navOpen.add(hit.group.id); }
@@ -9192,6 +9338,7 @@
       else if (screen === "sync") renderSyncAlerts(contentEl, ctx);
       else if (screen === "settings") renderSettings(contentEl, ctx);
       else if (screen === "soon") renderSoon(contentEl, ctx);
+      else if (screen === "gosurila") renderGosurila(contentEl, ctx);
 
       restoreUi(snap);
       // Phones: the people tables under a dashboard number become cards; each cell carries its column name
