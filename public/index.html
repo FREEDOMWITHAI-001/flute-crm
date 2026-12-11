@@ -10055,7 +10055,7 @@
         const sk = p.skipped || {};
         const skippedLines = [
           [sk.alreadySent, "already got it for this Sunday"], [sk.doNotContact, "on Do-not-contact"],
-          [sk.noPhone, "no valid WhatsApp number"], [sk.noLink, "no recording link set for their flute or this list"],
+          [sk.noPhone, "no valid WhatsApp number"], [job.link ? 0 : sk.noLink, "no recording link yet (paste one below)"],
           [job.one ? 0 : p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
         ].filter(([n]) => n > 0);
         const n = picked.size;
@@ -10090,7 +10090,15 @@
             ${p.testTo ? `<div class="form-msg" role="status" style="display:block;background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);">Test mode: every message goes to +${esc(p.testTo)} only, with the ticked person's details. Nothing is logged on the learners. Tick up to ${fmtNum(p.testMax)}.</div>` : ""}
             ${p.connected ? "" : `<div class="form-msg is-error" role="alert" style="display:block;">WhatsApp is not connected yet. ${isAdmin() ? `Add the AiSensy key on the server and the campaign name in <a href="#/settings" onclick="document.getElementById('call-dialog').close()">Setup › WhatsApp messages</a>.` : "Ask an admin to connect AiSensy in Setup."} You can still check who would get it.</div>`}
             ${skippedLines.length ? `<ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);">${skippedLines.map(([c, why]) => `<li>${fmtNum(c)} left out: ${esc(why)}</li>`).join("")}</ul>` : ""}
-            ${sk.noLink ? (isAdmin() ? `<button type="button" class="btn btn-sm" style="align-self:flex-start;" onclick="document.getElementById('call-dialog').close(); openWhatsAppSetup()">Add the link in Setup</button>` : `<div style="font-size:12.5px;color:var(--text-muted);">Ask an admin to add the recording link in Setup › WhatsApp messages.</div>`) : ""}
+            <div class="field-group" style="gap:4px;">
+              <label class="field-label" for="nudge-link">{{4}} Recording link${sk.noLink && !job.link ? ": paste it here to send" : " for this send"}</label>
+              <div style="display:flex;gap:8px;">
+                <input id="nudge-link" class="input-control" style="flex:1;min-width:0;" value="${esc(job.link || (showFor && (showFor.params || [])[3]) || "")}" placeholder="https://… recording link" onkeydown="if (event.key === 'Enter') { event.preventDefault(); setNudgeLink(this.value); }" />
+                <button type="button" class="btn btn-sm" onclick="setNudgeLink(document.getElementById('nudge-link').value)">Use this link</button>
+              </div>
+              <span class="field-help">Used for this send only.${isAdmin() ? ` To keep a link for every send, <button type="button" class="link-btn" onclick="document.getElementById('call-dialog').close(); openWhatsAppSetup()">save it in Setup</button>.` : ""}</span>
+              ${job.linkError ? `<div class="form-msg is-error" role="alert" style="display:block;">${esc(job.linkError)}</div>` : ""}
+            </div>
             ${job.one ? (ready[0] ? `<div style="font-size:14px;"><b>${esc(ready[0].name)}</b> · ${esc(ready[0].phone)}</div>` : `<div class="form-msg is-error" role="alert" style="display:block;">They can't get it right now (see above).</div>`) : ready.length ? `
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="nudge-find" class="input-control" style="flex:1;min-width:140px;" placeholder="Find a name or number" value="${esc(job.find || "")}" oninput="window.__nudgeSend.find = this.value; filterNudgeRows()" />
@@ -10104,12 +10112,6 @@
                 </label>`).join("")}
               </div>` : `<div style="font-size:13px;color:var(--text-muted);">Nobody on this list can get it right now.</div>`}
             ${showFor ? `<div class="queue-script" style="white-space:pre-wrap;"><p style="font-size:12px;color:var(--text-muted);">What ${esc(String(showFor.name || "they").split(/\s+/)[0])} will read:</p>${esc(nudgeText(job, showFor))}</div>` : ""}
-            <div class="field-group" style="gap:4px;">
-              <label class="field-label" for="nudge-link">{{4}} Recording link for this send</label>
-              <input id="nudge-link" class="input-control" value="${esc(job.link || (showFor && (showFor.params || [])[3]) || "")}" placeholder="https://… recording link" onchange="setNudgeLink(this.value)" />
-              <span class="field-help">Change it to send a different recording this time. It changes only this send; Setup keeps its link.</span>
-              ${job.linkError ? `<div class="form-msg is-error" role="alert" style="display:block;">${esc(job.linkError)}</div>` : ""}
-            </div>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13.5px;">
               <label><input type="radio" name="nudge-when" value="now" ${job.when === "now" ? "checked" : ""} onchange="window.__nudgeSend.when = 'now'; renderNudgeDialog()" /> Send now</label>
               <label><input type="radio" name="nudge-when" value="later" ${job.when === "later" ? "checked" : ""} onchange="window.__nudgeSend.when = 'later'; renderNudgeDialog()" /> Schedule</label>
