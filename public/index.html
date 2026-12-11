@@ -2347,6 +2347,7 @@
     .seg-box { border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; } .seg-box summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
     .seg-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); } .seg-row textarea { min-height: 54px; }
     .seg-h { display: flex; gap: 8px; align-items: center; font-size: 13px; } .seg-h .muted { font-size: 12px; }
+    .seg-l { font-size: 12px; font-weight: 600; color: var(--text-muted); margin: 2px 0 -2px; }
     .rules-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin: 0 0 16px; }
     .rules-two > div { display: flex; gap: 10px; align-items: baseline; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
     .rules-two b { font-size: 18px; white-space: nowrap; }
@@ -9031,29 +9032,34 @@
                 <span class="field-help">The API campaign in AiSensy that uses the approved template. The API key is set on the server (AISENSY_API_KEY), never here.</span>
               </div>
               <div class="field-group">
-                <label class="field-label" for="nudge-link-p1">Class link: Straight Flute</label>
-                <input id="nudge-link-p1" class="input-control" data-keep value="${esc(nd.linkStraight || "")}" placeholder="https://…" />
+                <label class="field-label" for="nudge-link-p1">{{4}} Recording link: Straight Flute</label>
+                <input id="nudge-link-p1" class="input-control" data-keep value="${esc(nd.linkStraight || "")}" placeholder="https://… recording link for every list (a list's own link below wins)" />
               </div>
               <div class="field-group">
-                <label class="field-label" for="nudge-link-p2">Class link: Side Flute</label>
-                <input id="nudge-link-p2" class="input-control" data-keep value="${esc(nd.linkSide || "")}" placeholder="https://…" />
+                <label class="field-label" for="nudge-link-p2">{{4}} Recording link: Side Flute</label>
+                <input id="nudge-link-p2" class="input-control" data-keep value="${esc(nd.linkSide || "")}" placeholder="https://… recording link for every list (a list's own link below wins)" />
               </div>
             </div>
             <div class="field-group">
               <label class="field-label" for="nudge-message">Message (as in the AiSensy template)</label>
               <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;">${esc(nd.message || "")}</textarea>
-              <span class="field-help">{{1}} = first name · {{2}} = their flute · {{3}} = the words for their list (below) · {{4}} = the list's link, or the class link for their flute. Keep it the same as the approved template: this is what the team sees before sending.</span>
+              <span class="field-help">{{1}} = first name (automatic) · {{2}} = phase · {{3}} = "We noticed you…" · {{4}} = recording link. {{2}}, {{3}} and {{4}} are typed for each list below. Keep it the same as the approved template: this is what the team sees before sending.</span>
             </div>
             <details class="seg-box" open>
-              <summary>What goes in {{3}} and {{4}} for each list</summary>
+              <summary>What goes in {{2}}, {{3}} and {{4}} for each list ({{1}} = their first name, automatic)</summary>
               ${Object.entries(nd.bySegment || {}).map(([k, x]) => { const m = callListMeta(k); return `
                 <div class="seg-row">
                   <div class="seg-h"><b>${esc(m.n)}. ${esc(m.short)}</b></div>
-                  <input id="seg-s-${k}" class="input-control" data-keep value="${esc(x.status || "")}" placeholder="${esc(x.suggested || "")}" aria-label="${esc(m.short)}: words for {{3}}" />
-                  <input id="seg-l-${k}" class="input-control" data-keep value="${esc(x.link || "")}" placeholder="{{4}} link for this list (empty = the class link for their flute)" aria-label="${esc(m.short)}: link for {{4}}" />
+                  <label class="seg-l">{{2}} Phase</label>
+                  <input id="seg-p-${k}" class="input-control" data-keep value="${esc(x.phase || "")}" placeholder="Type the phase, e.g. Phase 1 (empty = their flute: Straight Flute / Side Flute)" aria-label="${esc(m.short)}: {{2}} phase" />
+                  <label class="seg-l">{{3}} We noticed you…</label>
+                  <input id="seg-s-${k}" class="input-control" data-keep value="${esc(x.status || "")}" placeholder="e.g. ${esc(x.suggested || "")}" aria-label="${esc(m.short)}: {{3}} we noticed you" />
+                  <label class="seg-l">{{4}} Recording link</label>
+                  <input id="seg-l-${k}" class="input-control" data-keep value="${esc(x.link || "")}" placeholder="https://… recording link (empty = the recording link for their flute above)" aria-label="${esc(m.short)}: {{4}} recording link" />
+                  <label class="seg-l">AiSensy campaign</label>
                   <input id="seg-c-${k}" class="input-control" data-keep value="${esc(x.campaignName || "")}" placeholder="Own AiSensy campaign (empty = ${esc(nd.campaignName || "the one above")})" aria-label="${esc(m.short)}: own campaign" />
                 </div>`; }).join("")}
-              <span class="field-help">Empty words = the suggested words shown in grey.</span>
+              <span class="field-help">An empty box uses what is shown in grey.</span>
             </details>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <button type="submit" class="btn btn-primary btn-sm" ${isBusy("nudge") ? "disabled" : ""}>${spinnerLabel(isBusy("nudge"), "Save", "Saving…")}</button>
@@ -10041,7 +10047,7 @@
         const sk = p.skipped || {};
         const skippedLines = [
           [sk.alreadySent, "already got it for this Sunday"], [sk.doNotContact, "on Do-not-contact"],
-          [sk.noPhone, "no valid WhatsApp number"], [sk.noLink, "no link set for their flute or this list"],
+          [sk.noPhone, "no valid WhatsApp number"], [sk.noLink, "no recording link set for their flute or this list"],
           [job.one ? 0 : p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
         ].filter(([n]) => n > 0);
         const n = picked.size;
@@ -10076,7 +10082,7 @@
             ${p.testTo ? `<div class="form-msg" role="status" style="display:block;background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);">Test mode: every message goes to +${esc(p.testTo)} only, with the ticked person's details. Nothing is logged on the learners. Tick up to ${fmtNum(p.testMax)}.</div>` : ""}
             ${p.connected ? "" : `<div class="form-msg is-error" role="alert" style="display:block;">WhatsApp is not connected yet. ${isAdmin() ? `Add the AiSensy key on the server and the campaign name in <a href="#/settings" onclick="document.getElementById('call-dialog').close()">Setup › WhatsApp messages</a>.` : "Ask an admin to connect AiSensy in Setup."} You can still check who would get it.</div>`}
             ${skippedLines.length ? `<ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);">${skippedLines.map(([c, why]) => `<li>${fmtNum(c)} left out: ${esc(why)}</li>`).join("")}</ul>` : ""}
-            ${sk.noLink ? (isAdmin() ? `<button type="button" class="btn btn-sm" style="align-self:flex-start;" onclick="document.getElementById('call-dialog').close(); openWhatsAppSetup()">Add the link in Setup</button>` : `<div style="font-size:12.5px;color:var(--text-muted);">Ask an admin to add the class link in Setup › WhatsApp messages.</div>`) : ""}
+            ${sk.noLink ? (isAdmin() ? `<button type="button" class="btn btn-sm" style="align-self:flex-start;" onclick="document.getElementById('call-dialog').close(); openWhatsAppSetup()">Add the link in Setup</button>` : `<div style="font-size:12.5px;color:var(--text-muted);">Ask an admin to add the recording link in Setup › WhatsApp messages.</div>`) : ""}
             ${job.one ? (ready[0] ? `<div style="font-size:14px;"><b>${esc(ready[0].name)}</b> · ${esc(ready[0].phone)}</div>` : `<div class="form-msg is-error" role="alert" style="display:block;">They can't get it right now (see above).</div>`) : ready.length ? `
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="nudge-find" class="input-control" style="flex:1;min-width:140px;" placeholder="Find a name or number" value="${esc(job.find || "")}" oninput="window.__nudgeSend.find = this.value; filterNudgeRows()" />
@@ -10158,7 +10164,7 @@
       saveNudgeSettings() {
         const val = id => document.getElementById(id).value;
         setFormMsg("nudge", null);
-        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-c-" + k)).map(k => [k, { campaignName: val("seg-c-" + k), status: val("seg-s-" + k), link: val("seg-l-" + k) }]));
+        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-c-" + k)).map(k => [k, { campaignName: val("seg-c-" + k), phase: val("seg-p-" + k), status: val("seg-s-" + k), link: val("seg-l-" + k) }]));
         return runWrite("nudge", () => apiFetch("PUT", "/api/settings/nudge", { campaignName: val("nudge-campaign"), linkStraight: val("nudge-link-p1"), linkSide: val("nudge-link-p2"), message: val("nudge-message"), segments }), {
           after: () => setFormMsg("nudge", "success", "Saved."), invalidates: ["settings"], onError: msg => setFormMsg("nudge", "error", msg)
         });

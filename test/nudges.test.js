@@ -103,7 +103,7 @@ test("nudge helpers: WhatsApp number, first name, message, the Sunday it is for"
   assert.equal(firstName(""), "there");
   const params = nudgeParams({ name: "ravi kumar", phase: "Phase 2", link: "https://x.example/j" }, segmentSettings(DEFAULT_NUDGE, "dropped_class"));
   assert.deepEqual(params, ["Ravi", "Side Flute", "left the class early", "https://x.example/j"]);
-  assert.equal(fillMessage(DEFAULT_NUDGE.message, params), "Hi Ravi, a reminder from Flute Gandharvas about your Side Flute class. We noticed you left the class early. Here is your link: https://x.example/j");
+  assert.equal(fillMessage(DEFAULT_NUDGE.message, params), "Hi Ravi, a reminder from Flute Gandharvas about your Side Flute class. We noticed you left the class early. Here is the recording: https://x.example/j");
   assert.equal(nudgeSunday("2026-12-02"), "2026-11-29", "a Wednesday's nudge is about the Sunday before");
   assert.equal(nudgeSunday("2026-11-29"), "2026-11-29");
 });
@@ -331,4 +331,12 @@ test("one person from their page: their list is picked for them; another categor
     assert.deepEqual(ran.map(x => x.sent), [1]);
     assert.equal(sent.at(-1).templateParams[2], SEGMENT_STATUS.dropped_class);
   } finally { delete process.env.WHATSAPP_TEST_TO; }
+});
+
+test("each list types its own {{2}} phase (empty = their flute), {{3}} and {{4}} recording link (Sai, 11 Dec)", () => {
+  const s = { ...DEFAULT_NUDGE, segments: { never_started: { phase: "Phase 1", status: "have not joined yet", link: "https://rec.example/p1" } } };
+  const st = segmentSettings(s, "never_started");
+  assert.deepEqual(nudgeParams({ name: "asha k", phase: "Phase 2", link: st.link }, st), ["Asha", "Phase 1", "have not joined yet", "https://rec.example/p1"]);
+  assert.equal(nudgeParams({ name: "asha", phase: "Phase 2", link: "x" }, segmentSettings(s, "slipping"))[1], "Side Flute", "no phase typed = their flute");
+  assert.match(DEFAULT_NUDGE.message, /recording: \{\{4\}\}/);
 });

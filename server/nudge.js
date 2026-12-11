@@ -23,12 +23,13 @@ export const SEGMENT_STATUS = {
 export const FLUTE_NAMES = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute" };
 export const AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2";
 // What the team sees as the message; the real words live in the AiSensy template.
-// {{1}} = first name, {{2}} = their flute, {{3}} = what we noticed (per list), {{4}} = the link (per list, or the flute's class link)
+// {{1}} = first name (automatic), {{2}} = phase (per list; empty = their flute), {{3}} = what we noticed (per list),
+// {{4}} = the recording link (per list, or the flute's recording link). 11 Dec (Sai): {{2}}, {{3}} and {{4}} are typed per list.
 export const DEFAULT_NUDGE = {
   campaignName: "Hackathon_reminder",
   linkStraight: "",
   linkSide: "",
-  message: "Hi {{1}}, a reminder from Flute Gandharvas about your {{2}} class. We noticed you {{3}}. Here is your link: {{4}}"
+  message: "Hi {{1}}, a reminder from Flute Gandharvas about your {{2}} class. We noticed you {{3}}. Here is the recording: {{4}}"
 };
 
 export async function getNudgeSettings() {
@@ -42,14 +43,14 @@ export async function getNudgeSettings() {
 /** The settings one list sends with: the shared campaign (or the list's own), and the list's {{3}} words and {{4}} link. */
 export function segmentSettings(s, list) {
   const seg = (s.segments || {})[list] || {};
-  return { ...s, campaignName: seg.campaignName || s.campaignName || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
+  return { ...s, campaignName: seg.campaignName || s.campaignName || "", phase: seg.phase || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
 }
 const cleanUrl = v => {
   const s = String(v ?? "").trim();
   if (!s) return "";
   let u;
-  try { u = new URL(s); } catch { throw Object.assign(new Error("Class link must be a full https:// link"), { status: 400 }); }
-  if (u.protocol !== "https:") throw Object.assign(new Error("Class link must start with https://"), { status: 400 });
+  try { u = new URL(s); } catch { throw Object.assign(new Error("Links must be a full https:// link"), { status: 400 }); }
+  if (u.protocol !== "https:") throw Object.assign(new Error("Links must start with https://"), { status: 400 });
   return u.toString().slice(0, 500);
 };
 
@@ -70,6 +71,7 @@ export async function saveNudgeSettings(body = {}) {
       if (!NUDGE_LISTS.includes(k) || !v || typeof v !== "object") continue;
       next.segments[k] = {
         campaignName: String(v.campaignName || "").trim().slice(0, 120),
+        phase: String(v.phase ?? "").trim().slice(0, 100),
         status: String(v.status ?? "").trim().slice(0, 300),
         link: cleanUrl(v.link)
       };
@@ -115,7 +117,7 @@ export const firstName = name => {
 export const nudgeSunday = today => addDays(today, -weekday(today));
 
 /** The 4 template variables for one person: [first name, flute, what we noticed (per list), link]. */
-export const nudgeParams = (p, settings) => [firstName(p.name), FLUTE_NAMES[p.phase] || "flute", settings.status || "", p.link || ""];
+export const nudgeParams = (p, settings) => [firstName(p.name), settings.phase || FLUTE_NAMES[p.phase] || "flute", settings.status || "", p.link || ""];
 export const fillMessage = (text, params) => params.reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(text));
 
 /**
