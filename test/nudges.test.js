@@ -6,7 +6,7 @@ import { initDb, q, insertMany, db } from "../server/db.js";
 import { ensureFirstAdmin } from "../server/auth.js";
 import { createApp } from "../server/index.js";
 import { invalidate } from "../server/store.js";
-import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeParams, nudgeSunday, DEFAULT_NUDGE, segmentSettings, NUDGE_LISTS, SEGMENT_STATUS, checkSendAt } from "../server/nudge.js";
+import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeParams, nudgeSunday, DEFAULT_NUDGE, segmentSettings, NUDGE_LISTS, SEGMENT_STATUS, checkSendAt, testNumber } from "../server/nudge.js";
 import { runDueNudges } from "../server/index.js";
 import { todayIst, addDays, weekday } from "../server/time.js";
 
@@ -54,6 +54,7 @@ before(async () => {
   process.env.ZOOM_1_LABEL = "connect@daveharsh.com";
   delete process.env.TAGMANGO_API_KEY;
   delete process.env.AISENSY_API_KEY;
+  process.env.WHATSAPP_LIVE = "1"; // these tests check real sends (to a fake AiSensy); test mode has its own tests
   await initDb({ dataDir: ":memory:" });
   await ensureFirstAdmin({ ADMIN_EMAIL: "harsh@example.com", ADMIN_PASSWORD: "admin-pass-1", ADMIN_NAME: "Harsh Dave" });
   server = createApp().listen(0);
@@ -252,7 +253,7 @@ test("test mode: every message goes to the test number only, nothing is logged o
     // The admin test goes to the test number too, whatever is typed
     assert.equal((await call("POST", "/api/nudges/test", { phone: "9820000099" })).json.to, "917993499776");
     assert.equal(sent.at(-1).destination, "917993499776");
-  } finally { delete process.env.WHATSAPP_TEST_TO; }
+  } finally { delete process.env.WHATSAPP_TEST_TO; process.env.WHATSAPP_LIVE = "1"; }
 });
 
 test("schedule: a send time must be 1 minute to 30 days ahead", () => {
@@ -291,4 +292,11 @@ test("schedule: the ticked people get it when it is due (checked again then); ca
   assert.deepEqual(await runDueNudges(), [], "a schedule runs once");
   const list = (await call("GET", `/api/batches/${ids.batch}/nudges/schedules`, null, { asCookie: team })).json.schedules;
   assert.deepEqual(list.map(s => s.status).sort(), ["cancelled", "done"]);
+});
+
+test("test mode is the default: without WHATSAPP_LIVE=1 every message goes to 7993499776 only (Sai, 11 Dec)", () => {
+  assert.equal(testNumber({}), "917993499776");
+  assert.equal(testNumber({ WHATSAPP_TEST_TO: "9820000099" }), "919820000099");
+  assert.equal(testNumber({ WHATSAPP_LIVE: "1" }), null, "live only when asked for");
+  assert.equal(testNumber({ WHATSAPP_LIVE: "1", WHATSAPP_TEST_TO: "7993499776" }), "917993499776");
 });

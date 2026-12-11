@@ -80,15 +80,18 @@ export async function saveNudgeSettings(body = {}) {
 }
 
 /**
- * Connected = an AiSensy key on the server and a campaign name. Test mode (WHATSAPP_TEST_TO on the server, e.g. a
- * laptop): every message goes to that one number instead of the learner, and nothing is logged against learners.
+ * Connected = an AiSensy key on the server and a campaign name. Test mode: every message goes to one number instead
+ * of the learner, and nothing is logged against learners. 11 Dec (Sai: "test with only 7993499776, don't send to
+ * anyone"): test mode is the default; only WHATSAPP_LIVE=1 on the server sends to learners.
  */
+export const DEFAULT_TEST_TO = "7993499776";
 export const nudgeStatus = (s, env = process.env) => ({
   keySet: !!env.AISENSY_API_KEY,
   connected: !!env.AISENSY_API_KEY && !!s.campaignName,
   testTo: testNumber(env)
 });
-export const testNumber = (env = process.env) => (env.WHATSAPP_TEST_TO ? waNumber(env.WHATSAPP_TEST_TO) : null);
+export const testNumber = (env = process.env) =>
+  env.WHATSAPP_LIVE === "1" ? (env.WHATSAPP_TEST_TO ? waNumber(env.WHATSAPP_TEST_TO) : null) : waNumber(env.WHATSAPP_TEST_TO || DEFAULT_TEST_TO);
 // In test mode a send is kept small: it all lands on one phone
 export const TEST_MAX = 5;
 

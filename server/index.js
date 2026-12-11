@@ -497,6 +497,8 @@ export function createApp() {
   }));
   // Scheduled sends (11 Dec): the ticked people get it at the picked time (checked again then: do-not-contact, already sent)
   app.get("/api/batches/:id/nudges/schedules", requireRole("Admin", "Team member"), h(async (req, res) => {
+    // Vercel has no timer running between requests: anything due goes out now (the claim stops double sends)
+    await runDueNudges().catch(e => console.error("Scheduled WhatsApp failed:", e.message));
     res.json({ schedules: await nudge.listSchedules(Number(req.params.id)) });
   }));
   app.post("/api/batches/:id/nudges/schedule", requireRole("Admin", "Team member"), h(async (req, res) => {
