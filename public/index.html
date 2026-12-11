@@ -4093,6 +4093,16 @@
       return { screen: parts[0] || "overview", param };
     }
 
+    /** 11 Dec (Sai: "draft it based on the category"): the message one list sends, with a sample name and the Straight Flute. */
+    function segDraft(nd, k, status, link) {
+      const params = ["Priya", "Straight Flute", status || "", link || nd.linkStraight || "(recording link)"];
+      return params.reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(nd.message || ""));
+    }
+    function segRedraft(k) {
+      const v = id => (document.getElementById(id) || {}).value || "";
+      const el = document.getElementById("seg-d-" + k);
+      if (el) el.textContent = segDraft({ message: v("nudge-message"), linkStraight: v("nudge-link-p1") }, k, v("seg-s-" + k), v("seg-l-" + k));
+    }
     /** Setup › Messages (QA 8 Dec: was a locked "Coming soon" chip though WhatsApp is built): open Rules and team at the WhatsApp card. */
     function openWhatsAppSetup() {
       navigate("#/settings");
@@ -9033,7 +9043,7 @@
               </div>
               <div class="field-group">
                 <label class="field-label" for="nudge-link-p1">{{4}} Recording link: Straight Flute</label>
-                <input id="nudge-link-p1" class="input-control" data-keep value="${esc(nd.linkStraight || "")}" placeholder="https://… recording link for every list (a list's own link below wins)" />
+                <input id="nudge-link-p1" class="input-control" data-keep oninput="NUDGE_LIST_KEYS.forEach(segRedraft)" value="${esc(nd.linkStraight || "")}" placeholder="https://… recording link for every list (a list's own link below wins)" />
               </div>
               <div class="field-group">
                 <label class="field-label" for="nudge-link-p2">{{4}} Recording link: Side Flute</label>
@@ -9042,22 +9052,21 @@
             </div>
             <div class="field-group">
               <label class="field-label" for="nudge-message">Message (as in the AiSensy template)</label>
-              <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;">${esc(nd.message || "")}</textarea>
+              <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;" oninput="NUDGE_LIST_KEYS.forEach(segRedraft)">${esc(nd.message || "")}</textarea>
               <span class="field-help">{{1}} = first name (automatic) · {{2}} = phase · {{3}} = "We noticed you…" · {{4}} = recording link. {{2}}, {{3}} and {{4}} are typed for each list below. Keep it the same as the approved template: this is what the team sees before sending.</span>
             </div>
             <details class="seg-box" open>
-              <summary>What goes in {{2}}, {{3}} and {{4}} for each list ({{1}} = their first name, automatic)</summary>
+              <summary>The message for each list (drafted for you)</summary>
               ${Object.entries(nd.bySegment || {}).map(([k, x]) => { const m = callListMeta(k); return `
                 <div class="seg-row">
                   <div class="seg-h"><b>${esc(m.n)}. ${esc(m.short)}</b></div>
-                  <label class="seg-l">{{2}} Phase</label>
-                  <input id="seg-p-${k}" class="input-control" data-keep value="${esc(x.phase || "")}" placeholder="Type the phase, e.g. Phase 1 (empty = their flute: Straight Flute / Side Flute)" aria-label="${esc(m.short)}: {{2}} phase" />
-                  <label class="seg-l">{{3}} We noticed you…</label>
-                  <input id="seg-s-${k}" class="input-control" data-keep value="${esc(x.status || "")}" placeholder="e.g. ${esc(x.suggested || "")}" aria-label="${esc(m.short)}: {{3}} we noticed you" />
-                  <label class="seg-l">{{4}} Recording link</label>
-                  <input id="seg-l-${k}" class="input-control" data-keep value="${esc(x.link || "")}" placeholder="https://… recording link (empty = the recording link for their flute above)" aria-label="${esc(m.short)}: {{4}} recording link" />
+                  <div class="queue-script" id="seg-d-${k}" style="font-size:13px;white-space:pre-wrap;margin:0;">${esc(segDraft(nd, k, x.status || x.suggested, x.link))}</div>
+                  <label class="seg-l" for="seg-s-${k}">{{3}} We noticed you… (drafted, change it if you like)</label>
+                  <input id="seg-s-${k}" class="input-control" data-keep data-suggested="${esc(x.suggested || "")}" value="${esc(x.status || x.suggested || "")}" oninput="segRedraft('${k}')" aria-label="${esc(m.short)}: {{3}} we noticed you" />
+                  <label class="seg-l" for="seg-l-${k}">{{4}} Recording link for this list (empty = the one for their flute above)</label>
+                  <input id="seg-l-${k}" class="input-control" data-keep value="${esc(x.link || "")}" oninput="segRedraft('${k}')" placeholder="https://… recording link" aria-label="${esc(m.short)}: {{4}} recording link" />
                 </div>`; }).join("")}
-              <span class="field-help">An empty box uses what is shown in grey.</span>
+              <span class="field-help">{{1}} their first name and {{2}} their flute (Straight Flute or Side Flute) are filled in for each person. Only the recording link has to be added.</span>
             </details>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <button type="submit" class="btn btn-primary btn-sm" ${isBusy("nudge") ? "disabled" : ""}>${spinnerLabel(isBusy("nudge"), "Save", "Saving…")}</button>
@@ -10162,7 +10171,11 @@
       saveNudgeSettings() {
         const val = id => document.getElementById(id).value;
         setFormMsg("nudge", null);
-        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-s-" + k)).map(k => [k, { phase: val("seg-p-" + k), status: val("seg-s-" + k), link: val("seg-l-" + k) }]));
+        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-s-" + k)).map(k => {
+          // The drafted words are kept as "not changed", so a better draft later reaches this list too; phase is always their flute
+          const el = document.getElementById("seg-s-" + k), status = el.value.trim();
+          return [k, { phase: "", status: status === (el.dataset.suggested || "") ? "" : status, link: val("seg-l-" + k) }];
+        }));
         return runWrite("nudge", () => apiFetch("PUT", "/api/settings/nudge", { campaignName: val("nudge-campaign"), linkStraight: val("nudge-link-p1"), linkSide: val("nudge-link-p2"), message: val("nudge-message"), segments }), {
           after: () => setFormMsg("nudge", "success", "Saved."), invalidates: ["settings"], onError: msg => setFormMsg("nudge", "error", msg)
         });
