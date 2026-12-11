@@ -475,7 +475,7 @@ export function createApp() {
       onLists = nudge.NUDGE_LISTS.filter(k => (cl[k] || []).some(r => Number(r.id) === idOf(one.id)));
       if (!list) list = onLists[0] || "just_slipped";
     }
-    const { settings, sunday, plan } = await nudgePlan(batchId, list, one);
+    const { settings, sunday, plan } = await nudgePlan(batchId, list, one, req.query.link);
     // 11 Dec: every ready person with the 4 variables filled in, so the sender can tick people one by one
     res.json({
       ...nudge.nudgeStatus(settings), campaignName: settings.campaignName, forSunday: sunday, message: settings.message,
@@ -496,7 +496,7 @@ export function createApp() {
     const batchId = idOf(req.params.id);
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
-    const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null);
+    const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null, b.link);
     if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
     const { ready, wanted } = pickReady(plan, b.learnerIds);
     const testTo = nudge.testNumber();
@@ -517,10 +517,10 @@ export function createApp() {
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
     const sendAt = nudge.checkSendAt(b.sendAt);
-    const { settings, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null);
+    const { settings, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null, b.link);
     if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
     const { ready } = pickReady(plan, b.learnerIds);
-    const row = await nudge.createSchedule({ batchId, list: b.list, learnerIds: ready.map(p => p.id), sendAt, testTo: nudge.testNumber(), user: req.user, onePhase: b.one ? (b.one.phase === "Phase 2" ? "Phase 2" : "Phase 1") : null });
+    const row = await nudge.createSchedule({ batchId, list: b.list, learnerIds: ready.map(p => p.id), sendAt, testTo: nudge.testNumber(), user: req.user, onePhase: b.one ? (b.one.phase === "Phase 2" ? "Phase 2" : "Phase 1") : null, link: nudge.cleanUrl(b.link) || null });
     res.json({ schedule: row });
   }));
   app.delete("/api/nudges/schedules/:id", requireRole("Admin", "Team member"), h(async (req, res) => {
@@ -855,11 +855,14 @@ export function createApp() {
 
 // What would go out now on one call list: who is ready, who is left out and why
 // one = { id, phase }: one person from their own page (11 Dec). They get this list's words even when they are not on it.
-async function nudgePlan(batchId, list, one = null) {
+// link: a recording link changed for this send only (11 Dec, Sai: "they can change links"); it wins over Setup's
+async function nudgePlan(batchId, list, one = null, link = "") {
   if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp messages go to the call lists only");
   const lists = await store.lists(batchId);
   if (!lists) throw bad("Batch not found", 404);
   const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), list);
+  const own = nudge.cleanUrl(link);
+  if (own) settings.link = own;
   const sunday = nudge.nudgeSunday(await store.today());
   // A send that never finished (server stopped mid-way) frees the learner again after 10 minutes
   await q(`UPDATE nudges SET status = 'failed', error = 'Stopped before AiSensy answered' WHERE status = 'sending' AND created_at < now() - interval '10 minutes'`);
@@ -886,7 +889,7 @@ export async function runDueNudges() {
   for (const s of await nudge.claimDueSchedules(testTo)) {
     try {
       const one = s.onePhase ? { id: (s.learnerIds || [])[0], phase: s.onePhase } : null;
-      const { settings, sunday, plan } = await nudgePlan(s.batchId, s.list, one);
+      const { settings, sunday, plan } = await nudgePlan(s.batchId, s.list, one, s.link || "");
       const wanted = new Set((s.learnerIds || []).map(Number));
       const ready = plan.ready.filter(p => wanted.has(p.id));
       const user = { id: null, name: `${s.by || "Team"} (scheduled)` };

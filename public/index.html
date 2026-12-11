@@ -10001,11 +10001,12 @@
         let d = document.getElementById("call-dialog");
         if (!d) { d = document.createElement("dialog"); d.id = "call-dialog"; d.className = "call-dialog"; document.body.appendChild(d); }
         if (!d.open) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div style="font-size:13px;color:var(--text-muted);">Checking…</div></div>`; d.showModal(); }
+        const prev0 = window.__nudgeSend, keepLink = prev0 && prev0.one && prev0.one.id === Number(id) ? prev0.link || "" : "";
         let p;
-        try { p = await apiFetch("GET", `/api/batches/${bid}/nudges/preview?learnerId=${Number(id)}&phase=${encodeURIComponent(phase || "")}${list ? `&list=${encodeURIComponent(list)}` : ""}`); }
+        try { p = await apiFetch("GET", `/api/batches/${bid}/nudges/preview?learnerId=${Number(id)}&phase=${encodeURIComponent(phase || "")}${list ? `&list=${encodeURIComponent(list)}` : ""}${keepLink ? `&link=${encodeURIComponent(keepLink)}` : ""}`); }
         catch (e) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div class="form-msg is-error" role="alert">${esc(e.message || "Couldn't load")}</div><div class="call-form-actions"><button class="btn" onclick="document.getElementById('call-dialog').close()">Close</button></div></div>`; return; }
         const prev = window.__nudgeSend;
-        window.__nudgeSend = { list: p.list, p, ready: p.ready, picked: new Set(p.ready.map(r => r.id)), when: prev && prev.one && prev.one.id === id ? prev.when : "now", at: prev && prev.one ? prev.at : "", one: { id: Number(id), phase: phase || "" }, batchId: bid };
+        window.__nudgeSend = { list: p.list, p, ready: p.ready, picked: new Set(p.ready.map(r => r.id)), when: prev && prev.one && prev.one.id === id ? prev.when : "now", at: prev && prev.one ? prev.at : "", one: { id: Number(id), phase: phase || "" }, batchId: bid, link: keepLink };
         let schedules = [];
         try { schedules = (await apiFetch("GET", `/api/batches/${bid}/nudges/schedules`)).schedules.filter(s => (s.learnerIds || []).map(Number).includes(Number(id))); } catch { /* shown empty */ }
         window.__nudgeSend.schedules = schedules;
@@ -10059,7 +10060,7 @@
         ].filter(([n]) => n > 0);
         const n = picked.size;
         const overTest = p.testTo && n > p.testMax;
-        const canSend = p.connected && n > 0 && !overTest;
+        const canSend = p.connected && n > 0 && !overTest && !job.linkError;
         const showFor = ready.find(r => picked.has(r.id)) || ready[0];
         const sched = (job.schedules || []);
         const whenLabel = s => new Date(s.sendAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -10103,6 +10104,12 @@
                 </label>`).join("")}
               </div>` : `<div style="font-size:13px;color:var(--text-muted);">Nobody on this list can get it right now.</div>`}
             ${showFor ? `<div class="queue-script" style="white-space:pre-wrap;"><p style="font-size:12px;color:var(--text-muted);">What ${esc(String(showFor.name || "they").split(/\s+/)[0])} will read:</p>${esc(nudgeText(job, showFor))}</div>` : ""}
+            <div class="field-group" style="gap:4px;">
+              <label class="field-label" for="nudge-link">{{4}} Recording link for this send</label>
+              <input id="nudge-link" class="input-control" value="${esc(job.link || (showFor && (showFor.params || [])[3]) || "")}" placeholder="https://… recording link" onchange="setNudgeLink(this.value)" />
+              <span class="field-help">Change it to send a different recording this time. It changes only this send; Setup keeps its link.</span>
+              ${job.linkError ? `<div class="form-msg is-error" role="alert" style="display:block;">${esc(job.linkError)}</div>` : ""}
+            </div>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13.5px;">
               <label><input type="radio" name="nudge-when" value="now" ${job.when === "now" ? "checked" : ""} onchange="window.__nudgeSend.when = 'now'; renderNudgeDialog()" /> Send now</label>
               <label><input type="radio" name="nudge-when" value="later" ${job.when === "later" ? "checked" : ""} onchange="window.__nudgeSend.when = 'later'; renderNudgeDialog()" /> Schedule</label>
@@ -10117,6 +10124,19 @@
             </div>
           </div>`;
         if (job.find) filterNudgeRows();
+      },
+      // The recording link typed in the send dialog: the preview is asked again with it (people with no link become ready)
+      async setNudgeLink(v) {
+        const job = window.__nudgeSend;
+        job.link = String(v || "").trim();
+        const q = job.one ? `learnerId=${job.one.id}&phase=${encodeURIComponent(job.one.phase)}&list=${encodeURIComponent(job.list)}` : `list=${encodeURIComponent(job.list)}`;
+        try {
+          const p = await apiFetch("GET", `/api/batches/${job.batchId || state.batchId}/nudges/preview?${q}${job.link ? `&link=${encodeURIComponent(job.link)}` : ""}`);
+          job.p = p; job.linkError = "";
+          if (job.one) { job.ready = p.ready; job.picked = new Set(p.ready.map(r => r.id)); }
+          else { const inView = new Set(((window.__currentListData || {}).rows || []).map(r => Number(r.id))); job.ready = p.ready.filter(r => inView.has(Number(r.id))); }
+        } catch (e) { job.linkError = e.message || "That link doesn't work"; }
+        renderNudgeDialog();
       },
       tickNudge(id, on) { const s = window.__nudgeSend.picked; on ? s.add(id) : s.delete(id); renderNudgeDialog(); },
       tickAllNudges(on) {
@@ -10141,7 +10161,7 @@
         btn.disabled = true; btn.textContent = later ? "Scheduling…" : `Sending to ${fmtNum(ids.length)}…`;
         try {
           if (later) {
-            const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/schedule`, { list: job.list, learnerIds: ids, sendAt: new Date(at).toISOString(), one: job.one || undefined });
+            const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/schedule`, { list: job.list, learnerIds: ids, sendAt: new Date(at).toISOString(), one: job.one || undefined, link: job.link || undefined });
             job.schedules = [r.schedule, ...(job.schedules || [])];
             if (!job.one) job.picked = new Set();
             invalidate("nudgesched");
@@ -10149,7 +10169,7 @@
             renderNudgeDialog();
             return;
           }
-          const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/send`, { list: job.list, learnerIds: ids, one: job.one || undefined });
+          const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/send`, { list: job.list, learnerIds: ids, one: job.one || undefined, link: job.link || undefined });
           document.getElementById("call-dialog").close();
           showToast(`WhatsApp sent ${r.testTo ? `to the test number (+${r.testTo}) ` : ""}for ${fmtNum(r.sent)}${r.failed ? ` · ${fmtNum(r.failed)} failed: ${(r.failures[0] || {}).error || ""}` : ""}`, r.failed ? "error" : undefined);
           invalidate("lists", "leadjourney", "nudgesched");

@@ -45,7 +45,7 @@ export function segmentSettings(s, list) {
   const seg = (s.segments || {})[list] || {};
   return { ...s, campaignName: s.campaignName || "", phase: seg.phase || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
 }
-const cleanUrl = v => {
+export const cleanUrl = v => {
   const s = String(v ?? "").trim();
   if (!s) return "";
   let u;
@@ -199,7 +199,7 @@ export async function sendNudges(ready, { batchId, callList, sunday, settings, u
 
 // ---------- Scheduled sends (11 Dec) ----------
 const SCHED_COLS = `id, batch_id AS "batchId", call_list AS "list", learner_ids AS "learnerIds", send_at AS "sendAt", status,
-  test_to AS "testTo", one_phase AS "onePhase", result, by_name AS "by", created_at AS "createdAt", ran_at AS "ranAt"`;
+  test_to AS "testTo", one_phase AS "onePhase", link, result, by_name AS "by", created_at AS "createdAt", ran_at AS "ranAt"`;
 
 /** A send time must be at least a minute ahead and within 30 days. Returns the Date or throws a 400. */
 export function checkSendAt(value, now = new Date()) {
@@ -210,10 +210,10 @@ export function checkSendAt(value, now = new Date()) {
   return t;
 }
 
-export async function createSchedule({ batchId, list, learnerIds, sendAt, testTo, user, onePhase = null }) {
-  return q1(`INSERT INTO nudge_schedules (batch_id, call_list, learner_ids, send_at, status, test_to, by_id, by_name, one_phase)
-             VALUES ($1, $2, $3, $4, 'waiting', $5, $6, $7, $8) RETURNING ${SCHED_COLS}`,
-    [batchId, list, JSON.stringify(learnerIds), sendAt.toISOString(), testTo || null, user.id, user.name || user.email, onePhase]);
+export async function createSchedule({ batchId, list, learnerIds, sendAt, testTo, user, onePhase = null, link = null }) {
+  return q1(`INSERT INTO nudge_schedules (batch_id, call_list, learner_ids, send_at, status, test_to, by_id, by_name, one_phase, link)
+             VALUES ($1, $2, $3, $4, 'waiting', $5, $6, $7, $8, $9) RETURNING ${SCHED_COLS}`,
+    [batchId, list, JSON.stringify(learnerIds), sendAt.toISOString(), testTo || null, user.id, user.name || user.email, onePhase, link || null]);
 }
 
 /** Waiting ones first (soonest first), then the last 20 that ran or were cancelled. */

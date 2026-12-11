@@ -340,3 +340,23 @@ test("each list types its own {{2}} phase (empty = their flute), {{3}} and {{4}}
   assert.equal(nudgeParams({ name: "asha", phase: "Phase 2", link: "x" }, segmentSettings(s, "slipping"))[1], "Side Flute", "no phase typed = their flute");
   assert.match(DEFAULT_NUDGE.message, /recording: \{\{4\}\}/);
 });
+
+test("the recording link can be changed for one send (Sai, 11 Dec); a bad link is refused; a schedule keeps it", async () => {
+  process.env.AISENSY_API_KEY = "test-key";
+  process.env.WHATSAPP_TEST_TO = "7993499776";
+  try {
+    const one = { id: ids.ok, phase: "Phase 1" };
+    const pv = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?learnerId=${ids.ok}&phase=Phase%201&list=steady&link=${encodeURIComponent("https://rec.example/new")}`, null, { asCookie: team })).json;
+    assert.equal(pv.ready[0].params[3], "https://rec.example/new");
+    assert.equal((await call("GET", `/api/batches/${ids.batch}/nudges/preview?learnerId=${ids.ok}&list=steady&link=http://x`, null, { asCookie: team })).status, 400);
+    const r = await call("POST", `/api/batches/${ids.batch}/nudges/send`, { list: "steady", learnerIds: [ids.ok], one, link: "https://rec.example/new" }, { asCookie: team });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(sent.at(-1).templateParams[3], "https://rec.example/new");
+    assert.equal((await call("GET", "/api/settings")).json.nudge.bySegment.steady.link, "https://showcase.example/", "Setup keeps its own link");
+    const s = await call("POST", `/api/batches/${ids.batch}/nudges/schedule`, { list: "steady", learnerIds: [ids.ok], one, link: "https://rec.example/later", sendAt: new Date(Date.now() + 5 * 60000).toISOString() }, { asCookie: team });
+    assert.equal(s.json.schedule.link, "https://rec.example/later");
+    await q(`UPDATE nudge_schedules SET send_at = now() - interval '1 minute' WHERE id = $1`, [s.json.schedule.id]);
+    assert.deepEqual((await runDueNudges()).map(x => x.sent), [1]);
+    assert.equal(sent.at(-1).templateParams[3], "https://rec.example/later");
+  } finally { delete process.env.WHATSAPP_TEST_TO; }
+});
