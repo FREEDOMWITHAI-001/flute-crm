@@ -315,7 +315,9 @@ const MIGRATIONS = [
      ran_at TIMESTAMPTZ
    );
    CREATE INDEX IF NOT EXISTS nudge_schedules_due ON nudge_schedules(status, send_at);
-   ALTER TABLE nudge_schedules ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE nudge_schedules ENABLE ROW LEVEL SECURITY`,
+  // One person sent from their own page (11 Dec): their flute, so the send works even if they are not on the list
+  `ALTER TABLE nudge_schedules ADD COLUMN IF NOT EXISTS one_phase TEXT`
 ];
 
 async function migrate() {

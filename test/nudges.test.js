@@ -300,3 +300,35 @@ test("test mode is the default: without WHATSAPP_LIVE=1 every message goes to 79
   assert.equal(testNumber({ WHATSAPP_LIVE: "1" }), null, "live only when asked for");
   assert.equal(testNumber({ WHATSAPP_LIVE: "1", WHATSAPP_TEST_TO: "7993499776" }), "917993499776");
 });
+
+test("one person from their page: their list is picked for them; another category can be picked; schedule keeps them (11 Dec)", async () => {
+  process.env.AISENSY_API_KEY = "test-key";
+  process.env.WHATSAPP_TEST_TO = "7993499776";
+  try {
+    await q(`DELETE FROM nudges WHERE learner_id = $1`, [ids.ok]); // got the real one in the schedule test above
+    // ok is on list 7 (coming every week): found for them, only them
+    const p = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?learnerId=${ids.ok}&phase=Phase%201`, null, { asCookie: team })).json;
+    assert.equal(p.list, "steady");
+    assert.deepEqual(p.onLists, ["steady"]);
+    assert.deepEqual(p.ready.map(r => r.id), [ids.ok]);
+    // Another category: ok is not on "Left class early", but gets its words
+    const p2 = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?learnerId=${ids.ok}&phase=Phase%201&list=dropped_class`, null, { asCookie: team })).json;
+    assert.equal(p2.ready[0].params[2], SEGMENT_STATUS.dropped_class);
+    const before = sent.length;
+    const r = await call("POST", `/api/batches/${ids.batch}/nudges/send`, { list: "dropped_class", learnerIds: [ids.ok], one: { id: ids.ok, phase: "Phase 1" } }, { asCookie: team });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(sent.length, before + 1);
+    assert.equal(sent.at(-1).destination, "917993499776");
+    // Do-not-contact is still never messaged
+    const dev = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?learnerId=${ids.dev}&phase=Phase%201`, null, { asCookie: team })).json;
+    assert.deepEqual([dev.ready.length, dev.skipped.doNotContact], [0, 1]);
+    // Scheduled for one person off the list: it still goes out
+    const s = await call("POST", `/api/batches/${ids.batch}/nudges/schedule`, { list: "dropped_class", learnerIds: [ids.ok], one: { id: ids.ok, phase: "Phase 1" }, sendAt: new Date(Date.now() + 5 * 60000).toISOString() }, { asCookie: team });
+    assert.equal(s.status, 200, JSON.stringify(s.json));
+    assert.equal(s.json.schedule.onePhase, "Phase 1");
+    await q(`UPDATE nudge_schedules SET send_at = now() - interval '1 minute' WHERE id = $1`, [s.json.schedule.id]);
+    const ran = await runDueNudges();
+    assert.deepEqual(ran.map(x => x.sent), [1]);
+    assert.equal(sent.at(-1).templateParams[2], SEGMENT_STATUS.dropped_class);
+  } finally { delete process.env.WHATSAPP_TEST_TO; }
+});

@@ -8126,7 +8126,7 @@
         <div class="jr-acts">
           ${tel ? `<a class="btn btn-sm" href="tel:${esc(tel)}" title="Call ${nm}">${iconSvg("phone", 13)} Call</a>` : ""}
           <button class="btn btn-sm btn-primary" onclick="openCallDialog(${args})">${iconSvg("phone", 13)} Log call</button>
-          <span class="btn btn-sm is-soon" aria-disabled="true" title="WhatsApp: coming soon">${iconSvg("message", 13)} WhatsApp ${iconSvg("lock", 11)}</span>
+          <button class="btn btn-sm" onclick="openLearnerWhatsApp(${id}, ${Number(l.batchId) || "null"}, '${esc(l.phase || "")}')" title="Send ${nm} the WhatsApp message">${iconSvg("message", 13)} WhatsApp</button>
           <span class="btn btn-sm is-soon" aria-disabled="true" title="Email: coming soon">${iconSvg("inbox", 13)} Email ${iconSvg("lock", 11)}</span>
           <button class="btn btn-sm" onclick="openActivityDialog(${id}, ${Number(l.batchId) || "null"}, 'meeting', '${nm}')">Meeting</button>
           <button class="btn btn-sm" onclick="openActivityDialog(${id}, ${Number(l.batchId) || "null"}, 'note', '${nm}')">Note</button>
@@ -9975,6 +9975,22 @@
         window.__nudgeSend.schedules = schedules;
         renderNudgeDialog();
       },
+      // 11 Dec (Sai): WhatsApp one person from their page. Their call list is picked for them (it sets {{3}} and {{4}}); it can be changed.
+      async openLearnerWhatsApp(id, batchId, phase, list) {
+        const bid = batchId || state.batchId;
+        let d = document.getElementById("call-dialog");
+        if (!d) { d = document.createElement("dialog"); d.id = "call-dialog"; d.className = "call-dialog"; document.body.appendChild(d); }
+        if (!d.open) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div style="font-size:13px;color:var(--text-muted);">Checking…</div></div>`; d.showModal(); }
+        let p;
+        try { p = await apiFetch("GET", `/api/batches/${bid}/nudges/preview?learnerId=${Number(id)}&phase=${encodeURIComponent(phase || "")}${list ? `&list=${encodeURIComponent(list)}` : ""}`); }
+        catch (e) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div class="form-msg is-error" role="alert">${esc(e.message || "Couldn't load")}</div><div class="call-form-actions"><button class="btn" onclick="document.getElementById('call-dialog').close()">Close</button></div></div>`; return; }
+        const prev = window.__nudgeSend;
+        window.__nudgeSend = { list: p.list, p, ready: p.ready, picked: new Set(p.ready.map(r => r.id)), when: prev && prev.one && prev.one.id === id ? prev.when : "now", at: prev && prev.one ? prev.at : "", one: { id: Number(id), phase: phase || "" }, batchId: bid };
+        let schedules = [];
+        try { schedules = (await apiFetch("GET", `/api/batches/${bid}/nudges/schedules`)).schedules.filter(s => (s.learnerIds || []).map(Number).includes(Number(id))); } catch { /* shown empty */ }
+        window.__nudgeSend.schedules = schedules;
+        renderNudgeDialog();
+      },
       // Fills in the template for one person: {{1}}..{{4}} from their variables
       nudgeText(job, r) { return (r.params || []).reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(job.p.message || "")); },
       renderNudgeDialog() {
@@ -9985,7 +10001,7 @@
         const skippedLines = [
           [sk.alreadySent, "already got it for this Sunday"], [sk.doNotContact, "on Do-not-contact"],
           [sk.noPhone, "no valid WhatsApp number"], [sk.noLink, "no link set for their flute or this list"],
-          [p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
+          [job.one ? 0 : p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
         ].filter(([n]) => n > 0);
         const n = picked.size;
         const overTest = p.testTo && n > p.testMax;
@@ -10009,13 +10025,17 @@
         d.innerHTML = `
           <div class="call-form">
             <div>
-              <h2>Send WhatsApp to this list</h2>
-              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">${esc(callListMeta(list).n)}. ${esc(callListMeta(list).short)} · for Sunday ${esc(fmtDate(p.forSunday))}${p.campaignName ? ` · campaign ${esc(p.campaignName)}` : ""}</div>
+              <h2>${job.one ? "Send WhatsApp" : "Send WhatsApp to this list"}</h2>
+              ${job.one ? `<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px;">Category
+                <select class="input-control" style="max-width:300px;" onchange="openLearnerWhatsApp(${Number(job.one.id)}, ${Number(job.batchId) || "null"}, '${esc(job.one.phase)}', this.value)">
+                  ${NUDGE_LIST_KEYS.map(k => `<option value="${k}" ${k === list ? "selected" : ""}>${esc(callListMeta(k).n)}. ${esc(callListMeta(k).short)}${(p.onLists || []).includes(k) ? " (they are on it)" : ""}</option>`).join("")}
+                </select></label>` : ""}
+              <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">${job.one ? "" : `${esc(callListMeta(list).n)}. ${esc(callListMeta(list).short)} · `}for Sunday ${esc(fmtDate(p.forSunday))}${p.campaignName ? ` · campaign ${esc(p.campaignName)}` : ""}</div>
             </div>
             ${p.testTo ? `<div class="form-msg" role="status" style="display:block;background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);">Test mode: every message goes to +${esc(p.testTo)} only, with the ticked person's details. Nothing is logged on the learners. Tick up to ${fmtNum(p.testMax)}.</div>` : ""}
             ${p.connected ? "" : `<div class="form-msg is-error" role="alert" style="display:block;">WhatsApp is not connected yet. ${isAdmin() ? `Add the AiSensy key on the server and the campaign name in <a href="#/settings" onclick="document.getElementById('call-dialog').close()">Setup › WhatsApp messages</a>.` : "Ask an admin to connect AiSensy in Setup."} You can still check who would get it.</div>`}
             ${skippedLines.length ? `<ul style="margin:0;padding-left:18px;font-size:13px;color:var(--text-muted);">${skippedLines.map(([c, why]) => `<li>${fmtNum(c)} left out: ${esc(why)}</li>`).join("")}</ul>` : ""}
-            ${ready.length ? `
+            ${job.one ? (ready[0] ? `<div style="font-size:14px;"><b>${esc(ready[0].name)}</b> · ${esc(ready[0].phone)}</div>` : `<div class="form-msg is-error" role="alert" style="display:block;">They can't get it right now (see above).</div>`) : ready.length ? `
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="nudge-find" class="input-control" style="flex:1;min-width:140px;" placeholder="Find a name or number" value="${esc(job.find || "")}" oninput="window.__nudgeSend.find = this.value; filterNudgeRows()" />
                 <button type="button" class="btn btn-sm" onclick="tickAllNudges(true)">Tick all ${fmtNum(ready.length)}</button>
@@ -10066,14 +10086,14 @@
         btn.disabled = true; btn.textContent = later ? "Scheduling…" : `Sending to ${fmtNum(ids.length)}…`;
         try {
           if (later) {
-            const r = await apiFetch("POST", `/api/batches/${state.batchId}/nudges/schedule`, { list: job.list, learnerIds: ids, sendAt: new Date(at).toISOString() });
+            const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/schedule`, { list: job.list, learnerIds: ids, sendAt: new Date(at).toISOString(), one: job.one || undefined });
             job.schedules = [r.schedule, ...(job.schedules || [])];
-            job.picked = new Set();
+            if (!job.one) job.picked = new Set();
             showToast(`Scheduled: ${fmtNum(r.schedule.learnerIds.length)} at ${new Date(r.schedule.sendAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`);
             renderNudgeDialog();
             return;
           }
-          const r = await apiFetch("POST", `/api/batches/${state.batchId}/nudges/send`, { list: job.list, learnerIds: ids });
+          const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/send`, { list: job.list, learnerIds: ids, one: job.one || undefined });
           document.getElementById("call-dialog").close();
           showToast(`WhatsApp sent ${r.testTo ? `to the test number (+${r.testTo}) ` : ""}for ${fmtNum(r.sent)}${r.failed ? ` · ${fmtNum(r.failed)} failed: ${(r.failures[0] || {}).error || ""}` : ""}`, r.failed ? "error" : undefined);
           invalidate("lists", "leadjourney");

@@ -96,9 +96,10 @@ test("ui: Today's calls = call lists 1–5 in order (the headline, badge and tab
   assert.match(script, /const toCallN = TODAY_CALL_KEYS\.reduce/);
 });
 
-test("ui: the lead journey shows straight away (no 'View lead journey' step) with WhatsApp/Email locked as coming soon", () => {
+test("ui: the lead journey shows straight away (no 'View lead journey' step); WhatsApp sends to this one person (11 Dec), Email still coming soon", () => {
   assert.doesNotMatch(script, /View lead journey<\/button>/);
-  assert.match(script, /title="WhatsApp: coming soon"/);
+  assert.match(script, /onclick="openLearnerWhatsApp\(\$\{id\}, /);
+  assert.doesNotMatch(script, /title="WhatsApp: coming soon"/);
   assert.match(script, /title="Email: coming soon"/);
   assert.match(script, /onclick="openCallDialog\(\$\{args\}\)">\$\{iconSvg\("phone", 13\)\} Log call/);
 });

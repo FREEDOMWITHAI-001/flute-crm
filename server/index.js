@@ -467,12 +467,20 @@ export function createApp() {
   app.get("/api/batches/:id/nudges/preview", requireRole("Admin", "Team member"), h(async (req, res) => {
     const batchId = idOf(req.params.id);
     if (batchId == null) throw bad("Batch not found", 404);
-    const { settings, sunday, plan } = await nudgePlan(batchId, String(req.query.list || ""));
+    // One person from their page: their list is found for them (the first call list they are on), or the one picked
+    let list = String(req.query.list || ""), one = null, onLists = null;
+    if (req.query.learnerId) {
+      one = { id: req.query.learnerId, phase: String(req.query.phase || "") };
+      const cl = (await store.lists(batchId))?.callLists || {};
+      onLists = nudge.NUDGE_LISTS.filter(k => (cl[k] || []).some(r => Number(r.id) === idOf(one.id)));
+      if (!list) list = onLists[0] || "just_slipped";
+    }
+    const { settings, sunday, plan } = await nudgePlan(batchId, list, one);
     // 11 Dec: every ready person with the 4 variables filled in, so the sender can tick people one by one
     res.json({
       ...nudge.nudgeStatus(settings), campaignName: settings.campaignName, forSunday: sunday, message: settings.message,
       ready: plan.ready.map(p => ({ id: p.id, name: p.name, phone: p.phone, phase: p.phase, params: nudge.nudgeParams(p, settings) })),
-      skipped: plan.skipped, testMax: nudge.TEST_MAX
+      skipped: plan.skipped, testMax: nudge.TEST_MAX, list, onLists
     });
   }));
   // The people the sender ticked (and still ready now): never more. In test mode, at most TEST_MAX.
@@ -488,7 +496,7 @@ export function createApp() {
     const batchId = idOf(req.params.id);
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
-    const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""));
+    const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null);
     if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
     const { ready, wanted } = pickReady(plan, b.learnerIds);
     const testTo = nudge.testNumber();
@@ -506,10 +514,10 @@ export function createApp() {
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
     const sendAt = nudge.checkSendAt(b.sendAt);
-    const { settings, plan } = await nudgePlan(batchId, String(b.list || ""));
+    const { settings, plan } = await nudgePlan(batchId, String(b.list || ""), b.one || null);
     if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
     const { ready } = pickReady(plan, b.learnerIds);
-    const row = await nudge.createSchedule({ batchId, list: b.list, learnerIds: ready.map(p => p.id), sendAt, testTo: nudge.testNumber(), user: req.user });
+    const row = await nudge.createSchedule({ batchId, list: b.list, learnerIds: ready.map(p => p.id), sendAt, testTo: nudge.testNumber(), user: req.user, onePhase: b.one ? (b.one.phase === "Phase 2" ? "Phase 2" : "Phase 1") : null });
     res.json({ schedule: row });
   }));
   app.delete("/api/nudges/schedules/:id", requireRole("Admin", "Team member"), h(async (req, res) => {
@@ -843,7 +851,8 @@ export function createApp() {
 }
 
 // What would go out now on one call list: who is ready, who is left out and why
-async function nudgePlan(batchId, list) {
+// one = { id, phase }: one person from their own page (11 Dec). They get this list's words even when they are not on it.
+async function nudgePlan(batchId, list, one = null) {
   if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp messages go to the call lists only");
   const lists = await store.lists(batchId);
   if (!lists) throw bad("Batch not found", 404);
@@ -851,7 +860,17 @@ async function nudgePlan(batchId, list) {
   const sunday = nudge.nudgeSunday(await store.today());
   // A send that never finished (server stopped mid-way) frees the learner again after 10 minutes
   await q(`UPDATE nudges SET status = 'failed', error = 'Stopped before AiSensy answered' WHERE status = 'sending' AND created_at < now() - interval '10 minutes'`);
-  const plan = nudge.planNudges((lists.callLists || {})[list] || [], { settings, sentIds: await nudge.sentThisSunday(sunday), dncKeys: await nudge.dncKeySet() });
+  let rows = (lists.callLists || {})[list] || [];
+  if (one) {
+    const id = idOf(one.id);
+    rows = rows.filter(r => Number(r.id) === id);
+    if (!rows.length) {
+      const l = id == null ? null : await q1(`SELECT id, name, email, phone FROM learners WHERE id = $1`, [id]);
+      if (!l) throw bad("Learner not found", 404);
+      rows = [{ ...l, phase: one.phase === "Phase 2" ? "Phase 2" : "Phase 1" }];
+    }
+  }
+  const plan = nudge.planNudges(rows, { settings, sentIds: await nudge.sentThisSunday(sunday), dncKeys: await nudge.dncKeySet() });
   return { settings, sunday, plan };
 }
 
@@ -863,7 +882,8 @@ export async function runDueNudges() {
   const out = [];
   for (const s of await nudge.claimDueSchedules(testTo)) {
     try {
-      const { settings, sunday, plan } = await nudgePlan(s.batchId, s.list);
+      const one = s.onePhase ? { id: (s.learnerIds || [])[0], phase: s.onePhase } : null;
+      const { settings, sunday, plan } = await nudgePlan(s.batchId, s.list, one);
       const wanted = new Set((s.learnerIds || []).map(Number));
       const ready = plan.ready.filter(p => wanted.has(p.id));
       const user = { id: null, name: `${s.by || "Team"} (scheduled)` };
