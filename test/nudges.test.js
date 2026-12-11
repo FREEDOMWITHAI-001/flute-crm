@@ -206,14 +206,14 @@ test("nudges: a test message is admin-only and goes to the typed number", async 
 
 // ---- WhatsApp by list: 11 Dec (Sai) one campaign for every list, the variables change with the list ----
 
-test("nudges by list: every list uses the shared campaign unless it has its own; {{3}} and {{4}} come from the list", () => {
+test("nudges by list: one campaign for every list (Sai, 11 Dec); {{3}} and {{4}} come from the list", () => {
   assert.deepEqual(NUDGE_LISTS, ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"]);
   for (const k of NUDGE_LISTS) assert.ok(SEGMENT_STATUS[k], `${k} has suggested words for {{3}}`);
   const s = { ...DEFAULT_NUDGE, campaignName: "Hackathon_reminder", segments: { came_before: { campaignName: "came_before_tpl", status: "were with us last time", link: "https://rec.example/1" } } };
   assert.equal(segmentSettings(s, "slipping").campaignName, "Hackathon_reminder", "no own campaign = the shared one");
   assert.equal(segmentSettings(s, "slipping").status, SEGMENT_STATUS.slipping);
   const cb = segmentSettings(s, "came_before");
-  assert.deepEqual([cb.campaignName, cb.status, cb.link], ["came_before_tpl", "were with us last time", "https://rec.example/1"]);
+  assert.deepEqual([cb.campaignName, cb.status, cb.link], ["Hackathon_reminder", "were with us last time", "https://rec.example/1"], "an old per-list campaign is ignored");
   // The list's own link wins over the flute's class link
   const { ready } = planNudges([{ id: 1, name: "A", phone: "9820000001", phase: "Phase 2" }], { settings: { ...cb, linkSide: "" } });
   assert.equal(ready[0].link, "https://rec.example/1");

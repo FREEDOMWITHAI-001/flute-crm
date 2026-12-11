@@ -9027,7 +9027,7 @@
           <form onsubmit="event.preventDefault(); saveNudgeSettings();" style="display:flex;flex-direction:column;gap:16px;">
             <div class="form-grid">
               <div class="field-group">
-                <label class="field-label" for="nudge-campaign">AiSensy campaign name (all lists)</label>
+                <label class="field-label" for="nudge-campaign">AiSensy campaign name (one for every list)</label>
                 <input id="nudge-campaign" class="input-control" data-keep value="${esc(nd.campaignName || "")}" placeholder="Hackathon_reminder" />
                 <span class="field-help">The API campaign in AiSensy that uses the approved template. The API key is set on the server (AISENSY_API_KEY), never here.</span>
               </div>
@@ -9056,8 +9056,6 @@
                   <input id="seg-s-${k}" class="input-control" data-keep value="${esc(x.status || "")}" placeholder="e.g. ${esc(x.suggested || "")}" aria-label="${esc(m.short)}: {{3}} we noticed you" />
                   <label class="seg-l">{{4}} Recording link</label>
                   <input id="seg-l-${k}" class="input-control" data-keep value="${esc(x.link || "")}" placeholder="https://… recording link (empty = the recording link for their flute above)" aria-label="${esc(m.short)}: {{4}} recording link" />
-                  <label class="seg-l">AiSensy campaign</label>
-                  <input id="seg-c-${k}" class="input-control" data-keep value="${esc(x.campaignName || "")}" placeholder="Own AiSensy campaign (empty = ${esc(nd.campaignName || "the one above")})" aria-label="${esc(m.short)}: own campaign" />
                 </div>`; }).join("")}
               <span class="field-help">An empty box uses what is shown in grey.</span>
             </details>
@@ -10164,7 +10162,7 @@
       saveNudgeSettings() {
         const val = id => document.getElementById(id).value;
         setFormMsg("nudge", null);
-        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-c-" + k)).map(k => [k, { campaignName: val("seg-c-" + k), phase: val("seg-p-" + k), status: val("seg-s-" + k), link: val("seg-l-" + k) }]));
+        const segments = Object.fromEntries(NUDGE_LIST_KEYS.filter(k => document.getElementById("seg-s-" + k)).map(k => [k, { phase: val("seg-p-" + k), status: val("seg-s-" + k), link: val("seg-l-" + k) }]));
         return runWrite("nudge", () => apiFetch("PUT", "/api/settings/nudge", { campaignName: val("nudge-campaign"), linkStraight: val("nudge-link-p1"), linkSide: val("nudge-link-p2"), message: val("nudge-message"), segments }), {
           after: () => setFormMsg("nudge", "success", "Saved."), invalidates: ["settings"], onError: msg => setFormMsg("nudge", "error", msg)
         });

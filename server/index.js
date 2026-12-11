@@ -637,7 +637,7 @@ export function createApp() {
         // Per list (category): its own campaign if any, its {{3}} words (or the suggested words) and its {{4}} link
         const bySegment = Object.fromEntries(nudge.NUDGE_LISTS.map(k => {
           const own = s.segments[k] || {};
-          return [k, { campaignName: own.campaignName || "", phase: own.phase || "", status: own.status || "", link: own.link || "", suggested: nudge.SEGMENT_STATUS[k] }];
+          return [k, { phase: own.phase || "", status: own.status || "", link: own.link || "", suggested: nudge.SEGMENT_STATUS[k] }];
         }));
         return { ...s, ...nudge.nudgeStatus(s), bySegment };
       })(),

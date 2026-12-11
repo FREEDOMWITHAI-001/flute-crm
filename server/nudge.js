@@ -40,10 +40,10 @@ export async function getNudgeSettings() {
   return s;
 }
 
-/** The settings one list sends with: the shared campaign (or the list's own), and the list's {{3}} words and {{4}} link. */
+/** The settings one list sends with: the one campaign for every list (Sai, 11 Dec), and the list's {{2}}, {{3}} and {{4}}. */
 export function segmentSettings(s, list) {
   const seg = (s.segments || {})[list] || {};
-  return { ...s, campaignName: seg.campaignName || s.campaignName || "", phase: seg.phase || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
+  return { ...s, campaignName: s.campaignName || "", phase: seg.phase || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
 }
 const cleanUrl = v => {
   const s = String(v ?? "").trim();
@@ -70,7 +70,6 @@ export async function saveNudgeSettings(body = {}) {
     for (const [k, v] of Object.entries(body.segments)) {
       if (!NUDGE_LISTS.includes(k) || !v || typeof v !== "object") continue;
       next.segments[k] = {
-        campaignName: String(v.campaignName || "").trim().slice(0, 120),
         phase: String(v.phase ?? "").trim().slice(0, 100),
         status: String(v.status ?? "").trim().slice(0, 300),
         link: cleanUrl(v.link)
