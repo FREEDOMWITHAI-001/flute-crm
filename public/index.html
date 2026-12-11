@@ -2330,6 +2330,7 @@
     .td-b { display: flex; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 600px) {
       .td-ts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .td-ts:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .td-t { padding: 8px; } .td-t b { font-size: 20px; } .td-t span { font-size: 11.5px; line-height: 1.25; } .td-t small { font-size: 10.5px; line-height: 1.25; }
       .td-b .btn { flex: 1; justify-content: center; }
     }
@@ -5125,7 +5126,13 @@
       const tiles = [
         state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left before ${DASH_RISK_MIN} min`, "Call first", canDashPeople() ? "pickDashRisk()" : "") : "",
         tile(n("never_started") + n("came_before"), "paid, not seen yet", `3a ${fmtNum(n("never_started"))} · 3b ${fmtNum(n("came_before"))}`, canLists ? "openListTab('never_started')" : ""),
-        dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : ""
+        dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : "",
+        // 11 Dec (Sai): WhatsApp can be checked from the Dashboard too: scheduled sends waiting, sent for this Sunday
+        canLists ? (() => {
+          const w = need(`nudgesched:${state.batchId}`, () => getJSON(`/api/batches/${state.batchId}/nudges/schedules`)).data;
+          const waiting = w ? w.schedules.filter(s => s.status === "waiting").length : null;
+          return tile(waiting, "WhatsApp scheduled", w ? `${fmtNum(w.sentThisSunday)} sent for Sunday${w.testTo ? " · test mode" : ""}` : "", "openWhatsAppStatus()");
+        })() : ""
       ].join("");
       return `
         <section class="card td" aria-label="Today">
@@ -9991,6 +9998,40 @@
         window.__nudgeSend.schedules = schedules;
         renderNudgeDialog();
       },
+      // 11 Dec (Sai): check WhatsApp from the Dashboard: every scheduled send in this batch (cancel here), what went out
+      async openWhatsAppStatus() {
+        let d = document.getElementById("call-dialog");
+        if (!d) { d = document.createElement("dialog"); d.id = "call-dialog"; d.className = "call-dialog"; document.body.appendChild(d); }
+        if (!d.open) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div style="font-size:13px;color:var(--text-muted);">Loading…</div></div>`; d.showModal(); }
+        let w;
+        try { w = await apiFetch("GET", `/api/batches/${state.batchId}/nudges/schedules`); }
+        catch (e) { d.innerHTML = `<div class="call-form"><h2>WhatsApp</h2><div class="form-msg is-error" role="alert">${esc(e.message || "Couldn't load")}</div><div class="call-form-actions"><button class="btn" onclick="document.getElementById('call-dialog').close()">Close</button></div></div>`; return; }
+        const when = x => new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        const waiting = w.schedules.filter(s => s.status === "waiting"), past = w.schedules.filter(s => s.status !== "waiting");
+        const row = s => {
+          const cnt = (s.learnerIds || []).length, res = s.result || {}, m = callListMeta(s.list);
+          const what = s.status === "waiting" ? `${fmtNum(cnt)} ${cnt === 1 ? "person" : "people"} at <b>${esc(when(s.sendAt))}</b>`
+            : s.status === "sending" ? `Sending now (${fmtNum(cnt)})`
+            : s.status === "done" ? `Sent ${esc(when(s.ranAt || s.sendAt))}: ${fmtNum(res.sent || 0)} sent${res.failed ? `, ${fmtNum(res.failed)} failed` : ""}${res.notSent ? `, ${fmtNum(res.notSent)} not sent (no longer on the list)` : ""}`
+            : s.status === "cancelled" ? `Cancelled` : `Failed: ${esc(res.error || "")}`;
+          return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border-subtle, #eee);font-size:13px;">
+            <span>${what}<br><span style="color:var(--text-muted);font-size:12px;">${esc(m.n)}. ${esc(m.short)} · ${esc(s.by || "")}${s.testTo ? " · test" : ""}</span></span>
+            ${s.status === "waiting" ? `<button type="button" class="btn btn-sm" onclick="cancelNudgeSchedule(${Number(s.id)}, true)">Cancel</button>` : ""}</div>`;
+        };
+        d.innerHTML = `
+          <div class="call-form">
+            <h2>WhatsApp</h2>
+            ${w.testTo ? `<div class="form-msg" role="status" style="display:block;background:var(--amber-bg, #fff4e0);color:var(--amber, #a15c00);">Test mode: messages go to +${esc(w.testTo)} only.</div>` : ""}
+            <div style="font-size:14px;"><b>${fmtNum(w.sentThisSunday)}</b> sent for Sunday ${esc(fmtDate(w.forSunday))} · <b>${fmtNum(waiting.length)}</b> scheduled</div>
+            <div><h3 style="font-size:13px;margin:8px 0 2px;">Scheduled</h3>${waiting.length ? waiting.map(row).join("") : `<div style="font-size:13px;color:var(--text-muted);">Nothing scheduled.</div>`}</div>
+            ${past.length ? `<details><summary style="cursor:pointer;font-size:13px;">Done and cancelled (${fmtNum(past.length)})</summary>${past.map(row).join("")}</details>` : ""}
+            <div style="font-size:12px;color:var(--text-muted);">To send: open a call list and press WhatsApp this list, or press WhatsApp on a learner's page.</div>
+            <div class="call-form-actions">
+              <button type="button" class="btn" onclick="document.getElementById('call-dialog').close()">Close</button>
+              ${canAccessHash("#/lists") ? `<button type="button" class="btn btn-primary" onclick="document.getElementById('call-dialog').close(); openListTab('just_slipped')">Open call lists</button>` : ""}
+            </div>
+          </div>`;
+      },
       // Fills in the template for one person: {{1}}..{{4}} from their variables
       nudgeText(job, r) { return (r.params || []).reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(job.p.message || "")); },
       renderNudgeDialog() {
@@ -10044,7 +10085,7 @@
               <div style="max-height:220px;overflow:auto;border:1px solid var(--border-subtle, #e5e5e5);border-radius:8px;">
                 ${ready.map(r => `<label class="nudge-row" data-find="${esc(`${r.name} ${r.phone}`.toLowerCase())}" style="display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid var(--border-subtle, #eee);font-size:13px;cursor:pointer;">
                   <input type="checkbox" ${picked.has(r.id) ? "checked" : ""} onchange="tickNudge(${Number(r.id)}, this.checked)" style="margin-top:3px;" />
-                  <span style="flex:1;min-width:0;"><b>${esc(r.name)}</b> · ${esc(r.phone)}<br><span style="color:var(--text-muted);font-size:12px;">${(r.params || []).map((v, i) => `{{${i + 1}}} ${esc(v)}`).join(" · ")}</span></span>
+                  <span style="flex:1;min-width:0;"><b>${esc(r.name)}</b> · ${esc(r.phone)}<br><span style="color:var(--text-muted);font-size:12px;">${esc((r.params || [])[1] || "")} · ${esc((r.params || [])[2] || "")}</span></span>
                 </label>`).join("")}
               </div>` : `<div style="font-size:13px;color:var(--text-muted);">Nobody on this list can get it right now.</div>`}
             ${showFor ? `<div class="queue-script" style="white-space:pre-wrap;"><p style="font-size:12px;color:var(--text-muted);">What ${esc(String(showFor.name || "they").split(/\s+/)[0])} will read:</p>${esc(nudgeText(job, showFor))}</div>` : ""}
@@ -10089,6 +10130,7 @@
             const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/schedule`, { list: job.list, learnerIds: ids, sendAt: new Date(at).toISOString(), one: job.one || undefined });
             job.schedules = [r.schedule, ...(job.schedules || [])];
             if (!job.one) job.picked = new Set();
+            invalidate("nudgesched");
             showToast(`Scheduled: ${fmtNum(r.schedule.learnerIds.length)} at ${new Date(r.schedule.sendAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`);
             renderNudgeDialog();
             return;
@@ -10096,20 +10138,21 @@
           const r = await apiFetch("POST", `/api/batches/${job.batchId || state.batchId}/nudges/send`, { list: job.list, learnerIds: ids, one: job.one || undefined });
           document.getElementById("call-dialog").close();
           showToast(`WhatsApp sent ${r.testTo ? `to the test number (+${r.testTo}) ` : ""}for ${fmtNum(r.sent)}${r.failed ? ` · ${fmtNum(r.failed)} failed: ${(r.failures[0] || {}).error || ""}` : ""}`, r.failed ? "error" : undefined);
-          invalidate("lists", "leadjourney");
+          invalidate("lists", "leadjourney", "nudgesched");
         } catch (e) {
           err.textContent = e.message || "Couldn't send. Nothing was sent."; err.style.display = "block";
           btn.disabled = false; btn.textContent = label;
         }
       },
-      async cancelNudgeSchedule(id) {
+      async cancelNudgeSchedule(id, fromStatus) {
         const job = window.__nudgeSend;
         try {
           await apiFetch("DELETE", `/api/nudges/schedules/${id}`);
-          job.schedules = job.schedules.map(s => s.id === id ? { ...s, status: "cancelled" } : s);
+          if (job && job.schedules) job.schedules = job.schedules.map(s => s.id === id ? { ...s, status: "cancelled" } : s);
           showToast("Cancelled. Nothing will be sent.");
         } catch (e) { showToast(e.message || "Couldn't cancel", "error"); }
-        renderNudgeDialog();
+        invalidate("nudgesched");
+        if (fromStatus) openWhatsAppStatus(); else renderNudgeDialog();
       },
       saveNudgeSettings() {
         const val = id => document.getElementById(id).value;

@@ -507,7 +507,10 @@ export function createApp() {
   app.get("/api/batches/:id/nudges/schedules", requireRole("Admin", "Team member"), h(async (req, res) => {
     // Vercel has no timer running between requests: anything due goes out now (the claim stops double sends)
     await runDueNudges().catch(e => console.error("Scheduled WhatsApp failed:", e.message));
-    res.json({ schedules: await nudge.listSchedules(Number(req.params.id)) });
+    // For the Dashboard tile (11 Dec): messages that went out for this Sunday in this batch
+    const sunday = nudge.nudgeSunday(await store.today());
+    const sent = await q1(`SELECT count(*)::int AS n FROM nudges WHERE batch_id = $1 AND for_sunday = $2 AND status = 'sent'`, [Number(req.params.id), sunday]);
+    res.json({ schedules: await nudge.listSchedules(Number(req.params.id)), sentThisSunday: sent?.n || 0, forSunday: sunday, ...nudge.nudgeStatus(await nudge.getNudgeSettings()) });
   }));
   app.post("/api/batches/:id/nudges/schedule", requireRole("Admin", "Team member"), h(async (req, res) => {
     const batchId = idOf(req.params.id);

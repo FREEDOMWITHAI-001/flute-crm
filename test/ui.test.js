@@ -335,3 +335,10 @@ test("ui (2 Dec): Overview 'New and returning' = the Retention page's numbers, o
   assert.match(script, /\{ label: "New this week", kind: "newThisWeek", data: idxs\.map\(i => val\(i, "newThisWeek"\)\)/);
   assert.match(script, /window\.retPick\(fl, state\.charts\.newRet\.data\.datasets\[d\.datasetIndex\]\.kind, idxs\[d\.index\]\)/);
 });
+
+test("ui: WhatsApp can be checked from the Dashboard (Sai, 11 Dec): a Today tile with scheduled and sent, opening the status list", () => {
+  assert.match(script, /"WhatsApp scheduled", w \? `\$\{fmtNum\(w\.sentThisSunday\)\} sent for Sunday/);
+  assert.match(script, /"openWhatsAppStatus\(\)"\);/);
+  assert.match(script, /async openWhatsAppStatus\(\)/);
+  assert.match(html, /\.td-ts:has\(> :nth-child\(4\)\) \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, "4 tiles = 2 by 2 on a phone");
+});
