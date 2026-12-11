@@ -67,7 +67,7 @@ before(async () => {
   team = await loginAs("team@example.com", "team-pass-1");
 
   const csv = ["Customer Name,Email,Phone,Country,Payment Date,Status",
-    ...Object.entries(PEOPLE).map(([n, p]) => `${n.toUpperCase()} Learner,${n}@example.com,${p.phone},India,${addDays(B, -3)},Completed`)].join("\n");
+    ...Object.entries(PEOPLE).map(([n, p]) => `${n[0].toUpperCase() + n.slice(1)} Learner,${n}@example.com,${p.phone},India,${addDays(B, -3)},Completed`)].join("\n");
   assert.equal((await call("POST", "/api/learners/import", { csv })).status, 200);
   for (const l of await q(`SELECT id, email FROM learners`)) ids[l.email.split("@")[0]] = l.id;
   await call("POST", "/api/dnc", { values: "dev@example.com" });
@@ -79,7 +79,7 @@ before(async () => {
     const date = addDays(B, 7 * w), uuid = `${meeting}-${w}`;
     await q(`INSERT INTO zoom_instances (uuid, batch_meeting_id, meeting_id, zoom_account, start_time, end_time, report_synced_at) VALUES ($1, $2, 'x', 'zoom1', $3, $4, now())`,
       [uuid, meeting, iso(date, "19:00"), iso(date, "20:30")]);
-    for (const [n, p] of Object.entries(PEOPLE)) if (p.mins[w]) rows.push([uuid, `${n.toUpperCase()} Learner`, `${n}@example.com`, null, iso(date, "19:00"), iso(date, "19:00", p.mins[w])]);
+    for (const [n, p] of Object.entries(PEOPLE)) if (p.mins[w]) rows.push([uuid, `${n[0].toUpperCase() + n.slice(1)} Learner`, `${n}@example.com`, null, iso(date, "19:00"), iso(date, "19:00", p.mins[w])]);
   }
   await insertMany(db(), "zoom_participants", ["instance_uuid", "name", "email", "registrant_id", "join_time", "leave_time"], rows);
   invalidate();
@@ -359,4 +359,25 @@ test("the recording link can be changed for one send (Sai, 11 Dec); a bad link i
     assert.deepEqual((await runDueNudges()).map(x => x.sent), [1]);
     assert.equal(sent.at(-1).templateParams[3], "https://rec.example/later");
   } finally { delete process.env.WHATSAPP_TEST_TO; }
+});
+
+test("first name skips titles and initials, and splits joined names (Sai, 11 Dec: 'Hi Dr' is not a name)", () => {
+  assert.equal(firstName("Dr Salil Trivedi"), "Salil");
+  assert.equal(firstName("Dr. Salil Trivedi"), "Salil");
+  assert.equal(firstName("Mrs. K. Lakshmi"), "K Lakshmi", "only an initial and one name: kept together");
+  assert.equal(firstName("Dr K V Reddy"), "Dr Reddy");
+  assert.equal(firstName("R P Singh"), "R P Singh");
+  assert.equal(firstName("KS MURTHY"), "K S Murthy");
+  assert.equal(firstName("NS Sunil Kumar"), "Sunil");
+  assert.equal(firstName("Col Vias Gulati"), "Vias");
+  assert.equal(firstName("Om Bajpai"), "Om");
+  assert.equal(firstName("OM PRAKASH"), "Om");
+  assert.equal(firstName("Shri Ramesh"), "Ramesh");
+  assert.equal(firstName("K Ramesh"), "K Ramesh");
+  assert.equal(firstName("RaasiMorla"), "Raasi");
+  assert.equal(firstName("SandeepSawant"), "Sandeep");
+  assert.equal(firstName("RAJ SHREE Rajagopalan"), "Raj");
+  assert.equal(firstName("bharathishav"), "Bharathishav");
+  assert.equal(firstName("Dr"), "there");
+  assert.equal(firstName("McDonald Smith"), "Mcdonald", "a short first part is not split");
 });

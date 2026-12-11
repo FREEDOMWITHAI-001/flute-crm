@@ -107,9 +107,26 @@ export function waNumber(phone) {
   return d;
 }
 
+// 11 Dec (Sai: "Hi Dr" is not a name): titles and initials are skipped ("Dr Salil Trivedi" → Salil, "NS Sunil Kumar"
+// → Sunil), a joined name gives its first part ("RaasiMorla" → Raasi). Only initials and a surname stay as they are
+// ("R P Singh", "K S Murthy"), with Dr/Prof/Capt/Col kept in front ("Dr K V Reddy" → Dr Reddy).
+const TITLES = new Set(["dr", "mr", "mrs", "ms", "miss", "mx", "prof", "shri", "sri", "smt", "kum", "er", "ca", "adv", "capt", "col", "sir", "madam"]);
+const HONOURS = { dr: "Dr", prof: "Prof", capt: "Capt", col: "Col" };
+const cap = w => w[0].toUpperCase() + w.slice(1).toLowerCase();
+const REAL_TWO = new Set(["OM"]); // two capital letters that are a name, not initials
+const isInitials = w => w.length === 1 || (w.length === 2 && /^[A-Z]+$/.test(w) && !REAL_TWO.has(w));
 export const firstName = name => {
-  const w = String(name || "").trim().split(/\s+/)[0] || "";
-  return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : "there";
+  let words = String(name || "").trim().split(/[\s.,]+/).filter(Boolean);
+  let honour = "";
+  while (words.length && TITLES.has(words[0].toLowerCase())) honour = honour || HONOURS[words.shift().toLowerCase()] || "";
+  const initials = [];
+  while (words.length > 1 && isInitials(words[0])) initials.push(...words.shift().toUpperCase().split(""));
+  if (!words.length) return "there";
+  if (initials.length && words.length === 1) return honour ? `${honour} ${cap(words[0])}` : [...initials, cap(words[0])].join(" ");
+  let w = words[0];
+  const joined = w.match(/^([A-Z][a-z]{2,})[A-Z][a-z]/);
+  if (joined) w = joined[1];
+  return cap(w);
 };
 
 /** The Sunday a nudge is about: the latest Sunday on or before today (IST date). One nudge per learner per Sunday. */
