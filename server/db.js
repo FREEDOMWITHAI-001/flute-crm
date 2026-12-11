@@ -297,7 +297,25 @@ const MIGRATIONS = [
      refreshing_since TIMESTAMPTZ,
      error TEXT
    );
-   ALTER TABLE gosurila_cache ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE gosurila_cache ENABLE ROW LEVEL SECURITY`,
+  // WhatsApp scheduling (11 Dec, Sai): the people someone ticked on a call list, sent at the time they picked.
+  // test_to = made in test mode (only that number gets it); a test server runs only test schedules and back.
+  `CREATE TABLE IF NOT EXISTS nudge_schedules (
+     id SERIAL PRIMARY KEY,
+     batch_id INTEGER REFERENCES batches(id) ON DELETE CASCADE,
+     call_list TEXT NOT NULL,
+     learner_ids JSONB NOT NULL,
+     send_at TIMESTAMPTZ NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('waiting','sending','done','cancelled','failed')),
+     test_to TEXT,
+     result JSONB,
+     by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     by_name TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     ran_at TIMESTAMPTZ
+   );
+   CREATE INDEX IF NOT EXISTS nudge_schedules_due ON nudge_schedules(status, send_at);
+   ALTER TABLE nudge_schedules ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

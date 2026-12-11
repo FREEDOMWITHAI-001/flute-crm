@@ -6,7 +6,8 @@ import { initDb, q, insertMany, db } from "../server/db.js";
 import { ensureFirstAdmin } from "../server/auth.js";
 import { createApp } from "../server/index.js";
 import { invalidate } from "../server/store.js";
-import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeSunday, DEFAULT_NUDGE, segmentSettings, NUDGE_LISTS, SEGMENT_MESSAGES } from "../server/nudge.js";
+import { AISENSY_URL, waNumber, firstName, planNudges, fillMessage, nudgeParams, nudgeSunday, DEFAULT_NUDGE, segmentSettings, NUDGE_LISTS, SEGMENT_STATUS, checkSendAt } from "../server/nudge.js";
+import { runDueNudges } from "../server/index.js";
 import { todayIst, addDays, weekday } from "../server/time.js";
 
 let server, base, admin = "", viewer = "", team = "";
@@ -46,7 +47,7 @@ const PEOPLE = {
   cal: { mins: [30, 30, 30, 30, 0], phone: "12345" }, // no valid WhatsApp number
   dev: { mins: [30, 30, 30, 30, 0], phone: "9820000004" }, // do-not-contact
   eve: { mins: [30, 30, 30, 30, 0], phone: "9820000005" }, // AiSensy refuses her number
-  ok: { mins: [30, 30, 30, 30, 30], phone: "9820000006" } // still coming: not on list 1
+  ok: { mins: [70, 70, 70, 70, 70], phone: "9820000006" } // still coming: not on list 1, on list 7 (coming every week)
 };
 
 before(async () => {
@@ -99,7 +100,9 @@ test("nudge helpers: WhatsApp number, first name, message, the Sunday it is for"
   assert.equal(waNumber(""), null);
   assert.equal(firstName("PRIYA sharma"), "Priya");
   assert.equal(firstName(""), "there");
-  assert.equal(fillMessage(DEFAULT_NUDGE.message, "ravi kumar", "https://x.example/j"), "Hi Ravi, we missed you in Sunday's flute class! 🎵 Here is this week's class link: https://x.example/j See you this Sunday.");
+  const params = nudgeParams({ name: "ravi kumar", phase: "Phase 2", link: "https://x.example/j" }, segmentSettings(DEFAULT_NUDGE, "dropped_class"));
+  assert.deepEqual(params, ["Ravi", "Side Flute", "left the class early", "https://x.example/j"]);
+  assert.equal(fillMessage(DEFAULT_NUDGE.message, params), "Hi Ravi, a reminder from Flute Gandharvas about your Side Flute class. We noticed you left the class early. Here is your link: https://x.example/j");
   assert.equal(nudgeSunday("2026-12-02"), "2026-11-29", "a Wednesday's nudge is about the Sunday before");
   assert.equal(nudgeSunday("2026-11-29"), "2026-11-29");
 });
@@ -118,10 +121,11 @@ test("planNudges: do-not-contact, no number, already sent and no link are left o
   assert.deepEqual(skipped, { doNotContact: 1, noPhone: 1, alreadySent: 1, noLink: 1 });
 });
 
-test("nudges: settings are admin-only and checked (https link, {{2}} in the message)", async () => {
+test("nudges: settings are admin-only and checked (https link, a message)", async () => {
   assert.equal((await call("PUT", "/api/settings/nudge", { linkStraight: "https://zoom.example/j/1" }, { asCookie: team })).status, 403);
   assert.equal((await call("PUT", "/api/settings/nudge", { linkStraight: "http://zoom.example/j/1" })).status, 400);
-  assert.equal((await call("PUT", "/api/settings/nudge", { message: "Hi {{1}}, come back" })).status, 400);
+  assert.equal((await call("PUT", "/api/settings/nudge", { message: "  " })).status, 400);
+  assert.equal((await call("GET", "/api/settings")).json.nudge.campaignName, "Hackathon_reminder", "11 Dec: the campaign is Hackathon_reminder until changed");
   const ok = await call("PUT", "/api/settings/nudge", { linkStraight: "https://zoom.example/j/1", campaignName: "missed_sunday" });
   assert.equal(ok.status, 200);
   assert.equal(ok.json.nudge.connected, false, "no AiSensy key on the server yet");
@@ -140,7 +144,8 @@ test("nudges: preview shows who is ready and why others are left out; Viewer can
   assert.deepEqual(p.ready.map(r => r.id).sort(), [ids.ana, ids.bea, ids.eve].sort(), "dev is do-not-contact (never on a list), cal has no valid number, ok is still coming");
   assert.equal(p.skipped.noPhone, 1);
   assert.equal(p.forSunday, lastSunday);
-  assert.match(p.sample, /^Hi [A-Z][a-z]+, we missed you .*https:\/\/zoom\.example\/j\/1/);
+  const ana = p.ready.find(r => r.id === ids.ana);
+  assert.deepEqual(ana.params, ["Ana", "Straight Flute", "missed last Sunday's class", "https://zoom.example/j/1"], "the 4 variables per person");
 });
 
 test("nudges: nothing is sent while AiSensy is not connected", async () => {
@@ -162,7 +167,7 @@ test("nudges: Send messages only the confirmed people, once per Sunday, and reco
   assert.deepEqual(sent.map(b => b.destination).sort(), ["919820000001", "919820000002", "919820000005"]);
   const ana = sent.find(b => b.destination === "919820000001");
   assert.deepEqual({ apiKey: ana.apiKey, campaignName: ana.campaignName, templateParams: ana.templateParams },
-    { apiKey: "test-key", campaignName: "missed_sunday", templateParams: ["Ana", "https://zoom.example/j/1"] });
+    { apiKey: "test-key", campaignName: "missed_sunday", templateParams: ["Ana", "Straight Flute", "missed last Sunday's class", "https://zoom.example/j/1"] });
 
   // Already sent this Sunday: a second press does not message them again; the failed one can be retried
   const p = (await preview()).json;
@@ -198,35 +203,92 @@ test("nudges: a test message is admin-only and goes to the typed number", async 
 });
 
 
-// ---- WhatsApp by list (audit 7 Dec, built 8 Dec) ----
+// ---- WhatsApp by list: 11 Dec (Sai) one campaign for every list, the variables change with the list ----
 
-test("nudges by list: each call list has its own template and words; list 1 keeps the first template", () => {
+test("nudges by list: every list uses the shared campaign unless it has its own; {{3}} and {{4}} come from the list", () => {
   assert.deepEqual(NUDGE_LISTS, ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"]);
-  for (const k of NUDGE_LISTS.slice(1)) assert.match(SEGMENT_MESSAGES[k], /\{\{1\}\}.*\{\{2\}\}/s, `${k} suggested words have the name and the link`);
-  const s = { ...DEFAULT_NUDGE, campaignName: "missed_sunday", segments: { came_before: { campaignName: "came_before_tpl", message: "Hi {{1}}, back? {{2}}" } } };
-  assert.equal(segmentSettings(s, "just_slipped").campaignName, "missed_sunday");
-  assert.deepEqual([segmentSettings(s, "came_before").campaignName, segmentSettings(s, "came_before").message], ["came_before_tpl", "Hi {{1}}, back? {{2}}"]);
-  // A list with no template of its own can never send with list 1's template
-  assert.equal(segmentSettings(s, "slipping").campaignName, "");
-  assert.equal(segmentSettings(s, "slipping").message, SEGMENT_MESSAGES.slipping);
+  for (const k of NUDGE_LISTS) assert.ok(SEGMENT_STATUS[k], `${k} has suggested words for {{3}}`);
+  const s = { ...DEFAULT_NUDGE, campaignName: "Hackathon_reminder", segments: { came_before: { campaignName: "came_before_tpl", status: "were with us last time", link: "https://rec.example/1" } } };
+  assert.equal(segmentSettings(s, "slipping").campaignName, "Hackathon_reminder", "no own campaign = the shared one");
+  assert.equal(segmentSettings(s, "slipping").status, SEGMENT_STATUS.slipping);
+  const cb = segmentSettings(s, "came_before");
+  assert.deepEqual([cb.campaignName, cb.status, cb.link], ["came_before_tpl", "were with us last time", "https://rec.example/1"]);
+  // The list's own link wins over the flute's class link
+  const { ready } = planNudges([{ id: 1, name: "A", phone: "9820000001", phase: "Phase 2" }], { settings: { ...cb, linkSide: "" } });
+  assert.equal(ready[0].link, "https://rec.example/1");
 });
 
-test("nudges by list: a list without its own template is not connected and sends nothing; saving checks {{2}}", async () => {
+test("nudges by list: saving a list's words, link and campaign (admin only, https links)", async () => {
   process.env.AISENSY_API_KEY = "test-key";
-  const before = sent.length;
-  const pv = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
-  assert.equal(pv.connected, false, "list 1's template is not borrowed");
-  const r = await call("POST", `/api/batches/${ids.batch}/nudges/send`, { list: "steady", learnerIds: [ids.ok] }, { asCookie: team });
-  assert.equal(r.status, 409);
-  assert.equal(sent.length, before, "nothing went to AiSensy");
-  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "no link here" } } })).status, 400);
-  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "" } } }, { asCookie: team })).status, 403, "Admin only");
-  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { campaignName: "showcase", message: "" } } })).status, 200);
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { status: "x", link: "http://no" } } })).status, 400);
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { status: "came every Sunday" } } }, { asCookie: team })).status, 403, "Admin only");
+  assert.equal((await call("PUT", "/api/settings/nudge", { segments: { steady: { status: "came every Sunday", link: "https://showcase.example", campaignName: "" } } })).status, 200);
   const st = (await call("GET", "/api/settings")).json.nudge;
-  assert.equal(st.bySegment.steady.connected, true);
-  assert.equal(st.bySegment.slipping.connected, false);
-  assert.equal(st.campaignName, "missed_sunday", "list 1's template is unchanged");
-  const pv2 = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
-  assert.equal(pv2.connected, true);
-  assert.equal(pv2.campaignName, "showcase");
+  assert.deepEqual([st.bySegment.steady.status, st.bySegment.steady.link], ["came every Sunday", "https://showcase.example/"]);
+  assert.equal(st.campaignName, "missed_sunday", "the shared campaign is unchanged");
+  const pv = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
+  assert.equal(pv.connected, true, "the shared campaign is used");
+  assert.equal(pv.campaignName, "missed_sunday");
+  const okRow = pv.ready.find(r => r.id === ids.ok);
+  assert.deepEqual(okRow.params, ["Ok", "Straight Flute", "came every Sunday", "https://showcase.example/"]);
+});
+
+// ---- Test mode (WHATSAPP_TEST_TO) and scheduling, 11 Dec ----
+
+test("test mode: every message goes to the test number only, nothing is logged on learners, at most 5 at once", async () => {
+  process.env.AISENSY_API_KEY = "test-key";
+  process.env.WHATSAPP_TEST_TO = "7993499776";
+  try {
+    const pv = (await call("GET", `/api/batches/${ids.batch}/nudges/preview?list=steady`, null, { asCookie: team })).json;
+    assert.equal(pv.testTo, "917993499776");
+    const before = sent.length;
+    const r = await call("POST", `/api/batches/${ids.batch}/nudges/send`, { list: "steady", learnerIds: [ids.ok] }, { asCookie: team });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.sent, 1);
+    assert.equal(sent.length, before + 1);
+    assert.equal(sent.at(-1).destination, "917993499776", "not the learner's own number");
+    assert.deepEqual(sent.at(-1).templateParams, ["Ok", "Straight Flute", "came every Sunday", "https://showcase.example/"], "with the learner's details");
+    assert.equal((await q(`SELECT 1 FROM nudges WHERE learner_id = $1`, [ids.ok])).length, 0, "not logged: the learner can still get the real one");
+    // The admin test goes to the test number too, whatever is typed
+    assert.equal((await call("POST", "/api/nudges/test", { phone: "9820000099" })).json.to, "917993499776");
+    assert.equal(sent.at(-1).destination, "917993499776");
+  } finally { delete process.env.WHATSAPP_TEST_TO; }
+});
+
+test("schedule: a send time must be 1 minute to 30 days ahead", () => {
+  const now = new Date("2026-12-11T10:00:00Z");
+  assert.throws(() => checkSendAt("", now), /Pick a date/);
+  assert.throws(() => checkSendAt("2026-12-11T10:00:30Z", now), /at least a minute/);
+  assert.throws(() => checkSendAt("2027-01-20T10:00:00Z", now), /30 days/);
+  assert.equal(checkSendAt("2026-12-11T12:00:00Z", now).toISOString(), "2026-12-11T12:00:00.000Z");
+});
+
+test("schedule: the ticked people get it when it is due (checked again then); cancel stops it; test schedules stay test", async () => {
+  process.env.AISENSY_API_KEY = "test-key";
+  const at = new Date(Date.now() + 5 * 60000).toISOString();
+  assert.equal((await call("POST", `/api/batches/${ids.batch}/nudges/schedule`, { list: "steady", learnerIds: [ids.ok], sendAt: at }, { asCookie: viewer })).status, 403);
+  const a = await call("POST", `/api/batches/${ids.batch}/nudges/schedule`, { list: "steady", learnerIds: [ids.ok, ids.ana], sendAt: at }, { asCookie: team });
+  assert.equal(a.status, 200, JSON.stringify(a.json));
+  assert.deepEqual(a.json.schedule.learnerIds, [ids.ok], "only people on the list are kept");
+  const b = await call("POST", `/api/batches/${ids.batch}/nudges/schedule`, { list: "steady", learnerIds: [ids.ok], sendAt: at }, { asCookie: team });
+  assert.equal((await call("DELETE", `/api/nudges/schedules/${b.json.schedule.id}`, null, { asCookie: team })).status, 200);
+  assert.equal((await call("DELETE", `/api/nudges/schedules/${b.json.schedule.id}`, null, { asCookie: team })).status, 409, "already cancelled");
+
+  const before = sent.length;
+  assert.deepEqual(await runDueNudges(), [], "not due yet");
+  await q(`UPDATE nudge_schedules SET send_at = now() - interval '1 minute'`);
+  // A test server never runs a real schedule
+  process.env.WHATSAPP_TEST_TO = "7993499776";
+  assert.deepEqual(await runDueNudges(), []);
+  delete process.env.WHATSAPP_TEST_TO;
+  const ran = await runDueNudges();
+  assert.equal(ran.length, 1, "the cancelled one is not sent");
+  assert.equal(ran[0].sent, 1);
+  assert.equal(sent.length, before + 1);
+  assert.equal(sent.at(-1).destination, "919820000006");
+  const row = (await q(`SELECT by_name FROM nudges WHERE learner_id = $1 ORDER BY id DESC LIMIT 1`, [ids.ok]))[0];
+  assert.equal(row.by_name, "Tara Team (scheduled)");
+  assert.deepEqual(await runDueNudges(), [], "a schedule runs once");
+  const list = (await call("GET", `/api/batches/${ids.batch}/nudges/schedules`, null, { asCookie: team })).json.schedules;
+  assert.deepEqual(list.map(s => s.status).sort(), ["cancelled", "done"]);
 });

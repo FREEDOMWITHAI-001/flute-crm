@@ -1,46 +1,49 @@
 // WhatsApp nudges (plan item 1, 2 Dec): a gentle "we missed you Sunday, here's this week's link" message to
-// call list 1 (Missed last week), sent through an approved AiSensy template when a team member presses Send.
+// the call lists, sent through an approved AiSensy template when a team member presses Send (or at a time they pick).
 // Nothing is sent automatically. Do-not-contact is never messaged, and nobody gets two nudges for the same Sunday.
 import { q, q1 } from "./db.js";
 import { normEmail, phoneKey } from "./match.js";
 import { addDays, weekday } from "./time.js";
 
-// Audit 7 Dec: "WhatsApp by segment". Every call list can get its own approved AiSensy template; a list can be
-// sent only once its template name is set in Setup (list 1 keeps the first template). Still never automatic.
+// Audit 7 Dec: "WhatsApp by segment". 11 Dec (Sai): one AiSensy campaign, "Hackathon_reminder", for every list; what
+// changes per list (category) is the data in its 4 variables. Still never automatic: someone ticks people and presses
+// Send, or picks a time for a scheduled send.
 export const NUDGE_LISTS = ["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"];
-// Suggested words per list (the real words are the approved AiSensy template; {{1}} = first name, {{2}} = class link)
-export const SEGMENT_MESSAGES = {
-  slipping: "Hi {{1}}, you came to so many flute classes and we miss you! 🎵 Pick up again this week, the recording and practice session will help you catch up: {{2}}",
-  never_started: "Hi {{1}}, welcome to the Flute Hackathon! 🎵 We have not seen you in a class yet. Here is your class link: {{2}} Reply here if anything is stopping you.",
-  came_before: "Hi {{1}}, you joined our flute classes last time and we would love to have you back. 🎵 This batch's class link: {{2}}",
-  dropped_class: "Hi {{1}}, we saw you had to leave the class early. Here is the link for the next class: {{2}} The recording covers the part you missed. 🎵",
-  early_drop: "Hi {{1}}, it is not too late to get back to the flute! 🎵 Join this week's class: {{2}}",
-  paid_after_start: "Hi {{1}}, thank you for joining! 🎵 Your batch starts fresh from week 1. Your class link: {{2}}",
-  steady: "Hi {{1}}, you have come every week, well done! 🎵 You are invited to the Diamond Showcase. Details: {{2}}"
+// {{3}} per category: what we noticed about them, in a few words
+export const SEGMENT_STATUS = {
+  just_slipped: "missed last Sunday's class",
+  slipping: "have missed the last few classes",
+  never_started: "have not joined a class yet",
+  came_before: "have not joined this batch yet",
+  dropped_class: "left the class early",
+  early_drop: "stopped coming after the first weeks",
+  paid_after_start: "joined after the batch started, so you start fresh from week 1",
+  steady: "came every week, well done"
 };
+export const FLUTE_NAMES = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute" };
 export const AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2";
-// What the team sees as the message; the real words live in the AiSensy template ({{1}} = first name, {{2}} = link)
+// What the team sees as the message; the real words live in the AiSensy template.
+// {{1}} = first name, {{2}} = their flute, {{3}} = what we noticed (per list), {{4}} = the link (per list, or the flute's class link)
 export const DEFAULT_NUDGE = {
-  campaignName: "",
+  campaignName: "Hackathon_reminder",
   linkStraight: "",
   linkSide: "",
-  message: "Hi {{1}}, we missed you in Sunday's flute class! 🎵 Here is this week's class link: {{2}} See you this Sunday."
+  message: "Hi {{1}}, a reminder from Flute Gandharvas about your {{2}} class. We noticed you {{3}}. Here is your link: {{4}}"
 };
 
 export async function getNudgeSettings() {
   const row = await q1(`SELECT value FROM settings WHERE key = 'whatsapp_nudge'`);
   const s = { ...DEFAULT_NUDGE, ...(row?.value || {}) };
+  if (!s.campaignName) s.campaignName = DEFAULT_NUDGE.campaignName;
   s.segments = { ...(s.segments || {}) };
   return s;
 }
 
-/** The settings one list sends with: its own template and words; list 1 uses the first template. */
+/** The settings one list sends with: the shared campaign (or the list's own), and the list's {{3}} words and {{4}} link. */
 export function segmentSettings(s, list) {
-  if (list === "just_slipped") return s;
   const seg = (s.segments || {})[list] || {};
-  return { ...s, campaignName: seg.campaignName || "", message: seg.message || SEGMENT_MESSAGES[list] || s.message };
+  return { ...s, campaignName: seg.campaignName || s.campaignName || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
 }
-
 const cleanUrl = v => {
   const s = String(v ?? "").trim();
   if (!s) return "";
@@ -58,27 +61,36 @@ export async function saveNudgeSettings(body = {}) {
   if (body.linkSide !== undefined) next.linkSide = cleanUrl(body.linkSide);
   if (body.message !== undefined) {
     const m = String(body.message || "").trim().slice(0, 1000);
-    if (!m.includes("{{2}}")) throw Object.assign(new Error("The message must contain {{2}} where the class link goes"), { status: 400 });
+    if (!m) throw Object.assign(new Error("Type the message as it is in the AiSensy template"), { status: 400 });
     next.message = m;
   }
   if (body.segments && typeof body.segments === "object") {
     next.segments = { ...(cur.segments || {}) };
     for (const [k, v] of Object.entries(body.segments)) {
-      if (!NUDGE_LISTS.includes(k) || k === "just_slipped" || !v || typeof v !== "object") continue;
-      const m = String(v.message ?? "").trim().slice(0, 1000);
-      if (m && !m.includes("{{2}}")) throw Object.assign(new Error("Each message must contain {{2}} where the link goes"), { status: 400 });
-      next.segments[k] = { campaignName: String(v.campaignName || "").trim().slice(0, 120), message: m };
+      if (!NUDGE_LISTS.includes(k) || !v || typeof v !== "object") continue;
+      next.segments[k] = {
+        campaignName: String(v.campaignName || "").trim().slice(0, 120),
+        status: String(v.status ?? "").trim().slice(0, 300),
+        link: cleanUrl(v.link)
+      };
     }
   }
   await q(`INSERT INTO settings (key, value) VALUES ('whatsapp_nudge', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(next)]);
   return next;
 }
 
-/** Connected = an AiSensy key on the server and a template (campaign) name in Setup. */
+/**
+ * Connected = an AiSensy key on the server and a campaign name. Test mode (WHATSAPP_TEST_TO on the server, e.g. a
+ * laptop): every message goes to that one number instead of the learner, and nothing is logged against learners.
+ */
 export const nudgeStatus = (s, env = process.env) => ({
   keySet: !!env.AISENSY_API_KEY,
-  connected: !!env.AISENSY_API_KEY && !!s.campaignName
+  connected: !!env.AISENSY_API_KEY && !!s.campaignName,
+  testTo: testNumber(env)
 });
+export const testNumber = (env = process.env) => (env.WHATSAPP_TEST_TO ? waNumber(env.WHATSAPP_TEST_TO) : null);
+// In test mode a send is kept small: it all lands on one phone
+export const TEST_MAX = 5;
 
 /** WhatsApp number as AiSensy wants it: country code + number, digits only. Indian 10-digit mobiles get 91. */
 export function waNumber(phone) {
@@ -99,7 +111,9 @@ export const firstName = name => {
 /** The Sunday a nudge is about: the latest Sunday on or before today (IST date). One nudge per learner per Sunday. */
 export const nudgeSunday = today => addDays(today, -weekday(today));
 
-export const fillMessage = (text, name, link) => String(text).replaceAll("{{1}}", firstName(name)).replaceAll("{{2}}", link || "");
+/** The 4 template variables for one person: [first name, flute, what we noticed (per list), link]. */
+export const nudgeParams = (p, settings) => [firstName(p.name), FLUTE_NAMES[p.phase] || "flute", settings.status || "", p.link || ""];
+export const fillMessage = (text, params) => params.reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(text));
 
 /**
  * Who on a list can be nudged now, and why the others are left out.
@@ -113,7 +127,7 @@ export function planNudges(rows, { settings, sentIds = new Set(), dncKeys = new 
     if (sentIds.has(Number(r.id))) { skipped.alreadySent++; continue; }
     const to = waNumber(r.phone);
     if (!to) { skipped.noPhone++; continue; }
-    const link = r.phase === "Phase 2" ? settings.linkSide : settings.linkStraight;
+    const link = settings.link || (r.phase === "Phase 2" ? settings.linkSide : settings.linkStraight);
     if (!link) { skipped.noLink++; continue; }
     ready.push({ id: Number(r.id), name: r.name || "", phone: r.phone || "", to, phase: r.phase, link });
   }
@@ -148,10 +162,19 @@ export async function sentThisSunday(sunday) {
   return new Set((await q(`SELECT DISTINCT learner_id FROM nudges WHERE for_sunday = $1 AND status IN ('sending', 'sent')`, [sunday])).map(r => Number(r.learner_id)));
 }
 
-/** Send to every ready person (5 at a time) and record each result. Returns counts and the failures. */
-export async function sendNudges(ready, { batchId, callList, sunday, settings, user, apiKey, fetchImpl = fetch }) {
+/**
+ * Send to every ready person (5 at a time) and record each result. Returns counts and the failures.
+ * testTo: test mode, each person's message goes to this number and nothing is written against the learner.
+ */
+export async function sendNudges(ready, { batchId, callList, sunday, settings, user, apiKey, testTo = null, fetchImpl = fetch }) {
   const out = { sent: 0, failed: 0, failures: [] };
   const one = async p => {
+    if (testTo) {
+      const r = await sendAisensy({ apiKey, campaignName: settings.campaignName, to: testTo, name: p.name, params: nudgeParams(p, settings), fetchImpl });
+      if (r.ok) out.sent++;
+      else { out.failed++; out.failures.push({ id: p.id, name: p.name, error: r.error }); }
+      return;
+    }
     // Reserve first: the unique index (learner, Sunday) on sending/sent rows means that if two people press
     // Send at once, only one of them messages this learner
     const row = await q1(
@@ -160,7 +183,7 @@ export async function sendNudges(ready, { batchId, callList, sunday, settings, u
        ON CONFLICT DO NOTHING RETURNING id`,
       [p.id, batchId, p.phase || null, callList, sunday, p.to, p.link, settings.campaignName, user.id, user.name || user.email]);
     if (!row) return;
-    const r = await sendAisensy({ apiKey, campaignName: settings.campaignName, to: p.to, name: p.name, params: [firstName(p.name), p.link], fetchImpl });
+    const r = await sendAisensy({ apiKey, campaignName: settings.campaignName, to: p.to, name: p.name, params: nudgeParams(p, settings), fetchImpl });
     await q(`UPDATE nudges SET status = $2, error = $3, provider_ref = $4, sent_at = now() WHERE id = $1`,
       [row.id, r.ok ? "sent" : "failed", r.ok ? null : r.error, r.ref || null]);
     if (r.ok) out.sent++;
@@ -168,4 +191,51 @@ export async function sendNudges(ready, { batchId, callList, sunday, settings, u
   };
   for (let i = 0; i < ready.length; i += 5) await Promise.all(ready.slice(i, i + 5).map(one));
   return out;
+}
+
+// ---------- Scheduled sends (11 Dec) ----------
+const SCHED_COLS = `id, batch_id AS "batchId", call_list AS "list", learner_ids AS "learnerIds", send_at AS "sendAt", status,
+  test_to AS "testTo", result, by_name AS "by", created_at AS "createdAt", ran_at AS "ranAt"`;
+
+/** A send time must be at least a minute ahead and within 30 days. Returns the Date or throws a 400. */
+export function checkSendAt(value, now = new Date()) {
+  const t = new Date(String(value || ""));
+  if (Number.isNaN(t.getTime())) throw Object.assign(new Error("Pick a date and time to send"), { status: 400 });
+  if (t.getTime() < now.getTime() + 60_000) throw Object.assign(new Error("Pick a time at least a minute from now"), { status: 400 });
+  if (t.getTime() > now.getTime() + 30 * 86400_000) throw Object.assign(new Error("Pick a time within the next 30 days"), { status: 400 });
+  return t;
+}
+
+export async function createSchedule({ batchId, list, learnerIds, sendAt, testTo, user }) {
+  return q1(`INSERT INTO nudge_schedules (batch_id, call_list, learner_ids, send_at, status, test_to, by_id, by_name)
+             VALUES ($1, $2, $3, $4, 'waiting', $5, $6, $7) RETURNING ${SCHED_COLS}`,
+    [batchId, list, JSON.stringify(learnerIds), sendAt.toISOString(), testTo || null, user.id, user.name || user.email]);
+}
+
+/** Waiting ones first (soonest first), then the last 20 that ran or were cancelled. */
+export async function listSchedules(batchId) {
+  const waiting = await q(`SELECT ${SCHED_COLS} FROM nudge_schedules WHERE batch_id = $1 AND status IN ('waiting','sending') ORDER BY send_at`, [batchId]);
+  const past = await q(`SELECT ${SCHED_COLS} FROM nudge_schedules WHERE batch_id = $1 AND status NOT IN ('waiting','sending') ORDER BY coalesce(ran_at, created_at) DESC LIMIT 20`, [batchId]);
+  return [...waiting, ...past];
+}
+
+export async function cancelSchedule(id) {
+  return q1(`UPDATE nudge_schedules SET status = 'cancelled', ran_at = now() WHERE id = $1 AND status = 'waiting' RETURNING id`, [id]);
+}
+
+/**
+ * Take the schedules that are due, so only one server sends each (the UPDATE claims them in one go).
+ * A test server (testTo set) takes only test schedules made for its number; a real server only real ones.
+ */
+export async function claimDueSchedules(testTo) {
+  // One that never finished (server stopped mid-way) is shown as failed after 30 minutes, never re-sent on its own
+  await q(`UPDATE nudge_schedules SET status = 'failed', result = '{"error":"Stopped before it finished"}', ran_at = now()
+            WHERE status = 'sending' AND ran_at < now() - interval '30 minutes'`);
+  return q(`UPDATE nudge_schedules SET status = 'sending', ran_at = now()
+             WHERE status = 'waiting' AND send_at <= now() AND ${testTo ? "test_to = $1" : "test_to IS NULL"}
+             RETURNING ${SCHED_COLS}`, testTo ? [testTo] : []);
+}
+
+export async function finishSchedule(id, status, result) {
+  await q(`UPDATE nudge_schedules SET status = $2, result = $3, ran_at = now() WHERE id = $1`, [id, status, JSON.stringify(result)]);
 }

@@ -151,7 +151,8 @@ export function createApp() {
     if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
       return res.status(401).json({ error: "unauthorized" });
     }
-    res.json({ results: await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 }) });
+    const whatsapp = await runDueNudges().catch(e => ({ error: e.message }));
+    res.json({ results: await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 }), whatsapp });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -462,54 +463,69 @@ export function createApp() {
     }
     res.json({ id: row.id });
   }));
-  // ---------- WhatsApp nudges (2 Dec): AiSensy template to call list 1, only when someone presses Send ----------
-  // What would go out now: who is ready, who is left out and why, and the message as the learner reads it
-  const nudgePlan = async (batchId, list) => {
-    if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp messages go to the call lists only");
-    const lists = await store.lists(batchId);
-    if (!lists) throw bad("Batch not found", 404);
-    const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), list);
-    const sunday = nudge.nudgeSunday(await store.today());
-    // A send that never finished (server stopped mid-way) frees the learner again after 10 minutes
-    await q(`UPDATE nudges SET status = 'failed', error = 'Stopped before AiSensy answered' WHERE status = 'sending' AND created_at < now() - interval '10 minutes'`);
-    const plan = nudge.planNudges((lists.callLists || {})[list] || [], { settings, sentIds: await nudge.sentThisSunday(sunday), dncKeys: await nudge.dncKeySet() });
-    return { settings, sunday, plan };
-  };
+  // ---------- WhatsApp nudges (2 Dec): AiSensy template to the call lists, only when someone presses Send ----------
   app.get("/api/batches/:id/nudges/preview", requireRole("Admin", "Team member"), h(async (req, res) => {
     const batchId = idOf(req.params.id);
     if (batchId == null) throw bad("Batch not found", 404);
     const { settings, sunday, plan } = await nudgePlan(batchId, String(req.query.list || ""));
-    const sample = plan.ready[0];
+    // 11 Dec: every ready person with the 4 variables filled in, so the sender can tick people one by one
     res.json({
-      ...nudge.nudgeStatus(settings), campaignName: settings.campaignName, forSunday: sunday,
-      ready: plan.ready.map(({ id, name, phone, phase }) => ({ id, name, phone, phase })), skipped: plan.skipped,
-      sample: sample ? nudge.fillMessage(settings.message, sample.name, sample.link) : null
+      ...nudge.nudgeStatus(settings), campaignName: settings.campaignName, forSunday: sunday, message: settings.message,
+      ready: plan.ready.map(p => ({ id: p.id, name: p.name, phone: p.phone, phase: p.phase, params: nudge.nudgeParams(p, settings) })),
+      skipped: plan.skipped, testMax: nudge.TEST_MAX
     });
   }));
+  // The people the sender ticked (and still ready now): never more. In test mode, at most TEST_MAX.
+  const pickReady = (plan, learnerIds) => {
+    const wanted = new Set((Array.isArray(learnerIds) ? learnerIds : []).map(idOf).filter(Boolean));
+    const ready = plan.ready.filter(p => wanted.has(p.id));
+    if (!ready.length) throw bad("Nobody left to message: they were already sent one for this Sunday or are not on the list any more");
+    if (nudge.testNumber() && ready.length > nudge.TEST_MAX) throw bad(`Test mode: tick at most ${nudge.TEST_MAX} people (every message goes to the test number)`);
+    return { ready, wanted };
+  };
+  const NOT_CONNECTED = "WhatsApp is not connected yet: add the AiSensy key on the server and the campaign name in Setup";
   app.post("/api/batches/:id/nudges/send", requireRole("Admin", "Team member"), h(async (req, res) => {
     const batchId = idOf(req.params.id);
     if (batchId == null) throw bad("Batch not found", 404);
     const b = req.body || {};
     const { settings, sunday, plan } = await nudgePlan(batchId, String(b.list || ""));
-    if (!nudge.nudgeStatus(settings).connected) throw bad("WhatsApp is not connected for this list yet: add the AiSensy key and this list's template name in Setup", 409);
-    // Only the people the sender saw on the confirm screen (and still ready now): never more
-    const wanted = new Set((Array.isArray(b.learnerIds) ? b.learnerIds : []).map(idOf).filter(Boolean));
-    const ready = plan.ready.filter(p => wanted.has(p.id));
-    if (!ready.length) throw bad("Nobody left to message: they were already nudged for this Sunday or are not on the list any more");
-    const out = await nudge.sendNudges(ready, { batchId, callList: b.list, sunday, settings, user: req.user, apiKey: process.env.AISENSY_API_KEY });
-    res.json({ ...out, forSunday: sunday, notSent: wanted.size - ready.length });
+    if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
+    const { ready, wanted } = pickReady(plan, b.learnerIds);
+    const testTo = nudge.testNumber();
+    const out = await nudge.sendNudges(ready, { batchId, callList: b.list, sunday, settings, user: req.user, apiKey: process.env.AISENSY_API_KEY, testTo });
+    res.json({ ...out, forSunday: sunday, notSent: wanted.size - ready.length, testTo });
   }));
-  // One test message to a number the admin types (their own), to check the template before a real send
-  app.post("/api/nudges/test", ADMIN, h(async (req, res) => {
-    const settings = await nudge.getNudgeSettings();
-    if (!nudge.nudgeStatus(settings).connected) throw bad("Add the AiSensy key and template name first", 409);
-    const to = nudge.waNumber(req.body?.phone);
-    if (!to) throw bad("Type a WhatsApp number with country code, e.g. +91 98xxxxxxxx");
-    const link = settings.linkStraight || settings.linkSide;
-    if (!link) throw bad("Add a class link first");
-    const r = await nudge.sendAisensy({ apiKey: process.env.AISENSY_API_KEY, campaignName: settings.campaignName, to, name: req.user.name || "Test", params: [nudge.firstName(req.user.name || "Test"), link] });
-    if (!r.ok) throw bad(`AiSensy said: ${r.error}`, 502);
+  // Scheduled sends (11 Dec): the ticked people get it at the picked time (checked again then: do-not-contact, already sent)
+  app.get("/api/batches/:id/nudges/schedules", requireRole("Admin", "Team member"), h(async (req, res) => {
+    res.json({ schedules: await nudge.listSchedules(Number(req.params.id)) });
+  }));
+  app.post("/api/batches/:id/nudges/schedule", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const batchId = idOf(req.params.id);
+    if (batchId == null) throw bad("Batch not found", 404);
+    const b = req.body || {};
+    const sendAt = nudge.checkSendAt(b.sendAt);
+    const { settings, plan } = await nudgePlan(batchId, String(b.list || ""));
+    if (!nudge.nudgeStatus(settings).connected) throw bad(NOT_CONNECTED, 409);
+    const { ready } = pickReady(plan, b.learnerIds);
+    const row = await nudge.createSchedule({ batchId, list: b.list, learnerIds: ready.map(p => p.id), sendAt, testTo: nudge.testNumber(), user: req.user });
+    res.json({ schedule: row });
+  }));
+  app.delete("/api/nudges/schedules/:id", requireRole("Admin", "Team member"), h(async (req, res) => {
+    if (!(await nudge.cancelSchedule(Number(req.params.id)))) throw bad("It already went out or was cancelled", 409);
     res.json({ ok: true });
+  }));
+  // One test message to a number the admin types (their own; in test mode always the test number), to check the template
+  app.post("/api/nudges/test", ADMIN, h(async (req, res) => {
+    const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), "just_slipped");
+    if (!nudge.nudgeStatus(settings).connected) throw bad("Add the AiSensy key and campaign name first", 409);
+    const to = nudge.testNumber() || nudge.waNumber(req.body?.phone);
+    if (!to) throw bad("Type a WhatsApp number with country code, e.g. +91 98xxxxxxxx");
+    const link = settings.link || settings.linkStraight || settings.linkSide;
+    if (!link) throw bad("Add a class link first");
+    const params = nudge.nudgeParams({ name: req.user.name || "Test", phase: "Phase 1", link }, settings);
+    const r = await nudge.sendAisensy({ apiKey: process.env.AISENSY_API_KEY, campaignName: settings.campaignName, to, name: req.user.name || "Test", params });
+    if (!r.ok) throw bad(`AiSensy said: ${r.error}`, 502);
+    res.json({ ok: true, to });
   }));
   app.put("/api/settings/nudge", ADMIN, h(async (req, res) => {
     const settings = await nudge.saveNudgeSettings(req.body || {});
@@ -605,10 +621,10 @@ export function createApp() {
       rules: await store.getRules(),
       nudge: await (async () => {
         const s = await nudge.getNudgeSettings();
-        // Per list: its template name, its words (or the suggested words) and whether it can be sent
-        const bySegment = Object.fromEntries(nudge.NUDGE_LISTS.filter(k => k !== "just_slipped").map(k => {
-          const x = nudge.segmentSettings(s, k);
-          return [k, { campaignName: x.campaignName, message: (s.segments[k] || {}).message || "", suggested: nudge.SEGMENT_MESSAGES[k], connected: nudge.nudgeStatus(x).connected }];
+        // Per list (category): its own campaign if any, its {{3}} words (or the suggested words) and its {{4}} link
+        const bySegment = Object.fromEntries(nudge.NUDGE_LISTS.map(k => {
+          const own = s.segments[k] || {};
+          return [k, { campaignName: own.campaignName || "", status: own.status || "", link: own.link || "", suggested: nudge.SEGMENT_STATUS[k] }];
         }));
         return { ...s, ...nudge.nudgeStatus(s), bySegment };
       })(),
@@ -824,6 +840,48 @@ export function createApp() {
   return app;
 }
 
+// What would go out now on one call list: who is ready, who is left out and why
+async function nudgePlan(batchId, list) {
+  if (!nudge.NUDGE_LISTS.includes(list)) throw bad("WhatsApp messages go to the call lists only");
+  const lists = await store.lists(batchId);
+  if (!lists) throw bad("Batch not found", 404);
+  const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), list);
+  const sunday = nudge.nudgeSunday(await store.today());
+  // A send that never finished (server stopped mid-way) frees the learner again after 10 minutes
+  await q(`UPDATE nudges SET status = 'failed', error = 'Stopped before AiSensy answered' WHERE status = 'sending' AND created_at < now() - interval '10 minutes'`);
+  const plan = nudge.planNudges((lists.callLists || {})[list] || [], { settings, sentIds: await nudge.sentThisSunday(sunday), dncKeys: await nudge.dncKeySet() });
+  return { settings, sunday, plan };
+}
+
+/** Send the scheduled WhatsApp messages that are due. Each person is checked again now (do-not-contact, already sent). */
+export async function runDueNudges() {
+  const apiKey = process.env.AISENSY_API_KEY;
+  if (!apiKey) return [];
+  const testTo = nudge.testNumber();
+  const out = [];
+  for (const s of await nudge.claimDueSchedules(testTo)) {
+    try {
+      const { settings, sunday, plan } = await nudgePlan(s.batchId, s.list);
+      const wanted = new Set((s.learnerIds || []).map(Number));
+      const ready = plan.ready.filter(p => wanted.has(p.id));
+      const user = { id: null, name: `${s.by || "Team"} (scheduled)` };
+      const r = ready.length ? await nudge.sendNudges(ready, { batchId: s.batchId, callList: s.list, sunday, settings, user, apiKey, testTo }) : { sent: 0, failed: 0, failures: [] };
+      const result = { ...r, notSent: wanted.size - ready.length };
+      await nudge.finishSchedule(s.id, "done", result);
+      out.push({ id: s.id, ...result });
+    } catch (e) {
+      await nudge.finishSchedule(s.id, "failed", { error: String(e.message || e).slice(0, 300) });
+      out.push({ id: s.id, error: e.message });
+    }
+  }
+  return out;
+}
+
+// Scheduled WhatsApp: every running server checks once a minute (the claim makes sure only one sends each)
+function scheduleNudges() {
+  setInterval(() => runDueNudges().catch(e => console.error("Scheduled WhatsApp failed:", e.message)), 60_000);
+}
+
 // The hourly sync in production is Supabase pg_cron calling /api/cron/sync. A server started on a laptop
 // (npm start) used to sync too, so two laptops + pg_cron ran it three times an hour against the same
 // database. Now a local server only syncs on its own when LOCAL_SYNC=1 is set (e.g. a laptop-only database).
@@ -846,6 +904,7 @@ async function main() {
   createApp().listen(port, () => console.log(`Flute Gandharvas CRM on http://localhost:${port}`));
   store.warmUp();
   scheduleSync();
+  scheduleNudges();
   // GoSurila: fetch a first copy a few seconds after start (read-only, in memory); later copies refresh on use
   if (gosurilaConfigured()) setTimeout(() => gosurilaNow().catch(() => {}), 5000);
 }
