@@ -3286,6 +3286,10 @@
     .chat-form textarea { flex: 1; resize: none; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 14px; max-height: 120px; outline: 0; }
     .chat-form textarea:focus { border-color: var(--accent); }
     .chat-form .btn { height: 40px; width: 44px; padding: 0; justify-content: center; background: #0F5B45; border-color: #0F5B45; }
+    .chat-form .chat-mic { background: #fff; color: #0F5B45; }
+    .chat-form .chat-mic.on { background: #B3261E; border-color: #B3261E; color: #fff; animation: micPulse 1.2s ease-in-out infinite; }
+    @keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(179,38,30,.18); } }
+    @media (prefers-reduced-motion: reduce) { .chat-form .chat-mic.on { animation: none; } }
     @media (max-width: 860px) {
       /* Phones: "Ask" lives in the bottom bar, so no floating bubble sits over cards, tables or the Phone column */
       body:has(.tabbar) .chat-fab-wrap, body:has(.tabbar) .chat-tab { display: none; }
@@ -5477,15 +5481,18 @@
     }
 
     /* Inside one class (plan F): people in the room minute by minute, the peak, and the biggest drops found for you */
-    const DASH_CONC_TYPE = { learning: "Sunday Learning", practice: "Tuesday Practice", qa: "Thursday Q&A", any: "Sunday Learning" };
+    const DASH_CONC_TYPE = { learning: "Sunday Learning", practice: "Tuesday Practice", qa: "Thursday Q&A" };
+    // Which class the graph shows: its own Learning / Practice / Q&A tabs (Harsh, 12 Dec: "which session is this? no average").
+    // Until a tab is picked it follows the page's class type; "All sessions" starts on Learning, never a blend.
+    const dashConcType = () => state.dashConcType || (DASH_CONC_TYPE[state.dash.type] ? state.dash.type : "learning");
     const clockAdd = (hhmm, min) => { if (!hhmm) return ""; const [h, m] = hhmm.split(":").map(Number); const t = ((h * 60 + m + Math.round(min)) % 1440 + 1440) % 1440; return t12(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`); };
     function dashConcSession() {
       if (!canAccessHash("#/sessions")) return { none: true };
       const r = need("sessions:" + state.batchId, () => getJSON(`/api/batches/${state.batchId}/sessions`));
       if (!r.data) return { loading: !r.error, error: r.error };
-      const phase = dashFlute() === "side" ? "Phase 2" : "Phase 1", type = DASH_CONC_TYPE[state.dash.type];
+      const phase = dashFlute() === "side" ? "Phase 2" : "Phase 1", type = DASH_CONC_TYPE[dashConcType()];
       const list = r.data.sessions.filter(s => s.phase === phase && s.type === type && s.status === "Synced" && s.joined).sort((a, b) => a.date.localeCompare(b.date));
-      if (!list.length) return { none: true };
+      if (!list.length) return { empty: type };
       const pick = list.find(s => s.id === state.dashConcId) || list[list.length - 1];
       return { list, pick, det: need("session:" + pick.id, () => getJSON(`/api/sessions/${encodeURIComponent(pick.id)}`)) };
     }
@@ -5509,11 +5516,14 @@
       const x = dashConcSession();
       if (x.none) return "";
       const title = "People in the room, minute by minute";
+      const ct = dashConcType();
+      const tabs = `<div class="view-toggle" role="group" aria-label="Which class" style="margin-bottom:10px;">${[["learning", "Learning"], ["practice", "Practice"], ["qa", "Q&amp;A"]].map(([k, l]) => `<button aria-pressed="${k === ct}" onclick="setDashConcType('${k}')">${l}</button>`).join("")}</div>`;
+      if (x.empty) return dashSection("dash-conc", title, esc(x.empty), tabs + `<p class="muted" style="margin:0;">No ${esc(x.empty)} class with Zoom data yet.</p>`);
       if (!x.pick) return dashSection("dash-conc", title, "", `<p class="muted" style="margin:0;">${x.error ? "Couldn't load the classes." : "Loading…"}</p>`);
       const off = dashOff();
       const breaks = ((batchById(boot, state.batchId) || {}).breakWeeks) || [];
       const brk = (a, b) => breaks.filter(d => d > a && (!b || d < b)).map(d => `<span class="sess-chip brk" title="Break week: no classes">Break · ${esc(shortDay(d))}</span>`).join("");
-      const chips = `<div class="sess-chips">${x.list.map((s, i) => `<button class="sess-chip${s.id === x.pick.id ? " on" : ""}" onclick="setDashConc('${esc(s.id)}')">W${s.week + off} · ${esc(shortDay(s.date))}</button>${brk(s.date, x.list[i + 1] && x.list[i + 1].date)}`).join("")}</div>`;
+      const chips = tabs + `<div class="sess-chips">${x.list.map((s, i) => `<button class="sess-chip${s.id === x.pick.id ? " on" : ""}" onclick="setDashConc('${esc(s.id)}')">W${s.week + off} · ${esc(shortDay(s.date))}</button>${brk(s.date, x.list[i + 1] && x.list[i + 1].date)}`).join("")}</div>`;
       const s = x.det.data;
       if (!s) return dashSection("dash-conc", title, esc(x.pick.type), chips + `<p class="muted">${x.det.error ? "Couldn't load this class." : "Loading…"}</p>`);
       const k = concStats(s);
@@ -5614,7 +5624,7 @@
         [title, color, desc] = [`${l} · week ${pick.week + off}${rowLabel ? ` · ${rowLabel}` : ""}`, c, `${d} · ${DASH_TYPE_SHORT[state.dash.type]} · most engaged first`];
       }
       const head = `<div class="card-header"><div><h2 class="card-title" style="color:${color};">${esc(title)}</h2><p class="card-subtitle">${esc(desc)}</p></div>
-        <div style="display:flex;gap:8px;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}</div></div>`;
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}${r.data && r.data.people.length && isAdmin() ? `<button class="btn btn-sm" onclick="downloadDashPeople()" title="Everyone in this list, opens in Excel · Admin only · logged">${iconSvg("download", 14)} Download for Excel</button>` : ""}</div></div>`;
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
       const ppl = pick.origin ? r.data.people.filter(x => x.origin === pick.origin && (!pick.band || x.band === pick.band)) : r.data.people;
@@ -9489,6 +9499,9 @@
       }
       return html + (inList ? "</ul>" : "");
     }
+    const SpeechRec = (typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null;
+    let micRec = null;
+    const MIC_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg>`;
     function renderChat() {
       chatMsgs(); // another login on this tab starts with an empty chat
       let root = document.getElementById("chat-root");
@@ -9526,7 +9539,8 @@
               ${chat.busy ? `<div class="chat-row bot chat-think" aria-label="Thinking"><img src="${MASCOT.think}" alt="" /><div class="chat-msg bot typing"><i></i><i></i><i></i></div></div>` : ""}
             </div>
             <form class="chat-form" onsubmit="event.preventDefault(); chatSend();">
-              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Type a question, in English or Hindi…" aria-label="Your question" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}" ${chat.busy ? "disabled" : ""}></textarea>
+              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Type or tap the mic, in English or Hindi…" aria-label="Your question" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}" ${chat.busy ? "disabled" : ""}></textarea>
+              ${SpeechRec ? `<button class="btn btn-primary chat-mic" type="button" onclick="chatMic()" ${chat.busy ? "disabled" : ""} aria-label="Speak your question" title="Speak (English or Hindi)">${MIC_SVG}</button>` : ""}
               <button class="btn btn-primary" type="submit" ${chat.busy ? "disabled" : ""} aria-label="Send">${iconSvg("chevronRight", 16)}</button>
             </form>
           </section>` : chat.min ? `
@@ -9725,6 +9739,26 @@
       chatMinimise(v) { chat.min = !!v; try { localStorage.setItem("fg_chat_min", v ? "1" : "0"); } catch (_) { /* storage off */ } renderChat(); },
       chatAsk(q) { if (chat.busy || !String(q || "").trim()) return; chatMsgs().push({ role: "user", content: String(q).trim().slice(0, 2000) }); saveChat(); chatAskServer(); },
       chatSend() { const inp = document.getElementById("chat-input"); const v = inp ? inp.value : ""; if (inp) inp.value = ""; window.chatAsk(v); },
+      // Speak instead of type (Harsh, 12 Dec): the browser turns speech into text in the box, and it sends when you stop.
+      // Tap again to stop early. Chrome and Edge only; the button is hidden where the browser can't do it.
+      chatMic() {
+        const btn = document.querySelector(".chat-mic");
+        if (micRec) { micRec.stop(); return; }
+        const inp = document.getElementById("chat-input");
+        if (!SpeechRec || !inp) return;
+        const rec = new SpeechRec();
+        rec.lang = "en-IN"; // Indian English; Hindi and Hinglish words come through in Roman letters
+        rec.interimResults = true;
+        rec.continuous = false;
+        const before = inp.value ? inp.value.trim() + " " : "";
+        let heard = "";
+        rec.onresult = e => { heard = Array.from(e.results).map(r => r[0].transcript).join(" "); inp.value = before + heard; };
+        rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") showToast("Allow the microphone for this site to speak your question."); else if (e.error !== "no-speech" && e.error !== "aborted") showToast("Couldn't hear that. Try again or type it."); };
+        rec.onend = () => { micRec = null; document.querySelector(".chat-mic")?.classList.remove("on"); if (heard.trim()) window.chatSend(); };
+        micRec = rec;
+        btn?.classList.add("on");
+        try { rec.start(); } catch { micRec = null; btn?.classList.remove("on"); }
+      },
       toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
       changeBatch(id) {
         state.batchId = Number(id);
@@ -9773,7 +9807,7 @@
       setOverviewSimple(on) { state.overviewBrief = false; state.overviewDash = false; state.overviewSimple = !!on; render(); },
       setOverviewDash() { state.overviewBrief = false; state.overviewDash = true; render(); },
       setOverviewBrief() { state.overviewBrief = true; state.overviewDash = true; render(); },
-      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; state.dashPick = null; render(); },
+      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; if (key === "type" || key === "flute") { state.dashConcType = null; state.dashConcId = null; } state.dashPick = null; render(); },
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
@@ -9783,6 +9817,7 @@
       pickDashSessions(sessions) { showDashPick({ batchId: state.batchId, sessions }); },
       closeDashPick() { state.dashPick = null; if (history.length > 1 && /^#\/overview\/d/.test(location.hash)) history.back(); else navigate("#/overview"); },
       setDashConc(id) { state.dashConcId = id; render(); },
+      setDashConcType(t) { state.dashConcType = t; state.dashConcId = null; render(); },
       // A brief line opens its people with the brief's own view (Sunday learning, all regions)
       briefPick(flute, batchId, week, bucket) { state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket }); },
       pickDashOrigin(origin, band) { const o = dashOrigin().data; state.dash = { ...state.dash, flute: "side" }; showDashPick({ batchId: state.batchId, origin, band: band || null, week: (o && o.origin && o.origin.week) || null }); },
@@ -9794,6 +9829,24 @@
         state.dashPick = null;
         render();
         setTimeout(() => document.getElementById("dash-retention")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      },
+      // Kundan, 14 Dec: "I can't download the people who did not turn up in Excel". Every person behind the number
+      // (the table shows the first 300), as a CSV that opens in Excel. exportCSV keeps it Admin only and logged.
+      downloadDashPeople() {
+        const p = state.dashPick && dashPeople().data;
+        if (!p || !p.people.length) return;
+        const pick = state.dashPick;
+        const ppl = pick.origin ? p.people.filter(x => x.origin === pick.origin && (!pick.band || x.band === pick.band)) : p.people;
+        const title = (document.querySelector("#dash-people .card-title")?.textContent || "people").trim();
+        const has = k => ppl.some(x => x[k] != null && x[k] !== "");
+        const cols = [["Name", x => x.name], ["Phone", x => x.phone], ["Email", x => x.email]];
+        if (has("phase")) cols.push(["Flute", x => (x.phase ? fluteLabel(x.phase) : "")]);
+        if (has("region")) cols.push(["Region", x => x.region]);
+        if (has("paymentDate")) cols.push(["Paid on (TagMango)", x => x.paymentDate]);
+        if (has("minutes")) cols.push(["Minutes", x => x.minutes]);
+        if (has("paid")) cols.push(["Paid learner", x => (x.paid ? "Yes" : "No")]);
+        const name = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "people";
+        exportCSV(`${name}-batch-${pick.batchId || state.batchId}.csv`, cols.map(c => c[0]), ppl.map(x => cols.map(c => c[1](x) ?? "")));
       },
       copyDashPhones() {
         const p = state.dashPick && dashPeople().data;

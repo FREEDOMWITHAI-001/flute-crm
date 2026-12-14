@@ -531,3 +531,49 @@ test("RULE the Overview PDF prints the whole page, not one cut-off screen (QA 8 
   assert.match(print, /html, body, \.app-shell, \.main-column, \.content-area \{ height: auto !important; min-height: 0 !important; overflow: visible !important; \}/);
   assert.match(print, /\.tabbar/);
 });
+
+// ---- 14 Dec (Harsh's voice notes + Kundan: dashboard slow, "all three" wrong, no download) ----
+import { weekStats as wsAll3, countWeeks as cwAll3, STRAIGHT_IDXS as SI14 } from "../server/overlap.js";
+const mk14 = (id, d) => ({ id, status: "active", weeks: [{ label: 1, status: d ? "attended" : "missed", d }, ...Array.from({ length: 6 }, (_, i) => ({ label: i + 2, status: "upcoming", d: "" }))] });
+const g14 = [mk14(1, "STH"), mk14(2, "ST"), mk14(3, "H"), mk14(4, ""), mk14(5, "SHT")];
+
+test("RULE 'came to all three classes' = Sunday AND Tuesday AND Thursday the same week, never 'came to any' (Harsh, 12 Dec: bot said 1,806)", () => {
+  assert.equal(wsAll3(g14, SI14)[0].allThree, 2);
+  assert.equal(wsAll3(g14, SI14)[0].attended, 4);
+  const all3 = cwAll3(g14, [0], "all", { classes: ["sun", "tue", "thu"] });
+  assert.equal(all3.count, 2);
+  assert.deepEqual(all3.learnerIds, [1, 5]);
+  assert.equal(cwAll3(g14, [0], "all").count, 4, "no classes = any session, as before");
+  assert.equal(cwAll3(g14, [0], "all", { classes: ["thu"] }).count, 3);
+  assert.equal(cwAll3(g14, [0], "all", { classes: ["sun", "thu"], classMode: "any" }).count, 4);
+});
+
+test("RULE the assistant is told what 'all three' means and the week_query tool can count it", () => {
+  const chat = fs.readFileSync(path.join(ROOT, "server", "chat.js"), "utf8");
+  assert.match(chat, /classes: \{ type: "array", items: \{ type: "string", enum: \["sun", "tue", "thu"\] \}/);
+  assert.match(chat, /All three days.{0,60}all three sessions.{0,160}classes \[sun, tue, thu\] and classMode all/);
+  assert.match(chat, /Never give a number under a label it was not counted for/);
+});
+
+test("RULE the Dashboard never waits on the likely-match search to show a count (Kundan, 14 Dec: 204 s cold)", () => {
+  const store = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
+  assert.doesNotMatch(store, /\(await reviewItems\([^)]*\)\)\.length/, "counts use reviewCount, not the full likely-match list");
+  assert.match(store, /export async function reviewCount\(/);
+  assert.match(store, /const key = `inputs:\$\{batch\.id\}`/, "a batch's Zoom rows are read once and shared");
+});
+
+test("RULE the minute-by-minute graph says which class it is: Learning / Practice / Q&A tabs, never a blend (Harsh, 12 Dec)", () => {
+  assert.match(html, /aria-label="Which class"/);
+  assert.match(html, /setDashConcType\(t\) \{ state\.dashConcType = t; state\.dashConcId = null; render\(\); \}/);
+  assert.doesNotMatch(html, /any: "Sunday Learning" \}/, "All sessions no longer silently shows Sunday");
+});
+
+test("RULE the assistant has a mic (speak instead of type), hidden where the browser can't do it (Harsh, 12 Dec)", () => {
+  assert.match(html, /\$\{SpeechRec \? `<button class="btn btn-primary chat-mic"/);
+  assert.match(html, /rec\.lang = "en-IN"/);
+});
+
+test("RULE the Dashboard's people list downloads for Excel, everyone not just the first 300, Admin only (Kundan, 14 Dec)", () => {
+  assert.match(html, /onclick="downloadDashPeople\(\)"/);
+  assert.match(html, /downloadDashPeople\(\) \{[\s\S]{0,1400}exportCSV\(/);
+});

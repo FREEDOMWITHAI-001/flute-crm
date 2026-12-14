@@ -127,9 +127,9 @@ export const TOOL_DEFS = {
   list_counts: { description: "Sizes of the 7 call lists (1 Missed last week, 2 Stopped after 3+ weeks, 3a Paid, never came, 3b Came before, skipped this batch, 4 Left class early, 5 Stopped after 1–2 weeks, 6 Paid late: move to next batch, 7 Coming every week), plus Diamond showcase, attended but not paid, active only, do-not-contact, follow-ups due, and todaysCalls (lists 1–5 = who to call today; for a caller also their own share and the calls-a-day target). Use this for 'how many should I call today'.", parameters: P({ batchId: batchProp, flute: fluteProp }) },
   week_query: {
     description: "Count people by weeks attended (any session, the came rule in Setup › Rules). mode all = came every listed week (\"week 2 and 5\"); any = unique people who came to at least one; none = came to none; new = first-timers in those weeks; exactly = came to exactly those weeks and no other.",
-    parameters: P({ batchId: batchProp, flute: fluteProp, weeks: { type: "array", items: { type: "integer" }, description: "Week numbers. straight: 1–7. side: 1–14 (1–7 = their Straight weeks in the previous batch, 8–14 = Side weeks). If a user says 'side flute week 2' they usually mean the 2nd Side week = 9." }, mode: { type: "string", enum: ["all", "any", "none", "new", "exactly"] } }, ["flute", "weeks", "mode"])
+    parameters: P({ batchId: batchProp, flute: fluteProp, weeks: { type: "array", items: { type: "integer" }, description: "Week numbers. straight: 1–7. side: 1–14 (1–7 = their Straight weeks in the previous batch, 8–14 = Side weeks). If a user says 'side flute week 2' they usually mean the 2nd Side week = 9." }, mode: { type: "string", enum: ["all", "any", "none", "new", "exactly"] }, classes: { type: "array", items: { type: "string", enum: ["sun", "tue", "thu"] }, description: "Only for questions about which classes: sun = Sunday Learning, tue = Tuesday Practice, thu = Thursday Q&A. A week then counts only if the person came to EVERY listed class that week (classMode all) or at least one of them (classMode any). \"Came to all three classes / learning, practice and Q&A\" = classes [sun, tue, thu], classMode all. Leave out for any session." }, classMode: { type: "string", enum: ["all", "any"] } }, ["flute", "weeks", "mode"])
   },
-  retention_detail: { description: "Week by week for a flute: learners (the paid learners = 100%), attended, new this week, returning, total unique so far, came every week so far, sun / tue / thu (came to that class), and overlap combinations like W1+W3 (came to both weeks).", parameters: P({ batchId: batchProp, flute: fluteProp }, ["flute"]) },
+  retention_detail: { description: "Week by week for a flute: learners (the paid learners = 100%), attended, new this week, returning, total unique so far, came every week so far, sun / tue / thu (came to that class), allThree (came to Sunday, Tuesday AND Thursday that week), and overlap combinations like W1+W3 (came to both weeks).", parameters: P({ batchId: batchProp, flute: fluteProp }, ["flute"]) },
   find_learner: { description: "Find learners by name, email or phone (max 5).", parameters: P({ query: { type: "string" } }, ["query"]) },
   learner_details: { description: "One learner: profile, batch, flute, status, weeks attended, minutes per week, calls and marks summary, last 10 journey events.", parameters: P({ learnerId: { type: "integer" } }, ["learnerId"]) },
   session_summary: { description: "Sessions of a batch with attendance (paid learners who came, Setup › Rules minutes), average minutes, late / left early. Filter by date (YYYY-MM-DD) and/or type (sunday, tuesday, thursday).", parameters: P({ batchId: batchProp, date: { type: "string" }, type: { type: "string" } }) },
@@ -237,7 +237,7 @@ const IMPL = {
     };
   },
 
-  async week_query({ batchId, flute, weeks, mode }, { role }) {
+  async week_query({ batchId, flute, weeks, mode, classes, classMode }, { role }) {
     const { batch, batches } = await resolveBatch(batchId);
     const fl = fluteOf(flute);
     const list = (Array.isArray(weeks) ? weeks : [weeks]).map(Number).filter(Number.isInteger);
@@ -248,7 +248,9 @@ const IMPL = {
     const bad = labels.filter(w => w < range[0] || w > range[1]);
     if (bad.length) throw fail(400, `${FLUTES[fl].label} has weeks ${range[0]}–${range[1]}; week ${bad.join(", ")} is outside it`);
     const { cohortBatch, learners } = await journeyFor(batch, batches, fl);
-    const r = countWeeks(learners, labels.map(w => w - 1), mode || "all", { scope: FLUTES[fl].idxs });
+    const cls = (Array.isArray(classes) ? classes : classes ? [classes] : []).map(c => String(c).toLowerCase()).filter(c => ["sun", "tue", "thu"].includes(c));
+    const r = countWeeks(learners, labels.map(w => w - 1), mode || "all", { scope: FLUTES[fl].idxs, classes: cls, classMode: classMode === "any" ? "any" : "all" });
+    const CLASS_NAME = { sun: "Sunday Learning", tue: "Tuesday Practice", thu: "Thursday Q&A" };
     const byId = new Map(learners.map(l => [l.id, l]));
     const out = {
       batch: { id: batch.id, name: batchLabel(batch) },
@@ -257,6 +259,7 @@ const IMPL = {
       mode: r.mode, weeksCounted: r.weeks, weeksNotHeldYet: r.ignored,
       count: r.count, outOf: r.outOf,
       definition: await attendedDefinition(),
+      classesCounted: cls.length ? `${classMode === "any" ? "at least one of" : "every one of"}: ${cls.map(c => CLASS_NAME[c]).join(", ")} in each counted week` : "any session (Sunday, Tuesday or Thursday)",
       page: "Retention",
       ...(note ? { note } : {})
     };
@@ -397,6 +400,8 @@ export async function systemPrompt(user, context = {}) {
     "HOW TO ANSWER: work out the batch, flute, week and metric. If the time is missing, use the latest week of the current batch and say so. Call 1 to 4 tools; prefer one tool with filters over many calls. Then reply in this shape: line 1 the answer, number first (\"142 learners missed last week.\"); line 2 what it means in plain words, with one comparison if useful; line 3 one next step as a question (\"Open the call list?\"). Put each of the three on its own line. Add a short list (max 8 rows) only when it makes the answer clearer, and name the page that has the full list. For \"why\" questions compare 2 or 3 groups (region, flute, batch) and say \"This looks like a pattern, not proof.\"",
     "WORDS AND FORMAT: short, warm, plain. No jargon, no hype, no emojis, no em dashes. Answer in the user's language: if they write Hindi, in Devanagari or in Roman letters (\"kitne log aaye?\"), answer in simple Hindi in the same script (English words like Zoom, WhatsApp and call are fine); otherwise English. Dates like \"Sun 1 Nov\". Money in full with commas, \"Rs 1,25,000\". Write numbers exactly as the tools give them.",
     `MEANINGS (this app's rules, use them exactly): "came" = joined Zoom for ${minMin}+ minutes in any session that week (Sunday, Tuesday or Thursday). Week numbers: Straight Flute = weeks 1–7, Side Flute = weeks 8–14. "% of paid" = of the paid learners (paid = 100%), how many came that week (the graphs). "Retention" = of the week-1 starters (any session), how many are still coming in the latest week, with the Sunday-only line as a second number. "Paid, never came" = paid with no session of ${minMin}+ minutes yet: the total is paidNeverCame in the batch overview (the flute card); call lists 3a (never came to any class) and 3b (came to Straight in an earlier batch, not this batch) have only those to call now, because people who paid late are on list 6. "Priority calls" = call lists 1 Missed last week, 2 Stopped after 3+ weeks, 3a Paid, never came, 3b Came before, skipped this batch and 4 Left class early (left a class of the latest week in the middle and did not come back). Never add Straight and Side into one percentage.`,
+    "CLASSES: each week has three classes: Sunday Learning, Tuesday Practice and Thursday Q&A. \"All three days\", \"all three sessions\", \"learning, practice and Q&A\" = came to every one of the three classes in the same week: use week_query with classes [sun, tue, thu] and classMode all (or allThree in retention_detail). That is never the same as \"came\" (any one class). \"Only Sunday\" / \"only practice\" = week_query with that one class. Always say which classes the number counts.",
+    "UNCLEAR QUESTIONS: if a question can mean two different counts (any class or every class, one week or all weeks, Straight or Side), answer the likeliest one, say in one short line which one you counted, and offer the other. Never give a number under a label it was not counted for.",
     "When you give a number, say which batch and which flute it is for. Name a batch by its start date (\"the 11 Oct batch\"), never by its id number.",
     "Name the page (and tab or group) where the user can see it, e.g. \"Overview\", \"Call list → 4. Left class early\", \"Retention\", \"Setup → Check names\".",
     viewingLine(context),

@@ -10,7 +10,9 @@ export const SIDE_IDXS = [7, 8, 9, 10, 11, 12, 13];
 
 const live = learners => (learners || []).filter(l => l && l.status !== "refunded" && Array.isArray(l.weeks));
 const came = (l, i) => l.weeks[i]?.status === "attended";
+const cameWeek = came;
 const onDay = (l, i, letter) => String(l.weeks[i]?.d || "").includes(letter);
+const CLASS_LETTER = { sun: "S", sunday: "S", learning: "S", tue: "T", tuesday: "T", practice: "T", thu: "H", thursday: "H", qa: "H" };
 const labelOf = (learners, i) => `W${learners.find(l => l.weeks[i]?.label != null)?.weeks[i].label ?? i + 1}`;
 
 /** Indexes (in the given order) of the weeks that have been held. */
@@ -48,7 +50,9 @@ export function weekStats(learners, weekIdxs) {
       // Review 2 Dec: which class they came to (20+ min); someone at two classes counts in both
       sun: ls.filter(l => onDay(l, i, "S")).length,
       tue: ls.filter(l => onDay(l, i, "T")).length,
-      thu: ls.filter(l => onDay(l, i, "H")).length
+      thu: ls.filter(l => onDay(l, i, "H")).length,
+      // Came to all three classes that week: Sunday Learning, Tuesday Practice and Thursday Q&A (Harsh, 12 Dec)
+      allThree: ls.filter(l => ["S", "T", "H"].every(d => onDay(l, i, d))).length
     };
   });
 }
@@ -89,10 +93,15 @@ export function combos(learners, weekIdxs, targetIdx) {
  *   new     — attended a listed week and no week in `scope` before the earliest listed week (first-timers)
  *   exactly — attended every listed held week and no other held week in `scope`
  * opts.scope: the week indexes that make up the group's run (default: all 14), used by new / exactly.
+ * opts.classes: ["sun", "tue", "thu"] = a week only counts when the person came to every one of those classes
+ * that week ("all three classes" = all of them); opts.classMode "any" = at least one of them.
  * Returns { mode, weeks:[labels counted], ignored:[labels not held], count, outOf, learnerIds }.
  */
 export function countWeeks(learners, weekIdxs, mode = "all", opts = {}) {
   const ls = live(learners);
+  const letters = [...new Set((opts.classes || []).map(c => CLASS_LETTER[String(c).toLowerCase()]).filter(Boolean))];
+  const came = !letters.length ? cameWeek
+    : opts.classMode === "any" ? (l, i) => letters.some(d => onDay(l, i, d)) : (l, i) => letters.every(d => onDay(l, i, d));
   const listed = [...new Set(weekIdxs || [])];
   const held = new Set(heldIdxs(ls, listed));
   const use = listed.filter(i => held.has(i)).sort((a, b) => a - b);

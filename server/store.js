@@ -115,26 +115,32 @@ export async function listBatches() {
   return (await loadLite()).batches;
 }
 
-async function loadBatchInputs(batch) {
-  const meetings = await q(
-    `SELECT id, slot, zoom_account AS "zoomAccount", meeting_id AS "meetingId", start_time AS "startTime", duration_min AS "durationMin", host_email AS "hostEmail"
-       FROM batch_meetings WHERE batch_id = $1`, [batch.id]);
-  const instances = await q(
-    `SELECT i.uuid, i.batch_meeting_id AS "batchMeetingId", i.start_time AS "startTime", i.end_time AS "endTime"
-       FROM zoom_instances i JOIN batch_meetings m ON m.id = i.batch_meeting_id WHERE m.batch_id = $1`, [batch.id]);
-  const rows = await q(
-    `SELECT p.instance_uuid AS "instanceUuid", p.name, p.email, p.registrant_id AS "registrantId",
-            p.join_time AS "joinTime", p.leave_time AS "leaveTime"
-       FROM zoom_participants p
-       JOIN zoom_instances i ON i.uuid = p.instance_uuid
-       JOIN batch_meetings m ON m.id = i.batch_meeting_id
-      WHERE m.batch_id = $1`, [batch.id]);
-  const meetingIds = [...new Set(meetings.map(m => m.meetingId).filter(Boolean))];
-  const registrants = meetingIds.length
-    ? await q(`SELECT meeting_id AS "meetingId", registrant_id AS "registrantId", email, first_name AS "firstName",
-                      last_name AS "lastName", phone FROM zoom_registrants WHERE meeting_id = ANY($1)`, [meetingIds])
-    : [];
-  return { meetings, instances, rows, registrants };
+// A batch's Zoom rows are read once and shared by its shallow and full model (Kundan, 14 Dec: the Dashboard
+// fetched the same 20k+ rows twice per batch). The four reads go out together, not one after another.
+function loadBatchInputs(batch) {
+  const key = `inputs:${batch.id}`;
+  if (cache.has(key)) return cache.get(key);
+  const promise = (async () => {
+    const [meetings, instances, rows, registrants] = await Promise.all([
+      q(`SELECT id, slot, zoom_account AS "zoomAccount", meeting_id AS "meetingId", start_time AS "startTime", duration_min AS "durationMin", host_email AS "hostEmail"
+           FROM batch_meetings WHERE batch_id = $1`, [batch.id]),
+      q(`SELECT i.uuid, i.batch_meeting_id AS "batchMeetingId", i.start_time AS "startTime", i.end_time AS "endTime"
+           FROM zoom_instances i JOIN batch_meetings m ON m.id = i.batch_meeting_id WHERE m.batch_id = $1`, [batch.id]),
+      q(`SELECT p.instance_uuid AS "instanceUuid", p.name, p.email, p.registrant_id AS "registrantId",
+                p.join_time AS "joinTime", p.leave_time AS "leaveTime"
+           FROM zoom_participants p
+           JOIN zoom_instances i ON i.uuid = p.instance_uuid
+           JOIN batch_meetings m ON m.id = i.batch_meeting_id
+          WHERE m.batch_id = $1`, [batch.id]),
+      q(`SELECT meeting_id AS "meetingId", registrant_id AS "registrantId", email, first_name AS "firstName",
+                last_name AS "lastName", phone FROM zoom_registrants
+          WHERE meeting_id IN (SELECT meeting_id FROM batch_meetings WHERE batch_id = $1 AND meeting_id <> '')`, [batch.id])
+    ]);
+    return { meetings, instances, rows, registrants };
+  })();
+  cache.set(key, promise);
+  promise.catch(() => cache.delete(key));
+  return promise;
 }
 
 async function modelFor(batchId, { shallow = false } = {}) {
@@ -301,7 +307,7 @@ export async function overview(batchId) {
     callList: m.lists.missedTwice.map(pr),
     // Today's calls: each call list's people (phase + region only), so the page can count them per view
     callLists: Object.fromEntries(CALL_LISTS.map(l => [l.key, (m.lists.callLists[l.key] || []).map(pr)])),
-    unmatchedCount: (await reviewItems(batchId)).length,
+    unmatchedCount: await reviewCount(batchId),
     sideUnplaced: m.sideUnmatched.filter(x => !x.refunded).length,
     // Paid, never came: no session of 20+ min in this stage so far (same rule as the "Paid, never came" list)
     neverCame: m.learners.filter(r => r.status !== "refunded" && r.heldWeeks > 0 && r.weeksAttended === 0 && r.status !== "moved").map(pr),
@@ -434,7 +440,7 @@ export async function health(batchId, region = "All", { gosurila = null } = {}) 
     // Paid email or the email they used on Zoom (audit 9 Dec: a learner who signed in with their Zoom email counted as not)
     opened = p => on(p.learnerId != null ? emailOf.get(p.learnerId) : null) || on(p.zoomEmail);
   }
-  return { ...weeklyHealth(m, region, { opened }), gosurilaOn: !!gosurila, dataHealth: { typoEmails, unmatched: (await reviewItems(batchId)).length, reviewOwner } };
+  return { ...weeklyHealth(m, region, { opened }), gosurilaOn: !!gosurila, dataHealth: { typoEmails, unmatched: await reviewCount(batchId), reviewOwner } };
 }
 export async function weekOneRiskOf(batchId, region = "All") {
   const m = await modelFor(batchId);
@@ -547,6 +553,24 @@ export async function lists(batchId) {
   return { ...m.lists, activeOnly: activeLearners(recent, { today: c.today, rules: c.rules }), heldWeeks };
 }
 
+// Who is in the Check names queue: unmatched Zoom people, minus the team and anyone skipped since they were last seen
+function reviewVisible(m, c) {
+  return m.unmatched.filter(u => {
+    if (u.zoomEmail && (isStaffEmail(u.zoomEmail) || c.staffEmails.has(normEmail(u.zoomEmail)))) return false; // the team, not a learner
+    const link = c.links.get(u.id);
+    return !(link && link.decision === "skip" && new Date(link.decidedAt).toISOString().slice(0, 10) >= u.lastSeen);
+  });
+}
+/**
+ * How many names are in the Check names queue. Same number as reviewItems().length, without the likely-match
+ * search (every unmatched name against 35k learners), which took minutes cold and made the Dashboard wait (Kundan, 14 Dec).
+ */
+export async function reviewCount(batchId) {
+  const m = await modelFor(batchId);
+  if (!m) return 0;
+  return reviewVisible(m, await loadCommon()).length;
+}
+
 export function reviewItems(batchId) {
   const key = `review:${batchId}`;
   if (cache.has(key)) return cache.get(key);
@@ -554,11 +578,7 @@ export function reviewItems(batchId) {
     const m = await modelFor(batchId);
     if (!m) return null;
     const c = await loadCommon();
-    const visible = m.unmatched.filter(u => {
-      if (u.zoomEmail && (isStaffEmail(u.zoomEmail) || c.staffEmails.has(normEmail(u.zoomEmail)))) return false; // the team, not a learner
-      const link = c.links.get(u.id);
-      return !(link && link.decision === "skip" && new Date(link.decidedAt).toISOString().slice(0, 10) >= u.lastSeen);
-    });
+    const visible = reviewVisible(m, c);
     // "Likely match" (Kundan, 2 Dec): name and email letters both 80%+ the same as a learner's, but not sure enough
     // to count on its own (two learners fit, or the name is only 80–89% the same). These come first, for one tap.
     // Each says why it wasn't linked on its own (Sai, 7 Dec: 80%+ is linked automatically, so a person asks why not)
@@ -594,7 +614,7 @@ export async function fuzzyLinks(batchId) {
 
 export async function unmatchedCount() {
   const id = await defaultBatchId();
-  return id ? (await reviewItems(id)).length : 0;
+  return id ? reviewCount(id) : 0;
 }
 
 /**
@@ -785,7 +805,7 @@ export async function alerts(batchId) {
           }
         }
       }
-      const unmatched = (await reviewItems(batchId)).length;
+      const unmatched = await reviewCount(batchId);
       if (unmatched && unmatched >= c.rules.alertUnmatchedMin) out.push({ id: "unmatched", severity: "amber", title: `${unmatched} Zoom participant${unmatched > 1 ? "s" : ""} not matched to a paid learner`, detail: "Confirm matches by hand in the review queue; confirmed matches are remembered.", actionLabel: "Review Queue", actionHash: "#/review" });
     }
   }

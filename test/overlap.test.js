@@ -33,7 +33,7 @@ test("heldIdxs: only weeks someone has a non-upcoming entry for", () => {
 test("weekStats: attended, new, returning, cumulative unique, all so far", () => {
   const s = weekStats(group(), STRAIGHT_IDXS);
   assert.equal(s.length, 7);
-  const core = w => { const { sun, tue, thu, ...rest } = w; return rest; };
+  const core = w => { const { sun, tue, thu, allThree, ...rest } = w; return rest; };
   assert.deepEqual(core(s[0]), { idx: 0, label: "W1", held: true, attended: 3, newThisWeek: 3, returning: 0, cumulativeUnique: 3, allSoFar: 3 });
   assert.deepEqual(core(s[1]), { idx: 1, label: "W2", held: true, attended: 2, newThisWeek: 1, returning: 1, cumulativeUnique: 4, allSoFar: 1 });
   assert.deepEqual(core(s[2]), { idx: 2, label: "W3", held: true, attended: 4, newThisWeek: 1, returning: 3, cumulativeUnique: 5, allSoFar: 1 });
