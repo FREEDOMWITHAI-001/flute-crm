@@ -547,16 +547,17 @@ export function createApp() {
   }));
   // One test message to a number the admin types (their own; in test mode always the test number), to check the template
   app.post("/api/nudges/test", ADMIN, h(async (req, res) => {
-    const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), "just_slipped");
+    // One list's message (Sai, 15 Dec: a test for each category); no recording link saved yet = a sample link
+    const list = nudge.NUDGE_LISTS.includes(req.body?.list) ? req.body.list : "just_slipped";
+    const settings = nudge.segmentSettings(await nudge.getNudgeSettings(), list);
     if (!nudge.nudgeStatus(settings).connected) throw bad("Add the AiSensy key and campaign name first", 409);
     const to = nudge.testNumber() || nudge.waNumber(req.body?.phone);
     if (!to) throw bad("Type a WhatsApp number with country code, e.g. +91 98xxxxxxxx");
-    const link = settings.link || settings.linkStraight || settings.linkSide;
-    if (!link) throw bad("Add a class link first");
+    const link = settings.link || settings.linkStraight || settings.linkSide || nudge.TEST_LINK;
     const params = nudge.nudgeParams({ name: req.user.name || "Test", phase: "Phase 1", link }, settings);
     const r = await nudge.sendAisensy({ apiKey: process.env.AISENSY_API_KEY, campaignName: settings.campaignName, to, name: req.user.name || "Test", params });
     if (!r.ok) throw bad(`AiSensy said: ${r.error}`, 502);
-    res.json({ ok: true, to });
+    res.json({ ok: true, to, list, params });
   }));
   app.put("/api/settings/nudge", ADMIN, h(async (req, res) => {
     const settings = await nudge.saveNudgeSettings(req.body || {});

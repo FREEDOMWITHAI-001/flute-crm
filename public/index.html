@@ -4099,7 +4099,7 @@
 
     /** 11 Dec (Sai: "draft it based on the category"): the message one list sends, with a sample name and the Straight Flute. */
     function segDraft(nd, k, status, link) {
-      const params = ["Priya", "Straight Flute", status || "", link || nd.linkStraight || "(recording link)"];
+      const params = ["Priya", "Straight Flute", status || "", link || nd.linkStraight || "(recording link, added when you send)"];
       return params.reduce((t, v, i) => t.replaceAll(`{{${i + 1}}}`, v), String(nd.message || ""));
     }
     function segRedraft(k) {
@@ -9063,13 +9063,14 @@
             <div class="field-group">
               <label class="field-label" for="nudge-message">Message (as in the AiSensy template)</label>
               <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;" oninput="NUDGE_LIST_KEYS.forEach(segRedraft)">${esc(nd.message || "")}</textarea>
-              <span class="field-help">{{1}} = first name (automatic) · {{2}} = phase · {{3}} = "We noticed you…" · {{4}} = recording link. {{2}}, {{3}} and {{4}} are typed for each list below. Keep it the same as the approved template: this is what the team sees before sending.</span>
+              <span class="field-help">{{1}} = first name and {{2}} = their flute (both automatic) · {{3}} = "We noticed you…" (drafted for each list below) · {{4}} = recording link. Keep it the same as the approved template: this is what the team sees before sending.</span>
             </div>
             <details class="seg-box" open>
               <summary>The message for each list (drafted for you)</summary>
               ${Object.entries(nd.bySegment || {}).map(([k, x]) => { const m = callListMeta(k); return `
                 <div class="seg-row">
-                  <div class="seg-h"><b>${esc(m.n)}. ${esc(m.short)}</b></div>
+                  <div class="seg-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>${esc(m.n)}. ${esc(m.short)}</b><button type="button" class="btn btn-sm" ${nd.connected ? "" : "disabled"} onclick="testNudge('${k}')" title="Send this list's message to ${nd.testTo ? "+" + esc(nd.testTo) : "your number"}">Send test</button></div>
+                  <p style="font-size:12px;color:var(--text-muted);margin:0;">Example: what Priya on this list will read</p>
                   <div class="queue-script" id="seg-d-${k}" style="font-size:13px;white-space:pre-wrap;margin:0;">${esc(segDraft(nd, k, x.status || x.suggested, x.link))}</div>
                   <label class="seg-l" for="seg-s-${k}">{{3}} We noticed you… (drafted, change it if you like)</label>
                   <input id="seg-s-${k}" class="input-control" data-keep data-suggested="${esc(x.suggested || "")}" value="${esc(x.status || x.suggested || "")}" oninput="segRedraft('${k}')" aria-label="${esc(m.short)}: {{3}} we noticed you" />
@@ -10255,11 +10256,12 @@
           after: () => setFormMsg("nudge", "success", "Saved."), invalidates: ["settings"], onError: msg => setFormMsg("nudge", "error", msg)
         });
       },
-      testNudge() {
+      testNudge(list) {
         const phone = document.getElementById("nudge-test-phone").value;
         if (!phone.trim()) { setFormMsg("nudge", "error", "Type your own WhatsApp number to test."); return; }
-        return runWrite("nudge-test", () => apiFetch("POST", "/api/nudges/test", { phone }), {
-          after: r => setFormMsg("nudge", "success", `Test sent to +${r?.to || ""}. Check WhatsApp on that phone.`), onError: msg => setFormMsg("nudge", "error", msg)
+        const name = list ? callListMeta(list).short : "";
+        return runWrite("nudge-test", () => apiFetch("POST", "/api/nudges/test", { phone, list }), {
+          after: r => setFormMsg("nudge", "success", `Test${name ? ` for "${name}"` : ""} sent to +${r?.to || ""}. Check WhatsApp on that phone.`), onError: msg => setFormMsg("nudge", "error", msg)
         });
       },
       openCallQueue() { state.callQueueOpen = true; state.callQueueSkipped = new Set(); render(); pageScroller().scrollTo({ top: 0 }); },

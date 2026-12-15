@@ -381,3 +381,32 @@ test("first name skips titles and initials, and splits joined names (Sai, 11 Dec
   assert.equal(firstName("Dr"), "there");
   assert.equal(firstName("McDonald Smith"), "Mcdonald", "a short first part is not split");
 });
+
+test("RULE each category's test message uses that category's words, and a sample link until a recording is saved (Sai, 15 Dec)", async () => {
+  const { TEST_LINK } = await import("../server/nudge.js");
+  for (const list of NUDGE_LISTS) {
+    const r = await call("POST", "/api/nudges/test", { phone: "+91 98200 00099", list });
+    assert.equal(r.status, 200, list);
+    assert.equal(r.json.list, list);
+    const p = sent.at(-1).templateParams;
+    const s = segmentSettings(await (await import("../server/nudge.js")).getNudgeSettings(), list);
+    assert.equal(p[2], s.status || SEGMENT_STATUS[list], `${list}: {{3}} is that list's words`);
+    assert.equal(p[3], s.link || s.linkStraight || s.linkSide || TEST_LINK, `${list}: {{4}} is the saved link, or the sample`);
+  }
+  // Every {{3}} reads as one sentence after "We noticed you"
+  for (const [k, v] of Object.entries(SEGMENT_STATUS)) assert.match(`We noticed you ${v}.`, /^We noticed you (missed|have|left|stopped|joined) [^.]+\.$/, k);
+});
+
+test("RULE the CRM's own page is refused as a recording link (Sai, 15 Dec: a test carried flute-crm.vercel.app/#/lists)", async () => {
+  const { cleanUrl } = await import("../server/nudge.js");
+  const was = process.env.PUBLIC_URL;
+  process.env.PUBLIC_URL = "https://crm.example.com";
+  for (const bad of ["https://flute-crm.vercel.app/#/lists", "https://flute-crm-1t43nbkrmn.agent37.app/", "https://crm.example.com/#/lists"]) {
+    assert.throws(() => cleanUrl(bad), /not a recording/, bad);
+  }
+  assert.equal(cleanUrl("https://youtu.be/abc123"), "https://youtu.be/abc123");
+  assert.equal(cleanUrl("https://drive.google.com/file/d/x/view"), "https://drive.google.com/file/d/x/view");
+  if (was === undefined) delete process.env.PUBLIC_URL; else process.env.PUBLIC_URL = was;
+  const r = await call("PUT", "/api/settings/nudge", { linkStraight: "https://flute-crm.vercel.app/#/lists" });
+  assert.equal(r.status, 400);
+});

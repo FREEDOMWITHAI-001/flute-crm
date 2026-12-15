@@ -14,11 +14,11 @@ export const SEGMENT_STATUS = {
   just_slipped: "missed last Sunday's class",
   slipping: "have missed the last few classes",
   never_started: "have not joined a class yet",
-  came_before: "have not joined this batch yet",
+  came_before: "have not joined a class in this batch yet",
   dropped_class: "left the class early",
-  early_drop: "stopped coming after the first weeks",
-  paid_after_start: "joined after the batch started, so you start fresh from week 1",
-  steady: "came every week, well done"
+  early_drop: "stopped coming after the first one or two weeks",
+  paid_after_start: "joined after this batch started, so you can start fresh from week 1 in the next batch",
+  steady: "have come every week, well done"
 };
 export const FLUTE_NAMES = { "Phase 1": "Straight Flute", "Phase 2": "Side Flute" };
 export const AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2";
@@ -45,14 +45,22 @@ export function segmentSettings(s, list) {
   const seg = (s.segments || {})[list] || {};
   return { ...s, campaignName: s.campaignName || "", phase: seg.phase || "", status: seg.status || SEGMENT_STATUS[list] || "", link: seg.link || "" };
 }
+// The CRM's own pages are not a recording (Sai, 15 Dec: a test message carried flute-crm.vercel.app/#/lists)
+const isCrmLink = u => {
+  if (/(^|\.)flute-crm[^.]*\./i.test(u.hostname)) return true;
+  try { return !!process.env.PUBLIC_URL && new URL(process.env.PUBLIC_URL).hostname === u.hostname; } catch { return false; }
+};
 export const cleanUrl = v => {
   const s = String(v ?? "").trim();
   if (!s) return "";
   let u;
   try { u = new URL(s); } catch { throw Object.assign(new Error("Links must be a full https:// link"), { status: 400 }); }
   if (u.protocol !== "https:") throw Object.assign(new Error("Links must start with https://"), { status: 400 });
+  if (isCrmLink(u)) throw Object.assign(new Error("That is a page of this CRM, not a recording. Paste the class recording link (YouTube, Drive…)"), { status: 400 });
   return u.toString().slice(0, 500);
 };
+/** {{4}} in a test before any recording link is saved (Sai, 15 Dec: the link is added later, when sending). */
+export const TEST_LINK = "https://example.com/recording-link";
 
 export async function saveNudgeSettings(body = {}) {
   const cur = await getNudgeSettings();
