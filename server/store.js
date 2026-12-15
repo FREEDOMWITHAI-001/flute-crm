@@ -1,5 +1,5 @@
 // Loads rows from Postgres and builds (and caches) the analytics model per batch.
-// A change a person makes (review decision, settings, import) calls invalidate(); the sync calls refresh().
+// Any change (sync, review decision, settings, import) calls refresh(): new numbers are built in the background.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { q, q1 } from "./db.js";
 import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS, weekCame } from "./model.js";
@@ -17,9 +17,9 @@ const newGen = () => ({ cache: new Map(), common: null, lite: null });
 let live = newGen();
 const building = new AsyncLocalStorage(); // the copy being built, for everything that runs inside refresh()
 const G = () => building.getStore() || live;
-let epoch = 0, refreshing = null, refreshAgain = false;
+let epoch = 0, refreshing = null, queued = null;
 
-/** A change a person made (review decision, settings, import): drop the copy now, so their change shows at once. */
+/** Drop the copy now: the next page waits for a full rebuild (tests; pages use refresh). */
 export function invalidate() {
   epoch++;
   live = newGen();
@@ -27,18 +27,23 @@ export function invalidate() {
 
 /**
  * Build a new copy in the background and swap it in when it's ready; until then pages use the old one.
- * Calls while one is being built are folded into one more build after it. If a person changes something
- * meanwhile (invalidate), the new copy is thrown away: it may have been read before their change.
+ * Resolves once a copy that includes every change made before the call is live. A build already running may have
+ * read the data before this change, so calls meanwhile share one more build after it (Sai, 15 Dec: someone working
+ * Check names used to throw everyone's numbers away with each click). If invalidate() runs meanwhile, the new copy
+ * is thrown away.
  */
 export function refresh() {
-  if (refreshing) { refreshAgain = true; return refreshing; }
+  if (refreshing) {
+    if (!queued) { let done; queued = new Promise(r => { done = r; }); queued.done = done; }
+    return queued;
+  }
   const startEpoch = epoch;
   const next = newGen();
   refreshing = building.run(next, warmAll)
     .then(() => { if (epoch === startEpoch) live = next; }, e => console.error("Background rebuild failed (pages keep the old copy):", e.message))
     .finally(() => {
       refreshing = null;
-      if (refreshAgain) { refreshAgain = false; refresh(); }
+      if (queued) { const after = queued; queued = null; refresh().then(after.done); }
     });
   return refreshing;
 }
@@ -106,7 +111,6 @@ export async function saveRules(rules) {
   }
   const merged = { ...(await getRules()), ...clean };
   await q(`INSERT INTO settings (key, value) VALUES ('rules', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(merged)]);
-  invalidate();
   return merged;
 }
 
@@ -152,7 +156,6 @@ export async function setStaff(learnerId, value) {
   const o = await getStaffOverrides();
   if (value === null) delete o[String(learnerId)]; else o[String(learnerId)] = !!value;
   await q(`INSERT INTO settings (key, value) VALUES ('staff', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(o)]);
-  invalidate();
   return o;
 }
 /** Ids of everyone counted as staff or test now (Customers hides them by default), with why. */

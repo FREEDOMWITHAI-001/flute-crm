@@ -129,10 +129,21 @@ export async function runSync(source = "all", opts = {}) {
   } finally {
     syncing = false;
     await releaseSyncLock().catch(() => {});
-    // The hourly sync: new numbers are built in the background while pages keep the old ones (Sai, 15 Dec).
-    // "Sync now" on the Sync page: the person wants the new numbers, so the old copy goes at once.
-    if (opts.scheduled) store.refresh(); else { store.invalidate(); store.warmUp(); }
+    // New numbers are built in the background while pages keep the old ones (Sai, 15 Dec); "Sync now" waits for them
+    opts.rebuilt = store.refresh();
   }
+}
+
+// Someone changed something (Sai, 15 Dec): everyone else keeps the current numbers while new ones are built in the
+// background; that person's own next pages wait for the new ones, so they see their change.
+const waitingFor = new Map();
+function rebuildFor(req, rebuilt = store.refresh()) {
+  const id = req.user?.id;
+  if (id != null) {
+    waitingFor.set(id, rebuilt);
+    rebuilt.finally(() => { if (waitingFor.get(id) === rebuilt) waitingFor.delete(id); });
+  }
+  return rebuilt;
 }
 
 export function createApp() {
@@ -170,6 +181,10 @@ export function createApp() {
   }));
 
   app.use("/api", loadUser);
+  app.use("/api", (req, _res, next) => {
+    const rebuilt = req.user && waitingFor.get(req.user.id);
+    if (rebuilt) rebuilt.then(() => next(), () => next()); else next();
+  });
   // Batch, learner, meeting and user ids are numbers; anything else is "not found", not a server error
   // (session ids like "1-practice_p1-2026-12-10" are text and are left alone)
   app.param("id", (req, res, next, id) => {
@@ -380,6 +395,7 @@ export function createApp() {
     const v = req.body?.staff;
     if (!(v === true || v === false || v === null)) return res.status(400).json({ error: "staff must be true, false or null" });
     await store.setStaff(id, v);
+    rebuildFor(req);
     res.json({ ok: true, staff: v });
   }));
   app.get("/api/staff", ADMIN, h(async (req, res) => res.json({ people: await store.staffPeople() })));
@@ -461,7 +477,7 @@ export function createApp() {
       for (const key of [normEmail(learner.email) && `email:${normEmail(learner.email)}`, phoneKey(learner.phone) && `phone:${phoneKey(learner.phone)}`].filter(Boolean)) {
         await q(`INSERT INTO dnc (key, note) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [key, `Asked on a call (${req.user.name || req.user.email})`]);
       }
-      store.invalidate();
+      rebuildFor(req);
     }
     res.json({ id: row.id });
   }));
@@ -677,19 +693,24 @@ export function createApp() {
        ON CONFLICT (identity_key) DO UPDATE SET decision = EXCLUDED.decision, learner_id = EXCLUDED.learner_id,
          decided_by = EXCLUDED.decided_by, decided_at = now()`,
       [identityKey, action, action === "match" ? Number(learnerId) : null, req.user.id]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
 
   app.post("/api/sync/run", ADMIN, h(async (req, res) => {
     const source = ["zoom", "tagmango", "all"].includes(req.body?.source) ? req.body.source : "all";
-    res.json({ results: await runSync(source) });
+    const opts = {};
+    const results = await runSync(source, opts);
+    if (opts.rebuilt) rebuildFor(req, opts.rebuilt);
+    res.json({ results });
   }));
 
   app.put("/api/settings/rules", ADMIN, h(async (req, res) => {
     const rules = req.body?.rules;
     if (rules != null && (typeof rules !== "object" || Array.isArray(rules))) throw bad("rules must be an object of setting: value");
-    res.json({ rules: await store.saveRules(rules || {}) });
+    const saved = await store.saveRules(rules || {});
+    rebuildFor(req);
+    res.json({ rules: saved });
   }));
 
   app.post("/api/batches", ADMIN, h(async (req, res) => {
@@ -697,7 +718,7 @@ export function createApp() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || weekday(startDate) !== 0) throw bad("Start date must be a Sunday (YYYY-MM-DD)");
     if (await q1(`SELECT id FROM batches WHERE start_date = $1`, [startDate])) throw bad("A batch already starts on that date");
     const b = await q1(`INSERT INTO batches (name, start_date) VALUES ($1, $2) RETURNING id`, [req.body?.name || null, startDate]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ id: b.id });
   }));
   app.put("/api/batches/:id", ADMIN, h(async (req, res) => {
@@ -714,12 +735,12 @@ export function createApp() {
     if (startDate && await q1(`SELECT id FROM batches WHERE start_date = $1 AND id <> $2`, [startDate, Number(req.params.id)])) throw bad("A batch already starts on that date");
     await q(`UPDATE batches SET name = COALESCE($2, name), start_date = COALESCE($3::date, start_date), break_weeks = COALESCE($4, break_weeks) WHERE id = $1`,
       [Number(req.params.id), name ?? null, startDate || null, breaksJson]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
   app.delete("/api/batches/:id", ADMIN, h(async (req, res) => {
     await q(`DELETE FROM batches WHERE id = $1`, [Number(req.params.id)]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
 
@@ -759,7 +780,7 @@ export function createApp() {
     const cols = ["batch_id", ...Object.keys(f)];
     const vals = [Number(req.params.id), ...Object.values(f)];
     const row = await q1(`INSERT INTO batch_meetings (${cols.join(",")}) VALUES (${vals.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, vals);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ id: row.id });
   }));
   app.put("/api/meetings/:id", ADMIN, h(async (req, res) => {
@@ -768,12 +789,12 @@ export function createApp() {
     if (keys.length) {
       await q(`UPDATE batch_meetings SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} WHERE id = $1`, [Number(req.params.id), ...Object.values(f)]);
     }
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
   app.delete("/api/meetings/:id", ADMIN, h(async (req, res) => {
     await q(`DELETE FROM batch_meetings WHERE id = $1`, [Number(req.params.id)]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
 
@@ -816,12 +837,12 @@ export function createApp() {
       const r = await q(`INSERT INTO dnc (key, note) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING RETURNING key`, [key, String(req.body?.note || "").slice(0, 1000) || null]);
       added += r.length;
     }
-    store.invalidate();
+    rebuildFor(req);
     res.json({ added });
   }));
   app.delete("/api/dnc/:key", ADMIN, h(async (req, res) => {
     await q(`DELETE FROM dnc WHERE key = $1`, [req.params.key]);
-    store.invalidate();
+    rebuildFor(req);
     res.json({ ok: true });
   }));
 
@@ -830,7 +851,7 @@ export function createApp() {
     const out = await importCsv(req.body.csv, { platform: req.body.platform || "TagMango" });
     await q(`INSERT INTO sync_runs (source, finished_at, status, records, note) VALUES ('TagMango', now(), 'Synced', $1, $2)`,
       [out.inserted + out.updated, `CSV import: ${out.inserted} new · ${out.updated} updated · ${out.skipped} skipped`]);
-    store.invalidate();
+    rebuildFor(req);
     res.json(out);
   }));
   app.post("/api/tagmango/register-webhooks", ADMIN, h(async (req, res) => {

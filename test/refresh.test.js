@@ -60,3 +60,12 @@ test("RULE dates read the same after being remembered (Sai, 15 Dec)", async () =
   assert.equal(fmtShortDate("2026-12-10"), "10 Dec 2026");
   assert.equal(fmtShortDate("2026-01-05"), "5 Jan 2026");
 });
+
+test("RULE a change made while a rebuild is running is in the numbers that person gets next (Sai, 15 Dec)", async () => {
+  const first = store.refresh();
+  const added = (await q(`INSERT INTO batches (name, start_date) VALUES ('Added meanwhile', '2026-12-06') RETURNING id`))[0].id;
+  const mine = store.refresh(); // the first build may have read the batches before the insert
+  assert.notEqual(mine, first, "a second build is queued, not the one that was already running");
+  await mine;
+  assert.ok(await store.getBatchModel(added), "the batch added during the first build is there");
+});
