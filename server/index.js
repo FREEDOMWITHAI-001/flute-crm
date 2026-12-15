@@ -129,7 +129,9 @@ export async function runSync(source = "all", opts = {}) {
   } finally {
     syncing = false;
     await releaseSyncLock().catch(() => {});
-    store.invalidate();
+    // The hourly sync: new numbers are built in the background while pages keep the old ones (Sai, 15 Dec).
+    // "Sync now" on the Sync page: the person wants the new numbers, so the old copy goes at once.
+    if (opts.scheduled) store.refresh(); else { store.invalidate(); store.warmUp(); }
   }
 }
 
@@ -163,7 +165,7 @@ export function createApp() {
       return res.status(401).json({ error: "bad secret" });
     }
     const out = await handleWebhook(req.body);
-    store.invalidate();
+    store.refresh(); // a new buyer shows once the new copy is built; pages keep answering meanwhile
     res.json({ ok: true, ...out });
   }));
 
@@ -931,6 +933,7 @@ async function main() {
   const port = Number(process.env.PORT || 3000);
   createApp().listen(port, () => console.log(`Flute Gandharvas CRM on http://localhost:${port}`));
   store.warmUp();
+  setInterval(store.refreshIfNewDay, 60_000); // midnight (India): today's statuses are built before anyone asks
   scheduleSync();
   scheduleNudges();
   // GoSurila: fetch a first copy a few seconds after start (read-only, in memory); later copies refresh on use

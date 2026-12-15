@@ -1,5 +1,6 @@
 // Loads rows from Postgres and builds (and caches) the analytics model per batch.
-// Any write (sync, review decision, settings, import) calls invalidate().
+// A change a person makes (review decision, settings, import) calls invalidate(); the sync calls refresh().
+import { AsyncLocalStorage } from "node:async_hooks";
 import { q, q1 } from "./db.js";
 import { buildBatchModel, phase1Attendees, activeLearners, DEFAULT_RULES, WEEKS, batchCalendar, batchStatus, buildJourney, buildSideJourney, FLUTE_NAME, CALL_LISTS, weekCame } from "./model.js";
 import { suggestLearners, nameEmailCandidates, sameFirstName, regionFor, normEmail, phoneKey, fixEmailTypos } from "./match.js";
@@ -8,14 +9,53 @@ import { loadZoomAccounts } from "./zoom.js";
 import { isStaff, isStaffEmail, autoStaffReason } from "./staff.js";
 import { buildTrends, movementPeople, weeklyHealth, engagement, engagementList, weekOneRisk, weekOneRiskPeople, sideOrigin } from "./trends.js";
 
-const cache = new Map();
-let common = null;
-let lite = null;
+// Everything built from the data lives in one "copy" (gen). Pages read the live copy. After the hourly sync, a new
+// copy is built on the side while pages keep answering from the old one, then it takes over (Sai, 15 Dec: "after
+// login it is still taking too much time to load data"; the sync used to throw the copy away, so whoever came next
+// waited ~20 s for a rebuild, 24 times a day). The same at midnight, when statuses change with the date.
+const newGen = () => ({ cache: new Map(), common: null, lite: null });
+let live = newGen();
+const building = new AsyncLocalStorage(); // the copy being built, for everything that runs inside refresh()
+const G = () => building.getStore() || live;
+let epoch = 0, refreshing = null, refreshAgain = false;
 
+/** A change a person made (review decision, settings, import): drop the copy now, so their change shows at once. */
 export function invalidate() {
-  cache.clear();
-  common = null;
-  lite = null;
+  epoch++;
+  live = newGen();
+}
+
+/**
+ * Build a new copy in the background and swap it in when it's ready; until then pages use the old one.
+ * Calls while one is being built are folded into one more build after it. If a person changes something
+ * meanwhile (invalidate), the new copy is thrown away: it may have been read before their change.
+ */
+export function refresh() {
+  if (refreshing) { refreshAgain = true; return refreshing; }
+  const startEpoch = epoch;
+  const next = newGen();
+  refreshing = building.run(next, warmAll)
+    .then(() => { if (epoch === startEpoch) live = next; }, e => console.error("Background rebuild failed (pages keep the old copy):", e.message))
+    .finally(() => {
+      refreshing = null;
+      if (refreshAgain) { refreshAgain = false; refresh(); }
+    });
+  return refreshing;
+}
+
+/** The live copy is from an earlier day (statuses depend on the date): build today's in the background. */
+export function refreshIfNewDay() {
+  const c = live.common;
+  if (c && c.today !== todayIst()) refresh();
+}
+
+/** What the Dashboard opens with: the current batch, its 'names to check' count and the trend graph. */
+async function warmAll() {
+  const id = await defaultBatchId();
+  if (!id) return;
+  await overview(id);
+  await reviewCount(id);
+  await trends({ flute: "straight", type: "learning", region: "All" });
 }
 
 /**
@@ -23,7 +63,8 @@ export function invalidate() {
  * the 30k+ learner rows are loaded later by loadCommon, when a page needs the numbers.
  */
 async function loadLite() {
-  if (lite && lite.today === todayIst()) return lite;
+  const g = G();
+  if (g.lite && g.lite.today === todayIst()) return g.lite;
   const [rules, batches] = await Promise.all([
     getRules(),
     q(`SELECT id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", break_weeks AS "breakWeeksJson" FROM batches ORDER BY start_date`)
@@ -32,8 +73,8 @@ async function loadLite() {
     try { b.breakWeeks = JSON.parse(b.breakWeeksJson || "[]"); } catch { b.breakWeeks = []; }
     delete b.breakWeeksJson;
   }
-  lite = { rules, batches, today: todayIst() };
-  return lite;
+  g.lite = { rules, batches, today: todayIst() };
+  return g.lite;
 }
 
 /** Start building the current batch in the background, so the first page's numbers are ready sooner. */
@@ -64,8 +105,10 @@ export async function saveRules(rules) {
 }
 
 async function loadCommon() {
-  if (common && common.today !== todayIst()) invalidate(); // statuses depend on the date
-  if (common) return common;
+  const g = G();
+  // Statuses depend on the date: an earlier day's copy keeps answering while today's is built (refresh)
+  if (g.common && g.common.today !== todayIst()) { if (g === live) refresh(); return g.common; }
+  if (g.common) return g.common;
   const [allLearners, linkRows, dncRows, rules, batches, staffOverrides] = await Promise.all([
     q(`SELECT id, name, email, phone, country, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", platform, status FROM learners`),
     q(`SELECT identity_key, decision, learner_id, decided_at FROM identity_links`),
@@ -88,8 +131,8 @@ async function loadCommon() {
     const sync = await import("./sync.js");
     if (sync.lastErrorsByAccount) syncErrors = await sync.lastErrorsByAccount();
   } catch { /* sync module not ready yet */ }
-  common = { learners, allLearners, staffEmails, staffOverrides, links, dnc: new Set(dncRows.map(r => r.key)), rules, batches, syncErrors, today: todayIst() };
-  return common;
+  g.common = { learners, allLearners, staffEmails, staffOverrides, links, dnc: new Set(dncRows.map(r => r.key)), rules, batches, syncErrors, today: todayIst() };
+  return g.common;
 }
 
 export async function getStaffOverrides() {
@@ -119,6 +162,7 @@ export async function listBatches() {
 // fetched the same 20k+ rows twice per batch). The four reads go out together, not one after another.
 function loadBatchInputs(batch) {
   const key = `inputs:${batch.id}`;
+  const cache = G().cache;
   if (cache.has(key)) return cache.get(key);
   const promise = (async () => {
     const [meetings, instances, rows, registrants] = await Promise.all([
@@ -145,6 +189,7 @@ function loadBatchInputs(batch) {
 
 async function modelFor(batchId, { shallow = false } = {}) {
   const key = `${batchId}:${shallow ? "shallow" : "full"}`;
+  const cache = G().cache;
   if (cache.has(key)) return cache.get(key);
   const promise = (async () => {
     const c = await loadCommon();
@@ -206,7 +251,7 @@ export function sessionsForRegion(m, region) {
 }
 /** The batch model only if it's already built (never waits); otherwise starts building it and returns null. */
 export function readyBatchModel(batchId) {
-  const p = cache.get(`${Number(batchId)}:full`);
+  const p = G().cache.get(`${Number(batchId)}:full`);
   if (p) return p.ready || null;
   modelFor(Number(batchId)).catch(() => {});
   return null;
@@ -464,7 +509,7 @@ export async function sideOriginOf(batchId, opts = {}, withPeople = false) {
   const c = await loadCommon();
   const earlier = c.batches.filter(b => b.startDate < m.batch.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const prevB = earlier[earlier.length - 1] || null;
-  const straightOf = async b => (cache.get(`${b.id}:full`)?.ready || await modelFor(b.id, { shallow: true }))?.learners.filter(l => l.phase === "Phase 1") || [];
+  const straightOf = async b => (G().cache.get(`${b.id}:full`)?.ready || await modelFor(b.id, { shallow: true }))?.learners.filter(l => l.phase === "Phase 1") || [];
   const prevStraight = new Map();
   if (prevB) for (const l of await straightOf(prevB)) {
     prevStraight.set(l.id, { weeksAttended: l.weeksAttended, heldWeeks: l.heldWeeks, weeks: l.weeks.map(w => (w.status === "upcoming" ? null : weekCame(w, c.rules) ? 1 : 0)) });
@@ -573,6 +618,7 @@ export async function reviewCount(batchId) {
 
 export function reviewItems(batchId) {
   const key = `review:${batchId}`;
+  const cache = G().cache;
   if (cache.has(key)) return cache.get(key);
   const promise = (async () => {
     const m = await modelFor(batchId);
