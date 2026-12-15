@@ -10107,11 +10107,17 @@
         if (!job || !d) return;
         const { p, ready, picked, list } = job;
         const sk = p.skipped || {};
-        const skippedLines = [
+        // One person (Sai, 15 Dec: "why again 'They can't get it right now'"): one plain line saying why, not a count list
+        const skippedLines = job.one ? [] : [
           [sk.alreadySent, "already got it for this Sunday"], [sk.doNotContact, "on Do-not-contact"],
           [sk.noPhone, "no valid WhatsApp number"], [job.link ? 0 : sk.noLink, "no recording link yet (paste one below)"],
-          [job.one ? 0 : p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
+          [p.ready.length - ready.length, "outside this view (flute, region, search or filters)"]
         ].filter(([n]) => n > 0);
+        const oneWhy = sk.alreadySent ? ["error", "They already got this message for this Sunday, so it is not sent twice."]
+          : sk.doNotContact ? ["error", "They are on Do-not-contact, so no WhatsApp is sent."]
+          : sk.noPhone ? ["error", "Their phone number is not a valid WhatsApp number. Fix it on their page first."]
+          : sk.noLink && !job.link ? ["info", "Paste the recording link above and press Use this link, then you can send."]
+          : ["error", "They can't get this message right now."];
         const n = picked.size;
         const overTest = p.testTo && n > p.testMax;
         const canSend = p.connected && n > 0 && !overTest && !job.linkError;
@@ -10153,7 +10159,7 @@
               <span class="field-help">Used for this send only.${isAdmin() ? ` To keep a link for every send, <button type="button" class="link-btn" onclick="document.getElementById('call-dialog').close(); openWhatsAppSetup()">save it in Setup</button>.` : ""}</span>
               ${job.linkError ? `<div class="form-msg is-error" role="alert" style="display:block;">${esc(job.linkError)}</div>` : ""}
             </div>
-            ${job.one ? (ready[0] ? `<div style="font-size:14px;"><b>${esc(ready[0].name)}</b> · ${esc(ready[0].phone)}</div>` : `<div class="form-msg is-error" role="alert" style="display:block;">They can't get it right now (see above).</div>`) : ready.length ? `
+            ${job.one ? (ready[0] ? `<div style="font-size:14px;"><b>${esc(ready[0].name)}</b> · ${esc(ready[0].phone)}</div>` : `<div class="form-msg ${oneWhy[0] === "error" ? "is-error" : ""}" role="${oneWhy[0] === "error" ? "alert" : "status"}" style="display:block;">${esc(oneWhy[1])}</div>`) : ready.length ? `
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="nudge-find" class="input-control" style="flex:1;min-width:140px;" placeholder="Find a name or number" value="${esc(job.find || "")}" oninput="window.__nudgeSend.find = this.value; filterNudgeRows()" />
                 <button type="button" class="btn btn-sm" onclick="tickAllNudges(true)">Tick all ${fmtNum(ready.length)}</button>

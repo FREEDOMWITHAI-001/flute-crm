@@ -410,3 +410,12 @@ test("RULE the CRM's own page is refused as a recording link (Sai, 15 Dec: a tes
   const r = await call("PUT", "/api/settings/nudge", { linkStraight: "https://flute-crm.vercel.app/#/lists" });
   assert.equal(r.status, 400);
 });
+
+test("RULE one person's WhatsApp says plainly why it can't go, and a missing link is a step, not a block (Sai, 15 Dec)", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /They can't get it right now \(see above\)/);
+  assert.match(html, /sk\.noLink && !job\.link \? \["info", "Paste the recording link above and press Use this link, then you can send\."\]/);
+  assert.match(html, /sk\.alreadySent \? \["error", "They already got this message for this Sunday/);
+  assert.match(html, /const skippedLines = job\.one \? \[\] : \[/);
+});
