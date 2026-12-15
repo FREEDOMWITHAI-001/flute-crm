@@ -49,12 +49,18 @@ export function refreshIfNewDay() {
   if (c && c.today !== todayIst()) refresh();
 }
 
+// Let waiting requests in. The database here (PGlite) answers without ever letting other work run in between, so a
+// whole rebuild used to hold every page for ~8 s; with a pause between steps the longest hold is one step (~1.5 s).
+const breathe = () => new Promise(r => setImmediate(r));
+
 /** What the Dashboard opens with: the current batch, its 'names to check' count and the trend graph. */
 async function warmAll() {
   const id = await defaultBatchId();
   if (!id) return;
   await overview(id);
+  await breathe();
   await reviewCount(id);
+  await breathe();
   await trends({ flute: "straight", type: "learning", region: "All" });
 }
 
@@ -109,6 +115,7 @@ async function loadCommon() {
   // Statuses depend on the date: an earlier day's copy keeps answering while today's is built (refresh)
   if (g.common && g.common.today !== todayIst()) { if (g === live) refresh(); return g.common; }
   if (g.common) return g.common;
+  await breathe();
   const [allLearners, linkRows, dncRows, rules, batches, staffOverrides] = await Promise.all([
     q(`SELECT id, name, email, phone, country, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", platform, status FROM learners`),
     q(`SELECT identity_key, decision, learner_id, decided_at FROM identity_links`),
@@ -117,6 +124,7 @@ async function loadCommon() {
     q(`SELECT id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate", break_weeks AS "breakWeeksJson" FROM batches ORDER BY start_date`),
     getStaffOverrides()
   ]);
+  await breathe();
   // Staff and test buyers are not learners: left out of every count, list and match (audit 7 Dec)
   for (const l of allLearners) l.staff = isStaff(l, staffOverrides);
   const learners = allLearners.filter(l => !l.staff);
@@ -165,6 +173,7 @@ function loadBatchInputs(batch) {
   const cache = G().cache;
   if (cache.has(key)) return cache.get(key);
   const promise = (async () => {
+    await breathe();
     const [meetings, instances, rows, registrants] = await Promise.all([
       q(`SELECT id, slot, zoom_account AS "zoomAccount", meeting_id AS "meetingId", start_time AS "startTime", duration_min AS "durationMin", host_email AS "hostEmail"
            FROM batch_meetings WHERE batch_id = $1`, [batch.id]),
@@ -221,6 +230,7 @@ async function modelFor(batchId, { shallow = false } = {}) {
       }
     }
     const inputs = await loadBatchInputs(batch);
+    await breathe();
     return buildBatchModel({ batch, ...inputs, learners: c.learners, links: c.links, dnc: c.dnc, rules: c.rules, today: c.today, nextBatchPhase1People, prevBatchPhase1People, earlierStraightCame, syncErrors: c.syncErrors });
   })();
   promise.then(m => { promise.ready = m; }, () => {});

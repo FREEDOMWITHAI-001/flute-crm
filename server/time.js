@@ -41,9 +41,16 @@ export function istInstant(dateStr, hhmm = "00:00") {
 
 export const DAY_CODES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// Each date is written out once: toLocaleDateString is slow and the numbers ask for the same few dates ~100k times
+const shortDates = new Map();
 export function fmtShortDate(dateStr) {
-  const d = new Date(dateStr + "T00:00:00Z");
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  let out = shortDates.get(dateStr);
+  if (out === undefined) {
+    const d = new Date(dateStr + "T00:00:00Z");
+    out = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    if (shortDates.size < 5000) shortDates.set(dateStr, out);
+  }
+  return out;
 }
 
 /** "19:00" + 75 min = "20:15" (IST clock, wraps past midnight). null without a start time. */

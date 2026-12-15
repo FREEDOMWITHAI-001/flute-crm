@@ -450,6 +450,22 @@ function prepared(learners) {
   return p;
 }
 
+// Without a shared name word a learner scores at most 30 ("name starts the same") + 29 (email) = 59. So when only 60+
+// counts (the automatic link asks for 70+), only learners sharing a word can make it: look those up by word instead of
+// reading all 35k learners for every unmatched Zoom name (Sai, 15 Dec: this was 21 of the 33 s it took to build the
+// numbers). Same learners, same order, so the same answer.
+const NO_SHARED_WORD_MAX = 30 + 29;
+function candidatesFor(all, zTokens, minConfidence) {
+  if (minConfidence <= NO_SHARED_WORD_MAX || !zTokens.length) return all;
+  if (!all.byToken) {
+    all.byToken = new Map();
+    all.forEach((x, i) => { for (const t of new Set(x.tokens)) { const a = all.byToken.get(t); if (a) a.push(i); else all.byToken.set(t, [i]); } });
+  }
+  const at = new Set();
+  for (const t of zTokens) for (const i of all.byToken.get(t) || []) at.add(i);
+  return [...at].sort((a, b) => a - b).map(i => all[i]);
+}
+
 /** Up to `limit` learner suggestions for an unmatched Zoom identity, best first. */
 export function suggestLearners({ name, email }, learners, { limit = 3, minConfidence = 25 } = {}) {
   const zTokens = nameTokens(name);
@@ -457,8 +473,9 @@ export function suggestLearners({ name, email }, learners, { limit = 3, minConfi
   const emailTokens = emailLocal.split(/[._\-+0-9]+/).filter(t => t.length > 2);
   if (!zTokens.length && !emailTokens.length) return [];
 
+  const all = prepared(learners);
   const out = [];
-  for (const { l, tokens: lTokens, emailLocal: lEmailLocal } of prepared(learners)) {
+  for (const { l, tokens: lTokens, emailLocal: lEmailLocal } of candidatesFor(all, zTokens, minConfidence)) {
     let score = 0;
     const reasons = [];
 
