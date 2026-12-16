@@ -120,3 +120,18 @@ suggestions: [{learnerId, name, email, phone, confidence, reason}] }] }`
 | POST | /api/learners/import | `{csv, platform?}` | TagMango/Razorpay export; returns `{inserted, updated, skipped, errors[]}` |
 | POST | /api/tagmango/register-webhooks | – | registers order + refund webhooks with TagMango |
 | POST | /api/webhooks/tagmango?secret=… | TagMango payload | public, secret-protected |
+
+## WhatsApp inbox (Admin and Team member; Viewer 403)
+Errors are `{ "error": code }`: `window_closed` (409), `opted_out` (403), `no_phone` (400), `empty` (400), `template_not_approved` (400), `whatsapp_not_configured` (503), `provider_error` (502, with a short `detail` when AiSensy answered 400).
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | /api/wa/threads?filter=all|waiting|unread&q= | – | `{configured, threads:[{id, name, phone, learnerId, isLearner, last, preview, dir, unread, waiting, pendingSince, open}], counts:{all, waiting, unread}}`; waiting first (longest wait first), then newest |
+| GET | /api/wa/threads/:id | – | `{configured, thread, messages (last 200, oldest first), open, endsAt, templates, blocked: "" | "opted_out"}` |
+| POST | /api/wa/threads/:id/read | – | unread = 0 for the whole team |
+| POST | /api/wa/threads/:id/send | `{text}` | free text, ≤ 4,000 letters, only within 24 h of their last message |
+| POST | /api/wa/threads/:id/template | `{name, params[]}` | approved templates only; each value ≤ 200 letters; stored with `{{n}}` filled |
+| POST | /api/wa/start | `{learnerId}` | finds or makes the chat for a learner's phone; `{threadId}` |
+| GET | /api/wa/unread | – | `{count}` chats with unread or waiting messages (menu badge) |
+| GET | /api/wa/stats?from=YYYY-MM-DD&to=YYYY-MM-DD | – | Admin only: `{people:[{id, name, sent, templates, replies, avgReplyMins}], waitingNow}` (IST days) |
+| POST | /api/webhooks/aisensy | AiSensy payload | public; HMAC-SHA256 of the raw body in `X-AiSensy-Signature`; topics message.sender.user, message.created, message.status.updated |

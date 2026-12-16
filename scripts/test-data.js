@@ -24,7 +24,37 @@ const learners = [
   ["Jay Shah (TEST)", "jay", "+91 90000 00010", "India", "paid", "phase2_dropping"]
 ];
 
+// WhatsApp inbox (Sai, 15 Dec): a few chats, so the WhatsApp page can be seen without AiSensy. Two are TEST learners'
+// numbers (linked), two are not learners (fake 91 00000 numbers). Times are minutes before now.
+const WA_CHATS = [
+  ["919000000001", "Asha Rao (TEST)", [["in", 26 * 60, "Namaste, is the Sunday class at 7 pm?"], ["out", 26 * 60 - 20, "Yes, 7 pm IST. See you there!", "Team (TEST)"], ["in", 42, "Can I get last week's recording?"], ["in", 40, "I missed it because of work"]]],
+  ["919000000004", "Dev Kumar (TEST)", [["out", 3 * 1440, "Hi Dev, we missed you on Sunday. Your class is on Sunday at 7 pm.", "Team (TEST)", "class_reminder", "read"], ["in", 3 * 1440 - 30, "Thanks, I will join"]]],
+  ["910000000201", "Tara (TEST, not a learner)", [["in", 6 * 60, "Do you have a weekend batch for beginners?"]]],
+  ["910000000202", "910000000202", [["in", 2 * 1440, "Photo", null, null, null, "image"], ["out", 2 * 1440 - 15, "Thanks for the photo!", "Team (TEST)", null, "failed"]]]
+];
+const WA_PHONES = WA_CHATS.map(c => c[0]);
+
+async function loadWhatsApp(ids) {
+  const now = Date.now(), at = min => new Date(now - min * 60e3).toISOString();
+  const byPhone = { "919000000001": ids.asha, "919000000004": ids.dev };
+  for (const [phone, name, msgs] of WA_CHATS) {
+    const t = await q1(`INSERT INTO wa_threads (phone, learner_id, name) VALUES ($1, $2, $3) RETURNING id`, [phone, byPhone[phone] || null, name]);
+    let pending = null, unread = 0, lastIn = null;
+    for (const [dir, ago, body, by, tpl, status, media] of msgs) {
+      await q(`INSERT INTO wa_messages (thread_id, dir, kind, body, template_name, media_type, status, fail_reason, sent_by_name, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [t.id, dir, media ? "media" : tpl ? "template" : "text", body, tpl || null, media || null, dir === "out" ? status || "delivered" : null,
+          status === "failed" ? "Message undeliverable" : null, by || null, at(ago)]);
+      if (dir === "in") { pending = pending || at(ago); unread++; lastIn = at(ago); } else { pending = null; unread = 0; }
+    }
+    const last = msgs[msgs.length - 1];
+    await q(`UPDATE wa_threads SET last_at = $2, last_in_at = $3, pending_since = $4, unread = $5, preview = $6, last_dir = $7 WHERE id = $1`,
+      [t.id, at(last[1]), lastIn, pending, unread, last[2], last[0]]);
+  }
+}
+
 async function clear() {
+  await q(`DELETE FROM wa_threads WHERE phone = ANY($1::text[])`, [WA_PHONES]); // cascades to their messages
   await q(`DELETE FROM batches WHERE name LIKE 'TEST batch%'`); // cascades to meetings, instances, participants
   await q(`DELETE FROM zoom_registrants WHERE meeting_id LIKE 'TEST-%'`);
   await q(`DELETE FROM identity_links WHERE identity_key LIKE '%${TEST_DOMAIN}' OR identity_key LIKE 'name:test %'`);
@@ -119,10 +149,11 @@ async function load() {
   }
   await insertMany(db(), "zoom_instances", ["uuid", "batch_meeting_id", "meeting_id", "zoom_account", "start_time", "end_time", "report_synced_at"], instances);
   await insertMany(db(), "zoom_participants", ["instance_uuid", "name", "email", "registrant_id", "join_time", "leave_time"], rows);
+  await loadWhatsApp(ids);
   await q(`INSERT INTO dnc (key, note) VALUES ('phone:9000000006', 'TEST: asked to stop reminders') ON CONFLICT DO NOTHING`);
   await q(`INSERT INTO sync_runs (source, finished_at, status, records, note) VALUES ('TEST data', now(), 'Synced', $1, 'Sample data loaded by scripts/test-data.js')`, [rows.length]);
 
-  console.log(`Loaded TEST data: 10 learners, batch starting ${START} (weeks 1–4 held), ${instances.length} sessions, ${rows.length} join/leave rows.`);
+  console.log(`Loaded TEST data: 10 learners, batch starting ${START} (weeks 1–4 held), ${instances.length} sessions, ${rows.length} join/leave rows, ${WA_CHATS.length} WhatsApp chats.`);
 }
 
 const mode = process.argv[2] === "clear" ? "clear" : "load";

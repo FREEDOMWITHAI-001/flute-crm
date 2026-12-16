@@ -8,8 +8,8 @@ const COOKIE = "fg_session";
 const SESSION_DAYS = 14;
 
 export const ROLE_ACCESS = {
-  "Admin": ["overview", "sessions", "learners", "lists", "review", "sync", "settings"],
-  "Team member": ["learners", "lists"],
+  "Admin": ["overview", "sessions", "learners", "lists", "review", "sync", "settings", "whatsapp"],
+  "Team member": ["learners", "lists", "whatsapp"],
   "Viewer": ["overview"]
 };
 

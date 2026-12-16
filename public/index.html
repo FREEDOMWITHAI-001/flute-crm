@@ -3391,6 +3391,83 @@
     .cust-tools .cf { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
 
     [hidden] { display: none !important; } /* folded parts stay folded whatever their own display style */
+    /* ---------- WhatsApp inbox (Sai, 15 Dec; Sales Arena handover): list + chat, two panes on a laptop, one on a phone ---------- */
+    .wa-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: stretch; height: calc(100vh - 210px); min-height: 520px; }
+    .wa-pane { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 18px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+    .wa-list-head { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border-subtle); }
+    .wa-list-head .wa-search { box-sizing: border-box; width: 100%; border-radius: 8px; color: var(--text-primary); height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); background: var(--bg-surface); font: inherit; font-size: 14px; }
+    .wa-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .wa-chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg-surface); font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+    .wa-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .wa-rows { overflow-y: auto; flex: 1; min-height: 0; }
+    .wa-row { display: flex; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); text-decoration: none; color: inherit; align-items: flex-start; }
+    .wa-row:hover { background: var(--bg-surface-hover); }
+    .wa-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+    .wa-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-soft-text); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; }
+    .wa-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .wa-row-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .wa-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wa-row.unread .wa-name { font-weight: 700; }
+    .wa-time { font-size: 12px; color: var(--text-muted); white-space: nowrap; flex: 0 0 auto; }
+    .wa-prev { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wa-row.unread .wa-prev { color: var(--text-primary); }
+    .wa-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+    .wa-wait { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
+    .wa-wait::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-disabled); }
+    .wa-wait.w2 { color: var(--amber); } .wa-wait.w2::before { background: var(--amber); }
+    .wa-wait.w3 { color: var(--red); } .wa-wait.w3::before { background: var(--red); }
+    .wa-wait.w4 { color: var(--red); font-weight: 700; } .wa-wait.w4::before { background: var(--red); box-shadow: 0 0 0 3px var(--red-bg); }
+    .wa-new { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 7px; line-height: 18px; font-weight: 600; }
+    .wa-tag { background: var(--slate-badge-bg); color: var(--slate-badge-text); border-radius: 999px; padding: 0 7px; line-height: 18px; }
+    .wa-note { padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 14px; }
+    .wa-chat-head { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); display: flex; gap: 12px; align-items: center; }
+    .wa-chat-head h2 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wa-chat-head .wa-sub { font-size: 12.5px; color: var(--text-muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .wa-back { display: none; }
+    .wa-banner { margin: 10px 16px 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+    .wa-banner.open { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .wa-banner.closed { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .wa-banner.blocked { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .wa-banner.off { background: var(--bg-surface-subtle); color: var(--text-secondary); border: 1px solid var(--border-subtle); display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .wa-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg-surface-subtle); }
+    .wa-day { align-self: center; font-size: 12px; color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px 10px; }
+    .wa-b { max-width: min(78%, 560px); padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .wa-b.in { align-self: flex-start; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-bottom-left-radius: 4px; }
+    .wa-b.out { align-self: flex-end; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); border-bottom-right-radius: 4px; }
+    .wa-b.tpl { background: #FBF3DC; border-color: #EAD9A6; }
+    .wa-b.pending { opacity: .65; }
+    .wa-b-label { display: block; font-size: 11.5px; font-weight: 600; color: #8A6A12; margin-bottom: 3px; white-space: normal; }
+    .wa-b-foot { display: block; margin-top: 4px; font-size: 11.5px; color: var(--text-muted); white-space: normal; }
+    .wa-b.out .wa-b-foot { text-align: right; }
+    .wa-st-read { color: var(--accent); font-weight: 600; }
+    .wa-st-failed { color: var(--red); font-weight: 600; }
+    .wa-b a { color: var(--accent); }
+    .wa-compose { border-top: 1px solid var(--border-subtle); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-surface); }
+    .wa-compose-row { display: flex; gap: 8px; align-items: flex-end; }
+    .wa-compose textarea { flex: 1; min-height: 42px; max-height: 160px; resize: none; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; font: inherit; font-size: 14px; line-height: 1.4; background: var(--bg-surface); color: var(--text-primary); }
+    .wa-hint { font-size: 12px; color: var(--text-muted); }
+    .wa-tpl > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); padding: 4px 0; list-style: none; }
+    .wa-tpl > summary::-webkit-details-marker { display: none; }
+    .wa-tpl-body { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+    .wa-tpl-prev { font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; background: #FBF3DC; border: 1px solid #EAD9A6; border-radius: 10px; padding: 8px 12px; }
+    .wa-tpl-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .wa-tpl-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+    .wa-tpl-fields input { height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; font: inherit; font-size: 14px; }
+    .wa-stats { margin-top: 16px; }
+    .wa-stats .data-table td.num, .wa-stats .data-table th.num { text-align: right; }
+    @media (max-width: 1099px) {
+      .wa-grid { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+      .wa-grid.has-chat .wa-list-pane { display: none; }
+      .wa-grid:not(.has-chat) .wa-chat-pane { display: none; }
+      .wa-chat-pane { height: calc(100vh - 150px); min-height: 460px; }
+      .wa-list-pane .wa-rows { overflow: visible; }
+      .wa-prev { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .wa-back { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+      .wa-row { min-height: 64px; }
+      .wa-chip { height: 40px; }
+      .wa-b { max-width: 88%; }
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   </style>
 </head>
 <body>
@@ -3445,13 +3522,13 @@
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila"],
-      "Team member": ["lists"], // callers: the call lists only (no learner directory)
+      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp"],
+      "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
       "Viewer": ["overview", "journey", "soon", "gosurila"]
     };
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
-      "Team member": "Call lists only (can log calls)",
+      "Team member": "Call lists and WhatsApp (can log calls and reply)",
       "Viewer": "Overview only"
     };
 
@@ -3532,7 +3609,7 @@
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
     // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
-    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila"];
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp"];
 
     const COMING_SOON = [
       { label: "Webinars", icon: "video" },
@@ -3596,6 +3673,11 @@
         <div class="page-head">
           <h1>GoSurila app <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
           <p>Who has not activated GoSurila, not watched a video, or not done an evaluation yet. Read from GoSurila; nothing is changed there.</p>
+        </div>`;
+      if (screen === "whatsapp") return `
+        <div class="page-head">
+          <h1>WhatsApp</h1>
+          <p>Messages people send to our WhatsApp number, and our replies. Anyone on the team can reply; each message shows who sent it.</p>
         </div>`;
       if (CUSTOMER_SCREENS.includes(screen)) return `
         <div class="page-head">
@@ -7078,7 +7160,10 @@
       let html = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/learners')">${iconSvg("chevronLeft", 14)} Back</button>
-          ${l.phone ? `<button class="btn btn-sm" data-phone="${esc(l.phone)}" onclick="copyNumbers([this.dataset.phone])">${iconSvg("copy", 14)} Copy phone</button>` : ""}
+          ${l.phone ? `<span style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${canAccessHash("#/whatsapp") ? `<button class="btn btn-sm" onclick="waStartChat(${Number(l.id)})" title="Open their WhatsApp chat">${iconSvg("message", 14)} WhatsApp</button>` : ""}
+            <button class="btn btn-sm" data-phone="${esc(l.phone)}" onclick="copyNumbers([this.dataset.phone])">${iconSvg("copy", 14)} Copy phone</button>
+          </span>` : ""}
         </div>
       `;
 
@@ -9144,9 +9229,410 @@
         </section>
       `;
 
+      // ---------- WhatsApp inbox (AiSensy Project API + webhook) ----------
+      const wi = settings.whatsapp || {};
+      html += `
+        <section class="card" id="whatsapp-inbox">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">WhatsApp inbox</h3>
+              <p class="card-subtitle">Messages people send to our WhatsApp number arrive here through AiSensy, and the team replies from the WhatsApp page.</p>
+            </div>
+            <span class="tag-soft" style="${wi.configured ? "" : "background:var(--bg-surface-subtle);color:var(--text-muted);"}">${wi.configured ? "Connected" : "Not connected"}</span>
+          </div>
+          ${(() => {
+            const [tone, text] = !wi.configured ? ["red", "Not connected · needs AISENSY_PROJECT_ID and AISENSY_PROJECT_PWD on the server. Chats can only be read until then."]
+              : !wi.webhookSecret || !wi.webhookUrl ? ["amber", "Sending works, but messages people send us will not arrive · needs PUBLIC_URL and AISENSY_WEBHOOK_SECRET on the server"]
+              : wi.lastEventIso ? ["green", `Webhook live · last message ${relTime(wi.lastEventIso)}`]
+              : ["amber", "Webhook ready, nothing received from AiSensy yet · add the URL below in AiSensy"];
+            return `<div class="tm-hook ${tone}"><span class="status-dot ${tone}" aria-hidden="true"></span>${esc(text)}</div>`;
+          })()}
+          <div class="form-grid">
+            <div class="field-group" style="grid-column:1 / -1;">
+              <span class="field-label">Webhook URL (AiSensy › Developer › Project Webhooks)</span>
+              ${wi.webhookUrl ? `<code class="code-box" title="${esc(wi.webhookUrl)}">${esc(wi.webhookUrl)}</code>
+                <span class="field-help">Subscribe to message.sender.user, message.created and message.status.updated, with the same secret as AISENSY_WEBHOOK_SECRET.</span>`
+                : `<span style="font-size:13px;color:var(--text-muted);">Needs PUBLIC_URL on the server.</span>`}
+            </div>
+          </div>
+        </section>
+      `;
+
       el.innerHTML = html;
     }
 
+
+    /* =========================================================================
+       WHATSAPP INBOX (Sai, 15 Dec; ported from the Sales Arena handover)
+       One shared inbox for the Flute Gandharvas WhatsApp number. The list and the open chat are drawn into #wa-root by
+       waPaint(), so polling never redraws the whole app (or the message being typed). Nothing is sent on its own.
+       ========================================================================= */
+    const waS = {
+      filter: "all", q: "", list: null, listErr: null, listAt: 0,
+      chats: new Map(), chatErr: new Map(), chatAt: new Map(), pending: new Map(),
+      tpl: new Map(), busy: false, statsRange: "today", stats: null, statsErr: null,
+      unread: 0, timer: null, lastList: 0, lastChat: 0
+    };
+    const WA_ERRORS = {
+      window_closed: "The chat has closed: they have not written in 24 hours. Send an approved template instead.",
+      opted_out: "This person asked us to stop messaging. Nothing can be sent.",
+      no_phone: "This person has no WhatsApp number we can use.",
+      template_not_approved: "That template is not approved in AiSensy any more. Pick another one.",
+      whatsapp_not_configured: "WhatsApp is not connected yet.",
+      provider_error: "AiSensy did not accept the message. Try again in a minute.",
+      empty: "Write a message first."
+    };
+    function waErrText(e) {
+      const code = e && e.body && e.body.error;
+      const base = WA_ERRORS[code] || (e && e.message) || "Something went wrong. Try again.";
+      return code === "provider_error" && e.body.detail ? `${base} (${e.body.detail})` : base;
+    }
+    const waIst = { timeZone: "Asia/Kolkata" };
+    const waDayKey = d => new Date(d).toLocaleDateString("en-CA", waIst);
+    const waClock = d => new Date(d).toLocaleTimeString("en-IN", { ...waIst, hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+    /** "4:20 pm" today, else "13 Dec, 2:58 pm" */
+    function waWhen(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (waDayKey(d) === waDayKey(Date.now())) return waClock(d);
+      return `${d.toLocaleDateString("en-IN", { ...waIst, day: "numeric", month: "short" })}, ${waClock(d)}`;
+    }
+    /** "today, 4:20 pm" / "tomorrow, 4:20 pm" for the chat-open banner */
+    function waUntil(iso) {
+      const d = new Date(iso), k = waDayKey(d);
+      const day = k === waDayKey(Date.now()) ? "today" : k === waDayKey(Date.now() + 864e5) ? "tomorrow" : d.toLocaleDateString("en-IN", { ...waIst, day: "numeric", month: "short" });
+      return `${day}, ${waClock(d)}`;
+    }
+    // Waiting dot: grey under 5 min, amber under 4 hours, red after, strong red from 3 days (as Sales Arena)
+    function waitGrade(iso, now = Date.now()) {
+      const m = (now - new Date(iso)) / 60e3;
+      return m < 5 ? "w1" : m < 240 ? "w2" : m < 4320 ? "w3" : "w4";
+    }
+    function waitText(iso, now = Date.now()) {
+      const m = Math.max(1, Math.round((now - new Date(iso)) / 60e3));
+      if (m < 60) return `Waiting ${m} min`;
+      const h = Math.round(m / 60); if (h < 24) return `Waiting ${h} ${h === 1 ? "hour" : "hours"}`;
+      const d = Math.round(m / 1440); return `Waiting ${d} ${d === 1 ? "day" : "days"}`;
+    }
+    // Filter chips: All, then only the ones that say something new (not the same as All, not 0). No counts (Sai, 9 Dec).
+    function inboxChips(n) {
+      const out = [["all", "All"]];
+      if (n.waiting && n.waiting !== n.all) out.push(["waiting", "Waiting for reply"]);
+      if (n.unread && n.unread !== n.all && n.unread !== n.waiting) out.push(["unread", "Unread"]);
+      return out.length > 1 ? out : [];
+    }
+    const waPhoneShow = p => { const s = String(p || ""); return s.length === 12 && s.startsWith("91") ? `+91 ${s.slice(2, 7)} ${s.slice(7)}` : s ? "+" + s : ""; };
+    const waInitial = n => esc((String(n || "?").trim().match(/[A-Za-z0-9ऀ-෿]/) || ["?"])[0].toUpperCase());
+    // A chat with no name yet shows the number, written the readable way
+    const waName = t => (!t.name || String(t.name).replace(/D/g, "") === String(t.phone) ? waPhoneShow(t.phone) : t.name);
+    const waIsWide = () => window.matchMedia("(min-width: 1100px)").matches;
+
+    async function waLoadList() {
+      try {
+        const qs = new URLSearchParams({ filter: waS.filter, q: waS.q }).toString();
+        waS.list = await getJSON(`/api/wa/threads?${qs}`);
+        waS.listErr = null;
+        waS.unread = waS.list.threads.filter(t => t.unread > 0 || t.waiting).length;
+      } catch (e) { if (!waS.list) waS.listErr = e; }
+      waS.lastList = Date.now();
+      waPaint();
+      // A laptop opens the first chat by itself
+      const id = getRoute().screen === "whatsapp" ? waCurrentId() : null;
+      if (id && !waS.chats.has(id) && !waS.chatErr.has(id)) waLoadChat(id);
+    }
+    async function waLoadChat(id) {
+      try {
+        const d = await getJSON(`/api/wa/threads/${Number(id)}`);
+        waS.chats.set(id, d); waS.chatErr.delete(id);
+        if (d.thread.unread > 0) {
+          apiFetch("POST", `/api/wa/threads/${Number(id)}/read`).then(waRefreshBadge).catch(() => {});
+          const row = waS.list && waS.list.threads.find(t => t.id === id);
+          if (row) row.unread = 0;
+        }
+      } catch (e) { if (!waS.chats.has(id)) waS.chatErr.set(id, e); }
+      waS.lastChat = Date.now();
+      waPaint();
+    }
+    async function waLoadStats() {
+      const today = waDayKey(Date.now()), from = waS.statsRange === "week" ? waDayKey(Date.now() - 6 * 864e5) : today;
+      try { waS.stats = await getJSON(`/api/wa/stats?from=${from}&to=${today}`); waS.statsErr = null; } catch (e) { waS.statsErr = e; }
+      waPaint();
+    }
+    async function waRefreshBadge() {
+      if (!allowedScreens().includes("whatsapp")) return;
+      try { waS.unread = (await getJSON("/api/wa/unread")).count || 0; } catch (_) { return; }
+      const b = document.getElementById("wa-nav-badge");
+      if (b) { b.textContent = fmtNum(waS.unread); b.hidden = !waS.unread; }
+    }
+    setInterval(() => { if (!document.hidden && state.user) waRefreshBadge(); }, 120_000);
+
+    /** The chat shown: the one in the address; on a laptop with none picked, the first in the list. */
+    function waCurrentId() {
+      const p = Number(getRoute().param);
+      if (Number.isFinite(p) && p > 0) return p;
+      return waIsWide() && waS.list && waS.list.threads[0] ? waS.list.threads[0].id : null;
+    }
+
+    function renderWhatsApp(el) {
+      el.innerHTML = `<div id="wa-root"></div>${isAdmin() ? `<div id="wa-stats-root"></div>` : ""}`;
+      if (!waS.list && !waS.listErr) waLoadList();
+      else if (Date.now() - waS.lastList > 5000) waLoadList();
+      const id = waCurrentId();
+      if (id && !waS.chats.has(id)) waLoadChat(id);
+      else if (id && Date.now() - waS.lastChat > 5000) waLoadChat(id);
+      if (isAdmin() && !waS.stats) waLoadStats();
+      waPaint();
+      // Refresh by polling (no websockets): the open chat every 15 s (not while typing), the list every 20 s
+      if (!waS.timer) waS.timer = setInterval(() => {
+        if (getRoute().screen !== "whatsapp") { clearInterval(waS.timer); waS.timer = null; return; }
+        if (document.hidden) return;
+        const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest(".wa-compose");
+        const cid = waCurrentId();
+        if (cid && !typing && !waS.busy && Date.now() - waS.lastChat >= 15000) waLoadChat(cid);
+        if (Date.now() - waS.lastList >= 20000) waLoadList();
+      }, 5000);
+    }
+
+    function waPaint() {
+      const root = document.getElementById("wa-root");
+      if (!root) return;
+      const id = waCurrentId();
+      const wantChat = id != null;
+      // List and messages are redrawn; the composer only when what it offers changes, so typing is never lost
+      let grid = root.querySelector(".wa-grid");
+      if (!grid) {
+        root.innerHTML = `<div class="wa-grid"><section class="wa-pane wa-list-pane" aria-label="WhatsApp chats"></section><section class="wa-pane wa-chat-pane" aria-label="Chat"></section></div>`;
+        grid = root.querySelector(".wa-grid");
+      }
+      grid.classList.toggle("has-chat", wantChat && !!getRoute().param);
+      waPaintList(grid.querySelector(".wa-list-pane"), id);
+      waPaintChat(grid.querySelector(".wa-chat-pane"), id);
+      const sr = document.getElementById("wa-stats-root");
+      if (sr) sr.innerHTML = waStatsHtml();
+      const b = document.getElementById("wa-nav-badge");
+      if (b) { b.textContent = fmtNum(waS.unread); b.hidden = !waS.unread; }
+    }
+
+    function waPaintList(pane, activeId) {
+      const L = waS.list;
+      const q = document.getElementById("wa-q");
+      const hadFocus = q && document.activeElement === q;
+      let head = pane.querySelector(".wa-list-head");
+      if (!head) {
+        pane.innerHTML = `<div class="wa-list-head">
+            <input id="wa-q" class="wa-search" type="search" placeholder="Search by name or number" aria-label="Search chats" autocomplete="off" value="${esc(waS.q)}" oninput="waSearch(this.value)" />
+            <div class="wa-chips" role="group" aria-label="Show"></div>
+          </div><div class="wa-rows"></div>`;
+        head = pane.querySelector(".wa-list-head");
+      }
+      const chips = L ? inboxChips(L.counts) : [];
+      head.querySelector(".wa-chips").innerHTML = chips.map(([k, label]) =>
+        `<button class="wa-chip ${waS.filter === k ? "on" : ""}" aria-pressed="${waS.filter === k}" onclick="waSetFilter('${k}')">${esc(label)}</button>`).join("");
+      const rows = pane.querySelector(".wa-rows");
+      if (!L && !waS.listErr) {
+        rows.innerHTML = Array.from({ length: 6 }, () => `<div class="wa-row"><div class="wa-av skeleton"></div><div class="wa-row-main"><div class="skeleton" style="height:14px;width:55%;"></div><div class="skeleton" style="height:12px;width:85%;"></div></div></div>`).join("");
+      } else if (waS.listErr) {
+        rows.innerHTML = `<div class="wa-note" role="alert"><p>The WhatsApp chats could not load. ${esc(waS.listErr.message || "")}</p><button class="btn btn-sm" onclick="waS.listErr=null; waS.list=null; waPaint(); waLoadList()">Retry</button></div>`;
+      } else if (!L.counts.all) {
+        rows.innerHTML = `<div class="wa-note"><p style="font-weight:600;color:var(--text-primary);margin:0 0 6px;">No WhatsApp chats yet</p><p style="margin:0;">Chats start when someone messages your WhatsApp number or you message a learner.</p></div>`;
+      } else if (!L.threads.length) {
+        rows.innerHTML = `<div class="wa-note">Nothing here with this filter.</div>`;
+      } else {
+        rows.innerHTML = L.threads.map(t => `
+          <a class="wa-row ${t.id === activeId ? "on" : ""} ${t.unread > 0 ? "unread" : ""}" href="#/whatsapp/${Number(t.id)}" ${t.id === activeId ? 'aria-current="true"' : ""}>
+            <span class="wa-av" aria-hidden="true">${waInitial(t.name)}</span>
+            <span class="wa-row-main">
+              <span class="wa-row-top"><span class="wa-name">${esc(waName(t))}</span><span class="wa-time">${esc(waWhen(t.last))}</span></span>
+              <span class="wa-prev">${t.dir === "out" ? "You: " : ""}${esc(t.preview)}</span>
+              ${t.waiting || t.unread > 1 || !t.isLearner ? `<span class="wa-meta">
+                ${t.waiting ? `<span class="wa-wait ${waitGrade(t.pendingSince)}">${esc(waitText(t.pendingSince))}</span>` : ""}
+                ${t.unread > 1 ? `<span class="wa-new">${fmtNum(t.unread)} new</span>` : ""}
+                ${!t.isLearner ? `<span class="wa-tag">Not a learner</span>` : ""}
+              </span>` : ""}
+            </span>
+          </a>`).join("");
+      }
+      if (hadFocus) { const n = document.getElementById("wa-q"); if (n && document.activeElement !== n) n.focus(); }
+    }
+
+    function waBubble(m, chat) {
+      const out = m.dir === "out", tpl = m.kind === "template";
+      const st = !out ? "" : m.pending ? "Sending…" : m.status === "read" ? `<span class="wa-st-read">Read</span>`
+        : m.status === "delivered" ? "Delivered" : m.status === "failed" ? `<span class="wa-st-failed">Failed${m.fail ? `: ${esc(m.fail)}` : ""}</span>` : "Sent";
+      const media = m.kind === "media" && m.mediaUrl && /^https:\/\//i.test(m.mediaUrl)
+        ? ` · <a href="${esc(m.mediaUrl)}" target="_blank" rel="noopener noreferrer">Open file</a>` : "";
+      const foot = out ? [m.byName ? esc(m.byName) : "", esc(waClock(m.at)), st].filter(Boolean).join(" · ") : esc(waClock(m.at));
+      return `<div class="wa-b ${out ? "out" : "in"} ${tpl ? "tpl" : ""} ${m.pending ? "pending" : ""}">${tpl ? `<span class="wa-b-label">Approved message: ${esc(String(m.template || "").replace(/_/g, " "))}</span>` : ""}${esc(m.body || "")}${media}<span class="wa-b-foot">${foot}</span></div>`;
+    }
+
+    function waPaintChat(pane, id) {
+      if (id == null) { pane.innerHTML = waS.list && waS.list.counts.all ? `<div class="wa-note" style="margin:auto;">Pick a chat on the left.</div>` : ""; pane.dataset.for = ""; return; }
+      const d = waS.chats.get(id), err = waS.chatErr.get(id);
+      const back = `<button class="btn btn-sm wa-back" onclick="navigate('#/whatsapp')" aria-label="Back to chats">${iconSvg("chevronLeft", 16)}</button>`;
+      if (!d) {
+        pane.dataset.for = "";
+        pane.innerHTML = err
+          ? `<div class="wa-chat-head">${back}</div><div class="wa-note" role="alert"><p>This chat could not load. ${esc(err.message || "")}</p><button class="btn btn-sm" onclick="waS.chatErr.delete(${Number(id)}); waPaint(); waLoadChat(${Number(id)})">Retry</button></div>`
+          : `<div class="wa-chat-head">${back}<div class="skeleton" style="height:18px;width:40%;"></div></div><div class="wa-msgs">${[60, 40, 70].map((w, i) => `<div class="wa-b ${i % 2 ? "out" : "in"} skeleton" style="width:${w}%;height:44px;"></div>`).join("")}</div>`;
+        return;
+      }
+      const t = d.thread;
+      if (pane.dataset.for !== String(id)) {
+        pane.dataset.for = String(id);
+        pane.innerHTML = `<div class="wa-chat-head"></div><div class="wa-banner-slot"></div><div class="wa-msgs" aria-live="polite"></div><div class="wa-compose-slot"></div>`;
+      }
+      const prof = t.learnerId && canAccessHash("#/learner") ? `<a href="#/learner/${Number(t.learnerId)}">Open learner profile</a>` : "";
+      pane.querySelector(".wa-chat-head").innerHTML = `${back}<span class="wa-av" aria-hidden="true">${waInitial(t.name)}</span>
+        <div style="min-width:0;flex:1;"><h2>${esc(waName(t))}</h2>
+        <div class="wa-sub"><span>${esc(waPhoneShow(t.phone))}</span>${t.waiting ? `<span class="wa-wait ${waitGrade(t.pendingSince)}">${esc(waitText(t.pendingSince))}</span>` : ""}${!t.isLearner ? `<span class="wa-tag">Not a learner</span>` : ""}${prof}</div></div>`;
+      const banner = !d.configured
+        ? `<div class="wa-banner off"><span>WhatsApp is not connected yet, so chats can only be read here.</span><a class="btn btn-sm" href="https://wa.me/${esc(String(t.phone).replace(/\D/g, ""))}" target="_blank" rel="noopener noreferrer">Reply in WhatsApp</a></div>`
+        : d.blocked ? `<div class="wa-banner blocked">This person asked us to stop messaging. Nothing can be sent.</div>`
+        : d.open ? `<div class="wa-banner open">Chat open until ${esc(waUntil(d.endsAt))}</div>`
+        : `<div class="wa-banner closed">Chat closed: they have not written in 24 hours. Start with an approved template.</div>`;
+      pane.querySelector(".wa-banner-slot").innerHTML = banner;
+
+      const box = pane.querySelector(".wa-msgs");
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40 || box.dataset.n == null;
+      const all = [...d.messages, ...(waS.pending.get(id) || [])];
+      let lastDay = "";
+      box.innerHTML = all.length ? all.map(m => {
+        const k = waDayKey(m.at), sep = k !== lastDay ? `<div class="wa-day">${esc(k === waDayKey(Date.now()) ? "Today" : new Date(m.at).toLocaleDateString("en-IN", { ...waIst, weekday: "short", day: "numeric", month: "short" }))}</div>` : "";
+        lastDay = k;
+        return sep + waBubble(m, d);
+      }).join("") : `<div class="wa-note" style="margin:auto;">No messages in this chat yet.</div>`;
+      if (atBottom || Number(box.dataset.n) !== all.length) box.scrollTop = box.scrollHeight;
+      box.dataset.n = String(all.length);
+
+      // Composer: only when sending is possible; free text only while the 24-hour window is open
+      const canSend = d.configured && !d.blocked;
+      const sig = JSON.stringify([id, canSend, d.open, (d.templates || []).map(x => x.name + x.params), waS.tpl.get(id) || ""]);
+      const slot = pane.querySelector(".wa-compose-slot");
+      if (slot.dataset.sig === sig) return;
+      const keep = {};
+      slot.querySelectorAll("textarea, input").forEach(x => { keep[x.id] = x.value; });
+      slot.dataset.sig = sig;
+      slot.innerHTML = canSend ? waComposerHtml(id, d) : "";
+      Object.entries(keep).forEach(([k, v]) => { const x = document.getElementById(k); if (x) x.value = v; });
+      const ta = document.getElementById("wa-text");
+      if (ta) waGrow(ta);
+    }
+
+    function waComposerHtml(id, d) {
+      const tpls = d.templates || [];
+      const pick = tpls.find(x => x.name === waS.tpl.get(id)) || null;
+      const first = String(d.thread.name || "").trim().split(/\s+/)[0] || "";
+      const first1 = /^\d+$/.test(first) ? "" : first;
+      const prev = pick ? esc(pick.text).replace(/\{\{(\d+)\}\}/g, (_, n) => `<b>[${n}]</b>`) : "";
+      return `<div class="wa-compose">
+        ${d.open ? `
+          <div class="wa-compose-row">
+            <label class="sr-only" for="wa-text">Message</label>
+            <textarea id="wa-text" rows="1" maxlength="4000" placeholder="Write a message. Ctrl + Enter sends." oninput="waGrow(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();waSend(${Number(id)});}"></textarea>
+            <button class="btn btn-primary" onclick="waSend(${Number(id)})">Send</button>
+          </div>` : ""}
+        ${tpls.length ? `
+          <details class="wa-tpl" ${d.open ? "" : "open"}>
+            <summary>Or send a template</summary>
+            <div class="wa-tpl-body">
+              <div class="wa-chips" role="group" aria-label="Approved templates">${tpls.map(x => `<button class="wa-chip ${pick && pick.name === x.name ? "on" : ""}" aria-pressed="${!!(pick && pick.name === x.name)}" data-name="${esc(x.name)}" onclick="waPickTpl(${Number(id)}, this.dataset.name)">${esc(x.name.replace(/_/g, " "))}</button>`).join("")}</div>
+              ${pick ? `
+                <div class="wa-tpl-prev">${prev}</div>
+                ${pick.params ? `<div class="wa-tpl-fields">${Array.from({ length: pick.params }, (_, i) => `
+                  <label>Value for [${i + 1}]<input id="wa-p-${i}" maxlength="200" value="${i === 0 ? esc(first1) : ""}" /></label>`).join("")}</div>` : ""}
+                <div><button class="btn btn-primary btn-sm" onclick="waSendTpl(${Number(id)})">Send template</button></div>` : `<span class="wa-hint">Pick an approved template above.</span>`}
+            </div>
+          </details>` : (d.open ? "" : `<span class="wa-hint">No approved templates in AiSensy yet, so nothing can be sent until they write to us.</span>`)}
+      </div>`;
+    }
+
+    function waStatsHtml() {
+      if (!isAdmin()) return "";
+      const s = waS.stats;
+      const chip = (k, label) => `<button class="wa-chip ${waS.statsRange === k ? "on" : ""}" aria-pressed="${waS.statsRange === k}" onclick="waStatsRange('${k}')">${label}</button>`;
+      const mins = m => m == null ? "–" : m < 60 ? `${m} min` : `${Math.round(m / 6) / 10} hours`;
+      return `<section class="card wa-stats">
+        <div class="card-header"><div><h3 class="card-title">Who is replying</h3>
+          <p class="card-subtitle">Messages each person sent from here, and how long people waited for a reply.</p></div>
+          <div class="wa-chips">${chip("today", "Today")}${chip("week", "Last 7 days")}</div></div>
+        ${waS.statsErr ? `<p class="wa-note" role="alert">These numbers could not load. <button class="btn btn-sm" onclick="waLoadStats()">Retry</button></p>`
+          : !s ? `<div class="skeleton" style="height:60px;"></div>`
+          : `${s.waitingNow ? `<p style="margin:0 0 10px;font-size:14px;"><button class="link-btn" onclick="waSetFilter('waiting')">${fmtNum(s.waitingNow)} ${s.waitingNow === 1 ? "chat is" : "chats are"} waiting for a reply now</button></p>` : ""}
+            ${s.people.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Person</th><th class="num">Sent</th><th class="num">Templates</th><th class="num">Replies</th><th class="num">Average reply time</th></tr></thead><tbody>
+              ${s.people.map(p => `<tr><td>${esc(p.name || "")}</td><td class="num tabular">${fmtNum(p.sent)}</td><td class="num tabular">${fmtNum(p.templates)}</td><td class="num tabular">${fmtNum(p.replies)}</td><td class="num tabular">${esc(mins(p.avgReplyMins))}</td></tr>`).join("")}
+            </tbody></table></div>` : `<p class="wa-hint" style="margin:0;">Nobody sent a WhatsApp from here ${waS.statsRange === "week" ? "in the last 7 days" : "today"}.</p>`}`}
+      </section>`;
+    }
+
+    // ---------- actions ----------
+    function waGrow(ta) { ta.style.height = "auto"; ta.style.height = Math.min(160, ta.scrollHeight) + "px"; }
+    let waSearchT = null;
+    function waSearch(v) { waS.q = v; clearTimeout(waSearchT); waSearchT = setTimeout(waLoadList, 250); }
+    function waSetFilter(k) {
+      waS.filter = k;
+      if (getRoute().screen !== "whatsapp") { navigate("#/whatsapp"); return; }
+      waPaint(); waLoadList();
+    }
+    function waStatsRange(k) { waS.statsRange = k; waS.stats = null; waPaint(); waLoadStats(); }
+    function waPickTpl(id, name) { waS.tpl.set(id, waS.tpl.get(id) === name ? "" : name); waPaint(); }
+
+    async function waSend(id) {
+      const ta = document.getElementById("wa-text");
+      const text = ta ? ta.value.trim() : "";
+      if (!text) { showToast(WA_ERRORS.empty, "error"); return; }
+      if (waS.busy) return;
+      waS.busy = true;
+      const temp = { dir: "out", kind: "text", body: text, at: new Date().toISOString(), byName: (state.user || {}).name, pending: true };
+      waS.pending.set(id, [...(waS.pending.get(id) || []), temp]);
+      ta.value = ""; waGrow(ta);
+      waPaint();
+      try {
+        await apiFetch("POST", `/api/wa/threads/${Number(id)}/send`, { text });
+        waS.pending.set(id, (waS.pending.get(id) || []).filter(m => m !== temp));
+        await waLoadChat(id);
+        waLoadList();
+      } catch (e) {
+        waS.pending.set(id, (waS.pending.get(id) || []).filter(m => m !== temp));
+        const t2 = document.getElementById("wa-text");
+        if (t2 && !t2.value) { t2.value = text; waGrow(t2); }
+        showToast(waErrText(e), "error");
+        if (e.body && (e.body.error === "window_closed" || e.body.error === "opted_out")) await waLoadChat(id);
+        else waPaint();
+      } finally { waS.busy = false; }
+    }
+
+    async function waSendTpl(id) {
+      const d = waS.chats.get(id);
+      const pick = d && (d.templates || []).find(x => x.name === waS.tpl.get(id));
+      if (!pick || waS.busy) return;
+      const params = Array.from({ length: pick.params }, (_, i) => ((document.getElementById("wa-p-" + i) || {}).value || "").trim());
+      if (params.some(v => !v)) { showToast("Fill in every value first.", "error"); return; }
+      waS.busy = true;
+      const body = pick.text.replace(/\{\{(\d+)\}\}/g, (_, n) => params[Number(n) - 1] || "");
+      const temp = { dir: "out", kind: "template", template: pick.name, body, at: new Date().toISOString(), byName: (state.user || {}).name, pending: true };
+      waS.pending.set(id, [...(waS.pending.get(id) || []), temp]);
+      waPaint();
+      try {
+        await apiFetch("POST", `/api/wa/threads/${Number(id)}/template`, { name: pick.name, params });
+        waS.tpl.set(id, "");
+        waS.pending.set(id, (waS.pending.get(id) || []).filter(m => m !== temp));
+        await waLoadChat(id);
+        waLoadList();
+      } catch (e) {
+        waS.pending.set(id, (waS.pending.get(id) || []).filter(m => m !== temp));
+        showToast(waErrText(e), "error");
+        if (e.body && ["template_not_approved", "opted_out"].includes(e.body.error)) await waLoadChat(id); else waPaint();
+      } finally { waS.busy = false; }
+    }
+
+    /** Learner page: open (or start) their WhatsApp chat. */
+    async function waStartChat(learnerId) {
+      try {
+        const r = await apiFetch("POST", "/api/wa/start", { learnerId });
+        waS.lastList = 0;
+        navigate(`#/whatsapp/${Number(r.threadId)}`);
+      } catch (e) { showToast(waErrText(e), "error"); }
+    }
 
     /* =========================================================================
        15. LOGIN, SPLASH & FATAL SCREENS
@@ -9388,6 +9874,12 @@
                         <span class="nav-icon">${iconSvg("video", 18)}</span>
                         <span class="nav-label">GoSurila app</span>
                       </a>` : ""}
+                    ${allowed.includes("whatsapp") ? `
+                      <a href="#/whatsapp" class="nav-item ${screen === "whatsapp" ? "active" : ""}" ${screen === "whatsapp" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="WhatsApp: messages people send us, and our replies">
+                        <span class="nav-icon">${iconSvg("message", 18)}</span>
+                        <span class="nav-label">WhatsApp</span>
+                        <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
+                      </a>` : ""}
                   </nav>
                 </div>
                 ${allowed.includes("soon") ? `
@@ -9413,7 +9905,7 @@
               <main class="content-area">
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
-                  <div class="page-controls">
+                  ${screen === "whatsapp" ? "" : `<div class="page-controls">
                     <select class="select-control" aria-label="Select batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
@@ -9424,7 +9916,7 @@
                       <option value="India" ${state.region === "India" ? "selected" : ""}>India</option>
                       <option value="Overseas" ${state.region === "Overseas" ? "selected" : ""}>Overseas</option>
                     </select>`}
-                  </div>
+                  </div>`}
                 </div>
                 ${hackTabsHtml(screen, boot)}`}
                 <div id="screen-content" class="screen-stack"></div>
@@ -9599,6 +10091,7 @@
       }
       const boot = b.data;
       state.user = boot.user || state.user;
+      if (!waS.badgeOnce) { waS.badgeOnce = true; waRefreshBadge(); } // WhatsApp unread on the menu from the first screen
       // Alerts and the unmatched count arrive a moment after the first screen
       const bx = need("bootextra", () => getJSON("/api/bootstrap/extra"));
       if (bx.data) { boot.sync = { ...(boot.sync || {}), alerts: bx.data.alerts || [] }; boot.unmatchedCount = bx.data.unmatchedCount || 0; }
@@ -9650,6 +10143,7 @@
       else if (screen === "settings") renderSettings(contentEl, ctx);
       else if (screen === "soon") renderSoon(contentEl, ctx);
       else if (screen === "gosurila") renderGosurila(contentEl, ctx);
+      else if (screen === "whatsapp") renderWhatsApp(contentEl, ctx);
 
       restoreUi(snap);
       // Phones: the people tables under a dashboard number become cards; each cell carries its column name

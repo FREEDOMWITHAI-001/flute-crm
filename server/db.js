@@ -319,7 +319,51 @@ const MIGRATIONS = [
   // One person sent from their own page (11 Dec): their flute, so the send works even if they are not on the list
   `ALTER TABLE nudge_schedules ADD COLUMN IF NOT EXISTS one_phase TEXT`,
   // A recording link changed for one send in the send dialog (11 Dec), kept for the scheduled time
-  `ALTER TABLE nudge_schedules ADD COLUMN IF NOT EXISTS link TEXT`
+  `ALTER TABLE nudge_schedules ADD COLUMN IF NOT EXISTS link TEXT`,
+  // WhatsApp inbox (Sai, 15 Dec; from the Sales Arena handover): one chat per WhatsApp number, linked to a learner by phone
+  // (NULL = not a learner). Opt-outs use the dnc table (phone:<last 10 digits>). Webhook payloads are kept 30 days.
+  `CREATE TABLE IF NOT EXISTS wa_threads (
+     id SERIAL PRIMARY KEY,
+     phone TEXT NOT NULL UNIQUE,
+     learner_id INTEGER REFERENCES learners(id) ON DELETE SET NULL,
+     name TEXT,
+     last_at TIMESTAMPTZ,
+     last_in_at TIMESTAMPTZ,
+     last_out_at TIMESTAMPTZ,
+     pending_since TIMESTAMPTZ,
+     preview TEXT,
+     last_dir TEXT CHECK (last_dir IN ('in','out')),
+     unread INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+   CREATE INDEX IF NOT EXISTS wa_threads_learner ON wa_threads(learner_id);
+   ALTER TABLE wa_threads ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS wa_messages (
+     id BIGSERIAL PRIMARY KEY,
+     thread_id INTEGER NOT NULL REFERENCES wa_threads(id) ON DELETE CASCADE,
+     provider_id TEXT UNIQUE,
+     dir TEXT NOT NULL CHECK (dir IN ('in','out')),
+     kind TEXT NOT NULL CHECK (kind IN ('text','template','media')),
+     body TEXT,
+     template_name TEXT,
+     media_type TEXT,
+     media_url TEXT,
+     status TEXT,
+     fail_reason TEXT,
+     sent_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     sent_by_name TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+   CREATE INDEX IF NOT EXISTS wa_messages_thread ON wa_messages(thread_id, created_at);
+   ALTER TABLE wa_messages ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS wa_webhook_events (
+     id BIGSERIAL PRIMARY KEY,
+     topic TEXT,
+     payload JSONB NOT NULL,
+     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     error TEXT
+   );
+   ALTER TABLE wa_webhook_events ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

@@ -53,6 +53,19 @@ For production set `DATABASE_URL` to a Postgres owned by Flute Gandharvas (e.g. 
 - **Active only**: attended anything in the last 14 days, across all batches.
 - **Do-not-contact** people are removed from every list.
 
+## WhatsApp inbox
+
+The **WhatsApp** page is one shared inbox for the Flute Gandharvas WhatsApp number (Admin and Team member). Messages people send arrive through the AiSensy webhook; the team replies from the CRM, and each message shows who sent it. Free text only within 24 hours of their last message (WhatsApp's rule), otherwise an approved template. Someone who writes only "STOP" (or similar) goes on Do-not-contact at once and nothing more can be sent. Nothing is sent on its own.
+
+Setup in AiSensy (the Flute Gandharvas account, not FWAI's):
+1. Connect the WhatsApp Business number and finish Meta verification.
+2. Developer / API: note the **Project ID**, generate the **Project API password** (ask AiSensy support if the menu is missing).
+3. Manage → Templates: create templates with `{{1}}`, `{{2}}`; only APPROVED ones show in the CRM.
+4. Developer → Project Webhooks: add `<PUBLIC_URL>/api/webhooks/aisensy`, subscribe to message.sender.user, message.created, message.status.updated, and set a secret.
+5. On the server: `AISENSY_PROJECT_ID`, `AISENSY_PROJECT_PWD`, `AISENSY_WEBHOOK_SECRET` (Settings › WhatsApp inbox shows whether it is connected).
+
+Without the keys the page is read-only with a "Reply in WhatsApp" link.
+
 ## Code map
 
 | File | What it does |
@@ -64,5 +77,6 @@ For production set `DATABASE_URL` to a Postgres owned by Flute Gandharvas (e.g. 
 | `server/tagmango.js` | TagMango webhooks, CSV import, optional pull |
 | `server/store.js` | Loads data, caches the model per batch, alerts |
 | `server/index.js` | HTTP API (see `API.md`) and the sync scheduler |
+| `server/whatsapp.js` | WhatsApp inbox: AiSensy client, 24-hour window, opt-out guard, webhook |
 | `server/auth.js` | Login, sessions, roles (Admin / Team member / Viewer) |
 | `public/index.html` | The dashboard |

@@ -14,9 +14,11 @@ import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
 import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./gosurila.js";
+import * as wa from "./whatsapp.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
+const WA_TEAM = requireRole("Admin", "Team member");
 
 // Content-Security-Policy: scripts only from here and the pinned Chart.js on jsDelivr; fonts from Google Fonts.
 // 'unsafe-inline' stays until the inline onclick handlers are moved out of public/index.html.
@@ -154,7 +156,8 @@ export function createApp() {
     res.set({ "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" });
     next();
   });
-  app.use(express.json({ limit: "25mb" }));
+  // The AiSensy webhook is signed over its exact bytes, so that path keeps the raw body too
+  app.use(express.json({ limit: "25mb", verify: (req, _res, buf) => { if (req.originalUrl.startsWith("/api/webhooks/aisensy")) req.rawBody = buf; } }));
 
   // Scheduled sync (Vercel Cron / Supabase pg_cron). Vercel functions stop at 300 s, so the
   // TagMango full refresh gets a deadline and resumes on the next call.
@@ -178,6 +181,17 @@ export function createApp() {
     const out = await handleWebhook(req.body);
     store.refresh(); // a new buyer shows once the new copy is built; pages keep answering meanwhile
     res.json({ ok: true, ...out });
+  }));
+
+  // Public: AiSensy WhatsApp webhook (messages people send us, echoes of our sends, delivery statuses). Signed with
+  // HMAC-SHA256 of the raw body; no secret set = everything refused. A storage error answers 500 so AiSensy retries.
+  app.post("/api/webhooks/aisensy", h(async (req, res) => {
+    const raw = req.rawBody || Buffer.from("");
+    if (raw.length > 300 * 1024) return res.status(413).json({ error: "too_large" });
+    if (!wa.verifySignature(raw, req.headers["x-aisensy-signature"])) return res.status(401).json({ error: "bad signature" });
+    const out = await wa.handleWebhookEvent(req.body, { projectId: String(req.headers["x-aisensy-project-id"] || "") });
+    if (out.optOut) store.refresh(); // a new Do-not-contact number leaves the call lists
+    res.json(out);
   }));
 
   app.use("/api", loadUser);
@@ -664,6 +678,12 @@ export function createApp() {
       zoomAccounts: loadZoomAccounts().map(({ key, label, connected }) => ({ key, label, connected })),
       team: await q(`SELECT id, name, email, role, active FROM users ORDER BY id`),
       dnc: (await q(`SELECT key, note, added_at FROM dnc ORDER BY added_at DESC`)).map(r => ({ key: r.key, note: r.note || "", addedAt: new Date(r.added_at).toISOString() })),
+      whatsapp: await (async () => {
+        const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
+        const last = await q1(`SELECT max(received_at) AS t FROM wa_webhook_events`);
+        return { configured: wa.configured(), webhookSecret: !!String(process.env.AISENSY_WEBHOOK_SECRET || "").trim(),
+          webhookUrl: base ? `${base}/api/webhooks/aisensy` : null, lastEventIso: last?.t ? new Date(last.t).toISOString() : null };
+      })(),
       tagmango: {
         webhookUrl: webhookUrl(), apiKeyConfigured: !!process.env.TAGMANGO_API_KEY, pullConfigured: !!process.env.TAGMANGO_PULL_URL,
         learnersCount: tm.n, lastEventIso: lastEvent?.t ? new Date(lastEvent.t).toISOString() : null
@@ -861,6 +881,75 @@ export function createApp() {
     } catch (e) {
       throw bad(e.message);
     }
+  }));
+
+  // ---------- WhatsApp inbox (Sai, 15 Dec; Sales Arena handover) ----------
+  // One shared inbox for Admin + Team member. Sends only what a person typed or picked; the 24-hour window and
+  // Do-not-contact are checked here, never only in the page.
+  const waThread = async req => {
+    const t = await wa.getThread(idOf(req.params.id));
+    if (!t) throw bad("Chat not found", 404);
+    return t;
+  };
+  // A WaError answers { error: code } (the page turns the code into a sentence); anything else goes to the error handler
+  const waH = fn => h(async (req, res) => {
+    try { await fn(req, res); } catch (e) {
+      if (!(e instanceof wa.WaError)) throw e;
+      res.status(e.status).json({ error: e.waCode, ...(e.detail ? { detail: e.detail } : {}) });
+    }
+  });
+  const waTemplates = () => wa.templates().catch(() => []); // a provider hiccup never hides the chat
+  app.get("/api/wa/threads", WA_TEAM, waH(async (req, res) => {
+    await wa.relinkThreads();
+    const filter = ["all", "waiting", "unread"].includes(req.query.filter) ? req.query.filter : "all";
+    res.json({ configured: wa.configured(), ...(await wa.listThreads({ filter, search: String(req.query.q || "").slice(0, 100) })) });
+  }));
+  app.get("/api/wa/unread", WA_TEAM, waH(async (req, res) => {
+    res.json({ count: (await q1(`SELECT count(*)::int AS n FROM wa_threads WHERE unread > 0 OR pending_since IS NOT NULL`)).n });
+  }));
+  app.get("/api/wa/stats", ADMIN, waH(async (req, res) => {
+    const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const from = realDate(String(req.query.from || "")) ? req.query.from : today;
+    const to = realDate(String(req.query.to || "")) ? req.query.to : today;
+    res.json(await wa.stats(from, to));
+  }));
+  app.get("/api/wa/threads/:id", WA_TEAM, waH(async (req, res) => {
+    const t = await waThread(req);
+    res.json({
+      configured: wa.configured(),
+      thread: { id: t.id, name: t.name || t.phone, phone: t.phone, learnerId: t.learnerId, isLearner: !!t.learnerId,
+        unread: t.unread, waiting: !!t.pendingSince, pendingSince: t.pendingSince },
+      messages: await wa.messagesOf(t.id),
+      open: wa.windowOpen(t.lastInAt), endsAt: wa.windowEnds(t.lastInAt),
+      templates: wa.configured() ? await waTemplates() : [],
+      blocked: await wa.blockReason(t)
+    });
+  }));
+  app.post("/api/wa/threads/:id/read", WA_TEAM, waH(async (req, res) => {
+    const t = await waThread(req);
+    await q(`UPDATE wa_threads SET unread = 0 WHERE id = $1`, [t.id]);
+    res.json({ ok: true });
+  }));
+  app.post("/api/wa/threads/:id/send", WA_TEAM, waH(async (req, res) => {
+    const t = await waThread(req);
+    if (String(req.body?.text || "").trim().length > 4000) throw bad("A message can be at most 4,000 letters");
+    res.json({ ok: true, msg: await wa.sendText(t, req.user, req.body?.text) });
+  }));
+  app.post("/api/wa/threads/:id/template", WA_TEAM, waH(async (req, res) => {
+    const t = await waThread(req);
+    const params = Array.isArray(req.body?.params) ? req.body.params : [];
+    if (params.some(p => String(p ?? "").length > 200)) throw bad("Each value can be at most 200 letters");
+    res.json({ ok: true, msg: await wa.sendTemplate(t, req.user, req.body?.name, params) });
+  }));
+  app.post("/api/wa/start", WA_TEAM, waH(async (req, res) => {
+    const id = idOf(req.body?.learnerId);
+    const l = id == null ? null : await q1(`SELECT id, name, phone FROM learners WHERE id = $1`, [id]);
+    if (!l) throw bad("Learner not found", 404);
+    const phone = wa.waPhone(l.phone);
+    if (!phone) throw new wa.WaError("no_phone", 400);
+    const t = await wa.ensureThread(phone, { name: l.name });
+    if (!t.learnerId) await q(`UPDATE wa_threads SET learner_id = $2, name = coalesce($3, name) WHERE id = $1`, [t.id, l.id, l.name || null]);
+    res.json({ threadId: t.id });
   }));
 
   app.use("/api", aiRoutes()); // AI assistant + retention detail (server/ai-routes.js)

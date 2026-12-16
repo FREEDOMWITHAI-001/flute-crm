@@ -261,9 +261,9 @@ test("requireRole() with no roles lets any signed-in user through", () => {
   assert.equal(calls, 3);
 });
 
-test("ROLE_ACCESS: only Admin reaches settings and sync; Team member gets learners+lists; Viewer only overview", () => {
+test("ROLE_ACCESS: only Admin reaches settings and sync; Team member gets learners+lists+WhatsApp; Viewer only overview", () => {
   assert.ok(ROLE_ACCESS.Admin.includes("settings") && ROLE_ACCESS.Admin.includes("sync"));
-  assert.deepEqual(ROLE_ACCESS["Team member"], ["learners", "lists"]);
+  assert.deepEqual(ROLE_ACCESS["Team member"], ["learners", "lists", "whatsapp"]);
   assert.deepEqual(ROLE_ACCESS.Viewer, ["overview"]);
   assert.deepEqual(Object.keys(ROLE_ACCESS).sort(), ["Admin", "Team member", "Viewer"]);
 });
