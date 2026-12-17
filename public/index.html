@@ -3385,9 +3385,21 @@
     .ret-table tr.r-newThisWeek td { color: #067647; }
     .ret-table .ret-groups th { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-align: center; background: #F7F2E9; }
 
-    .cust-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
-    .cf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
-    .cf .select-control, .cf .input-control { height: 36px; min-width: 140px; font-size: 13.5px; }
+    .cust-filters { display: flex; flex-direction: column; gap: 6px; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
+    .cf-group { display: flex; align-items: flex-end; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #F0EAE0; }
+    .cf-group:last-of-type { border-bottom: 0; }
+    .cf-h { flex: 0 0 110px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); padding-bottom: 8px; }
+    .cf-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; min-width: 0; }
+    .cf { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--text-muted); }
+    .cf .select-control, .cf .input-control { height: 30px; min-width: 120px; font-size: 12.5px; padding-top: 2px; padding-bottom: 2px; }
+    .cf-clear { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); padding-top: 4px; }
+    .cust-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+    @media (max-width: 640px) {
+      .cust-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cf-group { flex-direction: column; align-items: stretch; gap: 4px; }
+      .cf-h { flex: none; padding-bottom: 0; }
+      .cf-row .cf { flex: 1 1 140px; }
+    }
     .cust-tools .cf { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
 
     [hidden] { display: none !important; } /* folded parts stay folded whatever their own display style */
@@ -3956,6 +3968,7 @@
         calendar: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
         users: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
         list: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+        filter: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
         inbox: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
         info: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8"/></svg>`,
         refresh: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
@@ -6881,25 +6894,45 @@
           </select>
         </label>`;
       const open = state.custFiltersOpen || nOn > 0;
+      // Tiles like "In this batch" (Sai, 17 Dec): fixed totals, tap one to show only those people
+      const t = res.data?.tiles || state.custTiles || null;
+      if (res.data?.tiles) state.custTiles = res.data.tiles;
+      const tileOn = k => (k === "refunded" ? c.status === "refunded" && c.region === "all" : c.status === "all" && c.region === k);
+      const tile = (k, label, n, note) => `
+        <button class="bc-tile ${tileOn(k) ? "on" : ""}" aria-pressed="${tileOn(k)}" onclick="setCustTile('${k}')">
+          <span class="bc-l">${esc(label)}</span><b>${t ? fmtNum(n) : "…"}</b><small>${esc(note)}</small>
+        </button>`;
+      // Same filters as before, grouped under plain headings and smaller (Sai, 17 Dec: "organised")
+      const group = (h, inner) => `<div class="cf-group"><span class="cf-h">${esc(h)}</span><div class="cf-row">${inner}</div></div>`;
       const head = `
         ${customersSwitchHtml()}
+        <div class="bc-tiles cust-tiles" role="group" aria-label="Customers">
+          ${tile("all", "All customers", t?.all, "everyone who paid")}
+          ${tile("India", "India", t?.India, "in India")}
+          ${tile("Overseas", "Overseas", t?.Overseas, "outside India")}
+          ${tile("refunded", "Refunded", t?.refunded, "money returned")}
+        </div>
         <section class="card">
           <div class="cust-tools">
             <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
-            <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("list", 14)} Filters${nOn ? ` · ${nOn}` : ""}</button>
+            <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` · ${nOn}` : ""}</button>
           </div>
           <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
-            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
-            ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
-            ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
-            ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
-            ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
-            ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
-            ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
-            ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
-            <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
-            <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
-            ${nOn ? `<button class="link-btn" onclick="clearCust()">Clear filters (${nOn})</button>` : ""}
+            ${group("Who", `
+              ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
+              ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
+              ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}`)}
+            ${group("Batch", `
+              ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+              ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
+              ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}`)}
+            ${group("Payment", `
+              <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
+              <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>`)}
+            ${group("Calls and order", `
+              ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
+              ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}`)}
+            ${nOn ? `<div class="cf-clear">${iconSvg("filter", 13)} ${fmtNum(nOn)} filter${nOn === 1 ? "" : "s"} on · <button class="link-btn" onclick="clearCust()">Clear filters</button></div>` : ""}
           </div>`;
       if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
       if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
@@ -10273,6 +10306,7 @@
       // Two separate questions, one server filter: a flute means "in this batch, in that flute"
       setCustInBatch(v) { state.cust.inBatch = v; state.cust.offset = 0; render(); },
       setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
+      setCustTile(k) { Object.assign(state.cust, k === "refunded" ? { status: "refunded", region: "all" } : { status: "all", region: k }, { offset: 0 }); render(); },
       toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
       clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },

@@ -581,3 +581,11 @@ test("RULE the Dashboard's people list downloads for Excel, everyone not just th
 test("RULE the Sessions page minute graph shows the number on hover anywhere, like the Dashboard graph (Sai, 17 Dec)", () => {
   assert.match(html, /state\.charts\.sessionCurve = new Chart\([\s\S]{0,1600}interaction: \{ mode: "index", intersect: false \}/);
 });
+
+test("RULE Customers has 4 tiles (All / India / Overseas / Refunded) and the same filters grouped under Who, Batch, Payment, Calls and order (Sai, 17 Dec)", () => {
+  for (const k of ["all", "India", "Overseas", "refunded"]) assert.ok(html.includes(`tile("${k}", `), k);
+  for (const g of ["Who", "Batch", "Payment", "Calls and order"]) assert.ok(html.includes(`group("${g}", `), g);
+  assert.match(html, /setCustTile\(k\) \{/);
+  const srv = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.match(srv, /const tiles = await q1\([\s\S]{0,400}WHERE NOT \(l\.id = ANY\(\$1::int\[\]\)\)/, "tile counts leave staff and test out");
+});
