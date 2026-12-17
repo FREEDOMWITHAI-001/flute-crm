@@ -3385,20 +3385,12 @@
     .ret-table tr.r-newThisWeek td { color: #067647; }
     .ret-table .ret-groups th { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-align: center; background: #F7F2E9; }
 
-    .cust-filters { display: flex; flex-direction: column; gap: 6px; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
-    .cf-group { display: flex; align-items: flex-end; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #F0EAE0; }
-    .cf-group:last-of-type { border-bottom: 0; }
-    .cf-h { flex: 0 0 110px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); padding-bottom: 8px; }
-    .cf-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; min-width: 0; }
-    .cf { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: var(--text-muted); }
-    .cf .select-control, .cf .input-control { height: 30px; min-width: 120px; font-size: 12.5px; padding-top: 2px; padding-bottom: 2px; }
-    .cf-clear { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); padding-top: 4px; }
+    .cust-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
+    .cf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
+    .cf .select-control, .cf .input-control { height: 36px; min-width: 140px; font-size: 13.5px; }
     .cust-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
     @media (max-width: 640px) {
       .cust-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .cf-group { flex-direction: column; align-items: stretch; gap: 4px; }
-      .cf-h { flex: none; padding-bottom: 0; }
-      .cf-row .cf { flex: 1 1 140px; }
     }
     .cust-tools .cf { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
 
@@ -6902,8 +6894,6 @@
         <button class="bc-tile ${tileOn(k) ? "on" : ""}" aria-pressed="${tileOn(k)}" onclick="setCustTile('${k}')">
           <span class="bc-l">${esc(label)}</span><b>${t ? fmtNum(n) : "…"}</b><small>${esc(note)}</small>
         </button>`;
-      // Same filters as before, grouped under plain headings and smaller (Sai, 17 Dec: "organised")
-      const group = (h, inner) => `<div class="cf-group"><span class="cf-h">${esc(h)}</span><div class="cf-row">${inner}</div></div>`;
       const head = `
         ${customersSwitchHtml()}
         <div class="bc-tiles cust-tiles" role="group" aria-label="Customers">
@@ -6918,21 +6908,17 @@
             <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` · ${nOn}` : ""}</button>
           </div>
           <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
-            ${group("Who", `
-              ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
-              ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
-              ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}`)}
-            ${group("Batch", `
-              ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
-              ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
-              ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}`)}
-            ${group("Payment", `
-              <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
-              <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>`)}
-            ${group("Calls and order", `
-              ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
-              ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}`)}
-            ${nOn ? `<div class="cf-clear">${iconSvg("filter", 13)} ${fmtNum(nOn)} filter${nOn === 1 ? "" : "s"} on · <button class="link-btn" onclick="clearCust()">Clear filters</button></div>` : ""}
+            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
+            ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
+            ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
+            ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+            ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
+            ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
+            ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
+            ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
+            <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
+            <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
+            ${nOn ? `<button class="link-btn" onclick="clearCust()">Clear filters (${nOn})</button>` : ""}
           </div>`;
       if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
       if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
