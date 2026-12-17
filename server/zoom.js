@@ -1,4 +1,10 @@
 // Zoom Server-to-Server OAuth client. One ZoomClient per Zoom account (we have two).
+import net from "node:net";
+
+// agent37, 17 Dec: every Zoom call failed with "fetch failed". The VM has no IPv6 and reaching Zoom over IPv4
+// takes ~270 ms, longer than Node's 250 ms per-address limit, so each try was cut off. 2 s leaves room.
+if (net.getDefaultAutoSelectFamilyAttemptTimeout?.() < 2000) net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
+
 const API = "https://api.zoom.us/v2";
 const TOKEN_URL = "https://zoom.us/oauth/token";
 const MAX_ACCOUNTS = 5;
@@ -58,7 +64,17 @@ export class ZoomClient {
     if (this.accessToken && Date.now() < this.tokenExpiresAt) return this.accessToken;
     const url = `${TOKEN_URL}?grant_type=account_credentials&account_id=${encodeURIComponent(this.accountId)}`;
     const basic = Buffer.from(`${this.clientId}:${this.clientSecret}`).toString("base64");
-    const res = await this.fetch(url, { method: "POST", headers: { Authorization: `Basic ${basic}` } });
+    let res;
+    for (let tries = 0; ; tries++) {
+      try {
+        res = await this.fetch(url, { method: "POST", headers: { Authorization: `Basic ${basic}` } });
+        break;
+      } catch (e) {
+        // Network blip: retry like get() does, so one dropped connection doesn't fail the whole sync
+        if (tries < 3) { await this.sleep(1000 * 2 ** tries); continue; }
+        throw e;
+      }
+    }
     const text = await res.text();
     const body = parseJson(text);
     if (!res.ok || !body.access_token) {

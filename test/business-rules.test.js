@@ -13,6 +13,8 @@ import { FREE_PRODUCTS } from "../server/tagmango.js";
 import { weeklyHealth } from "../server/trends.js";
 import { summarize as gsSummarize, learnersInGosurila } from "../server/gosurila.js";
 import { nameEmailMatch, buildLearnerIndex, resolveIdentity, suggestLearners } from "../server/match.js";
+import { ZoomClient } from "../server/zoom.js";
+import net from "node:net";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
@@ -580,6 +582,18 @@ test("RULE the Dashboard's people list downloads for Excel, everyone not just th
 
 test("RULE the Sessions page minute graph shows the number on hover anywhere, like the Dashboard graph (Sai, 17 Dec)", () => {
   assert.match(html, /state\.charts\.sessionCurve = new Chart\([\s\S]{0,1600}interaction: \{ mode: "index", intersect: false \}/);
+});
+
+test("RULE a dropped connection while logging in to Zoom is retried, not a failed sync (agent37 'fetch failed', 17 Dec)", async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    if (++calls < 3) throw new TypeError("fetch failed");
+    return { ok: true, text: async () => JSON.stringify({ access_token: "t", expires_in: 3600 }) };
+  };
+  const z = new ZoomClient({ accountId: "a", clientId: "c", clientSecret: "s", fetchImpl, sleepImpl: async () => {} });
+  assert.equal(await z.token(), "t");
+  assert.equal(calls, 3);
+  assert.ok(net.getDefaultAutoSelectFamilyAttemptTimeout() >= 2000, "a 270 ms connection to Zoom must not be cut off at 250 ms");
 });
 
 test("RULE Customers has 4 tiles (All / India / Overseas / Refunded); filters stay the normal row, not grouped (Sai, 17 Dec)", () => {
