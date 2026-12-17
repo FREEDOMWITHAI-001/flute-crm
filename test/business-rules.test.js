@@ -596,10 +596,8 @@ test("RULE a dropped connection while logging in to Zoom is retried, not a faile
   assert.ok(net.getDefaultAutoSelectFamilyAttemptTimeout() >= 2000, "a 270 ms connection to Zoom must not be cut off at 250 ms");
 });
 
-test("RULE Customers has 4 tiles (All / India / Overseas / Refunded); filters stay the normal row, not grouped (Sai, 17 Dec)", () => {
-  for (const k of ["all", "India", "Overseas", "refunded"]) assert.ok(html.includes(`tile("${k}", `), k);
-  assert.ok(!html.includes("cf-group"), "filters are the normal row again (Sai: \"change to normal\")");
-  assert.match(html, /setCustTile\(k\) \{/);
-  const srv = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
-  assert.match(srv, /const tiles = await q1\([\s\S]{0,400}WHERE NOT \(l\.id = ANY\(\$1::int\[\]\)\)/, "tile counts leave staff and test out");
+
+test("RULE Customers keeps the plain layout: search on top, one row of filters with small gaps, no tiles (Sai, 17 Dec)", () => {
+  assert.ok(!html.includes("cust-tiles") && !html.includes("cf-group"), "no tiles, no grouped filters");
+  assert.match(html, /\.cust-filters \{ display: flex; flex-wrap: wrap; gap: 8px 8px;/);
 });

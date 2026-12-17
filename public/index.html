@@ -3385,13 +3385,10 @@
     .ret-table tr.r-newThisWeek td { color: #067647; }
     .ret-table .ret-groups th { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-align: center; background: #F7F2E9; }
 
-    .cust-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 0 12px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
+    /* Sai, 17 Dec: same layout as before, minimal gaps — no box wider than it needs */
+    .cust-filters { display: flex; flex-wrap: wrap; gap: 8px 8px; align-items: flex-end; padding: 10px 0 10px; border-top: 1px solid #F0EAE0; margin-bottom: 4px; }
     .cf { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
-    .cf .select-control, .cf .input-control { height: 36px; min-width: 140px; font-size: 13.5px; }
-    .cust-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
-    @media (max-width: 640px) {
-      .cust-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
+    .cf .select-control, .cf .input-control { height: 36px; min-width: 120px; max-width: 190px; font-size: 13.5px; }
     .cust-tools .cf { flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
 
     [hidden] { display: none !important; } /* folded parts stay folded whatever their own display style */
@@ -6886,22 +6883,8 @@
           </select>
         </label>`;
       const open = state.custFiltersOpen || nOn > 0;
-      // Tiles like "In this batch" (Sai, 17 Dec): fixed totals, tap one to show only those people
-      const t = res.data?.tiles || state.custTiles || null;
-      if (res.data?.tiles) state.custTiles = res.data.tiles;
-      const tileOn = k => (k === "refunded" ? c.status === "refunded" && c.region === "all" : c.status === "all" && c.region === k);
-      const tile = (k, label, n, note) => `
-        <button class="bc-tile ${tileOn(k) ? "on" : ""}" aria-pressed="${tileOn(k)}" onclick="setCustTile('${k}')">
-          <span class="bc-l">${esc(label)}</span><b>${t ? fmtNum(n) : "…"}</b><small>${esc(note)}</small>
-        </button>`;
       const head = `
         ${customersSwitchHtml()}
-        <div class="bc-tiles cust-tiles" role="group" aria-label="Customers">
-          ${tile("all", "All customers", t?.all, "everyone who paid")}
-          ${tile("India", "India", t?.India, "in India")}
-          ${tile("Overseas", "Overseas", t?.Overseas, "outside India")}
-          ${tile("refunded", "Refunded", t?.refunded, "money returned")}
-        </div>
         <section class="card">
           <div class="cust-tools">
             <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
@@ -10292,7 +10275,6 @@
       // Two separate questions, one server filter: a flute means "in this batch, in that flute"
       setCustInBatch(v) { state.cust.inBatch = v; state.cust.offset = 0; render(); },
       setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
-      setCustTile(k) { Object.assign(state.cust, k === "refunded" ? { status: "refunded", region: "all" } : { status: "all", region: k }, { offset: 0 }); render(); },
       toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
       clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },

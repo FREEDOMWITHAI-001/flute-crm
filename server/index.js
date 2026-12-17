@@ -400,14 +400,7 @@ export function createApp() {
               (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
          FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
     const staffSet = new Set(staffIds);
-    // Tiles on top (Sai, 17 Dec): fixed totals like the batch view's tiles, staff and test always left out
-    const tiles = await q1(
-      `SELECT count(*)::int AS "all",
-              count(*) FILTER (WHERE ${REGION_SQL} = 'India')::int AS "India",
-              count(*) FILTER (WHERE ${REGION_SQL} = 'Overseas')::int AS "Overseas",
-              count(*) FILTER (WHERE l.status = 'refunded')::int AS refunded
-         FROM learners l WHERE NOT (l.id = ANY($1::int[]))`, [staffIds]);
-    res.json({ total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, tiles, rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
+    res.json({ total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
   }));
   // Mark / unmark a learner as staff or test (true / false), or back to the automatic rule (null). Admin only.
   app.post("/api/learners/:id/staff", ADMIN, h(async (req, res) => {
