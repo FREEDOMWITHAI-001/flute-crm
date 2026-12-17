@@ -577,3 +577,7 @@ test("RULE the Dashboard's people list downloads for Excel, everyone not just th
   assert.match(html, /onclick="downloadDashPeople\(\)"/);
   assert.match(html, /downloadDashPeople\(\) \{[\s\S]{0,1400}exportCSV\(/);
 });
+
+test("RULE the Sessions page minute graph shows the number on hover anywhere, like the Dashboard graph (Sai, 17 Dec)", () => {
+  assert.match(html, /state\.charts\.sessionCurve = new Chart\([\s\S]{0,1600}interaction: \{ mode: "index", intersect: false \}/);
+});

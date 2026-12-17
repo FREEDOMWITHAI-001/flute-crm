@@ -6815,7 +6815,9 @@
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
+              // Sai, 17 Dec: hovering showed nothing — points are hidden on long classes, so show the tooltip for the nearest minute like the Dashboard chart
+              interaction: { mode: "index", intersect: false },
+              plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmtNum(c.parsed.y)} in the room` } } },
               scales: {
                 y: { beginAtZero: true, grid: { color: getCssVar("--chart-grid") }, ticks: { color: getCssVar("--chart-tick"), precision: 0 } },
                 x: { grid: { display: false }, ticks: { color: getCssVar("--chart-tick"), maxTicksLimit: 12 } }
