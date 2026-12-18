@@ -1324,6 +1324,9 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
+    details.mc-showing { margin: 4px 2px 12px; font-size: 13px; color: var(--text-secondary); } details.mc-showing summary { cursor: pointer; list-style: none; } details.mc-showing summary::-webkit-details-marker { display: none; }
+    .mc-dates-l { margin-left: 6px; font-size: 12px; color: var(--accent); text-decoration: underline; } details[open] .mc-dates-l { display: none; }
+    .mc-dates { display: grid; gap: 4px; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--bg-surface-subtle); }
     .mc-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
     .mc-box { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px; display: grid; gap: 2px; align-content: start; background: var(--bg-surface); }
     .mc-bh, .mc-bi { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; background: none; border: 0; border-radius: 8px; padding: 6px 8px; font: inherit; text-align: left; cursor: pointer; }
@@ -8047,6 +8050,23 @@
     const mcMonthName = ym => new Date(ym + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
     const mcDay = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
     const mcRowsOf = (d, type) => d.rows.filter(r => type === "all" || r.market === type);
+    // Source filter (Sai 18 Dec: "organic and ads"): [id, label, channels]; the server splits every number by channel
+    const MC_SRC = [["all", "All sources", null], ["ads", "Paid ads (all)", ["fb", "yt"]], ["fb", "Facebook / Instagram ads", ["fb"]], ["yt", "YouTube / Google ads", ["yt"]],
+      ["organic", "Organic", ["organic"]], ["zoom", "Zoom only (no sign-up form)", ["zoom"]], ["other", "Other / not given", ["other"]]];
+    const MC_CH_SOURCE = { fb: "Facebook / Instagram ads", yt: "YouTube / Google ads", organic: "Organic", zoom: "Zoom only (no sign-up form)" };
+    const mcChannel = source => Object.keys(MC_CH_SOURCE).find(k => MC_CH_SOURCE[k] === source) || "other";
+    const mcSrcChannels = () => (MC_SRC.find(x => x[0] === (mcState().srcF || "all")) || MC_SRC[0])[2];
+    /** A masterclass's numbers for the chosen source (all sources = as is). */
+    function mcSrcRow(r) {
+      const chs = mcSrcChannels();
+      if (!chs || !r.bySrc) return r;
+      const parts = chs.map(c => r.bySrc[c]).filter(Boolean), add = k => parts.reduce((a, x) => a + (x[k] || 0), 0);
+      const out = { ...r };
+      for (const k of ["registered", "joined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"]) out[k] = add(k);
+      out.segments = Object.fromEntries(Object.keys(r.segments).map(g => [g, parts.reduce((a, x) => a + (x.segments[g] || 0), 0)]));
+      out.avgMin = out.joined ? Math.round(add("minutes") / out.joined) : 0;
+      return out;
+    }
     /** The masterclasses in a period, and the period before it (for the change arrows). "30" = last 30 days; "YYYY-MM" = a month. */
     function mcPeriod(rows, period) {
       const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -8086,7 +8106,7 @@
       const d = r.data, st = mcState();
       clearTimeout(mcPollTimer);
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
-      const all = mcRowsOf(d, st.type);
+      const all = mcRowsOf(d, st.type).map(mcSrcRow);
       const months = [...new Set(d.rows.map(x => x.day.slice(0, 7)))].sort().reverse();
       if (st.period !== "30" && st.period !== "all" && !months.includes(st.period)) st.period = "30";
       const P = mcPeriod(all, st.period);
@@ -8100,11 +8120,16 @@
         <div class="mc-filters">
           <label class="mc-f"><span>Masterclass</span><select class="select-control ${st.type !== "all" ? "on" : ""}" onchange="mcType(this.value)">${MC_TYPES.map(([id, l]) => `<option value="${id}" ${st.type === id ? "selected" : ""}>${esc(id === "all" ? "All three types" : l)}</option>`).join("")}</select></label>
           <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)])].map(([id, l]) => `<option value="${id}" ${st.period === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          ${st.type !== "all" || st.period !== "30" ? `<button class="gs-link mc-reset" onclick="mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
+          <label class="mc-f"><span>Source</span><select class="select-control ${(st.srcF || "all") !== "all" ? "on" : ""}" onchange="mcSrcPick(this.value)">${MC_SRC.map(([id, l]) => `<option value="${id}" ${(st.srcF || "all") === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          ${st.type !== "all" || st.period !== "30" || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
           <div class="mc-status">${status}</div>
         </div>
-        ${P.cur.length ? `<p class="mc-showing">Showing <b>${esc(st.type === "all" ? "all three types" : MC_TYPE_SHORT[st.type])}</b> · <b>${esc(P.label)}</b> · ${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}: ${
-          ["intl", "india", "repeat"].map(k => { const ds = P.cur.filter(x => x.market === k).sort((a, b) => a.day.localeCompare(b.day)); return ds.length ? `<span class="mc-sh"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])} ${ds.map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${Number(x.day.slice(8))} ${esc(mcMonthName(x.day.slice(0, 7)).split(" ")[0])}</button>`).join(", ")}</span>` : ""; }).filter(Boolean).join(" ")}</p>` : ""}`;
+        ${P.cur.length ? (() => {
+          const span = [...P.cur].map(x => x.day).sort(), counts = ["intl", "india", "repeat"].map(k => [k, P.cur.filter(x => x.market === k)]).filter(([, xs]) => xs.length);
+          const srcL = (MC_SRC.find(x => x[0] === (st.srcF || "all")) || MC_SRC[0])[1];
+          return `<details class="mc-showing"><summary><b>${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}</b> · ${esc(mcDay(span[0]))} – ${esc(mcDay(span[span.length - 1]))} · ${counts.map(([k, xs]) => `<i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(xs.length)} ${esc(MC_TYPE_SHORT[k])}`).join(" · ")}${(st.srcF || "all") !== "all" ? ` · <b>${esc(srcL)}</b> only` : ""} <span class="mc-dates-l">dates</span></summary>
+            <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
+        })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
       html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml }[st.tab] || mcOverviewHtml)(d, P, all);
       el.innerHTML = html;
@@ -8149,7 +8174,7 @@
     // Week by week: Saturday International, Sunday India 11 am, Sunday Retarget 8 pm (they are weekly, not daily)
     function mcWeeksHtml(d, P) {
       const st = mcState(), types = st.type === "all" ? ["intl", "india", "repeat"] : [st.type];
-      const rows = d.rows.filter(r => types.includes(r.market) && P.cur.some(x => x.key === r.key));
+      const rows = P.cur.filter(r => types.includes(r.market)); // P.cur already follows the Source filter
       const weekOf = day => { const t = Date.parse(day + "T00:00:00Z"), dow = new Date(t).getUTCDay(); return new Date(t - ((dow + 1) % 7) * 864e5).toISOString().slice(0, 10); }; // the Saturday
       const weeks = [...new Set(rows.map(r => weekOf(r.day)))].sort().reverse();
       const cell = r => r ? `<button class="mc-cell" onclick="mcOpenSession('${r.key}')" title="Open this masterclass minute by minute">
@@ -8248,7 +8273,7 @@
       const pickSrc = `<label class="gs-f"><span>${esc(sdL)}</span><select class="select-control" onchange="mcPickSrc(this.value)"><option value="">Any ${esc(sdL.toLowerCase())}</option>${sources.map(s => `<option ${st.src === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>`;
       if (!r.data) return `<section class="card"><div class="gs-filters">${pickMc}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
       const people = r.data.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
-      const inSrc = people.filter(p => !st.src || p[sd] === st.src);
+      const inSrc = people.filter(p => !st.src || p[sd] === st.src).filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); });
       const list = mcListOf(people, st), shown = list.slice(0, st.limit), many = keys.length > 1;
       return `
         <section class="card gs-flute">
@@ -8300,6 +8325,7 @@
       return bits.length ? ` · <span class="mc-facts">${bits.join(" · ")}</span>` : "";
     }
     const mcListOf = (people, st) => people.filter(MC_GROUPS[st.group][1]).filter(p => !st.src || p[st.srcDim || "source"] === st.src)
+      .filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); })
       .filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q))
       .sort((a, b) => b.day.localeCompare(a.day) || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 
@@ -8307,7 +8333,7 @@
     function mcSessionsHtml(d, P) {
       const st = mcState();
       if (!st.sess || !d.rows.some(x => x.key === st.sess)) st.sess = P.cur[0].key;
-      const row = d.rows.find(x => x.key === st.sess);
+      const row = P.cur.find(x => x.key === st.sess) || mcSrcRow(d.rows.find(x => x.key === st.sess)); // numbers follow the Source filter
       const r = need(`masterclass:sess:${st.sess}`, () => getJSON(`/api/masterclass/session?key=${encodeURIComponent(st.sess)}`));
       const list = [...P.cur].sort((a, b) => b.start.localeCompare(a.start)).map(x => `<button class="mc-sess ${x.key === st.sess ? "on" : ""}" onclick="mcOpenSession('${x.key}')">
           <i class="mc-dot" style="background:${MC_TYPE_COLOR[x.market]}"></i><b>${esc(mcDay(x.day))}</b><small>${esc(MC_TYPE_SHORT[x.market])} · ${fmtNum(x.joined)} came</small></button>`).join("");
@@ -8324,7 +8350,7 @@
                 <div><span>Most at once</span><b>${fmtNum(row.peak)}</b></div><div><span>Avg min each</span><b>${fmtNum(row.avgMin)}</b></div>
               </div>
             </section>
-            <section class="card gs-graph"><h3>People in the room, minute by minute <small>· ${isAdmin() ? "tap the line to see who was there" : "hover for the numbers"}</small></h3>
+            <section class="card gs-graph"><h3>People in the room, minute by minute <small>· ${(st.srcF || "all") !== "all" ? "everyone in the room (the Source filter is not applied to this line) · " : ""}${isAdmin() ? "tap the line to see who was there" : "hover for the numbers"}</small></h3>
               ${r.data ? `<div class="chart-box" style="height:280px"><canvas id="mc-c-room" role="img" aria-label="People in the room each minute"></canvas></div>` : `<p class="muted">${r.error ? esc(r.error.message) : "Loading…"}</p>`}
             </section>
             ${at ? mcInRoomHtml(at, st) : ""}
@@ -8407,6 +8433,7 @@
     Object.assign(window, {
       mcTab(t) { Object.assign(mcState(), { tab: t, q: "", limit: 100, at: null }); render(); },
       mcType(k) { Object.assign(mcState(), { type: k, key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
+      mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
       mcPeriodPick(p) { Object.assign(mcState(), { period: p, key: "", sess: null, at: null, limit: 100 }); render(); },
       mcListAll(group) { mcState().period = "all"; mcList(group); },
       mcDim(k) { mcState().dim = k; render(); },

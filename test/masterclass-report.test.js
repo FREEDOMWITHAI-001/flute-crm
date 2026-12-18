@@ -53,3 +53,15 @@ test("RULE 'missed' people who already signed up for a later masterclass are mar
 test("RULE the six groups carry Harsh's names from the meeting (17 Dec)", () => {
   assert.deepEqual(mc.SEGMENTS.map(s => s[1]), ["Missed", "Attended < 45 min", "Attended 45+ min, did not pay", "Attended 45+ min, paid", "Joined late (after 45 min), did not pay", "Joined late (after 45 min), paid"]);
 });
+
+test("RULE the Source filter: each masterclass's numbers split by channel add back up to the whole (Sai 18 Dec)", async () => {
+  const sum = await mc.reportSummary();
+  for (const r of sum.rows) {
+    for (const k of ["registered", "joined", "missed", "left", "stayed", "late", "paid", "already"]) {
+      assert.equal(mc.SRC_CHANNELS.reduce((a, ch) => a + r.bySrc[ch][k], 0), r[k], `${r.key} ${k}`);
+    }
+    for (const g of Object.keys(r.segments)) assert.equal(mc.SRC_CHANNELS.reduce((a, ch) => a + r.bySrc[ch].segments[g], 0), r.segments[g]);
+  }
+  assert.equal(mc.channelOf("Organic"), "organic");
+  assert.equal(mc.channelOf(mc.ZOOM_ONLY), "zoom");
+});

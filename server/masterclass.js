@@ -258,7 +258,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       segments: seg,
       paid: count(p => p.paid === "paid"),
       already: count(p => p.paid === "already"),
-      bySource, by
+      bySource, by,
+      // Every number again, per source channel, so the page's Source filter (paid ads / organic / Zoom only) changes all of them
+      bySrc: Object.fromEntries(SRC_CHANNELS.map(ch => [ch, countsOf(people.filter(p => channelOf(p.source) === ch))]))
     },
     curve,
     people
@@ -276,6 +278,23 @@ export function nextSignup(signups, keys, day, kind) {
     if (later && (!best || s.day < best.day)) best = s;
   }
   return best ? { day: best.day, kind: best.kind } : null;
+}
+
+/** Source channels for the page's filter (Sai 18 Dec: "filter like organic and ads"). */
+export const SRC_CHANNELS = ["fb", "yt", "organic", "zoom", "other"];
+export const channelOf = source => source === "Facebook / Instagram ads" ? "fb" : source === "YouTube / Google ads" ? "yt"
+  : source === "Organic" ? "organic" : source === ZOOM_ONLY ? "zoom" : "other";
+/** The numbers of one masterclass for a set of its people (the whole row uses the same rules). */
+export function countsOf(people) {
+  const c = f => people.filter(f).length;
+  const segments = Object.fromEntries(SEGMENTS.map(([k]) => [k, c(p => p.segment === k)]));
+  return {
+    registered: c(p => p.registered), joined: c(p => p.joined), missed: c(p => p.registered && !p.joined),
+    missedCameLater: c(p => p.cameLater), missedNextReg: c(p => p.registered && !p.joined && p.nextReg),
+    left: c(p => p.clock === "left"), stayed: c(p => p.clock === "stayed"), late: c(p => p.clock === "late"),
+    stayedPaid: c(p => p.clock === "stayed" && p.paid === "paid"), paid: c(p => p.paid === "paid"), already: c(p => p.paid === "already"),
+    minutes: people.filter(p => p.joined).reduce((a, p) => a + p.minutes, 0), segments
+  };
 }
 
 /** One Zoom run on its own (kept for the rule tests). */
