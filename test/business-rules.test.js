@@ -780,8 +780,9 @@ test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever
   assert.equal(mcx.pickLead([b, a, lead], "2026-11-15", "india"), lead, "a more trusted sheet still wins");
 });
 
-test("RULE Masterclass Overview shows overall numbers too: an 'All time' period and all-time counts under each group (Sai 18 Dec)", () => {
+test("RULE Masterclass: overall numbers via 'All time' (period + on the big numbers); the six groups in ONE clean line; Lists picks a group from one dropdown (Sai 18 Dec)", () => {
   assert.ok(html.includes('[["30", "Last 30 days"], ["all", "All time"]'));
-  assert.ok(html.includes('if (period === "all") return { cur: rows, prev: [], label: "all time"'));
-  assert.ok(html.includes("All time: <b>") && html.includes("mcListAll("));
+  assert.ok(html.includes('class="mc-tile-all">All time: '));
+  assert.ok(html.includes('<div class="mc-gline">') && !html.includes("mcListAll("), "groups in one line, no all-time sub-lines");
+  assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
 });
