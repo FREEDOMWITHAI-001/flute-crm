@@ -1293,6 +1293,19 @@
     .dash-back { margin: 4px 0 12px; }
     /* GoSurila app page (Sai, 9 Dec) */
     .gs-status { font-size: 13px; color: var(--text-muted); margin: 2px 2px 0; }
+    .mc-table th.num { white-space: normal; min-width: 72px; font-size: 12px; }
+    .mc-tile .mc-d { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
+    .mc-d.good { color: #2f6f4f; } .mc-d.bad { color: #b3412e; }
+    .mc-foot { font-size: 12.5px; color: var(--text-muted); margin: 6px 2px 10px; }
+    .mc-h { margin: 0 0 8px; font-size: 15px; }
+    .mc-p { display: block; font-size: 11.5px; color: var(--text-muted); }
+    .mc-bars { display: grid; gap: 8px; padding-top: 4px; } .mc-bars hr { border: 0; border-top: 1px solid var(--border, #e3e8ef); margin: 4px 0; width: 100%; }
+    .mc-bar { display: grid; grid-template-columns: minmax(120px, 1.3fr) 2fr auto 40px; gap: 10px; align-items: center; font-size: 13px; }
+    .mc-track { height: 10px; background: #eef2f6; border-radius: 6px; overflow: hidden; } .mc-track i { display: block; height: 100%; background: #5b8fc7; }
+    .mc-bar small { color: var(--text-muted); text-align: right; }
+    @media (max-width: 640px) { .mc-bar { grid-template-columns: minmax(0, 1.4fr) 1fr auto 34px; gap: 6px; font-size: 12.5px; } .mc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mc-n { background: none; border: 0; padding: 2px 4px; color: var(--accent, #2457a6); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
+    .mc-n.on { background: var(--accent-soft, #e6eefb); font-weight: 600; }
     .gs-tabs { margin-top: 0; }
     .gs-graph h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
     .gs-say { margin: 0 0 10px; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
@@ -3523,9 +3536,9 @@
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp"],
+      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass"],
       "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
-      "Viewer": ["overview", "journey", "soon", "gosurila"]
+      "Viewer": ["overview", "journey", "soon", "gosurila", "masterclass"]
     };
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
@@ -3555,7 +3568,6 @@
         ["gosurila", "GoSurila app", "How learners move through the GoSurila app.", ["Sign-up to first video to first module", "Where people get stuck", "First evaluation done"]]] },
       { id: "customers", label: "Customers", icon: "users", mods: [
         ["people", "People", "One record for every lead, buyer and member.", ["Everything about a person on one page", "Lists you can reuse", "Data kept centrally, not in sheets"]],
-        ["webinars", "Webinars", "The Sunday webinar, step by step, with alerts.", ["Registered, joined WhatsApp, came, stayed, paid", "Compare weeks", "An alert when a step fails"]],
         ["affiliates", "Affiliates", "Referrals and what each affiliate is owed.", ["Who referred whom", "₹1,000 or ₹700 per referral", "Payouts due"]]] },
       { id: "shop", label: "Shop", icon: "credit", mods: [
         ["orders", "Orders", "Every flute order from payment to the learner's door.", ["One row per order: learner, flute, amount in ₹", "Which flute maker has it, and when it is due", "Courier and tracking, without another site"]],
@@ -3610,10 +3622,9 @@
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
     // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
-    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp"];
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass"];
 
     const COMING_SOON = [
-      { label: "Webinars", icon: "video" },
       { label: "Leads & Ads", icon: "megaphone" },
       { label: "Payments", icon: "credit" },
       { label: "Support Inbox", icon: "message" },
@@ -3674,6 +3685,11 @@
         <div class="page-head">
           <h1>GoSurila app <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
           <p>Who has not activated GoSurila, not watched a video, or not done an evaluation yet. Read from GoSurila; nothing is changed there.</p>
+        </div>`;
+      if (screen === "masterclass") return `
+        <div class="page-head">
+          <h1>Masterclass</h1>
+          <p>Every free masterclass on Zoom: who registered, who came, how long they stayed, and who bought Silver after it. Read from Zoom; nothing is changed there.</p>
         </div>`;
       if (screen === "whatsapp") return `
         <div class="page-head">
@@ -7937,6 +7953,216 @@
     const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "inactive7", "all"];
     // One flute's data; "both" gets its people from Straight + Side (each person is sent once)
     const gsFluteData = (d, k) => { const f = d.flutes[k] || d.flutes.both; return k === "both" && (d.flutes.straight?.people || d.flutes.side?.people) ? { ...f, people: [...(d.flutes.straight?.people || []), ...(d.flutes.side?.people || [])] } : f; };
+    // ---------------------------------------------------------------- Masterclass (meeting 17 Dec, built 18 Dec)
+    // Kundan's plan (project 02): last 30 days by default with month on month beside it; registered, came, missed;
+    // morning vs repeat; left before 45 min, stayed 45+, joined late; by source; stayed 45+ then bought.
+    // Minimal text, numbers you can tap: every number opens the people behind it (names and phones: Admins only).
+    const mcState = () => (state.mc ||= { market: "india", period: "30", open: null, q: "", limit: 100 });
+    const MC_PEOPLE = {
+      registered: ["Registered", p => p.registered], joined: ["Came", p => p.joined], missed: ["Missed", p => p.registered && !p.joined],
+      morning: ["Came to the morning class", p => p.came === "morning"], repeat: ["Came to the 8 pm repeat only", p => p.came === "repeat"],
+      left: ["Left before 45 min", p => p.clock === "left"], stayed: ["Stayed 45+ min", p => p.clock === "stayed"], late: ["Joined after 45 min", p => p.clock === "late"],
+      stayedPaid: ["Stayed 45+ min and bought", p => p.clock === "stayed" && p.paid === "paid"],
+      stayedNotPaid: ["Stayed 45+ min, not bought", p => p.clock === "stayed" && p.paid === "none"],
+      paid: ["Bought Silver", p => p.paid === "paid"], already: ["Already a customer", p => p.paid === "already"],
+      missed_seg: ["Missed", p => p.segment === "missed"], left_seg: ["Left before 45 min", p => p.segment === "left"],
+      stayed_unpaid: ["Stayed 45+ min, not paid", p => p.segment === "stayed_unpaid"], stayed_paid: ["Stayed 45+ min, paid", p => p.segment === "stayed_paid"],
+      late_unpaid: ["Joined after 45 min, not paid", p => p.segment === "late_unpaid"], late_paid: ["Joined after 45 min, paid", p => p.segment === "late_paid"]
+    };
+    const mcTime = iso => iso ? new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase() : "–";
+    const mcPct = (a, b) => b ? `${Math.round((a / b) * 100)}%` : "–";
+    const mcMonthName = ym => new Date(ym + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+    /** The days in a period, and the period before it (for the change arrows). "30" = last 30 days; "YYYY-MM" = that month. */
+    function mcPeriod(rows, period) {
+      const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+      const back = n => new Date(Date.parse(today + "T00:00:00Z") - n * 864e5).toISOString().slice(0, 10);
+      if (period === "30") return { cur: rows.filter(r => r.day > back(30) && r.day <= today), prev: rows.filter(r => r.day > back(60) && r.day <= back(30)), label: "Last 30 days", prevLabel: "the 30 days before" };
+      const [y, m] = period.split("-").map(Number), prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+      return { cur: rows.filter(r => r.day.startsWith(period)), prev: rows.filter(r => r.day.startsWith(prevYm)), label: mcMonthName(period), prevLabel: mcMonthName(prevYm) };
+    }
+    const MC_SUM_KEYS = ["registered", "joined", "missed", "morning", "repeat", "left", "stayed", "late", "stayedPaid", "paid", "already"];
+    function mcSum(rows) {
+      const t = Object.fromEntries(MC_SUM_KEYS.map(k => [k, 0]));
+      t.minutes = 0; t.segments = {}; t.bySource = {};
+      for (const r of rows) {
+        for (const k of MC_SUM_KEYS) t[k] += r[k] || 0;
+        t.minutes += (r.avgMin || 0) * (r.joined || 0);
+        for (const [k, v] of Object.entries(r.segments || {})) t.segments[k] = (t.segments[k] || 0) + v;
+        for (const [s, v] of Object.entries(r.bySource || {})) { const b = (t.bySource[s] ||= { registered: 0, joined: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
+      }
+      t.avgMin = t.joined ? Math.round(t.minutes / t.joined) : 0;
+      return t;
+    }
+    // A rate's change against the period before, in points ("▲ 3 pts"); good = the direction we want
+    function mcDelta(now, before, up = true) {
+      if (now == null || before == null || !Number.isFinite(now) || !Number.isFinite(before)) return "";
+      const d = Math.round(now - before);
+      if (!d) return `<small class="mc-d">same as before</small>`;
+      const good = (d > 0) === up;
+      return `<small class="mc-d ${good ? "good" : "bad"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pts</small>`;
+    }
+    let mcPollTimer = null;
+    function renderMasterclass(el) {
+      const r = need("masterclass", () => getJSON("/api/masterclass"));
+      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message || "Couldn't load the masterclasses. Reload the page.") : "Loading…"}</p></section>`; return; }
+      const d = r.data, st = mcState();
+      clearTimeout(mcPollTimer);
+      if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
+      const all = d.rows.filter(x => x.market === st.market);
+      const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort().reverse();
+      if (st.period !== "30" && !months.includes(st.period)) st.period = "30";
+      const P = mcPeriod(all, st.period), t = mcSum(P.cur), b = mcSum(P.prev), keys = P.cur.map(x => x.key).join(",");
+      const india = st.market === "india";
+      const rate = (a, z) => (z ? (a / z) * 100 : null);
+      const num = (col, n, k = keys) => isAdmin() && n ? `<button class="mc-n" onclick="mcOpen('${k}','${col}')" title="See these ${fmtNum(n)} people">${fmtNum(n)}</button>` : fmtNum(n);
+      const tile = (col, label, n, sub, delta) => `<button class="gs-tile mc-tile" ${isAdmin() && n ? `onclick="mcOpen('${keys}','${col}')"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}</button>`;
+      const status = `<div class="gs-status">${d.syncing ? `<b>Getting the masterclasses from Zoom…</b> ${fmtNum(d.syncing.done)} done so far.`
+        : d.syncedAt ? `Zoom data from <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="mcSync()">Get new from Zoom</button>` : ""}</div>`;
+      let html = `
+        <nav class="hub-tabs gs-tabs" aria-label="Masterclass">
+          ${d.markets.map(([id, l]) => `<button class="hub-tab ${st.market === id ? "on" : ""}" ${st.market === id ? 'aria-current="page"' : ""} onclick="mcMarket('${id}')">${esc(l)}</button>`).join("")}
+        </nav>
+        <div class="gs-top">
+          <div class="gs-seg" role="group" aria-label="Period">${[["30", "Last 30 days"], ...months.map(m => [m, mcMonthName(m)])].map(([id, l]) => `<button class="${st.period === id ? "on" : ""}" aria-pressed="${st.period === id}" onclick="mcPeriodPick('${id}')">${esc(l)}</button>`).join("")}</div>
+          ${status}
+        </div>`;
+      if (!P.cur.length) {
+        el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label.toLowerCase())}.</p></section>`;
+        return;
+      }
+      html += `
+        <div class="gs-tiles mc-tiles">
+          ${tile("registered", "Registered", t.registered, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`)}
+          ${tile("joined", "Came", t.joined, `${mcPct(t.joined, t.registered)} of registered`, mcDelta(rate(t.joined, t.registered), rate(b.joined, b.registered)))}
+          ${tile("missed", "Missed", t.missed, `${mcPct(t.missed, t.registered)} of registered`, mcDelta(rate(t.missed, t.registered), rate(b.missed, b.registered), false))}
+          ${tile("stayed", "Stayed 45+ min", t.stayed, `${mcPct(t.stayed, t.joined)} of those who came`, mcDelta(rate(t.stayed, t.joined), rate(b.stayed, b.joined)))}
+          ${tile("paid", "Bought Silver", t.paid, `${mcPct(t.paid, t.registered)} of registered`, mcDelta(rate(t.paid, t.registered), rate(b.paid, b.registered)))}
+        </div>
+        <p class="mc-foot">Arrows: change against ${esc(P.prevLabel)}. Bought = within ${fmtNum(d.paidDays)} days of the masterclass. ${num("already", t.already)} already customers came or registered; they are not counted as new buyers.</p>
+        <div class="gs-grid2">
+          <section class="card gs-graph"><h3>What happened to everyone who registered</h3><div class="chart-box" style="height:${Math.max(180, 46 * P.cur.length + 70)}px"><canvas id="mc-c-flow" role="img" aria-label="Missed, left early, joined late, stayed, bought, per masterclass"></canvas></div></section>
+          <section class="card gs-graph"><h3>${india ? "Morning or repeat · how long they stayed" : "How long they stayed"}</h3>
+            <div class="mc-bars">
+              ${(india ? [["morning", "Morning class", t.morning], ["repeat", "8 pm repeat only", t.repeat]] : []).concat([["left", "Left before 45 min", t.left], ["stayed", "Stayed 45+ min", t.stayed], ["late", "Joined after 45 min", t.late], ["stayedPaid", "Stayed 45+ min and bought", t.stayedPaid]])
+                .map(([k, l, n], i) => `${india && i === 2 ? `<hr>` : ""}<div class="mc-bar"><span>${esc(l)}</span><span class="mc-track"><i style="width:${t.joined ? Math.round((n / t.joined) * 100) : 0}%"></i></span><b>${num(k, n)}</b><small>${mcPct(n, t.joined)}</small></div>`).join("")}
+              <p class="mc-foot" style="margin:8px 0 0;">Share of the ${fmtNum(t.joined)} who came · average ${fmtNum(t.avgMin)} min each</p>
+            </div>
+          </section>
+        </div>
+        ${mcMonthsHtml(all)}
+        ${mcSourceHtml(t, keys, d)}
+        ${mcDaysHtml(P.cur, india)}`;
+      if (st.open) html += mcPeopleHtml(st);
+      el.innerHTML = html;
+      mcDrawFlow(P.cur);
+    }
+    // Month on month (the plan: "month on month beside it")
+    function mcMonthsHtml(all) {
+      const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort().reverse();
+      if (months.length < 2) return "";
+      return `<section class="card"><h3 class="mc-h">Month on month</h3><div class="table-wrap"><table class="data-table mc-table">
+        <thead><tr><th>Month</th><th class="num">Masterclasses</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Stayed 45+ min</th><th class="num">Bought</th><th class="num">Avg min</th></tr></thead>
+        <tbody>${months.map(m => { const rs = all.filter(x => x.day.startsWith(m)), s = mcSum(rs), k = rs.map(x => x.key).join(",");
+          const n = (col, v, of) => `${isAdmin() && v ? `<button class="mc-n" onclick="mcOpen('${k}','${col}')">${fmtNum(v)}</button>` : fmtNum(v)}${of != null ? `<small class="mc-p">${mcPct(v, of)}</small>` : ""}`;
+          return `<tr><td><b>${esc(mcMonthName(m))}</b></td><td class="num">${fmtNum(rs.length)}</td><td class="num">${n("registered", s.registered)}</td><td class="num">${n("joined", s.joined, s.registered)}</td><td class="num">${n("missed", s.missed, s.registered)}</td><td class="num">${n("stayed", s.stayed, s.joined)}</td><td class="num">${n("paid", s.paid, s.registered)}</td><td class="num">${fmtNum(s.avgMin)}</td></tr>`; }).join("")}</tbody>
+      </table></div></section>`;
+    }
+    // Where they came from (Lead Sheet "Lead Source"); creative theme follows when Meta access arrives
+    function mcSourceHtml(t, keys, d) {
+      const src = Object.entries(t.bySource).sort((a, b) => b[1].registered - a[1].registered);
+      if (!src.length) return "";
+      return `<section class="card"><h3 class="mc-h">Where they came from</h3>
+        <p class="mc-foot" style="margin:0 0 8px;">From the Lead Sheet${d.leadsFrom ? ` (sign-ups since ${esc(fmtDate(d.leadsFrom))}; earlier people show as "Not in Lead Sheet")` : ""}. Ad creative and theme come when Meta access works.</p>
+        <div class="table-wrap"><table class="data-table mc-table">
+        <thead><tr><th>Source</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Stayed 45+ min</th><th class="num">Bought</th></tr></thead>
+        <tbody>${src.map(([s, v]) => { const n = (col, x, of) => `${isAdmin() && x ? `<button class="mc-n" onclick="mcOpen('${keys}','${col}','${esc(s)}')">${fmtNum(x)}</button>` : fmtNum(x)}${of != null ? `<small class="mc-p">${mcPct(x, of)}</small>` : ""}`;
+          return `<tr><td><b>${esc(s)}</b></td><td class="num">${n("registered", v.registered)}</td><td class="num">${n("joined", v.joined, v.registered)}</td><td class="num">${n("stayed", v.stayed, v.joined)}</td><td class="num">${n("paid", v.paid, v.registered)}</td></tr>`; }).join("")}</tbody>
+      </table></div></section>`;
+    }
+    // Each masterclass, with Harsh's six groups (people who were already customers are kept out of them)
+    function mcDaysHtml(rows, india) {
+      const cols = [["registered", "Registered"], ["joined", "Came"], ...(india ? [["morning", "Morning"], ["repeat", "Repeat only"]] : []),
+        ["missed_seg", "Missed"], ["left_seg", "Left before 45 min"], ["stayed_unpaid", "Stayed 45+, not paid"], ["stayed_paid", "Stayed 45+, paid"],
+        ["late_unpaid", "Joined after 45, not paid"], ["late_paid", "Joined after 45, paid"], ["already", "Already customer"]];
+      const val = (x, k) => ({ missed_seg: x.segments.missed, left_seg: x.segments.left }[k] ?? x.segments[k] ?? x[k]);
+      return `<section class="card"><h3 class="mc-h">Each masterclass</h3>
+        <p class="mc-foot" style="margin:0 0 8px;">The six groups for messages. "45 min" = still in the class 45 minutes after it started (India 11:00 am, repeat 8:00 pm, International 8:30 pm). Already customers are not in the six groups.</p>
+        <div class="table-wrap"><table class="data-table mc-table">
+        <thead><tr><th>Masterclass</th>${cols.map(([, l]) => `<th class="num">${esc(l)}</th>`).join("")}<th class="num">Avg min</th></tr></thead>
+        <tbody>${rows.map(x => `<tr><td><b>${esc(fmtDate(x.day))}</b><small class="gs-sub">${x.sessions.map(s => esc(mcTime(s.start))).join(" + ")}</small></td>
+          ${cols.map(([k]) => { const n = val(x, k); return `<td class="num">${isAdmin() && n ? `<button class="mc-n" onclick="mcOpen('${x.key}','${k}')">${fmtNum(n)}</button>` : fmtNum(n)}</td>`; }).join("")}
+          <td class="num">${fmtNum(x.avgMin)}</td></tr>`).join("")}</tbody>
+      </table></div></section>`;
+    }
+    // One bar per masterclass: missed → left early → joined late → stayed (not bought) → stayed and bought
+    function mcDrawFlow(rows) {
+      const c = document.getElementById("mc-c-flow");
+      if (!c || typeof Chart === "undefined") return;
+      const xs = [...rows].reverse();
+      const parts = [["missed", "Missed", "#c9d3df", x => x.missed], ["left", "Left before 45 min", "#e3a76f", x => x.left], ["late", "Joined after 45 min", "#9fb3c8", x => x.late],
+        ["stayedNotPaid", "Stayed 45+, not bought", "#5b8fc7", x => x.stayed - x.stayedPaid], ["stayedPaid", "Stayed 45+ and bought", "#2f6f4f", x => x.stayedPaid]];
+      state.charts.mcFlow = new Chart(c, {
+        type: "bar",
+        data: { labels: xs.map(x => fmtShortDay(x.day)), datasets: parts.map(([, l, color, f]) => ({ label: l, data: xs.map(f), backgroundColor: color })) },
+        options: { indexAxis: "y", maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } }, scales: { x: { stacked: true, beginAtZero: true }, y: { stacked: true } },
+          onClick: (_e, els) => { if (els.length && isAdmin()) mcOpen(xs[els[0].index].key, parts[els[0].datasetIndex][0]); } }
+      });
+    }
+    function mcPeopleHtml(st) {
+      const r = need(`masterclass:${st.open.keys}`, () => getJSON(`/api/masterclass/people?keys=${encodeURIComponent(st.open.keys)}`));
+      if (!r.data) return `<section class="card" id="mc-people"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
+      const list = mcList(r.data.days, st), shown = list.slice(0, st.limit), many = r.data.days.length > 1;
+      const label = (MC_PEOPLE[st.open.col] || [st.open.col])[0];
+      const when = many ? `${fmtNum(r.data.days.length)} masterclasses` : fmtDate(r.data.days[0].day);
+      return `
+        <section class="card gs-flute" id="mc-people">
+          <div class="gs-listhead"><b>${esc(label)}</b>${st.open.src ? ` · from ${esc(st.open.src)}` : ""} · ${esc(when)} · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"} <button class="gs-link" onclick="mcClose()">close</button></div>
+          <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
+            <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
+          <div class="table-wrap"><table class="data-table gs-table">
+            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>Came</th><th class="num">Minutes</th><th>Source</th><th>Bought Silver</th></tr></thead>
+            <tbody>${shown.map(p => `<tr>
+              <td>${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td>
+              <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              ${many ? `<td>${esc(fmtShortDay(p.day))}</td>` : ""}
+              <td>${p.joined ? `${esc(mcTime(p.firstJoin))}–${esc(mcTime(p.lastLeave))}${p.came === "repeat" ? " (repeat)" : p.cameBoth ? " (+ repeat)" : ""}` : p.registered ? "Did not come" : "–"}</td>
+              <td class="num">${p.joined ? fmtNum(p.minutes) : "–"}</td>
+              <td>${esc(p.source || "–")}</td>
+              <td>${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Nobody here.</td></tr>`}</tbody>
+          </table></div>
+          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
+        </section>`;
+    }
+    function mcList(days, st) {
+      const test = (MC_PEOPLE[st.open.col] || [, () => false])[1];
+      return days.flatMap(x => x.people.map(p => ({ ...p, day: x.day })))
+        .filter(test).filter(p => !st.open.src || p.source === st.open.src)
+        .filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q))
+        .sort((a, b) => b.day.localeCompare(a.day) || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
+    }
+    Object.assign(window, {
+      mcMarket(k) { Object.assign(mcState(), { market: k, period: "30", open: null, q: "", limit: 100 }); render(); },
+      mcPeriodPick(p) { Object.assign(mcState(), { period: p, open: null, q: "", limit: 100 }); render(); },
+      mcOpen(keys, col, src = null) { Object.assign(mcState(), { open: { keys, col, src }, q: "", limit: 100 }); render(); setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); },
+      mcClose() { mcState().open = null; render(); },
+      mcMore() { mcState().limit += 200; render(); },
+      mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
+      async mcSync() {
+        try { const r = await apiFetch("POST", "/api/masterclass/sync"); showToast(r.started ? "Getting the masterclasses from Zoom…" : "Already getting them…"); }
+        catch (e) { showToast(e.message || "Couldn't start", "error"); }
+        invalidate("masterclass");
+      },
+      mcExport() {
+        const st = mcState(), d = store.data.get(`masterclass:${st.open.keys}`);
+        if (!d) return;
+        const label = (MC_PEOPLE[st.open.col] || [st.open.col])[0];
+        exportCSV(`masterclass-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
+          ["Masterclass", "Name", "Email", "Phone", "Registered", "Came", "First joined", "Last left", "Minutes", "Source", "Bought Silver on"],
+          mcList(d.days, st).map(p => [p.day, p.name, p.email, p.phone, p.registered ? "Yes" : "No", p.came || "", mcTime(p.firstJoin), mcTime(p.lastLeave), p.joined ? p.minutes : "", p.source || "", p.paidOn || ""]));
+      }
+    });
+
     let gsPollTimer = null;
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
@@ -9878,6 +10104,11 @@
                         <span class="nav-icon">${iconSvg("video", 18)}</span>
                         <span class="nav-label">GoSurila app</span>
                       </a>` : ""}
+                    ${allowed.includes("masterclass") ? `
+                      <a href="#/masterclass" class="nav-item ${screen === "masterclass" ? "active" : ""}" ${screen === "masterclass" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Masterclass: registered, came, stayed 45 min, paid">
+                        <span class="nav-icon">${iconSvg("calendar", 18)}</span>
+                        <span class="nav-label">Masterclass</span>
+                      </a>` : ""}
                     ${allowed.includes("whatsapp") ? `
                       <a href="#/whatsapp" class="nav-item ${screen === "whatsapp" ? "active" : ""}" ${screen === "whatsapp" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="WhatsApp: messages people send us, and our replies">
                         <span class="nav-icon">${iconSvg("message", 18)}</span>
@@ -9909,7 +10140,7 @@
               <main class="content-area">
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
-                  ${screen === "whatsapp" ? "" : `<div class="page-controls">
+                  ${screen === "whatsapp" || screen === "masterclass" ? "" : `<div class="page-controls">
                     <select class="select-control" aria-label="Select batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
@@ -10106,6 +10337,7 @@
       let { screen, param } = getRoute();
       // The GoSurila module is open now: its old "Coming soon" address goes to the real page
       if (screen === "soon" && param === "gosurila") { window.location.hash = "#/gosurila"; return; }
+      if (screen === "soon" && param === "webinars") { window.location.hash = "#/masterclass"; return; }
       if (screen === "soon") {
         // Open the page's group once when you arrive; after that the group folds and unfolds on click
         if (state.soonSlug !== param) { const hit = findSoon(param); if (hit) state.navOpen.add(hit.group.id); }
@@ -10147,6 +10379,7 @@
       else if (screen === "settings") renderSettings(contentEl, ctx);
       else if (screen === "soon") renderSoon(contentEl, ctx);
       else if (screen === "gosurila") renderGosurila(contentEl, ctx);
+      else if (screen === "masterclass") renderMasterclass(contentEl, ctx);
       else if (screen === "whatsapp") renderWhatsApp(contentEl, ctx);
 
       restoreUi(snap);

@@ -363,7 +363,78 @@ const MIGRATIONS = [
      received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      error TEXT
    );
-   ALTER TABLE wa_webhook_events ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE wa_webhook_events ENABLE ROW LEVEL SECURITY`,
+  // Masterclass analytics (meeting 17 Dec, built 18 Dec on Sai's ok): every masterclass held on Zoom (one row per
+  // time it ran), who joined and when, who registered (with phone), and sales/leads imported from the Lead Sheet.
+  `CREATE TABLE IF NOT EXISTS mc_webinars (
+     uuid TEXT PRIMARY KEY,
+     webinar_id TEXT NOT NULL,
+     zoom_account TEXT NOT NULL,
+     host_email TEXT,
+     topic TEXT,
+     kind TEXT NOT NULL,
+     start_time TIMESTAMPTZ NOT NULL,
+     end_time TIMESTAMPTZ,
+     participants_count INTEGER,
+     synced_at TIMESTAMPTZ,
+     error TEXT
+   );
+   CREATE INDEX IF NOT EXISTS mc_webinars_start ON mc_webinars(start_time);
+   ALTER TABLE mc_webinars ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS mc_participants (
+     id BIGSERIAL PRIMARY KEY,
+     uuid TEXT NOT NULL REFERENCES mc_webinars(uuid) ON DELETE CASCADE,
+     name TEXT,
+     email TEXT,
+     join_time TIMESTAMPTZ,
+     leave_time TIMESTAMPTZ
+   );
+   CREATE INDEX IF NOT EXISTS mc_participants_uuid ON mc_participants(uuid);
+   ALTER TABLE mc_participants ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS mc_registrants (
+     webinar_id TEXT NOT NULL,
+     registrant_id TEXT NOT NULL,
+     name TEXT,
+     email TEXT,
+     phone TEXT,
+     country TEXT,
+     create_time TIMESTAMPTZ,
+     PRIMARY KEY (webinar_id, registrant_id)
+   );
+   ALTER TABLE mc_registrants ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS mc_sales (
+     source_key TEXT PRIMARY KEY,
+     sheet TEXT NOT NULL,
+     order_id TEXT,
+     name TEXT,
+     email TEXT,
+     phone TEXT,
+     paid_on DATE,
+     amount NUMERIC,
+     currency TEXT,
+     coupon TEXT,
+     paid_via TEXT,
+     product TEXT
+   );
+   ALTER TABLE mc_sales ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS mc_leads (
+     source_key TEXT PRIMARY KEY,
+     sheet TEXT NOT NULL,
+     signed_up_at TEXT,
+     name TEXT,
+     email TEXT,
+     phone TEXT,
+     lead_source TEXT,
+     platform TEXT,
+     campaign_id TEXT,
+     adset_id TEXT,
+     ad_id TEXT,
+     placement TEXT,
+     webinar_tag TEXT,
+     country TEXT
+   );
+   CREATE INDEX IF NOT EXISTS mc_leads_tag ON mc_leads(webinar_tag);
+   ALTER TABLE mc_leads ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

@@ -601,3 +601,106 @@ test("RULE Customers keeps the plain layout: search on top, one row of filters w
   assert.ok(!html.includes("cust-tiles") && !html.includes("cf-group"), "no tiles, no grouped filters");
   assert.match(html, /\.cust-filters \{ display: flex; flex-wrap: wrap; gap: 8px 8px;/);
 });
+
+// ---------------------------------------------------------------- Masterclass (meeting 17 Dec; Sai's ok 18 Dec)
+import * as mcx from "../server/masterclass.js";
+const mcWeb = (topic, start, uuid = "u1") => ({ uuid, webinar_id: "w1", topic, kind: mcx.classifyWebinar(topic)?.kind, start_time: start });
+const mcRun = (w, regs, parts, learners = [], sales = []) => mcx.masterclassReport(w, regs, parts, mcx.buildBuyerIndex(learners, sales));
+const india13 = mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 11 am", "2026-12-13T05:15:00Z"); // Zoom doors 10:45
+
+test("RULE masterclass types come from the Zoom name; tests are not masterclasses (Sai, 18 Dec)", () => {
+  assert.deepEqual(mcx.classifyWebinar("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 11 am"), { kind: "india", startMin: 660 });
+  assert.equal(mcx.classifyWebinar("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm").kind, "repeat");
+  assert.equal(mcx.classifyWebinar("Flute Masterclass with Harsh Dave - Sunday 15th Nov, 1 pm").kind, "india");
+  assert.equal(mcx.classifyWebinar("Flute Masterclass : 3 Principles to Play beautiful Melodies on Flute").kind, "intl");
+  assert.equal(mcx.classifyWebinar("The Flute Command Journey - Master Rhythm, Expression & Performance").kind, "showcase");
+  for (const t of ["My Webinar", "test1", "Anil test - 23", "trial run", "Side Flute Sessions"]) assert.equal(mcx.classifyWebinar(t), null, t);
+});
+
+test("RULE the 45-minute cutoff counts from the fixed class time (11:00), not Zoom's door time (Sai 17-18 Dec)", () => {
+  const { row } = mcRun(india13, [], []);
+  assert.equal(row.start, "2026-12-13T05:30:00.000Z"); // 11:00 IST although Zoom opened at 10:45
+  assert.equal(row.cutoff, "2026-12-13T06:15:00.000Z"); // 11:45 IST
+  assert.equal(mcx.CUTOFF_MIN, 45);
+  const intl = mcRun(mcWeb("Flute Masterclass : 3 Principles to Play beautiful Melodies on Flute", "2026-12-12T14:45:00Z"), [], []).row;
+  assert.equal(intl.start, "2026-12-12T15:00:00.000Z"); // 8:30 pm IST
+});
+
+test("RULE masterclass segments go by the clock at the 45-minute mark; one person = one row (Harsh 17 Dec, Sai 18 Dec)", () => {
+  const regs = [
+    { name: "Missed", email: "m@x.in" },
+    { name: "Left", email: "l@x.in" },
+    { name: "Stayed", email: "s@x.in", phone: "9876500001" },
+    { name: "Late", email: "late@x.in" }
+  ];
+  const parts = [
+    { email: "l@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T06:00:00Z" },       // gone by 11:45
+    { email: "l@x.in", join_time: "2026-12-13T06:40:00Z", leave_time: "2026-12-13T07:00:00Z" },       // back after: still "left"
+    { email: "s@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" },       // phone…
+    { email: "s.other@x.in", join_time: "2026-12-13T05:25:00Z", leave_time: "2026-12-13T07:00:00Z" }, // …a 2nd device
+    { email: "late@x.in", join_time: "2026-12-13T06:30:00Z", leave_time: "2026-12-13T07:20:00Z" }
+  ];
+  const { row, people } = mcRun(india13, regs, parts);
+  assert.deepEqual(row.segments, { missed: 1, left: 1, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
+  assert.equal(row.registered, 4);
+  assert.equal(row.joinedNotRegistered, 1, "a second email not on the list is its own person unless email or phone ties it");
+  // Overlapping devices count once
+  assert.equal(mcx.minutesOf(mcx.mergeIntervals([parts[2], { join_time: "2026-12-13T05:25:00Z", leave_time: "2026-12-13T07:00:00Z" }])), 120);
+  assert.equal(people.find(p => p.name === "Left").minutes, 60);
+});
+
+test("RULE masterclass paid = bought Silver on the day or within 7 days; before = Already a customer; refunds never (Sai 18 Dec)", () => {
+  const regs = [{ name: "A", email: "a@x.in" }, { name: "B", email: "b@x.in" }, { name: "C", email: "c@x.in" }, { name: "D", email: "d@x.in" }, { name: "E", email: "e@x.in", phone: "+91 98765 00005" }];
+  const parts = ["a", "b", "c", "d", "e"].map(k => ({ email: `${k}@x.in`, join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" }));
+  const learners = [
+    { email: "a@x.in", paymentDate: "2026-12-13", status: "paid" },     // same day → paid
+    { email: "b@x.in", paymentDate: "2026-12-21", status: "paid" },     // day 8 → not this masterclass
+    { email: "c@x.in", paymentDate: "2026-11-01", status: "paid" },     // before → already a customer
+    { email: "d@x.in", paymentDate: "2026-12-14", status: "refunded" }, // refunded → not paid
+    { email: "other@x.in", phone: "9876500005", paymentDate: "2026-12-20", status: "paid" } // E paid with another email, same phone
+  ];
+  const { row } = mcRun(india13, regs, parts, learners, [{ email: "zero@x.in", amount: 0, paid_on: "2026-12-13" }]);
+  assert.equal(row.paid, 2);
+  assert.equal(row.already, 1);
+  assert.deepEqual(row.segments, { missed: 0, left: 0, stayed_unpaid: 2, stayed_paid: 2, late_unpaid: 0, late_paid: 0 }, "already customers are kept out of the segments");
+  assert.equal(mcx.PAID_DAYS, 7);
+});
+
+test("RULE masterclass matching never uses names: a lead with a buyer's name stays a lead (18 Dec)", () => {
+  const { row } = mcRun(india13, [{ name: "Ravi Kumar", email: "ravi.lead@x.in" }], [{ name: "Ravi Kumar", email: "ravi.lead@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" }],
+    [{ name: "Ravi Kumar", email: "ravi.buyer@x.in", paymentDate: "2026-12-13", status: "paid" }]);
+  assert.equal(row.paid, 0);
+});
+
+test("RULE India morning + 8 pm repeat are one masterclass day; came to the repeat only = not missed (Kundan's plan, 18 Dec)", () => {
+  const morning = { w: india13, regs: [{ name: "M", email: "m@x.in" }, { name: "R", email: "r@x.in" }, { name: "Both", email: "b@x.in" }, { name: "No", email: "n@x.in" }],
+    parts: [{ email: "m@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:00:00Z" }, { email: "b@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T05:50:00Z" }] };
+  const repeat = { w: mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm", "2026-12-13T14:15:00Z", "u2"), regs: [],
+    parts: [{ email: "r@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T16:00:00Z" }, { email: "b@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T16:00:00Z" }] };
+  const { row, people } = mcx.dayReport([morning, repeat], mcx.buildBuyerIndex([]));
+  assert.equal(row.key, "india:2026-12-13");
+  assert.deepEqual([row.registered, row.joined, row.missed, row.morning, row.repeat], [4, 3, 1, 2, 1]);
+  assert.equal(people.find(p => p.name === "R").clock, "stayed", "the repeat has its own 45-minute mark (8:45 pm)");
+  assert.equal(people.find(p => p.name === "Both").came, "morning");
+  assert.equal(people.find(p => p.name === "Both").minutes, 110);
+});
+
+test("RULE masterclass source = the person's Lead Sheet sign-up for that masterclass (Kundan's plan: every split by source)", () => {
+  const leadIx = mcx.buildLeadIndex([
+    { email: "a@x.in", lead_source: "facebook-english", webinar_tag: "6December2026-FW" },
+    { email: "a@x.in", lead_source: "Youtube-English", webinar_tag: "13December2026-FW" }
+  ]);
+  const { row, people } = mcx.dayReport([{ w: india13, regs: [{ name: "A", email: "a@x.in" }, { name: "B", email: "b@x.in" }], parts: [] }], mcx.buildBuyerIndex([]), { leadIx });
+  assert.equal(people.find(p => p.name === "A").source, "Youtube-English");
+  assert.equal(people.find(p => p.name === "B").source, "Not in Lead Sheet");
+  assert.equal(row.bySource["Youtube-English"].registered, 1);
+  assert.equal(mcx.tagDay("22November2026-FW"), "2026-11-22");
+});
+
+test("RULE Masterclass page: in the menu for Admins and Viewers, last 30 days first, month on month, by source (Kundan's plan, 18 Dec)", () => {
+  assert.match(html, /"Admin": \[[^\]]*"masterclass"/);
+  assert.match(html, /"Viewer": \[[^\]]*"masterclass"/);
+  assert.match(html, /state\.mc \|\|= \{ market: "india", period: "30"/);
+  assert.ok(html.includes("Month on month") && html.includes("Where they came from") && html.includes("What happened to everyone who registered"));
+  assert.ok(!html.includes('["webinars", "Webinars"'), "Webinars is no longer 'coming soon'");
+});

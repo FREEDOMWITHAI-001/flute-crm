@@ -15,6 +15,7 @@ import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
 import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./gosurila.js";
 import * as wa from "./whatsapp.js";
+import * as mc from "./masterclass.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -280,6 +281,35 @@ export function createApp() {
     // Names only (videos, exercises), for the labels of what a click opened
     out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: x.name })) };
     res.json(out);
+  }));
+
+  // Masterclass analytics (meeting 17 Dec, built 18 Dec): one row per masterclass; names and phones for Admins only
+  app.get("/api/masterclass", requireRole("Admin", "Viewer"), h(async (req, res) => {
+    const d = await mc.masterclassData();
+    const s = mc.masterclassSyncing();
+    res.json({ rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS,
+      syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, leadsFrom: d.leadsFrom, syncing: s ? { startedAt: s.startedAt, done: s.done, found: s.found } : null });
+  }));
+  // People of several masterclass days at once (a period = the days in it), e.g. ?keys=india:2026-12-13,india:2026-12-06
+  app.get("/api/masterclass/people", ADMIN, h(async (req, res) => {
+    const d = await mc.masterclassData();
+    const keys = String(req.query.keys || "").split(",").filter(Boolean).slice(0, 60);
+    const days = keys.map(k => d.byKey.get(k)).filter(Boolean);
+    if (!days.length) return res.status(404).json({ error: "Masterclass not found" });
+    res.json({ days: days.map(x => ({ key: x.row.key, day: x.row.day, people: x.people })) });
+  }));
+  // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
+  app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {
+    const already = !!mc.masterclassSyncing();
+    if (!already) mc.syncMasterclasses().catch(e => console.error("Masterclass sync failed:", e.message));
+    res.json({ started: !already });
+  }));
+  app.post("/api/masterclass/import", ADMIN, h(async (req, res) => {
+    const { kind, sheet, csv } = req.body || {};
+    if (!["sales", "leads"].includes(kind)) throw bad("kind must be sales or leads");
+    if (!sheet || typeof sheet !== "string" || sheet.length > 80) throw bad("Give the tab name");
+    if (!csv || typeof csv !== "string") throw bad("No CSV text");
+    res.json(await mc.importSheet(kind, sheet.trim(), csv));
   }));
 
   app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {
