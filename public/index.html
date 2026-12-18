@@ -3614,6 +3614,17 @@
       .gs-flute .gs-table tr.mc-prow, .gs-flute .gs-table tr.mc-prow td.mc-pname { height: auto; min-height: 0; padding-right: 0; white-space: normal; }
       #screen-content .gs-flute .gs-filters .mc-f-group ~ label select { font-size: 12.5px; }
     }
+    /* Person journey (Sai 18 Dec) */
+    .pj-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .pj-head h2 { margin: 0 0 4px; } .pj-contact { margin: 0 0 10px; font-size: 14px; }
+    .pj-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; } .pj-bar h3 { margin: 0; }
+    .pj-f { max-width: 220px; }
+    .pj-tl .pj-year { list-style: none; font-weight: 700; font-size: 12px; color: var(--text-muted); letter-spacing: .05em; margin: 12px 0 4px; }
+    .mc-pname a.nm { color: inherit; font-weight: 600; text-decoration: none; border-bottom: 1px dashed var(--border-strong, #9aa5b1); }
+    /* Lists filters: space between Group, Masterclass and Source */
+    .gs-flute .gs-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+    .gs-flute .gs-filters > label { flex: 1 1 200px; min-width: 0; max-width: 320px; } .gs-flute .gs-filters > label select { width: 100%; min-width: 0; box-sizing: border-box; }
+    .gs-flute td.mc-pname a.nm { border-bottom: 1px dashed currentColor; } .gs-flute td.mc-pname a.nm:hover { color: var(--accent, #1f6b45); }
   </style>
 </head>
 <body>
@@ -3665,10 +3676,10 @@
       </div>`;
     }
     const PARTICIPANT_CAP = 200;
-    const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "lists", "callstats", "review", "sync", "settings"];
+    const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "person", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass"],
+      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "person", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass"],
       "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
       "Viewer": ["overview", "journey", "soon", "gosurila", "masterclass"]
     };
@@ -3754,7 +3765,7 @@
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
     // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
-    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass"];
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass", "person"];
 
     const COMING_SOON = [
       { label: "Leads & Ads", icon: "megaphone" },
@@ -3811,7 +3822,7 @@
       return `Updated ${day === today ? "" : day + ", "}${time}`;
     }
     function pageHeadHtml(screen, lastIso) {
-      if (screen === "soon") return "";
+      if (screen === "soon" || screen === "person") return ""; // the person page has its own header card
       if (screen === "lists" && state.callQueueOpen) return "";
       if (screen === "gosurila") return `
         <div class="page-head">
@@ -3872,6 +3883,7 @@
     function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* storage unavailable */ } }
 
     const state = {
+      personFilter: "all",
       authRequired: false,
       user: null,
       batchId: null,
@@ -7289,6 +7301,54 @@
       none: "No Zoom attendance matched to this learner yet"
     };
 
+    // ---- One person, start to end (Sai 18 Dec: "if I open a lead from any page we need his journey from start to end")
+    // #/person/e:<email> or #/person/p:<phone>; matched by email or phone only. Oldest first.
+    const personHash = (email, phone) => email ? "#/person/" + encodeURIComponent("e:" + String(email).trim().toLowerCase()) : phone ? "#/person/" + encodeURIComponent("p:" + String(phone).replace(/[^\d+]/g, "")) : "";
+    function personLink(p, text) {
+      const h = isAdmin() ? personHash(p.email, p.phone) : "";
+      return h ? `<a class="nm" href="${h}" onclick="event.stopPropagation()" title="See ${esc(p.name || "this person")}'s journey">${text}</a>` : text;
+    }
+    function renderPerson(el, ctx) {
+      const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
+      if (!val || !["e:", "p:"].includes(kind)) { el.innerHTML = renderErrorCard(new ApiError(404, "That link isn't valid."), "", { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" }); return; }
+      const key = "person:" + v;
+      const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
+      if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
+      const d = res.data, c = d.counts || {};
+      const ico = { signup: "list", masterclass: "calendar", missed: "x", upcoming: "calendar", paid: "credit", refund: "credit", call: "phone", whatsapp: "message", email: "inbox", meeting: "users", note: "list", session: "calendar", registered: "check", batch: "users", dnc: "lock" };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]] };
+      const pf = PF[state.personFilter] ? state.personFilter : "all";
+      const items = (d.items || []).filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
+      const tel = String(d.phone || "").replace(/[^\d+]/g, "");
+      let year = "";
+      el.innerHTML = `
+        <div class="pj-top"><button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/masterclass')">${iconSvg("chevronLeft", 14)} Back</button>
+          ${d.learners && d.learners.length ? d.learners.map(l => `<a class="btn btn-sm" href="#/learner/${Number(l.id)}">Open in Hackathon →</a>`).join("") : ""}</div>
+        <section class="card pj-head">
+          <h2>${esc(d.name || "Unnamed")}</h2>
+          <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p>
+          <div class="jr-counts">
+            <span class="jr-c"><b>${fmtNum(c.signups || 0)}</b> sign-ups</span>
+            <span class="jr-c"><b>${fmtNum(c.came || 0)}</b> of ${fmtNum(c.masterclasses || 0)} masterclasses came</span>
+            <span class="jr-c"><b>${fmtNum(c.bought || 0)}</b> bought</span>
+            ${d.learners && d.learners.length ? `<span class="jr-c">in the Hackathon</span>` : ""}
+          </div>
+        </section>
+        <section class="card">
+          <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
+            <select class="select-control pj-f" onchange="state.personFilter = this.value; render()" aria-label="Show">${Object.entries(PF).map(([k, [l, kinds]]) => `<option value="${k}" ${pf === k ? "selected" : ""}>${esc(l)} (${fmtNum(kinds ? (d.items || []).filter(x => kinds.includes(x.kind)).length : (d.items || []).length)})</option>`).join("")}</select></div>
+          ${items.length ? `<ul class="jr-tl pj-tl">${items.map(x => {
+            const y = x.at.slice(0, 4), head = y !== year ? `<li class="pj-year">${y}</li>` : ""; year = y;
+            const open = x.key && x.kind !== "upcoming" ? ` <button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">open</button>` : x.learnerId ? ` <a class="link-btn" href="#/learner/${Number(x.learnerId)}">open</a>` : "";
+            return head + `<li class="jr-i k-${esc(x.kind)}">
+              <span class="jr-ic">${iconSvg(ico[x.kind] || "list", 13)}</span>
+              <div class="jr-t"><b>${esc(x.title)}</b>${x.detail ? ` <span class="muted">· ${esc(x.detail)}</span>` : ""}${open}
+                ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
+                <small>${esc(x.dateOnly ? fmtStamp(x.at).split(",")[0] : fmtStamp(x.at))}${x.by ? ` · ${esc(x.by)}` : ""}</small></div></li>`;
+          }).join("")}</ul>` : `<p class="muted">Nothing of this kind.</p>`}
+        </section>`;
+    }
+
     function renderLearnerProfile(el, ctx) {
       const { boot, param } = ctx;
       const id = Number(param);
@@ -7316,6 +7376,7 @@
             ${canAccessHash("#/whatsapp") ? `<button class="btn btn-sm" onclick="waStartChat(${Number(l.id)})" title="Open their WhatsApp chat">${iconSvg("message", 14)} WhatsApp</button>` : ""}
             <button class="btn btn-sm" data-phone="${esc(l.phone)}" onclick="copyNumbers([this.dataset.phone])">${iconSvg("copy", 14)} Copy phone</button>
           </span>` : ""}
+          ${personHash(l.email, l.phone) ? `<a class="btn btn-sm" href="${personHash(l.email, l.phone)}" title="Masterclass, Hackathon, calls and payments, oldest first">Whole journey, start to end →</a>` : ""}
         </div>
       `;
 
@@ -8432,8 +8493,8 @@
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
-            <tbody>${shown.map(p => `<tr class="mc-prow">
-              <td class="mc-pname">${mcPhoneCard(p, true)}${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
+            <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
+              <td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
               <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
@@ -8493,7 +8554,7 @@
       const ppl = (at.data.inRoom || []).filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
       return `<section class="card gs-flute" id="mc-people"><div class="gs-listhead"><b>In the room at ${esc(mcTime(st.at))}</b> · ${fmtNum(ppl.length)} people <button class="gs-link" onclick="mcAt(null)">close</button></div>
         <div class="table-wrap"><table class="data-table gs-table"><thead><tr><th>Name</th><th>Phone</th><th>In the class</th><th class="num">Minutes</th><th>Source</th><th>Bought Silver</th></tr></thead>
-        <tbody>${ppl.slice(0, st.limit).map(p => `<tr><td>${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td><td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+        <tbody>${ppl.slice(0, st.limit).map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
           <td>${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}</td><td class="num">${fmtNum(p.minutes)}</td><td>${esc(p.source || "–")}</td><td>${p.paidOn ? esc(fmtDate(p.paidOn)) + (p.paid === "already" ? " (before)" : "") : "–"}</td></tr>`).join("")}</tbody></table></div>
         ${ppl.length > st.limit ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(ppl.length - st.limit)} left)</button>` : ""}</section>`;
     }
@@ -10578,7 +10639,7 @@
               <main class="content-area">
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
-                  ${screen === "whatsapp" || screen === "masterclass" ? "" : `<div class="page-controls">
+                  ${screen === "whatsapp" || screen === "masterclass" || screen === "person" ? "" : `<div class="page-controls">
                     <select class="select-control" aria-label="Select batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
@@ -10811,6 +10872,7 @@
       else if (screen === "session") renderSessionDetail(contentEl, ctx);
       else if (screen === "learners") renderLearners(contentEl, ctx);
       else if (screen === "learner") renderLearnerProfile(contentEl, ctx);
+      else if (screen === "person") renderPerson(contentEl, ctx);
       else if (screen === "lists") renderLists(contentEl, ctx);
       else if (screen === "review") renderReviewQueue(contentEl, ctx);
       else if (screen === "sync") renderSyncAlerts(contentEl, ctx);

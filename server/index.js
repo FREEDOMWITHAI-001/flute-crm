@@ -669,6 +669,34 @@ export function createApp() {
     const id = Number(req.params.id);
     const learner = await q1(`SELECT id FROM learners WHERE id = $1`, [id]);
     if (!learner) throw bad("Learner not found", 404);
+    const { counts, items } = await learnerJourney(id);
+    res.json({ counts, items: items.slice(0, 150), total: items.length });
+  }));
+  // One person from start to end, oldest first (Sai 18 Dec): masterclass sign-ups, masterclasses, purchases, and the
+  // Hackathon journey when the same email/phone is a learner. Opened from any name (#/person/<email or phone>).
+  app.get("/api/person", requireRole("Admin", "Team member"), h(async (req, res) => {
+    const email = String(req.query.email || "").trim(), phone = String(req.query.phone || "").trim();
+    const person = await mc.personJourney({ email, phone });
+    if (!person) throw bad("Give an email or a phone");
+    const ids = [...new Set([...person.ids, normEmail(email) && "e:" + normEmail(email), phoneKey(phone) && "p:" + phoneKey(phone)].filter(Boolean))];
+    const ems = ids.filter(k => k.startsWith("e:")).map(k => k.slice(2)), phs = ids.filter(k => k.startsWith("p:")).map(k => k.slice(2));
+    const learners = await q(`SELECT id, name FROM learners
+      WHERE lower(trim(coalesce(email, ''))) = ANY($1::text[]) OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ANY($2::text[]) ORDER BY id`, [ems.length ? ems : ["-"], phs.length ? phs : ["-"]]);
+    const hack = [];
+    for (const l of learners) hack.push(...(await learnerJourney(l.id)).items.map(x => ({ ...x, learnerId: l.id })));
+    // One purchase, one line: the sales sheet row and the TagMango payment of the same day are the same purchase
+    const istDay = at => new Date(new Date(at).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+    const sales = person.items.filter(x => x.sale);
+    for (const x of hack.filter(x => x.kind === "paid")) {
+      const same = sales.find(s => istDay(s.at) === istDay(x.at));
+      if (same) { x.detail = [x.detail, same.detail].filter(Boolean).join(" · "); same.merged = true; }
+    }
+    // a purchase sorts after that day's masterclass (dates only, no time)
+    const sortAt = x => (x.kind === "paid" && (x.dateOnly || /T00:00:00/.test(x.at)) ? istDay(x.at) + "T23:59" : x.at);
+    const items = [...person.items.filter(x => !x.merged), ...hack].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
+    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items });
+  }));
+  async function learnerJourney(id) {
     const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
     const acts = await q(`SELECT id, channel, action, note, by_name AS "by", created_at AS "at" FROM activity_logs WHERE learner_id = $1`, [id]);
     const nudges = await q(`SELECT status, error, link, call_list AS "callList", for_sunday::text AS "forSunday", by_name AS "by", coalesce(sent_at, created_at) AS "at" FROM nudges WHERE learner_id = $1 AND status <> 'sending'`, [id]);
@@ -693,8 +721,8 @@ export function createApp() {
       ...life,
       ...sessions.map(s => ({ kind: "session", at: new Date(`${s.date}T${/^\d{1,2}:\d{2}$/.test(s.startTime || "") ? s.startTime.padStart(5, "0") : "00:00"}:00+05:30`).toISOString(), title: `${s.came ? "Came to" : "Joined"} ${s.type}, week ${s.week}`, detail: `${s.minutes} min · ${s.batch} batch`, came: s.came }))
     ].sort((a, b) => b.at.localeCompare(a.at));
-    res.json({ counts, items: items.slice(0, 150), total: items.length });
-  }));
+    return { counts, items };
+  }
 
   app.get("/api/batches/:id/review", ADMIN, h(async (req, res) => {
     const items = await store.reviewItems(Number(req.params.id));

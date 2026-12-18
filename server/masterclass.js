@@ -307,7 +307,7 @@ export function masterclassReport(w, registrants, participants, buyers, opts = {
 }
 
 /** A person as the page gets them (their join times stay on the server). */
-export const publicPerson = ({ iv, keys, ...p }) => p;
+export const publicPerson = ({ iv, keys, ids, ...p }) => p;
 
 // ---------------------------------------------------------------- Report: built once, saved, read per click (18 Dec)
 // Building means reading every masterclass, registrant, join row, customer and sign-up (75 s from a laptop). On Vercel
@@ -397,7 +397,7 @@ export async function rebuildReport() {
       await t.query(`DELETE FROM mc_report`);
       await t.query(`INSERT INTO mc_report (key, row, people, curve, built_at) VALUES ('_meta', $1, '[]', '{}', now())`, [JSON.stringify(meta)]);
       for (const [key, x] of d.byKey) {
-        const people = x.people.map(({ keys, ...p }) => p); // join times (iv) stay: Sessions asks who was in the room
+        const people = x.people.map(({ keys, ...p }) => ({ ...p, ids: keys })); // join times (iv) stay: Sessions asks who was in the room; ids = every email/phone (the person page finds them by any)
         await t.query(`INSERT INTO mc_report (key, row, people, curve, built_at) VALUES ($1, $2, $3, $4, now())`,
           [key, JSON.stringify(x.row), JSON.stringify(people), JSON.stringify(x.curve)]);
       }
@@ -422,6 +422,63 @@ export async function reportPeople(keys) {
   const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
   const byKey = new Map(rows.map(r => [r.key, r]));
   return keys.map(k => byKey.get(k)).filter(Boolean).map(r => { const row = parse(r.row); return { key: r.key, day: row.day, row, people: parse(r.people) }; });
+}
+
+// ---------------------------------------------------------------- One person, start to end (Sai 18 Dec)
+// "If I open a lead from any page I need his journey from start to end": every sign-up form row, every masterclass
+// (registered / came, minutes, group), every Silver purchase and the next masterclass they signed up for, oldest first.
+// Matched by email or phone only (meeting 17 Dec: never by name). The Hackathon part comes from the learner journey.
+const MARKET_NAME = Object.fromEntries(MARKETS);
+const SEGMENT_NAME = Object.fromEntries(SEGMENTS);
+// "Sun 14 Jun 2025" (year only when it is not this year)
+const dayLabel = d => { const t = new Date(`${d}T12:00:00+05:30`); if (isNaN(t)) return d;
+  const o = { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }; if (d.slice(0, 4) !== istDate(new Date()).slice(0, 4)) o.year = "numeric";
+  return t.toLocaleDateString("en-GB", o).replace(",", ""); };
+export async function personJourney({ email = "", phone = "" } = {}) {
+  const ems = [normEmail(email)].filter(Boolean), phs = [phoneKey(phone)].filter(Boolean);
+  if (!ems.length && !phs.length) return null;
+  // Opened by one email or phone: every other email/phone of the same person (from Zoom, a form or a sale) finds the
+  // rest too - someone who registered with one email and came at 8 pm with another is one journey. Two rounds at most.
+  let out = await personJourneyOnce(ems, phs);
+  const more = out.ids.filter(k => !ems.includes(k.slice(2)) && !phs.includes(k.slice(2)));
+  if (more.length) out = await personJourneyOnce([...ems, ...more.filter(k => k.startsWith("e:")).map(k => k.slice(2))], [...phs, ...more.filter(k => k.startsWith("p:")).map(k => k.slice(2))]);
+  return out;
+}
+async function personJourneyOnce(ems, phs) {
+  const PH = col => `right(regexp_replace(coalesce(${col}, ''), '\\D', '', 'g'), 10)`;
+  const match = (em, ph) => `(lower(trim(coalesce(${em}, ''))) = ANY($1::text[]) OR ${PH(ph)} = ANY($2::text[]))`;
+  const args = [ems.length ? ems : ["-"], phs.length ? phs : ["-"], [...ems.map(e => "e:" + e), ...phs.map(x => "p:" + x)]];
+  const [mcs, leads, sales, upcoming] = await Promise.all([
+    q(`SELECT r.key, r.row->>'day' AS day, p.v AS person FROM mc_report r, jsonb_array_elements(r.people) AS p(v)
+       WHERE r.key <> '_meta' AND (${match("p.v->>'email'", "p.v->>'phone'")} OR jsonb_exists_any(coalesce(p.v->'ids', '[]'::jsonb), $3::text[]))`, args),
+    q(`SELECT sheet, signed_up_at, signed_up_day::text AS day, webinar_day::text AS webinar, name, email, phone, lead_source, platform, placement, landing_page
+       FROM mc_leads WHERE ${match("email", "phone")}`, args.slice(0, 2)),
+    q(`SELECT sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency, product, coupon FROM mc_sales WHERE ${match("email", "phone")}`, args.slice(0, 2)),
+    q(`SELECT u.kind, u.start_time, r.name, r.email, r.phone, r.create_time FROM mc_registrants r JOIN mc_upcoming u ON u.webinar_id = r.webinar_id
+       WHERE ${match("r.email", "r.phone")}`, args.slice(0, 2))
+  ]);
+  const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
+  const items = [];
+  for (const l of leads) items.push({ kind: "signup", at: `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: true,
+    title: `Signed up${l.webinar ? ` for the masterclass on ${dayLabel(l.webinar)}` : ""}`,
+    detail: [l.lead_source || l.platform, l.placement && l.placement !== l.lead_source ? l.placement : "", `in ${l.sheet}`].filter(Boolean).join(" · ") });
+  for (const m of mcs) {
+    const x = parse(m.person), market = MARKET_NAME[m.key.split(":")[0]] || "Masterclass";
+    const start = x.firstJoin || `${m.day}T${m.key.startsWith("repeat") ? "20:00" : m.key.startsWith("intl") ? "20:30" : "11:00"}:00+05:30`;
+    items.push({ kind: x.joined ? "masterclass" : "missed", at: new Date(start).toISOString(), key: m.key,
+      title: x.joined ? `Came to the ${market} masterclass` : `Registered for the ${market} masterclass, did not come${x.cameLater ? " (came at 8 pm instead)" : ""}`,
+      detail: [x.joined ? `${x.minutes} min` : "", SEGMENT_NAME[x.segment] && x.segment !== "missed" ? SEGMENT_NAME[x.segment] : "", x.source ? `from ${x.source}` : ""].filter(Boolean).join(" · ") });
+  }
+  for (const u of upcoming) items.push({ kind: "upcoming", at: new Date(u.start_time).toISOString(),
+    title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`, detail: "not held yet" });
+  for (const b of sales) items.push({ kind: "paid", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: true,
+    title: `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : "", b.order_id ? `order ${b.order_id}` : ""].filter(Boolean).join(" · ") });
+  const all = [...mcs.map(m => parse(m.person)), ...leads, ...sales, ...upcoming];
+  const pick = f => all.map(f).find(v => v && String(v).trim()) || "";
+  const ids = new Set(mcs.flatMap(m => parse(m.person).ids || []));
+  for (const x of [...leads, ...sales, ...upcoming]) { if (normEmail(x.email)) ids.add("e:" + normEmail(x.email)); if (phoneKey(x.phone)) ids.add("p:" + phoneKey(x.phone)); }
+  return { ids: [...ids], name: pick(x => x.name), email: ems[0] || normEmail(pick(x => x.email)), phone: pick(x => phoneKey(x.phone) ? x.phone : "") || phs[0] || "",
+    counts: { signups: leads.length, masterclasses: mcs.length, came: mcs.filter(m => parse(m.person).joined).length, bought: sales.length }, items };
 }
 
 /** One masterclass minute by minute; with at = who was in the room at that minute. */

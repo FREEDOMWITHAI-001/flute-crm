@@ -796,7 +796,20 @@ test("RULE Masterclass: overall numbers via 'All time' (period + on the big numb
 // Sai 18 Dec 'show leads better' on phones: each lead is one short card (name + status, class + source, contact)
 test("RULE masterclass Lists on phones: each lead a short card, the table cells hidden", () => {
   assert.ok(html.includes("function mcPhoneCard(p, chip)"), "phone card builder");
-  assert.ok(html.includes("${mcPhoneCard(p, true)}${esc(p.name"), "status chip before the name");
+  assert.ok(html.includes("${mcPhoneCard(p, true)}${personLink(p, esc(p.name"), "status chip before the name, the name opens the journey");
   assert.ok(/tr\.mc-prow td:not\(\.mc-pname\) \{ display: none; \}/.test(html), "other cells hidden on phones");
   assert.ok(html.includes(".mc-pc { display: none; }"), "card hidden on desktop");
+});
+
+// Sai 18 Dec: "if I open a lead from any page we need his journey from start to end" - any name opens #/person/…, oldest first
+test("RULE person journey: names open #/person, the page lists oldest first, matched by email/phone only", () => {
+  assert.ok(html.includes('else if (screen === "person") renderPerson(contentEl, ctx);'), "person page routed");
+  assert.ok(/"Admin": \[[^\]]*"person"/.test(html), "Admin can open it");
+  assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
+  assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
+  const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.ok(server.includes("...hack].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first");
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
+  assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
 });
