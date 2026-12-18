@@ -792,3 +792,11 @@ test("RULE Masterclass: overall numbers via 'All time' (period + on the big numb
   assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed big number = the Missed group (same people)");
   assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
 });
+
+// Sai 18 Dec 'show leads better' on phones: each lead is one short card (name + status, class + source, contact)
+test("RULE masterclass Lists on phones: each lead a short card, the table cells hidden", () => {
+  assert.ok(html.includes("function mcPhoneCard(p, chip)"), "phone card builder");
+  assert.ok(html.includes("${mcPhoneCard(p, true)}${esc(p.name"), "status chip before the name");
+  assert.ok(/tr\.mc-prow td:not\(\.mc-pname\) \{ display: none; \}/.test(html), "other cells hidden on phones");
+  assert.ok(html.includes(".mc-pc { display: none; }"), "card hidden on desktop");
+});

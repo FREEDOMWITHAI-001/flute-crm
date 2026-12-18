@@ -3599,6 +3599,21 @@
       .gs-flute .gs-table tr.mc-prow td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
       .gs-flute .table-wrap { overflow: visible; } .gs-flute .table-wrap::after { display: none; }
     }
+    /* Lists on phones, simple lead cards (Sai 18 Dec): only the name cell shows, holding a short card */
+    .mc-pc { display: none; }
+    @media (max-width: 760px) {
+      .gs-flute .gs-table tr.mc-prow { display: block; padding: 10px 2px; }
+      .gs-flute .gs-table tr.mc-prow td:not(.mc-pname) { display: none; }
+      .gs-flute .gs-table tr.mc-prow td.mc-pname { position: relative; font-size: 14.5px; }
+      .gs-flute .gs-table tr.mc-prow td.mc-pname > small.gs-sub { display: none; }
+      .mc-pc { display: block; font-weight: 400; }
+      .mc-pc-l { display: block; font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mc-pc.mc-pc-st { float: right; margin-left: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+      .mc-st-missed { background: #eef1f5; color: #5b6675; } .mc-st-came { background: #fdeedd; color: #9a5a12; }
+      .mc-st-stayed { background: #e3edf9; color: #2b5d9a; } .mc-st-paid { background: #e2f1e8; color: #1f6b45; }
+      .gs-flute .gs-table tr.mc-prow, .gs-flute .gs-table tr.mc-prow td.mc-pname { height: auto; min-height: 0; padding-right: 0; white-space: normal; }
+      #screen-content .gs-flute .gs-filters .mc-f-group ~ label select { font-size: 12.5px; }
+    }
   </style>
 </head>
 <body>
@@ -8154,6 +8169,17 @@
       return `<small class="mc-d ${(d > 0) === up ? "good" : "bad"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pts</small>`;
     }
     // Open a group of people: on the Lists tab (keys = "" → every masterclass in the period)
+    // one lead on a phone (Sai 18 Dec 'show leads better'): status on the right, one line of class + source, then contact; empty parts left out
+    function mcPhoneCard(p, chip) {
+      const st = p.paidOn && p.paid !== "already" ? ["Bought " + fmtDate(p.paidOn), "mc-st-paid"] : p.joined ? [fmtNum(p.minutes) + " min", p.minutes >= 45 ? "mc-st-stayed" : "mc-st-came"] : p.cameLater ? ["Came at 8 pm", "mc-st-came"] : ["Did not come", "mc-st-missed"];
+      const tel = p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "";
+      if (chip) return `<span class="mc-pc mc-pc-st ${st[1]}">${esc(st[0])}</span>`;
+      return `<span class="mc-pc">
+        <span class="mc-pc-l">${esc(mcDay(p.day))} · ${esc(MC_TYPE_SHORT[p.market] || "")} · ${esc(p.source || "No source")}</span>
+        ${p.nextReg ? `<span class="mc-pc-l mc-next">Signed up again · ${esc(mcDay(p.nextReg.day))} · ${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</span>` : ""}
+        ${p.paid === "already" ? `<span class="mc-pc-l muted">Bought before (${esc(fmtDate(p.paidOn))})</span>` : ""}
+        <span class="mc-pc-l">${tel}${tel && p.email ? " · " : ""}<span class="muted">${esc(p.email || "")}</span></span></span>`;
+    }
     const mcGo = (group, key = "", src = "") => `mcList('${group}','${key}','${esc(src).replace(/'/g, "\\'")}')`;
     const mcNum = (n, group, key = "", src = "") => n ? `<button class="mc-n" onclick="${mcGo(group, key, src)}" title="See these ${fmtNum(n)} people">${fmtNum(n)}</button>` : fmtNum(n);
     let mcPollTimer = null;
@@ -8405,7 +8431,7 @@
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow">
-              <td class="mc-pname">${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td>
+              <td class="mc-pname">${mcPhoneCard(p, true)}${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
               <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
