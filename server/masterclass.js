@@ -154,15 +154,18 @@ export function tagDay(tag) {
 }
 const words = v => String(v || "").trim().replace(/_/g, " ").replace(/\s+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 /** The person's sign-up for this masterclass (its tag) or, failing that, their latest sign-up; its source in plain words. */
-export function sourceOf(p, day, leadIx) {
-  const rows = [];
-  for (const e of p.emails) rows.push(...(leadIx.byEmail.get(e) || []));
-  for (const ph of p.phones) rows.push(...(leadIx.byPhone.get(ph) || []));
-  if (!rows.length) return { source: "Not in Lead Sheet", platform: "Not in Lead Sheet", placement: "Not in Lead Sheet", adId: null };
-  const l = rows.find(r => tagDay(r.webinar_tag) === day) || rows[rows.length - 1];
-  const src = String(l.lead_source || "").trim();
-  return { source: src ? src.replace(/\b\w/g, c => c.toUpperCase()).replace(/-(\w)/g, (_, c) => "-" + c.toUpperCase()) : "No source given",
-    platform: words(l.platform) || "Not given", placement: words(l.placement) || "Not given", adId: l.ad_id || null };
+export const ZOOM_ONLY = "Zoom only (no sign-up form)";
+export function sourceOf(p, day, leadIx, kind = "india") {
+  const rows = new Set();
+  for (const e of p.emails) for (const r of leadIx.byEmail.get(e) || []) rows.add(r);
+  for (const ph of p.phones) for (const r of leadIx.byPhone.get(ph) || []) rows.add(r);
+  // In none of the five sign-up sheets: they registered straight on Zoom (mostly the 8 pm Retarget) — audit 18 Dec
+  if (!rows.size) return { source: ZOOM_ONLY, sourceDetail: null, platform: ZOOM_ONLY, placement: ZOOM_ONLY, sheet: "In no sheet", adId: null };
+  const l = pickLead([...rows], day, kind);
+  return {
+    source: sourceGroup(l), sourceDetail: [l.lead_source, l.placement].filter(Boolean).join(" · ") || null,
+    platform: words(l.platform) || "Not given", placement: words(l.placement) || "Not given", sheet: l.sheet, adId: l.ad_id || null
+  };
 }
 
 /** People in the room each minute, from 15 min before the start (doors) to the last person leaving (max 3 h). */
@@ -216,7 +219,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       lastLeave: iv.length ? new Date(iv[iv.length - 1][1]).toISOString() : null,
       minutes: minutesOf(iv), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
       cameLater: !iv.length && !!cameElsewhere && keys.some(k => cameElsewhere.has(k)),
-      ...sourceOf(p, day, leadIx), iv, keys
+      ...sourceOf(p, day, leadIx, main.kind), iv, keys
     };
   }).filter(Boolean);
   const joined = people.filter(p => p.joined);
@@ -225,7 +228,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   const count = f => people.filter(f).length;
   // By source: registered, came, stayed 45+, bought (Kundan's plan: "every split by source")
   // ...and the same by platform (Meta / Google) and placement (Reels, Feed, WhatsApp Status…)
-  const by = { source: {}, platform: {}, placement: {} };
+  const by = { source: {}, platform: {}, placement: {}, sheet: {} };
   for (const p of people) for (const dim of Object.keys(by)) {
     const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, stayed: 0, paid: 0 });
     if (p.registered) b.registered++;
@@ -277,9 +280,9 @@ async function loadAll() {
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
   const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status FROM learners`);
   const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount FROM mc_sales`);
-  const leads = await q(`SELECT email, phone, lead_source, platform, placement, ad_id, webinar_tag FROM mc_leads`);
-  const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced,
-    (SELECT min(to_date(split_part(signed_up_at, ' ', 1), 'DD/MM/YYYY')) FROM mc_leads WHERE signed_up_at ~ '^\\d{1,2}/\\d{1,2}/\\d{4}') AS leads_from`))[0];
+  const leads = await q(`SELECT sheet, email, phone, lead_source, platform, placement, ad_id, webinar_tag, landing_page, to_char(webinar_day, 'YYYY-MM-DD') AS webinar_day, to_char(signed_up_day, 'YYYY-MM-DD') AS signed_up_day FROM mc_leads`);
+  const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
+  const sheets = await q(`SELECT key, label, rows, synced_at AS "syncedAt", error FROM mc_sheet_state ORDER BY label`);
   const buyers = buildBuyerIndex(learners, sales);
   const leadIx = buildLeadIndex(leads);
   const skipEmails = new Set(webinars.map(w => normEmail(w.host_email)).filter(Boolean));
@@ -310,7 +313,7 @@ async function loadAll() {
     byKey.set(key, dayReport(days.get(key), buyers, { skipEmails, leadIx, cameElsewhere }));
   }
   const rows = [...byKey.values()].map(x => x.row).sort((a, b) => b.start.localeCompare(a.start));
-  return { at: Date.now(), byKey, rows, salesRows: Number(counts.sales), leadRows: Number(counts.leads), leadsFrom: counts.leads_from || null, syncedAt: counts.synced };
+  return { at: Date.now(), byKey, rows, salesRows: Number(counts.sales), leadRows: Number(counts.leads), syncedAt: counts.synced, sheets };
 }
 
 export async function masterclassData() {
@@ -389,62 +392,149 @@ export async function syncMasterclasses({ env = process.env, now = Date.now(), l
   return state.promise;
 }
 
-// ---------------------------------------------------------------- Lead Sheet import (CSV of one tab)
-const keyOf = h => String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+// ---------------------------------------------------------------- The lead and sales sheets (audit 18 Dec, Sai: "check all 3 lists")
+// Five tabs hold masterclass sign-ups; together they have 98.4% of everyone who registered or came (19 Sep – 13 Dec).
+// Suyash's Registrations, Old Database and Hindi add almost nobody (0, 5, 1 people) and are not read. The L1 Sales tabs
+// are buyers (all already in the CRM; read so a Razorpay / Direct sale is never missed). rank: 1 = trusted first.
+export const SHEET_TABS = [
+  { key: "lead-indian", sheetId: "12yqYbxDQxaL69_q36fJmIE9IT9V_QzXJdJQ1577Rg_U", tab: "Indian Leads", label: "Lead Sheet · Indian Leads", kind: "leads", rank: 1 },
+  { key: "lead-intl", sheetId: "12yqYbxDQxaL69_q36fJmIE9IT9V_QzXJdJQ1577Rg_U", tab: "International Leads", label: "Lead Sheet · International Leads", kind: "leads", rank: 1 },
+  { key: "suy-intl", sheetId: "1vtKO2SUQwG559pKBTIb8Je41E-n9ll-qjRDpdr6nfTw", tab: "Leads - International", label: "Suyash · Leads - International", kind: "leads", rank: 2, webinarMonthFirst: true, sourceIsPlacement: true },
+  { key: "suy-ga", sheetId: "1vtKO2SUQwG559pKBTIb8Je41E-n9ll-qjRDpdr6nfTw", tab: "GA", label: "Suyash · Google form", kind: "leads", rank: 3, platform: "Google" },
+  { key: "suy-fb", sheetId: "1vtKO2SUQwG559pKBTIb8Je41E-n9ll-qjRDpdr6nfTw", tab: "FB", label: "Suyash · Facebook form", kind: "leads", rank: 3, platform: "Meta" },
+  { key: "free-master", sheetId: "1efZGz4Q3Vt2i3oNV_D5V0cXxkGlg1BaKt8GfJyv_C6k", tab: "Mastersheet", label: "Free webinar · Mastersheet", kind: "leads", rank: 4 },
+  { key: "lead-l1", sheetId: "12yqYbxDQxaL69_q36fJmIE9IT9V_QzXJdJQ1577Rg_U", tab: "L1 Sales", label: "Lead Sheet · L1 Sales", kind: "sales" },
+  { key: "lead-l1-intl", sheetId: "12yqYbxDQxaL69_q36fJmIE9IT9V_QzXJdJQ1577Rg_U", tab: "L1 Sales - International", label: "Lead Sheet · L1 Sales - International", kind: "sales" },
+  { key: "lead-l1-free", sheetId: "12yqYbxDQxaL69_q36fJmIE9IT9V_QzXJdJQ1577Rg_U", tab: "L1 Sales - Free", label: "Lead Sheet · L1 Sales - Free", kind: "sales" }
+];
+export const tabByKey = k => SHEET_TABS.find(t => t.key === k || t.label === k || t.tab === k);
+const RANK = Object.fromEntries(SHEET_TABS.map(t => [t.label, t.rank || 9]));
 
-/** "20/11/2026", "2026-11-20", "11/20/2026 10:30 PM" → "YYYY-MM-DD" (day first unless that can't be). */
-export function sheetDate(s) {
+const keyOf = h => String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const ymd = (y, mo, d) => (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null);
+
+/**
+ * A sheet date → "YYYY-MM-DD". Day first ("20/11/2026") unless monthFirst, or unless the first number can't be a day
+ * ("04/28/2024"). The sheets mix both, so the masterclass tag is always preferred over a date.
+ */
+export function sheetDate(s, { monthFirst = false } = {}) {
   const v = String(s || "").trim();
   let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) return ymd(m[1], Number(m[2]), Number(m[3]));
   m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
   if (m) {
-    let [d, mo] = [Number(m[1]), Number(m[2])];
-    if (mo > 12 && d <= 12) [d, mo] = [mo, d];
-    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    return `${m[3]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    let a = Number(m[1]), b = Number(m[2]);
+    if (monthFirst ? a > 12 && b <= 12 : b > 12 && a <= 12) [a, b] = [b, a];
+    return monthFirst ? ymd(m[3], a, b) : ymd(m[3], b, a);
   }
   const t = Date.parse(v);
   return Number.isFinite(t) ? istDate(t) : null;
 }
 
+/** Where a sign-up came from, in plain words (Sai: Organic shown on its own). */
+export function sourceGroup({ lead_source, placement, platform, landing_page } = {}) {
+  const t = [lead_source, placement, platform, landing_page].map(x => String(x || "").toLowerCase()).join(" ");
+  if (/organic/.test(t)) return "Organic";
+  if (/youtube|google|\bgads?\b|\byt\b/.test(t)) return "YouTube / Google ads";
+  if (/facebook|instagram|\bfb\b|fb-|meta|reels|feed|stor(y|ies)|messenger|threads|audience_network|whatsapp_status/.test(t)) return "Facebook / Instagram ads";
+  if (/everwebinar/.test(t)) return "EverWebinar";
+  if (/whatsapp|\bwp\b|-wp/.test(t)) return "WhatsApp";
+  return t.trim() ? "Other" : "Not given";
+}
+
 const pick = (row, ...names) => { for (const n of names) if (row[n] != null && String(row[n]).trim() !== "") return String(row[n]).trim(); return ""; };
 const money = s => { const n = Number(String(s || "").replace(/[^\d.-]/g, "")); return Number.isFinite(n) ? n : null; };
 
-/** Import one Lead Sheet tab. kind "sales" (L1 Sales tabs) or "leads" (Indian / International Leads). Re-import replaces the tab. */
-export async function importSheet(kind, sheet, csvText) {
-  const rows = parseCsv(csvText);
-  if (rows.length < 2) return { rows: 0, skipped: 0, error: "The file has no data rows" };
+/** "22nd November at 11:00 AM" (no year) → that date, in the year of the sign-up. */
+function webinarWordsDay(words, signed) {
+  const m = String(words || "").match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)/);
+  if (!m) return null;
+  const mo = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[2].slice(0, 3).toLowerCase());
+  const y = (String(words).match(/\b(20\d\d)\b/) || [])[1] || (sheetDate(signed) || "").slice(0, 4);
+  return mo >= 0 && y ? ymd(y, mo + 1, Number(m[1])) : null;
+}
+
+/** One sheet row (keys already lower_snake) → an mc_leads row, or null without an email or a phone. */
+export function leadRow(spec, o, i) {
+  const email = normEmail(pick(o, "email", "email_address"));
+  const phone = pick(o, "phone", "phone_number", "mobile");
+  if (!email && !phoneKey(phone)) return null;
+  const name = pick(o, "name", "full_name") || [pick(o, "first_name"), pick(o, "last_name")].filter(Boolean).join(" ");
+  const tag = pick(o, "webinar_tag");
+  const signedRaw = pick(o, "registration_date_ist", "date", "created");
+  const wd = tagDay(tag) || (spec.webinarMonthFirst ? sheetDate(pick(o, "webinar_date"), { monthFirst: true }) : null) || webinarWordsDay(pick(o, "webinar_date", "webinar"), signedRaw);
+  // From 20 Aug 2026 Suyash's International tab holds the whole link in "Landing Page" (utm_source = placement, campaign,
+  // ad inside it) and the phone's country code in "Source" (audit 18 Dec): read the link, never a bare number as a source.
+  const link = pick(o, "landing_page", "website_url");
+  const utm = (() => { try { return /^https?:\/\//.test(link) ? new URL(link).searchParams : null; } catch { return null; } })();
+  const fromLink = k => (utm && utm.get(k)) || "";
+  const src = pick(o, "source"), srcIsCode = /^\+?\d{1,4}$/.test(src);
+  const placement = (spec.sourceIsPlacement && !srcIsCode ? src : pick(o, "placement", "utm_source")) || fromLink("utm_source");
+  const lead_source = spec.sourceIsPlacement || srcIsCode ? "" : pick(o, "lead_source", "source");
+  const landing = link.replace(/\?.*$/, "");
+  return {
+    source_key: `${spec.key}:${i}`, sheet: spec.label, signed_up_at: [signedRaw, pick(o, "time")].filter(Boolean).join(" ") || null,
+    signed_up_day: sheetDate(signedRaw), webinar_day: wd, name: name || null, email: email || null, phone: phone || null,
+    lead_source: lead_source || null, platform: pick(o, "platform") || spec.platform || null,
+    campaign_id: pick(o, "campaign_id", "campaign", "utm_campaign") || fromLink("utm_campaign") || null, adset_id: pick(o, "ad_set_id", "adset_id", "adset") || null,
+    ad_id: pick(o, "ad_id", "ad", "utm_content") || fromLink("utm_content") || null, placement: placement || null, webinar_tag: tag || null,
+    country: pick(o, "country") || null, landing_page: landing || null
+  };
+}
+
+/**
+ * Which sign-up explains this person at this masterclass: one for this masterclass's date (its tag / webinar date;
+ * International ±1 day for time zones), else the latest one before it, else any. Ties: the more trusted sheet.
+ */
+export function pickLead(rows, day, kind) {
+  if (!rows.length) return null;
+  const near = r => r.webinar_day && (r.webinar_day === day || (kind === "intl" && Math.abs(Date.parse(r.webinar_day) - Date.parse(day)) <= 864e5));
+  const byRank = (a, b) => (RANK[a.sheet] || 9) - (RANK[b.sheet] || 9);
+  const same = rows.filter(near).sort(byRank);
+  if (same.length) return same[0];
+  const when = r => r.webinar_day || r.signed_up_day || "";
+  const before = rows.filter(r => when(r) && when(r) <= day).sort((a, b) => when(b).localeCompare(when(a)) || byRank(a, b));
+  return before[0] || [...rows].sort(byRank)[0];
+}
+
+const LEAD_COLS = ["source_key", "sheet", "signed_up_at", "signed_up_day", "webinar_day", "name", "email", "phone", "lead_source", "platform", "campaign_id", "adset_id", "ad_id", "placement", "webinar_tag", "country", "landing_page"];
+const SALE_COLS = ["source_key", "sheet", "order_id", "name", "email", "phone", "paid_on", "amount", "currency", "coupon", "paid_via", "product"];
+
+/** Rows of one tab (arrays, first = header) → saved, replacing that tab's earlier copy. */
+export async function importRows(specKey, rows) {
+  const spec = tabByKey(specKey);
+  if (!spec) throw new Error(`Unknown sheet tab: ${specKey}`);
+  if (!rows || rows.length < 2) return { tab: spec.label, rows: 0, skipped: 0, error: "No data rows" };
   const head = rows[0].map(keyOf);
-  const objs = rows.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
   let skipped = 0;
   const out = [];
-  objs.forEach((o, i) => {
-    const email = normEmail(pick(o, "email", "email_address", "customer_email"));
-    const phone = pick(o, "phone", "phone_number", "mobile", "contact");
-    const name = pick(o, "name", "customer_name", "full_name") || [pick(o, "first_name"), pick(o, "last_name")].filter(Boolean).join(" ");
-    if (!email && !phoneKey(phone)) { skipped++; return; }
-    if (kind === "sales") {
-      const order = pick(o, "order_id", "orderid", "payment_id", "transaction_id");
-      out.push([`${sheet}:${order || i}`, sheet, order || null, name || null, email || null, phone || null,
-        sheetDate(pick(o, "date", "payment_date", "order_date", "created_at", "paid_on")), money(pick(o, "amount", "amount_paid", "price")),
-        pick(o, "currency") || null, pick(o, "coupon", "coupon_code") || null, pick(o, "paid_via", "payment_gateway", "gateway") || null, pick(o, "product", "product_name") || null]);
+  rows.slice(1).forEach((r, i) => {
+    const o = Object.fromEntries(head.map((h, j) => [h, r[j]]));
+    if (spec.kind === "sales") {
+      const email = normEmail(pick(o, "email")), phone = pick(o, "phone");
+      if (!email && !phoneKey(phone)) { skipped++; return; }
+      const order = pick(o, "order_id");
+      out.push([`${spec.key}:${order || i}`, spec.label, order || null, pick(o, "name") || null, email || null, phone || null,
+        sheetDate(pick(o, "date")), money(pick(o, "amount")), pick(o, "currency") || null, pick(o, "coupon") || null, pick(o, "paid_via") || null, pick(o, "product") || null]);
     } else {
-      out.push([`${sheet}:${i}`, sheet, [pick(o, "date"), pick(o, "time")].filter(Boolean).join(" ") || null, name || null, email || null, phone || null,
-        pick(o, "lead_source", "source") || null, pick(o, "platform") || null, pick(o, "campaign_id", "campaign") || null, pick(o, "ad_set_id", "adset_id", "adset") || null,
-        pick(o, "ad_id", "ad") || null, pick(o, "placement") || null, pick(o, "webinar_tag") || null, pick(o, "country") || null]);
+      const l = leadRow(spec, o, i);
+      if (!l) { skipped++; return; }
+      out.push(LEAD_COLS.map(c => l[c] ?? null));
     }
   });
-  const table = kind === "sales" ? "mc_sales" : "mc_leads";
-  const cols = kind === "sales"
-    ? ["source_key", "sheet", "order_id", "name", "email", "phone", "paid_on", "amount", "currency", "coupon", "paid_via", "product"]
-    : ["source_key", "sheet", "signed_up_at", "name", "email", "phone", "lead_source", "platform", "campaign_id", "adset_id", "ad_id", "placement", "webinar_tag", "country"];
-  // The same order ID twice in a tab: keep the last one
+  const table = spec.kind === "sales" ? "mc_sales" : "mc_leads";
   const unique = [...new Map(out.map(r => [r[0], r])).values()];
   await db().tx(async t => {
-    await t.query(`DELETE FROM ${table} WHERE sheet = $1`, [sheet]);
-    await insertMany(t, table, cols, unique);
+    await t.query(`DELETE FROM ${table} WHERE sheet = $1`, [spec.label]);
+    await insertMany(t, table, spec.kind === "sales" ? SALE_COLS : LEAD_COLS, unique);
+    await t.query(`INSERT INTO mc_sheet_state (key, label, rows, synced_at, error) VALUES ($1,$2,$3,now(),NULL)
+      ON CONFLICT (key) DO UPDATE SET label = $2, rows = $3, synced_at = now(), error = NULL`, [spec.key, spec.label, unique.length]);
   });
   invalidateMasterclass();
-  return { rows: unique.length, skipped, columns: head.filter(Boolean) };
+  return { tab: spec.label, rows: unique.length, skipped };
+}
+
+/** A CSV of one tab (Admin upload, or the laptop script). */
+export async function importSheet(_kind, sheet, csvText) {
+  return importRows(sheet, parseCsv(String(csvText || "").replace(/^d=/, "")));
 }

@@ -434,7 +434,21 @@ const MIGRATIONS = [
      country TEXT
    );
    CREATE INDEX IF NOT EXISTS mc_leads_tag ON mc_leads(webinar_tag);
-   ALTER TABLE mc_leads ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE mc_leads ENABLE ROW LEVEL SECURITY`,
+  // All 3 lead sheets (audit 18 Dec): each sign-up's masterclass date and sign-up date, landing page; which tabs were read when
+  `ALTER TABLE mc_leads ADD COLUMN IF NOT EXISTS webinar_day DATE;
+   ALTER TABLE mc_leads ADD COLUMN IF NOT EXISTS signed_up_day DATE;
+   ALTER TABLE mc_leads ADD COLUMN IF NOT EXISTS landing_page TEXT;
+   CREATE INDEX IF NOT EXISTS mc_leads_email ON mc_leads(lower(email));
+   CREATE TABLE IF NOT EXISTS mc_sheet_state (
+     key TEXT PRIMARY KEY,
+     label TEXT,
+     rows INTEGER,
+     synced_at TIMESTAMPTZ,
+     error TEXT
+   );
+   ALTER TABLE mc_sheet_state ENABLE ROW LEVEL SECURITY;
+   DELETE FROM mc_leads WHERE sheet = 'Indian Leads'`
 ];
 
 async function migrate() {

@@ -699,16 +699,48 @@ test("RULE masterclass room curve: people in the room each minute, devices count
   assert.equal(row.peak, 2);
 });
 
-test("RULE masterclass source = the person's Lead Sheet sign-up for that masterclass (Kundan's plan: every split by source)", () => {
+test("RULE masterclass source = the person's sign-up for THAT masterclass in any of the lead sheets; none = Zoom only (audit 18 Dec)", () => {
   const leadIx = mcx.buildLeadIndex([
-    { email: "a@x.in", lead_source: "facebook-english", webinar_tag: "6December2026-FW" },
-    { email: "a@x.in", lead_source: "Youtube-English", webinar_tag: "13December2026-FW" }
+    { sheet: "Free webinar · Mastersheet", email: "a@x.in", lead_source: "Facebook-English", webinar_day: "2026-12-06" },
+    { sheet: "Lead Sheet · Indian Leads", email: "a@x.in", lead_source: "Youtube-English", platform: "Google", placement: "youtube", webinar_day: "2026-12-13" },
+    { sheet: "Free webinar · Mastersheet", email: "c@x.in", lead_source: "Organic", webinar_day: "2026-11-01" }
   ]);
-  const { row, people } = mcx.dayReport([{ w: india13, regs: [{ name: "A", email: "a@x.in" }, { name: "B", email: "b@x.in" }], parts: [] }], mcx.buildBuyerIndex([]), { leadIx });
-  assert.equal(people.find(p => p.name === "A").source, "Youtube-English");
-  assert.equal(people.find(p => p.name === "B").source, "Not in Lead Sheet");
-  assert.equal(row.bySource["Youtube-English"].registered, 1);
+  const { row, people } = mcx.dayReport([{ w: india13, regs: [{ name: "A", email: "a@x.in" }, { name: "B", email: "b@x.in" }, { name: "C", email: "c@x.in" }], parts: [] }], mcx.buildBuyerIndex([]), { leadIx });
+  const A = people.find(p => p.name === "A");
+  assert.equal(A.source, "YouTube / Google ads", "the sign-up for 13 Dec, not the one for 6 Dec");
+  assert.equal(A.sheet, "Lead Sheet · Indian Leads");
+  assert.equal(people.find(p => p.name === "B").source, mcx.ZOOM_ONLY, "in no sheet = registered straight on Zoom, never 'Not in Lead Sheet'");
+  assert.equal(people.find(p => p.name === "C").source, "Organic", "no sign-up for that date: the latest one before it");
+  assert.equal(row.bySource["YouTube / Google ads"].registered, 1);
   assert.equal(mcx.tagDay("22November2026-FW"), "2026-11-22");
+});
+
+test("RULE source names: Organic on its own; Facebook/Instagram and YouTube/Google ads grouped; International from placement (Sai 18 Dec)", () => {
+  assert.equal(mcx.sourceGroup({ lead_source: "Organic" }), "Organic");
+  assert.equal(mcx.sourceGroup({ lead_source: "Facebook-English" }), "Facebook / Instagram ads");
+  assert.equal(mcx.sourceGroup({ lead_source: "Youtube-English" }), "YouTube / Google ads");
+  assert.equal(mcx.sourceGroup({ lead_source: "International", platform: "Meta", placement: "Instagram_Reels" }), "Facebook / Instagram ads");
+  assert.equal(mcx.sourceGroup({ placement: "youtube", platform: "Google" }), "YouTube / Google ads");
+  assert.equal(mcx.sourceGroup({}), "Not given");
+});
+
+test("RULE sheet dates: day first, but month first where the sheet writes it so (Mastersheet 04/28/2024, Suyash webinar 3/28/2026) (audit 18 Dec)", () => {
+  assert.equal(mcx.sheetDate("20/11/2026"), "2026-11-20");
+  assert.equal(mcx.sheetDate("04/28/2024 1:53 PM"), "2024-04-28");
+  assert.equal(mcx.sheetDate("3/28/2026 10:30 PM", { monthFirst: true }), "2026-03-28");
+  const spec = mcx.tabByKey("suy-intl");
+  const l = mcx.leadRow(spec, { registration_date_ist: "23/03/2026 12:23 AM", webinar_date: "3/28/2026 10:30 PM", email: "k@x.in", landing_page: "FB-UAE", source: "Instagram_Reels" }, 0);
+  assert.equal(l.webinar_day, "2026-03-28");
+  assert.equal(l.signed_up_day, "2026-03-23");
+  assert.equal(l.placement, "Instagram_Reels", "Suyash's International 'Source' column is the placement");
+  const m = mcx.leadRow(mcx.tabByKey("free-master"), { date: "", source: "Youtube-English", webinar_date: "13th September at 11:00 AM", webinar_tag: "13September2026-FW", email: "y@x.in" }, 1);
+  assert.equal(m.webinar_day, "2026-09-13");
+});
+
+test("RULE the five sign-up tabs and three sales tabs are the ones read; Registrations, Old Database and Hindi are not (audit 18 Dec)", () => {
+  assert.deepEqual(mcx.SHEET_TABS.filter(t => t.kind === "leads").map(t => t.key), ["lead-indian", "lead-intl", "suy-intl", "suy-ga", "suy-fb", "free-master"]);
+  assert.deepEqual(mcx.SHEET_TABS.filter(t => t.kind === "sales").map(t => t.key), ["lead-l1", "lead-l1-intl", "lead-l1-free"]);
+  assert.ok(!mcx.SHEET_TABS.some(t => /Registrations|Old Database|Hindi/.test(t.tab)));
 });
 
 test("RULE Masterclass page: 3 types, tabs Overview / Lists / Sessions / Sources, last 30 days first, no Diamond Showcase (Sai + Kundan's plan, 18 Dec)", () => {
@@ -728,4 +760,13 @@ test("RULE masterclass: Zoom's simulive 'Presenter' logins (@zoom.us) are not at
     { name: "Real", email: "real@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" }
   ]);
   assert.equal(row.joined, 1);
+});
+
+test("RULE Suyash International (from 20 Aug 2026): placement comes from the link; a country code in 'Source' is not a source (audit 18 Dec)", () => {
+  const l = mcx.leadRow(mcx.tabByKey("suy-intl"), { registration_date_ist: "20/11/2026 09:51 PM", email: "b@x.in", phone: "9715550000",
+    landing_page: "https://meet.flutegandharvas.com/int?utm_source=Facebook_Mobile_Reels&utm_campaign=528515&utm_content=528813", source: "971" }, 5);
+  assert.equal(l.placement, "Facebook_Mobile_Reels");
+  assert.equal(l.campaign_id, "528515");
+  assert.equal(l.landing_page, "https://meet.flutegandharvas.com/int");
+  assert.equal(mcx.sourceGroup(l), "Facebook / Instagram ads");
 });

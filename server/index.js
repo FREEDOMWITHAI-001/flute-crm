@@ -16,6 +16,7 @@ import * as nudge from "./nudge.js";
 import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./gosurila.js";
 import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
+import * as sheets from "./sheets.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -169,7 +170,12 @@ export function createApp() {
       return res.status(401).json({ error: "unauthorized" });
     }
     const whatsapp = await runDueNudges().catch(e => ({ error: e.message }));
-    res.json({ results: await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 }), whatsapp });
+    const results = await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 });
+    // Masterclass (18 Dec): new runs from Zoom and the lead sheets (when connected), read-only; each on its own
+    const masterclass = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
+    // Daily: only the tabs that grow (the 433k-row Mastersheet and the September forms: from Admin › "Read the sheets now")
+    const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
+    res.json({ results, whatsapp, masterclass, leadSheets });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -288,7 +294,7 @@ export function createApp() {
     const d = await mc.masterclassData();
     const s = mc.masterclassSyncing();
     res.json({ rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS,
-      syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, leadsFrom: d.leadsFrom, syncing: s ? { startedAt: s.startedAt, done: s.done, found: s.found } : null });
+      syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, sheets: d.sheets, sheetsConnected: sheets.sheetsConfigured(), syncing: s ? { startedAt: s.startedAt, done: s.done, found: s.found } : null });
   }));
   // People of several masterclass days at once (a period = the days in it), e.g. ?keys=india:2026-12-13,india:2026-12-06
   app.get("/api/masterclass/people", ADMIN, h(async (req, res) => {
@@ -314,6 +320,13 @@ export function createApp() {
     if (process.env.VERCEL) return res.json({ started: false, done: already ? null : await mc.syncMasterclasses() });
     if (!already) mc.syncMasterclasses().catch(e => console.error("Masterclass sync failed:", e.message));
     res.json({ started: !already });
+  }));
+  // The lead sheets, read by the server itself (service account, read-only). Vercel: finish before answering.
+  app.post("/api/masterclass/sheets-sync", ADMIN, h(async (req, res) => {
+    if (!sheets.sheetsConfigured()) return res.json({ configured: false });
+    if (process.env.VERCEL) return res.json(await sheets.syncSheets());
+    sheets.syncSheets().catch(e => console.error("Sheets sync failed:", e.message));
+    res.json({ configured: true, started: true });
   }));
   app.post("/api/masterclass/import", ADMIN, h(async (req, res) => {
     const { kind, sheet, csv } = req.body || {};
