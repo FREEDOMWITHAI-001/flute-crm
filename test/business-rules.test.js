@@ -613,7 +613,7 @@ test("RULE masterclass types come from the Zoom name; tests are not masterclasse
   assert.equal(mcx.classifyWebinar("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm").kind, "repeat");
   assert.equal(mcx.classifyWebinar("Flute Masterclass with Harsh Dave - Sunday 15th Nov, 1 pm").kind, "india");
   assert.equal(mcx.classifyWebinar("Flute Masterclass : 3 Principles to Play beautiful Melodies on Flute").kind, "intl");
-  assert.equal(mcx.classifyWebinar("The Flute Command Journey - Master Rhythm, Expression & Performance").kind, "showcase");
+  assert.equal(mcx.classifyWebinar("The Flute Command Journey - Master Rhythm, Expression & Performance"), null, "Diamond Showcase is not a masterclass (Sai 18 Dec)");
   for (const t of ["My Webinar", "test1", "Anil test - 23", "trial run", "Side Flute Sessions"]) assert.equal(mcx.classifyWebinar(t), null, t);
 });
 
@@ -672,17 +672,31 @@ test("RULE masterclass matching never uses names: a lead with a buyer's name sta
   assert.equal(row.paid, 0);
 });
 
-test("RULE India morning + 8 pm repeat are one masterclass day; came to the repeat only = not missed (Kundan's plan, 18 Dec)", () => {
-  const morning = { w: india13, regs: [{ name: "M", email: "m@x.in" }, { name: "R", email: "r@x.in" }, { name: "Both", email: "b@x.in" }, { name: "No", email: "n@x.in" }],
-    parts: [{ email: "m@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:00:00Z" }, { email: "b@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T05:50:00Z" }] };
-  const repeat = { w: mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm", "2026-12-13T14:15:00Z", "u2"), regs: [],
-    parts: [{ email: "r@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T16:00:00Z" }, { email: "b@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T16:00:00Z" }] };
-  const { row, people } = mcx.dayReport([morning, repeat], mcx.buildBuyerIndex([]));
-  assert.equal(row.key, "india:2026-12-13");
-  assert.deepEqual([row.registered, row.joined, row.missed, row.morning, row.repeat], [4, 3, 1, 2, 1]);
-  assert.equal(people.find(p => p.name === "R").clock, "stayed", "the repeat has its own 45-minute mark (8:45 pm)");
-  assert.equal(people.find(p => p.name === "Both").came, "morning");
-  assert.equal(people.find(p => p.name === "Both").minutes, 110);
+test("RULE Retarget India 8 pm is its own type with its own 45-min mark; India shows who missed 11 am but came at 8 pm (Sai 18 Dec)", () => {
+  const morning = { w: india13, regs: [{ name: "M", email: "m@x.in" }, { name: "R", email: "r@x.in" }, { name: "No", email: "n@x.in" }],
+    parts: [{ email: "m@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:00:00Z" }] };
+  const rt = { w: mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm", "2026-12-13T14:15:00Z", "u2"), regs: [{ name: "R", email: "r@x.in" }],
+    parts: [{ email: "r@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T16:00:00Z" }] };
+  const R = mcx.dayReport([rt], mcx.buildBuyerIndex([]));
+  assert.equal(R.row.key, "repeat:2026-12-13");
+  assert.equal(R.row.cutoff, "2026-12-13T15:15:00.000Z", "8:45 pm");
+  assert.equal(R.people[0].clock, "stayed");
+  const cameElsewhere = new Set(R.people.filter(p => p.joined).flatMap(p => p.keys));
+  const I = mcx.dayReport([morning], mcx.buildBuyerIndex([]), { cameElsewhere });
+  assert.deepEqual([I.row.key, I.row.registered, I.row.joined, I.row.missed, I.row.missedCameLater], ["india:2026-12-13", 3, 1, 2, 1]);
+  assert.equal(I.people.find(p => p.name === "R").cameLater, true);
+});
+
+test("RULE masterclass room curve: people in the room each minute, devices counted once (Sessions tab, 18 Dec)", () => {
+  const { curve, row } = mcRun(india13, [], [
+    { email: "a@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T05:40:00Z" },
+    { email: "a@x.in", join_time: "2026-12-13T05:35:00Z", leave_time: "2026-12-13T05:45:00Z" }, // 2nd device
+    { email: "b@x.in", join_time: "2026-12-13T05:33:00Z", leave_time: "2026-12-13T05:36:00Z" }
+  ]);
+  assert.equal(curve.from, "2026-12-13T05:15:00.000Z", "from the doors, 15 min before");
+  assert.equal(curve.inRoom[15], 1); // 11:00
+  assert.equal(curve.inRoom[18], 2); // 11:03
+  assert.equal(row.peak, 2);
 });
 
 test("RULE masterclass source = the person's Lead Sheet sign-up for that masterclass (Kundan's plan: every split by source)", () => {
@@ -697,10 +711,21 @@ test("RULE masterclass source = the person's Lead Sheet sign-up for that masterc
   assert.equal(mcx.tagDay("22November2026-FW"), "2026-11-22");
 });
 
-test("RULE Masterclass page: in the menu for Admins and Viewers, last 30 days first, month on month, by source (Kundan's plan, 18 Dec)", () => {
+test("RULE Masterclass page: 3 types, tabs Overview / Lists / Sessions / Sources, last 30 days first, no Diamond Showcase (Sai + Kundan's plan, 18 Dec)", () => {
   assert.match(html, /"Admin": \[[^\]]*"masterclass"/);
   assert.match(html, /"Viewer": \[[^\]]*"masterclass"/);
-  assert.match(html, /state\.mc \|\|= \{ market: "india", period: "30"/);
-  assert.ok(html.includes("Month on month") && html.includes("Where they came from") && html.includes("What happened to everyone who registered"));
+  assert.ok(html.includes('state.mc ||= { type: "all", period: "30", tab: "overview"'));
+  assert.ok(html.includes('["india", "India 11 am"], ["repeat", "Retarget India 8 pm"], ["intl", "International"]'));
+  for (const t of ['["overview", "Overview"]', '["lists", "Lists"]', '["sessions", "Sessions"]', '["sources", "Sources"]']) assert.ok(html.includes(t), t);
+  assert.ok(html.includes("Month on month") && html.includes("Week by week") && html.includes("People in the room, minute by minute"));
+  assert.deepEqual(mcx.MARKETS.map(m => m[0]), ["india", "repeat", "intl"]);
   assert.ok(!html.includes('["webinars", "Webinars"'), "Webinars is no longer 'coming soon'");
+});
+
+test("RULE masterclass: Zoom's simulive 'Presenter' logins (@zoom.us) are not attendees (audit, 18 Dec)", () => {
+  const { row } = mcRun(india13, [], [
+    { name: "Presenter", email: "rsgw.simulive123@zoom.us", join_time: "2026-12-13T05:15:00Z", leave_time: "2026-12-13T07:20:00Z" },
+    { name: "Real", email: "real@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" }
+  ]);
+  assert.equal(row.joined, 1);
 });

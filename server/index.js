@@ -296,7 +296,16 @@ export function createApp() {
     const keys = String(req.query.keys || "").split(",").filter(Boolean).slice(0, 60);
     const days = keys.map(k => d.byKey.get(k)).filter(Boolean);
     if (!days.length) return res.status(404).json({ error: "Masterclass not found" });
-    res.json({ days: days.map(x => ({ key: x.row.key, day: x.row.day, people: x.people })) });
+    res.json({ days: days.map(x => ({ key: x.row.key, day: x.row.day, people: x.people.map(mc.publicPerson) })) });
+  }));
+  // One masterclass minute by minute (Sessions tab); ?at=<ISO minute> adds who was in the room then (Admins)
+  app.get("/api/masterclass/session", requireRole("Admin", "Viewer"), h(async (req, res) => {
+    const d = await mc.masterclassData();
+    const day = d.byKey.get(String(req.query.key || ""));
+    if (!day) return res.status(404).json({ error: "Masterclass not found" });
+    const out = { row: day.row, curve: day.curve };
+    if (req.query.at && req.user.role === "Admin") out.inRoom = mc.inRoomAt(day, String(req.query.at)).map(mc.publicPerson);
+    res.json(out);
   }));
   // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
   app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {

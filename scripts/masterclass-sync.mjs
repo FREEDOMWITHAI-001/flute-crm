@@ -18,9 +18,9 @@ for (const a of args.filter(x => /^(sales|leads)=/.test(x))) {
   console.log(`${sheet}: ${r.rows} rows, ${r.skipped} skipped${r.error ? " — " + r.error : ""}`);
 }
 const d = await mc.masterclassData();
-const k = Object.fromEntries(mc.KINDS);
+const k = Object.fromEntries(mc.MARKETS);
 for (const r of d.rows) {
   const s = r.segments;
-  console.log(`${r.day} ${k[r.kind].padEnd(18)} reg ${String(r.registered).padStart(5)} joined ${String(r.joined).padStart(5)} (not reg ${r.joinedNotRegistered}) avg ${r.avgMin}m | missed ${s.missed} left ${s.left} stayed ${s.stayed_unpaid}/${s.stayed_paid}p late ${s.late_unpaid}/${s.late_paid}p | paid ${r.paid} already ${r.already}${r.error ? " ERR " + r.error : ""}`);
+  console.log(`${r.day} ${k[r.market].padEnd(20)} reg ${r.registered} came ${r.joined} missed ${r.missed} (came 8 pm ${r.missedCameLater}) left ${r.left} stayed ${r.stayed} late ${r.late} bought ${r.paid} already ${r.already} peak ${r.peak}`);
 }
 process.exit(0);
