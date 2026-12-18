@@ -770,3 +770,12 @@ test("RULE Suyash International (from 20 Aug 2026): placement comes from the lin
   assert.equal(l.landing_page, "https://meet.flutegandharvas.com/int");
   assert.equal(mcx.sourceGroup(l), "Facebook / Instagram ads");
 });
+
+test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever order the database returns (audit 18 Dec: live ≠ laptop)", () => {
+  const a = { source_key: "free-master:100", sheet: "Free webinar · Mastersheet", email: "t@x.in", lead_source: "Facebook-English", webinar_day: "2026-11-15" };
+  const b = { source_key: "free-master:900", sheet: "Free webinar · Mastersheet", email: "t@x.in", lead_source: "Youtube-English", placement: "youtube", webinar_day: "2026-11-15" };
+  assert.equal(mcx.pickLead([a, b], "2026-11-15", "india"), a);
+  assert.equal(mcx.pickLead([b, a], "2026-11-15", "india"), a);
+  const lead = { ...a, sheet: "Lead Sheet · Indian Leads", source_key: "lead-indian:5000" };
+  assert.equal(mcx.pickLead([b, a, lead], "2026-11-15", "india"), lead, "a more trusted sheet still wins");
+});

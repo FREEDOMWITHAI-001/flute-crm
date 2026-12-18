@@ -280,7 +280,7 @@ async function loadAll() {
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
   const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status FROM learners`);
   const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount FROM mc_sales`);
-  const leads = await q(`SELECT sheet, email, phone, lead_source, platform, placement, ad_id, webinar_tag, landing_page, to_char(webinar_day, 'YYYY-MM-DD') AS webinar_day, to_char(signed_up_day, 'YYYY-MM-DD') AS signed_up_day FROM mc_leads`);
+  const leads = await q(`SELECT source_key, sheet, email, phone, lead_source, platform, placement, ad_id, webinar_tag, landing_page, to_char(webinar_day, 'YYYY-MM-DD') AS webinar_day, to_char(signed_up_day, 'YYYY-MM-DD') AS signed_up_day FROM mc_leads`);
   const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
   const sheets = await q(`SELECT key, label, rows, synced_at AS "syncedAt", error FROM mc_sheet_state ORDER BY label`);
   const buyers = buildBuyerIndex(learners, sales);
@@ -489,7 +489,10 @@ export function leadRow(spec, o, i) {
 export function pickLead(rows, day, kind) {
   if (!rows.length) return null;
   const near = r => r.webinar_day && (r.webinar_day === day || (kind === "intl" && Math.abs(Date.parse(r.webinar_day) - Date.parse(day)) <= 864e5));
-  const byRank = (a, b) => (RANK[a.sheet] || 9) - (RANK[b.sheet] || 9);
+  // Same answer every time (live = laptop, audit 18 Dec): more trusted sheet first, then the person's FIRST sign-up
+  // (the earliest row: sheets are written top to bottom as people sign up), never whatever order the database returns.
+  const rowNo = r => Number(String(r.source_key || "").split(":").pop()) || 0;
+  const byRank = (a, b) => (RANK[a.sheet] || 9) - (RANK[b.sheet] || 9) || rowNo(a) - rowNo(b);
   const same = rows.filter(near).sort(byRank);
   if (same.length) return same[0];
   const when = r => r.webinar_day || r.signed_up_day || "";
