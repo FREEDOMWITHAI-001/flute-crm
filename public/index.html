@@ -1324,6 +1324,14 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
+    .mc-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .mc-box { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px; display: grid; gap: 2px; align-content: start; background: var(--bg-surface); }
+    .mc-bh, .mc-bi { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; background: none; border: 0; border-radius: 8px; padding: 6px 8px; font: inherit; text-align: left; cursor: pointer; }
+    .mc-bh { font-weight: 600; font-size: 14px; border-bottom: 1px solid var(--border-subtle); border-radius: 8px 8px 0 0; margin-bottom: 4px; } .mc-bh i { width: 10px; height: 10px; border-radius: 3px; } .mc-bh b { font-size: 20px; }
+    .mc-bi { grid-template-columns: 1fr auto; font-size: 13px; color: var(--text-secondary); } .mc-bi b { color: var(--text-primary); } .mc-bi.good b { color: #1f6b45; }
+    .mc-bh:hover, .mc-bi:hover { background: var(--bg-surface-subtle); } .mc-bh.on, .mc-bi.on { background: var(--accent-soft); outline: 1px solid var(--accent); }
+    .mc-bsub { display: grid; gap: 0; margin: 2px 0; } .mc-bsub > span { font-size: 12px; color: var(--text-muted); padding: 4px 8px 0; } .mc-bsub .mc-bi { padding-left: 20px; }
+    @media (max-width: 760px) { .mc-boxes { grid-template-columns: 1fr; } }
     .mc-group-wrap { display: grid; gap: 2px; } .mc-alltime { background: none; border: 0; padding: 2px 12px; text-align: left; font: inherit; font-size: 12px; color: var(--text-muted); cursor: pointer; } .mc-alltime:hover:not([disabled]) { color: var(--accent); text-decoration: underline; }
     .mc-tile .mc-tile-all { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11.5px; border-top: 1px dashed var(--border-subtle); padding-top: 3px; }
     .mc-chiprow { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: start; margin-bottom: 6px; } .mc-chiprow > span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; padding-top: 8px; }
@@ -8025,6 +8033,7 @@
       missedNext: ["Missed, already signed up again", p => p.segment === "missed" && p.nextReg, "Missed this one but already registered for a later masterclass: don't send 'you missed it'"],
       missedNoNext: ["Missed, not signed up again", p => p.segment === "missed" && !p.nextReg, "Missed this one and not registered for any later masterclass yet"],
       cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
+      came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
       registered: ["All registered", p => p.registered, "Everyone on the Zoom registration list"],
       joined: ["All who came", p => p.joined, "Everyone who joined, for any time"],
       notcame: ["All who missed", p => p.registered && !p.joined, "Registered and did not come (customers included)"],
@@ -8243,7 +8252,7 @@
       const list = mcListOf(people, st), shown = list.slice(0, st.limit), many = keys.length > 1;
       return `
         <section class="card gs-flute">
-          ${[["The six groups", groups], ["Missed: signed up again?", helpers], ["Totals", totals]].map(([t, gs]) => `<div class="mc-chiprow"><span>${esc(t)}</span><div class="gs-chips" role="tablist">${gs.map(g => `<button class="gs-chip ${st.group === g ? "on" : ""}" role="tab" aria-selected="${st.group === g}" onclick="mcGroup('${g}')" title="${esc(MC_GROUPS[g][2])}">${esc(MC_GROUPS[g][0])} <b>${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)}</b></button>`).join("")}</div></div>`).join("")}
+          ${mcGroupBoxes(inSrc, st, helpers.includes("cameLater"))}
           <div class="gs-filters">${pickMc}${pickSrc}</div>
           <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
@@ -8262,6 +8271,23 @@
           </table></div>
           ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
         </section>`;
+    }
+    // The groups as three boxes (Sai 18 Dec): Missed | Came (Harsh's groups) | Bought. Each line opens its people.
+    function mcGroupBoxes(people, st, india) {
+      const c = g => people.filter(MC_GROUPS[g][1]).length;
+      const item = (g, label, cls = "") => `<button class="mc-bi ${cls} ${st.group === g ? "on" : ""}" onclick="mcGroup('${g}')" title="${esc(MC_GROUPS[g][2])}"><span>${esc(label || MC_GROUPS[g][0])}</span><b class="tabular">${fmtNum(c(g))}</b></button>`;
+      const head = (g, label, n, color) => `<button class="mc-bh ${st.group === g ? "on" : ""}" onclick="mcGroup('${g}')"><i style="background:${color}"></i><span>${esc(label)}</span><b class="tabular">${fmtNum(n)}</b></button>`;
+      const came = ["left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid"].reduce((a, g) => a + c(g), 0);
+      return `<div class="mc-boxes">
+        <div class="mc-box">${head("missed", "Missed", c("missed"), MC_SIX_COLOR.missed)}
+          ${item("missedNext", "Already signed up again", "good")}${item("missedNoNext", "Not signed up again")}${india ? item("cameLater", "Missed 11 am, came at 8 pm") : ""}</div>
+        <div class="mc-box">${head("came6", "Came", came, MC_SIX_COLOR.stayed_unpaid)}
+          ${item("left", "Attended < 45 min")}
+          <div class="mc-bsub"><span>Attended 45+ min</span>${item("stayed_unpaid", "did not pay")}${item("stayed_paid", "paid", "good")}</div>
+          <div class="mc-bsub"><span>Joined late (after 45 min)</span>${item("late_unpaid", "did not pay")}${item("late_paid", "paid", "good")}</div></div>
+        <div class="mc-box">${head("paid", "Bought Silver", c("paid"), MC_SIX_COLOR.stayed_paid)}
+          ${item("already", "Already customers (bought before)")}${item("registered", "All registered")}${item("joined", "All who came")}${item("notcame", "All who missed")}${item("stayed", "All attended 45+ min")}</div>
+      </div>`;
     }
     // Under a list: of these people, how many bought Silver, and (for missed people) how many already signed up again
     function mcListFacts(list, group) {
