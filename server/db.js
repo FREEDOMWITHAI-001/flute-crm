@@ -448,7 +448,25 @@ const MIGRATIONS = [
      error TEXT
    );
    ALTER TABLE mc_sheet_state ENABLE ROW LEVEL SECURITY;
-   DELETE FROM mc_leads WHERE sheet = 'Indian Leads'`
+   DELETE FROM mc_leads WHERE sheet = 'Indian Leads'`,
+  // Masterclass numbers saved once per build (18 Dec: a clicked number on Vercel never opened, each click rebuilt everything)
+  `CREATE TABLE IF NOT EXISTS mc_report (
+     key TEXT PRIMARY KEY,
+     row JSONB,
+     people JSONB,
+     curve JSONB,
+     built_at TIMESTAMPTZ
+   );
+   ALTER TABLE mc_report ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS mc_upcoming (
+     webinar_id TEXT PRIMARY KEY,
+     kind TEXT NOT NULL,
+     topic TEXT,
+     start_time TIMESTAMPTZ NOT NULL,
+     registrants INTEGER,
+     synced_at TIMESTAMPTZ
+   );
+   ALTER TABLE mc_upcoming ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

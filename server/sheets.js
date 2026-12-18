@@ -2,7 +2,7 @@
 // with (Viewer) lets the server read them itself, every day, instead of someone downloading CSVs.
 // Env: GOOGLE_SERVICE_ACCOUNT_JSON = the key file's JSON (as is, or base64). Scope: spreadsheets.readonly — it can't change a sheet.
 import crypto from "node:crypto";
-import { SHEET_TABS, importRows } from "./masterclass.js";
+import { SHEET_TABS, importRows, rebuildReport } from "./masterclass.js";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
@@ -74,6 +74,7 @@ export async function syncSheets({ env = process.env, fetchImpl = fetch, only = 
         await q(`INSERT INTO mc_sheet_state (key, label, error) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET error = $3`, [spec.key, spec.label, e.message]).catch(() => {});
       }
     }
+    if (results.some(r => !r.error)) await rebuildReport().catch(e => results.push({ tab: "saving the numbers", error: e.message }));
     return { configured: true, serviceAccount: sa.email, results };
   })().finally(() => { running = null; });
   return running;

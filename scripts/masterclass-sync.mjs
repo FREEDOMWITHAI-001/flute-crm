@@ -17,6 +17,7 @@ for (const a of args.filter(x => /^(sales|leads)=/.test(x))) {
   const r = await mc.importSheet(kind, sheet, fs.readFileSync(file, "utf8"));
   console.log(`${sheet}: ${r.rows} rows, ${r.skipped} skipped${r.error ? " — " + r.error : ""}`);
 }
+await mc.rebuildReport(); // save the numbers the page reads
 const d = await mc.masterclassData();
 const k = Object.fromEntries(mc.MARKETS);
 for (const r of d.rows) {

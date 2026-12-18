@@ -1324,6 +1324,10 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
+    .mc-chiprow { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: start; margin-bottom: 6px; } .mc-chiprow > span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; padding-top: 8px; }
+    .mc-facts { font-weight: 400; color: var(--text-secondary); } .mc-next { color: #1f6b45; font-weight: 600; font-size: 12.5px; }
+    .mc-upcoming { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 12px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 13px; } .mc-upcoming > span:first-child { font-weight: 600; color: var(--text-muted); }
+    @media (max-width: 760px) { .mc-chiprow { grid-template-columns: 1fr; } .mc-chiprow > span { padding-top: 0; } }
     .mc-sheets { margin-top: 10px; font-size: 12.5px; } .mc-sheets summary { cursor: pointer; color: var(--text-secondary); } .mc-sheets table { margin-top: 6px; font-size: 12.5px; }
     .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; } .mc-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
     .mc-filters { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; margin: 6px 0 4px; }
@@ -8007,17 +8011,23 @@
     const MC_TYPE_SHORT = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
     const MC_TYPE_COLOR = { india: "#2f6f4f", repeat: "#b8641f", intl: "#2457a6" };
     // Groups: [label, who, help]. The six for messages (Harsh, 17 Dec) come first.
+    // Groups: [label, who, help]. The six are Harsh's, in his words (meeting 17 Dec); then totals and helpers.
     const MC_GROUPS = {
-      missed: ["Missed", p => p.segment === "missed", "Registered, never came"],
-      left: ["Left before 45 min", p => p.segment === "left", "Came, but gone by the 45-minute mark"],
-      stayed_unpaid: ["Stayed 45+ min, not paid", p => p.segment === "stayed_unpaid", "In the class at the 45-minute mark, no Silver yet"],
-      stayed_paid: ["Stayed 45+ min, paid", p => p.segment === "stayed_paid", "In the class at the 45-minute mark, bought Silver"],
-      late_unpaid: ["Joined after 45 min, not paid", p => p.segment === "late_unpaid", "First came after the 45-minute mark, no Silver yet"],
-      late_paid: ["Joined after 45 min, paid", p => p.segment === "late_paid", "First came after the 45-minute mark, bought Silver"],
+      missed: ["Missed", p => p.segment === "missed", "Registered, did not come"],
+      left: ["Attended < 45 min", p => p.segment === "left", "Came on time but left before the 45-minute mark"],
+      stayed_unpaid: ["Attended 45+ min, did not pay", p => p.segment === "stayed_unpaid", "In the class at the 45-minute mark, no Silver yet"],
+      stayed_paid: ["Attended 45+ min, paid", p => p.segment === "stayed_paid", "In the class at the 45-minute mark, bought Silver"],
+      late_unpaid: ["Joined late (after 45 min), did not pay", p => p.segment === "late_unpaid", "First came after the 45-minute mark, no Silver yet"],
+      late_paid: ["Joined late (after 45 min), paid", p => p.segment === "late_paid", "First came after the 45-minute mark, bought Silver"],
       already: ["Already customers", p => p.paid === "already", "Bought before this masterclass; not in the six groups"],
+      missedNext: ["Missed, already signed up again", p => p.segment === "missed" && p.nextReg, "Missed this one but already registered for a later masterclass: don't send 'you missed it'"],
+      missedNoNext: ["Missed, not signed up again", p => p.segment === "missed" && !p.nextReg, "Missed this one and not registered for any later masterclass yet"],
       cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
-      registered: ["Registered", p => p.registered, ""], joined: ["Came", p => p.joined, ""], notcame: ["Missed (everyone)", p => p.registered && !p.joined, ""],
-      stayed: ["Stayed 45+ min", p => p.clock === "stayed", ""], paid: ["Bought Silver", p => p.paid === "paid", ""]
+      registered: ["All registered", p => p.registered, "Everyone on the Zoom registration list"],
+      joined: ["All who came", p => p.joined, "Everyone who joined, for any time"],
+      notcame: ["All who missed", p => p.registered && !p.joined, "Registered and did not come (customers included)"],
+      stayed: ["All attended 45+ min", p => p.clock === "stayed", "In the class at the 45-minute mark (customers included)"],
+      paid: ["All who bought Silver", p => p.paid === "paid", "Bought Silver on the masterclass day or within 7 days"]
     };
     const MC_SIX = ["missed", "left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid"];
     const MC_SIX_COLOR = { missed: "#c9d3df", left: "#e3a76f", late_unpaid: "#9fb3c8", late_paid: "#4f7a5f", stayed_unpaid: "#5b8fc7", stayed_paid: "#2f6f4f" };
@@ -8034,7 +8044,7 @@
       const [y, m] = period.split("-").map(Number), prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
       return { cur: rows.filter(r => r.day.startsWith(period)), prev: rows.filter(r => r.day.startsWith(prevYm)), label: mcMonthName(period), prevLabel: mcMonthName(prevYm) };
     }
-    const MC_SUM_KEYS = ["registered", "joined", "missed", "missedCameLater", "left", "stayed", "late", "stayedPaid", "paid", "already"];
+    const MC_SUM_KEYS = ["registered", "joined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"];
     function mcSum(rows) {
       const t = Object.fromEntries(MC_SUM_KEYS.map(k => [k, 0]));
       t.minutes = 0; t.segments = Object.fromEntries(MC_SIX.map(k => [k, 0])); t.by = { source: {}, platform: {}, placement: {}, sheet: {} };
@@ -8097,11 +8107,12 @@
       const six = MC_SIX.map(k => `<button class="mc-group" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}">
           <i style="background:${MC_SIX_COLOR[k]}"></i><span>${esc(MC_GROUPS[k][0])}</span><b class="tabular">${fmtNum(t.segments[k])}</b></button>`).join("");
       return `
+        ${mcUpcomingHtml(d)}
         <div class="gs-tiles mc-tiles">
           ${tile("registered", "Registered", t.registered, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`)}
           ${tile("joined", "Came", t.joined, `${mcPct(t.joined, t.registered)} of registered`, mcDelta(rate(t.joined, t.registered), rate(b.joined, b.registered)))}
-          ${tile("notcame", "Missed", t.missed, `${mcPct(t.missed, t.registered)} of registered${t.missedCameLater ? ` · ${fmtNum(t.missedCameLater)} came at 8 pm instead` : ""}`,mcDelta(rate(t.missed, t.registered), rate(b.missed, b.registered), false))}
-          ${tile("stayed", "Stayed 45+ min", t.stayed, `${mcPct(t.stayed, t.joined)} of those who came`, mcDelta(rate(t.stayed, t.joined), rate(b.stayed, b.joined)))}
+          ${tile("notcame", "Missed", t.missed, `${mcPct(t.missed, t.registered)} of registered${t.missedCameLater ? ` · ${fmtNum(t.missedCameLater)} came at 8 pm instead` : ""}${t.missedNextReg ? ` · ${fmtNum(t.missedNextReg)} signed up again` : ""}`,mcDelta(rate(t.missed, t.registered), rate(b.missed, b.registered), false))}
+          ${tile("stayed", "Attended 45+ min", t.stayed, `${mcPct(t.stayed, t.joined)} of those who came`, mcDelta(rate(t.stayed, t.joined), rate(b.stayed, b.joined)))}
           ${tile("paid", "Bought Silver", t.paid, `${mcPct(t.paid, t.registered)} of registered`, mcDelta(rate(t.paid, t.registered), rate(b.paid, b.registered)))}
         </div>
         <section class="card">
@@ -8112,6 +8123,14 @@
         ${mcEachHtml(P)}
         ${mcWeeksHtml(d, P)}
         ${mcMonthsHtml(all)}`;
+    }
+    // The next masterclasses (not held yet) and how many have registered on Zoom so far
+    function mcUpcomingHtml(d) {
+      // Only the next one of each type (the ones further out have no registrations yet)
+      const st = mcState(), up = ["intl", "india", "repeat"].filter(k => st.type === "all" || k === st.type)
+        .map(k => (d.upcoming || []).filter(u => u.kind === k).sort((a, b) => a.start.localeCompare(b.start))[0]).filter(Boolean);
+      if (!up.length) return "";
+      return `<div class="mc-upcoming"><span>Next:</span>${up.map(u => `<span class="mc-up"><i class="mc-dot" style="background:${MC_TYPE_COLOR[u.kind]}"></i><b>${esc(mcDay(u.day))}</b> ${esc(MC_TYPE_SHORT[u.kind] || "")} · ${fmtNum(u.registered)} registered so far</span>`).join("")}</div>`;
     }
     // Week by week: Saturday International, Sunday India 11 am, Sunday Retarget 8 pm (they are weekly, not daily)
     function mcWeeksHtml(d, P) {
@@ -8130,7 +8149,7 @@
       const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort().reverse();
       if (months.length < 2) return "";
       return `<section class="card"><h3 class="mc-h">Month on month</h3><div class="table-wrap"><table class="data-table mc-table">
-        <thead><tr><th>Month</th><th>Masterclasses held</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Stayed 45+ min</th><th class="num">Bought</th><th class="num">Avg min</th></tr></thead>
+        <thead><tr><th>Month</th><th>Masterclasses held</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought</th><th class="num">Avg min</th></tr></thead>
         <tbody>${months.map(m => { const rs = all.filter(x => x.day.startsWith(m)), s = mcSum(rs);
           const n = (group, v, of) => `${isAdmin() && v ? `<button class="mc-n" onclick="mcPeriodPick('${m}'); ${mcGo(group)}">${fmtNum(v)}</button>` : fmtNum(v)}${of != null ? `<small class="mc-p">${mcPct(v, of)}</small>` : ""}`;
           // One line per type: "India 11 am · 1, 15, 22, 29" (each date opens that masterclass)
@@ -8142,9 +8161,9 @@
     // the six groups left → right (missed, left early, joined late, stayed; the bought ones in green at the end),
     // the % written inside each colour. Tap a colour = those people; tap a date = that masterclass minute by minute.
     const MC_FLOW = [
-      ["missed", "Missed", "#d3dae3", "#4b5563"], ["left", "Left before 45 min", "#eaa468", "#3b2a14"],
-      ["late_unpaid", "Joined after 45 min", "#b9c9db", "#1f2a37"], ["stayed_unpaid", "Stayed 45+ min", "#4f86c6", "#ffffff"],
-      ["late_paid", "Joined after 45 min, bought", "#6fae8a", "#ffffff"], ["stayed_paid", "Stayed 45+ min, bought", "#1f6b45", "#ffffff"]
+      ["missed", "Missed", "#d3dae3", "#4b5563"], ["left", "Attended < 45 min", "#eaa468", "#3b2a14"],
+      ["late_unpaid", "Joined late, did not pay", "#b9c9db", "#1f2a37"], ["stayed_unpaid", "Attended 45+ min, did not pay", "#4f86c6", "#ffffff"],
+      ["late_paid", "Joined late, paid", "#6fae8a", "#ffffff"], ["stayed_paid", "Attended 45+ min, paid", "#1f6b45", "#ffffff"]
     ];
     const mcEachTypes = P => ["intl", "india", "repeat"].filter(k => (mcState().type === "all" || mcState().type === k) && P.cur.some(x => x.market === k));
     function mcEachHtml(P) {
@@ -8207,7 +8226,8 @@
       const keys = st.key ? [st.key] : P.cur.map(x => x.key);
       const r = need(`masterclass:${keys.join(",")}`, () => getJSON(`/api/masterclass/people?keys=${encodeURIComponent(keys.join(","))}`));
       const rowOf = k => d.rows.find(x => x.key === k);
-      const groups = ["missed", "left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid", "already", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : []), "registered"];
+      const groups = ["missed", "left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid", "already"];
+      const helpers = ["missedNext", "missedNoNext", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : [])], totals = ["registered", "joined", "notcame", "stayed", "paid"];
       const pickMc = `<label class="gs-f"><span>Masterclass</span><select class="select-control" onchange="mcPickKey(this.value)"><option value="">All ${fmtNum(P.cur.length)} in ${esc(P.label)}</option>${P.cur.map(x => `<option value="${x.key}" ${st.key === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>`;
       const sd = st.srcDim || "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
       const sources = Object.keys(mcSum(st.key ? [rowOf(st.key)].filter(Boolean) : P.cur).by[sd]).sort();
@@ -8218,24 +8238,35 @@
       const list = mcListOf(people, st), shown = list.slice(0, st.limit), many = keys.length > 1;
       return `
         <section class="card gs-flute">
-          <div class="gs-chips" role="tablist">${groups.map(g => `<button class="gs-chip ${st.group === g ? "on" : ""}" role="tab" aria-selected="${st.group === g}" onclick="mcGroup('${g}')" title="${esc(MC_GROUPS[g][2])}">${esc(MC_GROUPS[g][0])} <b>${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)}</b></button>`).join("")}</div>
+          ${[["The six groups", groups], ["Missed: signed up again?", helpers], ["Totals", totals]].map(([t, gs]) => `<div class="mc-chiprow"><span>${esc(t)}</span><div class="gs-chips" role="tablist">${gs.map(g => `<button class="gs-chip ${st.group === g ? "on" : ""}" role="tab" aria-selected="${st.group === g}" onclick="mcGroup('${g}')" title="${esc(MC_GROUPS[g][2])}">${esc(MC_GROUPS[g][0])} <b>${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)}</b></button>`).join("")}</div></div>`).join("")}
           <div class="gs-filters">${pickMc}${pickSrc}</div>
-          <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
+          <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
-            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Source</th><th>Bought Silver</th></tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
             <tbody>${shown.map(p => `<tr>
               <td>${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td>
               <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${many ? `<td><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
               <td>${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
               <td class="num">${p.joined ? fmtNum(p.minutes) : "–"}</td>
+              <td>${p.nextReg ? `<span class="mc-next">Signed up · ${esc(mcDay(p.nextReg.day))}</span><small class="gs-sub">${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</small>` : `<span class="muted">Not yet</span>`}</td>
               <td><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small></td>
-              <td>${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Nobody here.</td></tr>`}</tbody>
+              <td>${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
           ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
         </section>`;
+    }
+    // Under a list: of these people, how many bought Silver, and (for missed people) how many already signed up again
+    function mcListFacts(list, group) {
+      if (!list.length) return "";
+      const bought = list.filter(p => p.paid === "paid").length, already = list.filter(p => p.paid === "already").length, again = list.filter(p => !p.joined && p.nextReg).length;
+      const bits = [];
+      if (group !== "paid") bits.push(`<b>${fmtNum(bought)}</b> bought Silver (${mcPct(bought, list.length)})`);
+      if (already && group !== "already") bits.push(`${fmtNum(already)} already customers`);
+      if (again) bits.push(`${fmtNum(again)} of those who didn't come already signed up again`);
+      return bits.length ? ` · <span class="mc-facts">${bits.join(" · ")}</span>` : "";
     }
     const mcListOf = (people, st) => people.filter(MC_GROUPS[st.group][1]).filter(p => !st.src || p[st.srcDim || "source"] === st.src)
       .filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q))
@@ -8257,7 +8288,7 @@
             <section class="card">
               <h3 class="mc-h">${esc(mcDay(row.day))} · ${esc(MC_TYPE_SHORT[row.market])} <small>· class ${esc(mcTime(row.start))}, 45-min mark ${esc(mcTime(row.cutoff))}</small></h3>
               <div class="mc-mini">
-                ${[["registered", "Registered", row.registered], ["joined", "Came", row.joined], ["notcame", "Missed", row.missed], ["stayed", "Stayed 45+", row.stayed], ["paid", "Bought", row.paid]]
+                ${[["registered", "Registered", row.registered], ["joined", "Came", row.joined], ["notcame", "Missed", row.missed], ["stayed", "Attended 45+", row.stayed], ["paid", "Bought", row.paid]]
                   .map(([g, l, n]) => `<button ${isAdmin() && n ? `onclick="${mcGo(g, row.key)}"` : "disabled"}><span>${esc(l)}</span><b>${fmtNum(n)}</b></button>`).join("")}
                 <div><span>Most at once</span><b>${fmtNum(row.peak)}</b></div><div><span>Avg min each</span><b>${fmtNum(row.avgMin)}</b></div>
               </div>
@@ -8320,7 +8351,7 @@
         <section class="card gs-graph"><h3>Each ${esc(dimL.toLowerCase())}: registered, came, stayed 45+, bought <small>· tap a bar to see those people</small></h3>
           <div class="chart-box" style="height:${Math.max(200, 60 * src.length + 70)}px"><canvas id="mc-c-src" role="img" aria-label="By source"></canvas></div></section>
         <section class="card"><div class="table-wrap"><table class="data-table mc-table">
-          <thead><tr><th>${esc(dimL)}</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Stayed 45+ min</th><th class="num">Bought</th></tr></thead>
+          <thead><tr><th>${esc(dimL)}</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Attended 45+ min</th><th class="num">Bought</th></tr></thead>
           <tbody>${src.map(([s, v]) => `<tr><td><b>${esc(s)}</b></td><td class="num">${n("registered", v.registered, s)}</td><td class="num">${n("joined", v.joined, s, v.registered)}</td><td class="num">${n("stayed", v.stayed, s, v.joined)}</td><td class="num">${n("paid", v.paid, s, v.registered)}</td></tr>`).join("")}</tbody>
         </table></div>
         <p class="mc-foot">Source = the person's sign-up for that masterclass in the lead sheets (Lead Sheet, Suyash's International leads and forms, the Free webinar Mastersheet); if none is for that date, their latest one before it. "${esc("Zoom only (no sign-up form)")}" = registered straight on Zoom, in no sheet. Each ad and its creative come when Meta access works.</p>
@@ -8330,7 +8361,7 @@
       const c = document.getElementById("mc-c-src");
       if (!c || typeof Chart === "undefined") return;
       const src = Object.entries(mcSum(P.cur).by[mcState().dim || "source"]).sort((a, b) => b[1].registered - a[1].registered);
-      const sets =[["registered", "Registered", "#c9d3df"], ["joined", "Came", "#9fb3c8"], ["stayed", "Stayed 45+ min", "#5b8fc7"], ["paid", "Bought", "#2f6f4f"]];
+      const sets =[["registered", "Registered", "#c9d3df"], ["joined", "Came", "#9fb3c8"], ["stayed", "Attended 45+ min", "#5b8fc7"], ["paid", "Bought", "#2f6f4f"]];
       state.charts.mcSrc = new Chart(c, {
         type: "bar",
         data: { labels: src.map(([s]) => s), datasets: sets.map(([k, l, color]) => ({ label: l, data: src.map(([, v]) => v[k]), backgroundColor: color })) },
@@ -8377,8 +8408,8 @@
         if (!ppl) return;
         const people = ppl.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
         exportCSV(`masterclass-${MC_GROUPS[st.group][0].toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
-          ["Masterclass", "Type", "Name", "Email", "Phone", "Registered", "First joined", "Last left", "Minutes", "Source", "Placement", "Found in sheet", "Bought Silver on"],
-          mcListOf(people, st).map(p => [p.day, MC_TYPE_SHORT[p.market] || "", p.name, p.email, p.phone, p.registered ? "Yes" : "No", p.joined ? mcTime(p.firstJoin) : "", p.joined ? mcTime(p.lastLeave) : "", p.joined ? p.minutes : "", p.source || "", p.placement || "", p.sheet || "", p.paidOn || ""]));
+          ["Masterclass", "Type", "Name", "Email", "Phone", "Registered", "First joined", "Last left", "Minutes", "Next masterclass signed up", "Source", "Placement", "Found in sheet", "Bought Silver on"],
+          mcListOf(people, st).map(p => [p.day, MC_TYPE_SHORT[p.market] || "", p.name, p.email, p.phone, p.registered ? "Yes" : "No", p.joined ? mcTime(p.firstJoin) : "", p.joined ? mcTime(p.lastLeave) : "", p.joined ? p.minutes : "", p.nextReg ? `${p.nextReg.day} ${MC_TYPE_SHORT[p.nextReg.kind] || ""}` : "", p.source || "", p.placement || "", p.sheet || "", p.paidOn || ""]));
       }
     });
 

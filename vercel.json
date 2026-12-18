@@ -21,6 +21,10 @@
     {
       "path": "/api/cron/sync",
       "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/cron/masterclass",
+      "schedule": "0 21 * * *"
     }
   ],
   "headers": [

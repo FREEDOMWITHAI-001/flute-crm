@@ -170,12 +170,21 @@ export function createApp() {
       return res.status(401).json({ error: "unauthorized" });
     }
     const whatsapp = await runDueNudges().catch(e => ({ error: e.message }));
-    const results = await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 });
-    // Masterclass (18 Dec): new runs from Zoom and the lead sheets (when connected), read-only; each on its own
-    const masterclass = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
-    // Daily: only the tabs that grow (the 433k-row Mastersheet and the September forms: from Admin › "Read the sheets now")
+    res.json({ results: await runSync("all", { scheduled: true, deadline: Date.now() + 200_000 }), whatsapp });
+  }));
+
+  // Masterclass, its own daily job (18 Dec) so the main sync keeps its 5 minutes: new runs from Zoom, the lead sheets that
+  // grow (when Google is connected), then the numbers saved again so new purchases show. Read-only on Zoom and Google.
+  app.all("/api/cron/masterclass", h(async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    const given = String(req.headers.authorization || "").replace(/^Bearer /, "");
+    if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
     const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
-    res.json({ results, whatsapp, masterclass, leadSheets });
+    const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
+    res.json({ zoom, leadSheets, numbers });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -290,29 +299,28 @@ export function createApp() {
   }));
 
   // Masterclass analytics (meeting 17 Dec, built 18 Dec): one row per masterclass; names and phones for Admins only
+  // Masterclass (18 Dec): the saved numbers (built after each Zoom pull / sheet read / daily sync), so a click is instant
   app.get("/api/masterclass", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const d = await mc.masterclassData();
+    const d = await mc.reportSummary();
     const s = mc.masterclassSyncing();
-    res.json({ rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS,
+    res.json({ rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS, builtAt: d.builtAt, upcoming: d.upcoming || [],
       syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, sheets: d.sheets, sheetsConnected: sheets.sheetsConfigured(), syncing: s ? { startedAt: s.startedAt, done: s.done, found: s.found } : null });
   }));
-  // People of several masterclass days at once (a period = the days in it), e.g. ?keys=india:2026-12-13,india:2026-12-06
+  // People of several masterclasses at once (a period = the masterclasses in it), e.g. ?keys=india:2026-12-13,india:2026-12-06
   app.get("/api/masterclass/people", ADMIN, h(async (req, res) => {
-    const d = await mc.masterclassData();
     const keys = String(req.query.keys || "").split(",").filter(Boolean).slice(0, 60);
-    const days = keys.map(k => d.byKey.get(k)).filter(Boolean);
+    const days = await mc.reportPeople(keys);
     if (!days.length) return res.status(404).json({ error: "Masterclass not found" });
-    res.json({ days: days.map(x => ({ key: x.row.key, day: x.row.day, people: x.people.map(mc.publicPerson) })) });
+    res.json({ days: days.map(x => ({ key: x.key, day: x.day, people: x.people.map(mc.publicPerson) })) });
   }));
   // One masterclass minute by minute (Sessions tab); ?at=<ISO minute> adds who was in the room then (Admins)
   app.get("/api/masterclass/session", requireRole("Admin", "Viewer"), h(async (req, res) => {
-    const d = await mc.masterclassData();
-    const day = d.byKey.get(String(req.query.key || ""));
-    if (!day) return res.status(404).json({ error: "Masterclass not found" });
-    const out = { row: day.row, curve: day.curve };
-    if (req.query.at && req.user.role === "Admin") out.inRoom = mc.inRoomAt(day, String(req.query.at)).map(mc.publicPerson);
+    const out = await mc.reportSession(String(req.query.key || ""), req.query.at && req.user.role === "Admin" ? String(req.query.at) : null);
+    if (!out) return res.status(404).json({ error: "Masterclass not found" });
     res.json(out);
   }));
+  // Work the numbers out again now (after new purchases), Admin
+  app.post("/api/masterclass/rebuild", ADMIN, h(async (req, res) => { res.json(await mc.rebuildReport()); }));
   // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
   app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {
     const already = !!mc.masterclassSyncing();
@@ -333,7 +341,9 @@ export function createApp() {
     if (!["sales", "leads"].includes(kind)) throw bad("kind must be sales or leads");
     if (!sheet || typeof sheet !== "string" || sheet.length > 80) throw bad("Give the tab name");
     if (!csv || typeof csv !== "string") throw bad("No CSV text");
-    res.json(await mc.importSheet(kind, sheet.trim(), csv));
+    const r = await mc.importSheet(kind, sheet.trim(), csv);
+    await mc.rebuildReport();
+    res.json(r);
   }));
 
   app.get("/api/batches/:id/health", requireRole("Admin", "Viewer"), h(async (req, res) => {

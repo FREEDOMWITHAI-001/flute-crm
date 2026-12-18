@@ -17,13 +17,14 @@ import { istDate, istInstant, addDays } from "./time.js";
 
 export const CUTOFF_MIN = 45;
 export const PAID_DAYS = 7;
+// Harsh's six groups, in his words (meeting 17 Dec)
 export const SEGMENTS = [
   ["missed", "Missed"],
-  ["left", "Left before 45 min"],
-  ["stayed_unpaid", "Stayed 45+ min, not paid"],
-  ["stayed_paid", "Stayed 45+ min, paid"],
-  ["late_unpaid", "Joined after 45 min, not paid"],
-  ["late_paid", "Joined after 45 min, paid"]
+  ["left", "Attended < 45 min"],
+  ["stayed_unpaid", "Attended 45+ min, did not pay"],
+  ["stayed_paid", "Attended 45+ min, paid"],
+  ["late_unpaid", "Joined late (after 45 min), did not pay"],
+  ["late_paid", "Joined late (after 45 min), paid"]
 ];
 
 /** Which masterclass a Zoom webinar is, from its name. null = not a masterclass (tests, hackathon sessions). */
@@ -188,7 +189,7 @@ export function roomCurve(people, start) {
  * One masterclass (one type, one day; two Zoom runs of the same type that day count as one) → counts and the people.
  * cameElsewhere: email/phone keys of people who came to the Retarget that evening (for India: "missed, came at 8 pm").
  */
-export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: new Map(), byPhone: new Map() }, cameElsewhere = null } = {}) {
+export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: new Map(), byPhone: new Map() }, cameElsewhere = null, signups = null } = {}) {
   const ss = sessions.map((s, i) => {
     const info = classifyWebinar(s.w.topic) || { kind: s.w.kind, startMin: null };
     const start = classStart(info, s.w.start_time);
@@ -219,6 +220,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       lastLeave: iv.length ? new Date(iv[iv.length - 1][1]).toISOString() : null,
       minutes: minutesOf(iv), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
       cameLater: !iv.length && !!cameElsewhere && keys.some(k => cameElsewhere.has(k)),
+      nextReg: signups ? nextSignup(signups, keys, day, main.kind) : null,
       ...sourceOf(p, day, leadIx, main.kind), iv, keys
     };
   }).filter(Boolean);
@@ -247,6 +249,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       joined: joined.length,
       missed: count(p => p.registered && !p.joined),
       missedCameLater: count(p => p.cameLater),
+      missedNextReg: count(p => p.registered && !p.joined && p.nextReg),
       joinedNotRegistered: count(p => p.joined && !p.registered),
       late: count(p => p.clock === "late"), left: count(p => p.clock === "left"), stayed: count(p => p.clock === "stayed"),
       stayedPaid: count(p => p.clock === "stayed" && p.paid === "paid"),
@@ -262,6 +265,19 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   };
 }
 
+/**
+ * The person's next sign-up after this masterclass: a later masterclass (any type), or for India 11 am the 8 pm Retarget
+ * the same day. Sai 18 Dec: never call someone 'not joined' without checking they already signed up for the next one.
+ */
+export function nextSignup(signups, keys, day, kind) {
+  let best = null;
+  for (const k of keys) for (const s of signups.get(k) || []) {
+    const later = s.day > day || (s.day === day && kind === "india" && s.kind === "repeat");
+    if (later && (!best || s.day < best.day)) best = s;
+  }
+  return best ? { day: best.day, kind: best.kind } : null;
+}
+
 /** One Zoom run on its own (kept for the rule tests). */
 export function masterclassReport(w, registrants, participants, buyers, opts = {}) {
   return dayReport([{ w, regs: registrants, parts: participants }], buyers, opts);
@@ -270,9 +286,21 @@ export function masterclassReport(w, registrants, participants, buyers, opts = {
 /** A person as the page gets them (their join times stay on the server). */
 export const publicPerson = ({ iv, keys, ...p }) => p;
 
-// ---------------------------------------------------------------- Report (cached until the next sync or import)
+// ---------------------------------------------------------------- Report: built once, saved, read per click (18 Dec)
+// Building means reading every masterclass, registrant, join row, customer and sign-up (75 s from a laptop). On Vercel
+// each click can land on a fresh server, so the clicked number never opened (Sai 18 Dec). Now it is built after a Zoom
+// pull, a sheet read or the daily sync, saved in mc_report, and each request reads only what it shows.
 let cache = null;
 export const invalidateMasterclass = () => { cache = null; };
+
+// Only the sign-ups of people who registered for or came to a masterclass (64k of 466k rows): email, or phone's last 10 digits
+const LEADS_SQL = `WITH em AS (SELECT DISTINCT lower(trim(email)) e FROM mc_registrants WHERE email <> ''
+                    UNION SELECT DISTINCT lower(trim(email)) FROM mc_participants WHERE email <> ''),
+  ph AS (SELECT DISTINCT right(regexp_replace(phone, '\\D', '', 'g'), 10) p FROM mc_registrants WHERE phone <> '')
+  SELECT source_key, sheet, email, phone, lead_source, platform, placement, ad_id, webinar_tag, landing_page,
+    to_char(webinar_day, 'YYYY-MM-DD') AS webinar_day, to_char(signed_up_day, 'YYYY-MM-DD') AS signed_up_day
+  FROM mc_leads l WHERE lower(trim(l.email)) IN (SELECT e FROM em)
+    OR (l.phone <> '' AND right(regexp_replace(l.phone, '\\D', '', 'g'), 10) IN (SELECT p FROM ph))`;
 
 async function loadAll() {
   const webinars = await q(`SELECT uuid, webinar_id, zoom_account, host_email, topic, kind, start_time, end_time, error FROM mc_webinars ORDER BY start_time DESC`);
@@ -280,9 +308,14 @@ async function loadAll() {
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
   const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status FROM learners`);
   const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount FROM mc_sales`);
-  const leads = await q(`SELECT source_key, sheet, email, phone, lead_source, platform, placement, ad_id, webinar_tag, landing_page, to_char(webinar_day, 'YYYY-MM-DD') AS webinar_day, to_char(signed_up_day, 'YYYY-MM-DD') AS signed_up_day FROM mc_leads`);
+  const leads = await q(LEADS_SQL);
   const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
   const sheets = await q(`SELECT key, label, rows, synced_at AS "syncedAt", error FROM mc_sheet_state ORDER BY label`);
+  // Masterclasses not held yet, and who has registered for them on Zoom so far
+  const upcoming = await q(`SELECT u.webinar_id, u.kind, u.topic, u.start_time, u.registrants, u.synced_at FROM mc_upcoming u
+    WHERE u.start_time > now() - interval '6 hours' AND NOT EXISTS (SELECT 1 FROM mc_webinars w WHERE w.webinar_id = u.webinar_id) ORDER BY u.start_time`);
+  const upcomingRegs = upcoming.length ? await q(`SELECT r.email, r.phone, u.kind, u.start_time FROM mc_registrants r JOIN mc_upcoming u ON u.webinar_id = r.webinar_id
+    WHERE u.webinar_id = ANY($1::text[])`, [upcoming.map(u => u.webinar_id)]) : [];
   const buyers = buildBuyerIndex(learners, sales);
   const leadIx = buildLeadIndex(leads);
   const skipEmails = new Set(webinars.map(w => normEmail(w.host_email)).filter(Boolean));
@@ -301,6 +334,12 @@ async function loadAll() {
     if (!days.has(key)) days.set(key, []);
     days.get(key).push({ w, regs: r, parts: partBy.get(w.uuid) || [] });
   }
+  // Every sign-up by email / phone: each masterclass's Zoom list, upcoming ones on Zoom, and the sheets' masterclass dates
+  const signups = new Map();
+  const addSignup = (r, day, kind) => { for (const k of [fixEmailTypos(r.email) && `e:${fixEmailTypos(r.email)}`, phoneKey(r.phone) && `p:${phoneKey(r.phone)}`]) if (k && day) { if (!signups.has(k)) signups.set(k, []); signups.get(k).push({ day, kind }); } };
+  for (const [key, sessions] of days) { const [kind, day] = key.split(":"); for (const s of sessions) for (const r of s.regs) addSignup(r, day, kind); }
+  for (const r of upcomingRegs) addSignup(r, istDate(r.start_time), r.kind);
+  for (const l of leads) if (l.webinar_day) addSignup(l, l.webinar_day, /international|-fwi/i.test(`${l.sheet} ${l.webinar_tag}`) ? "intl" : "india");
   // Retarget first, so India 11 am can say who missed it but came at 8 pm
   const byKey = new Map();
   const order = [...days.keys()].sort((a, b) => (a.startsWith("repeat:") ? 0 : 1) - (b.startsWith("repeat:") ? 0 : 1));
@@ -310,21 +349,72 @@ async function loadAll() {
       const rt = byKey.get(`repeat:${key.slice(6)}`);
       if (rt) cameElsewhere = new Set(rt.people.filter(p => p.joined).flatMap(p => p.keys));
     }
-    byKey.set(key, dayReport(days.get(key), buyers, { skipEmails, leadIx, cameElsewhere }));
+    byKey.set(key, dayReport(days.get(key), buyers, { skipEmails, leadIx, cameElsewhere, signups }));
   }
   const rows = [...byKey.values()].map(x => x.row).sort((a, b) => b.start.localeCompare(a.start));
-  return { at: Date.now(), byKey, rows, salesRows: Number(counts.sales), leadRows: Number(counts.leads), syncedAt: counts.synced, sheets };
+  return { at: Date.now(), byKey, rows, salesRows: Number(counts.sales), leadRows: Number(counts.leads), syncedAt: counts.synced, sheets,
+    upcoming: upcoming.map(u => ({ webinarId: u.webinar_id, kind: u.kind, topic: u.topic, start: new Date(u.start_time).toISOString(), day: istDate(u.start_time), registered: u.registrants, syncedAt: u.synced_at })) };
 }
 
+/** The whole report, worked out now (scripts, tests, and the rebuild below). */
 export async function masterclassData() {
   if (!cache) cache = loadAll().catch(e => { cache = null; throw e; });
   return cache;
 }
 
+let rebuilding = null;
+/** Work the report out and save it (one row per masterclass + one "_meta" row). */
+export async function rebuildReport() {
+  if (rebuilding) return rebuilding;
+  rebuilding = (async () => {
+    invalidateMasterclass();
+    const d = await masterclassData();
+    const meta = { syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, sheets: d.sheets, upcoming: d.upcoming, builtAt: new Date().toISOString() };
+    await db().tx(async t => {
+      await t.query(`DELETE FROM mc_report`);
+      await t.query(`INSERT INTO mc_report (key, row, people, curve, built_at) VALUES ('_meta', $1, '[]', '{}', now())`, [JSON.stringify(meta)]);
+      for (const [key, x] of d.byKey) {
+        const people = x.people.map(({ keys, ...p }) => p); // join times (iv) stay: Sessions asks who was in the room
+        await t.query(`INSERT INTO mc_report (key, row, people, curve, built_at) VALUES ($1, $2, $3, $4, now())`,
+          [key, JSON.stringify(x.row), JSON.stringify(people), JSON.stringify(x.curve)]);
+      }
+    });
+    return { masterclasses: d.byKey.size, builtAt: meta.builtAt };
+  })().finally(() => { rebuilding = null; });
+  return rebuilding;
+}
+
+/** What the page's summary needs: every masterclass's numbers (no people). Built and saved first if never saved. */
+export async function reportSummary() {
+  let rows = await q(`SELECT key, row, built_at FROM mc_report`);
+  if (!rows.length) { await rebuildReport(); rows = await q(`SELECT key, row, built_at FROM mc_report`); }
+  const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
+  const meta = parse(rows.find(r => r.key === "_meta")?.row || "{}");
+  return { ...meta, rows: rows.filter(r => r.key !== "_meta").map(r => parse(r.row)).sort((a, b) => b.start.localeCompare(a.start)) };
+}
+
+/** The people of some masterclasses (a clicked number shows exactly these). */
+export async function reportPeople(keys) {
+  const rows = await q(`SELECT key, row, people FROM mc_report WHERE key = ANY($1::text[])`, [keys]);
+  const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
+  const byKey = new Map(rows.map(r => [r.key, r]));
+  return keys.map(k => byKey.get(k)).filter(Boolean).map(r => { const row = parse(r.row); return { key: r.key, day: row.day, row, people: parse(r.people) }; });
+}
+
+/** One masterclass minute by minute; with at = who was in the room at that minute. */
+export async function reportSession(key, atIso) {
+  const r = (await q(`SELECT row, curve, people FROM mc_report WHERE key = $1`, [key]))[0];
+  if (!r) return null;
+  const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
+  const out = { row: parse(r.row), curve: parse(r.curve) };
+  if (atIso) out.inRoom = inRoomAt({ people: parse(r.people) }, atIso).map(publicPerson);
+  return out;
+}
+
 /** Who was in the room at one minute of a masterclass. */
 export function inRoomAt(day, atIso) {
   const t = Date.parse(atIso);
-  return day.people.filter(p => p.iv.some(([s, e]) => s <= t && e > t));
+  return day.people.filter(p => (p.iv || []).some(([s, e]) => s <= t && e > t));
 }
 
 // ---------------------------------------------------------------- Zoom sync (read-only on Zoom)
@@ -372,21 +462,29 @@ export async function syncMasterclasses({ env = process.env, now = Date.now(), l
               pulledAny = true; out.pulled++; state.done = out.pulled;
               log(`${w.topic} ${i.start_time}: ${parts.length} join rows`);
             }
-            if (pulledAny) {
+            // Not held yet (Sai 18 Dec: "check if they registered for the next one before saying not joined"): keep its
+            // registrants as they come in, so a person who missed one but signed up for the next is never told they missed
+            const upcoming = !inst.length && w.start_time && Date.parse(w.start_time) > now - 6 * 3600_000;
+            if (pulledAny || upcoming) {
               try {
                 const regs = await client.paginate(`/webinars/${encodeURIComponent(w.id)}/registrants`, { status: "approved" }, "registrants");
                 await db().tx(async t => {
                   await t.query(`DELETE FROM mc_registrants WHERE webinar_id = $1`, [String(w.id)]);
                   await insertMany(t, "mc_registrants", ["webinar_id", "registrant_id", "name", "email", "phone", "country", "create_time"],
                     regs.map(r => [String(w.id), String(r.id), [r.first_name, r.last_name].filter(Boolean).join(" ") || null, r.email || null, r.phone || null, r.country || null, r.create_time || null]));
+                  if (upcoming) await t.query(`INSERT INTO mc_upcoming (webinar_id, kind, topic, start_time, registrants, synced_at) VALUES ($1,$2,$3,$4,$5,now())
+                    ON CONFLICT (webinar_id) DO UPDATE SET kind = $2, topic = $3, start_time = $4, registrants = $5, synced_at = now()`,
+                    [String(w.id), info.kind, w.topic, w.start_time, regs.length]);
                 });
+                if (upcoming) out.upcoming = (out.upcoming || 0) + 1;
               } catch (e) { out.errors.push(`${w.topic} registrants: ${e.message}`); }
             }
           }
         }
       }
     } catch (e) { out.errors.push(e.message); }
-    invalidateMasterclass();
+    // Save the numbers once now, so every click reads them instead of working them out again
+    if (out.pulled || out.upcoming) await rebuildReport().catch(e => out.errors.push(`saving the numbers: ${e.message}`));
     return out;
   })().finally(() => { syncing = null; });
   return state.promise;
