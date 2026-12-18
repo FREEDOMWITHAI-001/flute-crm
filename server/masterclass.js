@@ -231,7 +231,8 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   // By source: registered, came, stayed 45+, bought (Kundan's plan: "every split by source")
   // ...and the same by platform (Meta / Google) and placement (Reels, Feed, WhatsApp Status…)
   const by = { source: {}, platform: {}, placement: {}, sheet: {} };
-  for (const p of people) for (const dim of Object.keys(by)) {
+  // the same people as the big numbers and the groups: people who had already bought are left out (Sai 18 Dec)
+  for (const p of people.filter(x => x.paid !== "already")) for (const dim of Object.keys(by)) {
     const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, stayed: 0, paid: 0 });
     if (p.registered) b.registered++;
     if (p.joined) b.joined++;

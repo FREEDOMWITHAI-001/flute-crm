@@ -1324,6 +1324,7 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
+    .mc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } @media (max-width: 1000px) { .mc-two { grid-template-columns: 1fr; } }
     .mc-each-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; } .mc-each-top h3 { margin: 0; }
     .mc-each-top .mc-seg-mini { margin-left: 0; } .mc-each-top .mc-legend { margin: 0; }
     .mc-held { white-space: nowrap; font-size: 13px; cursor: help; }
@@ -3582,6 +3583,21 @@
       .mc-gcard { padding: 7px 9px; gap: 1px; }
       .mc-gcard span { font-size: 11.5px; line-height: 1.25; } .mc-gcard .mc-gcard-of { display: none; } .mc-gcard b { font-size: 16px; } .mc-gcard small { font-size: 10.5px; }
       .mc-tiles .mc-tile:nth-child(3) small:first-of-type { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    }
+    /* Lists on phones (Sai 18 Dec): each person a small card, search + CSV on one line, filters side by side */
+    @media (max-width: 760px) {
+      #screen-content .gs-flute .gs-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #screen-content .gs-flute .gs-filters .mc-f-group { grid-column: 1 / -1; }
+      #screen-content .gs-flute .gs-filters .gs-f > span { display: none; }
+      #screen-content .gs-flute .gs-tools { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+      #screen-content .gs-flute .gs-tools .btn { white-space: nowrap; padding: 6px 10px; font-size: 12px; }
+      .gs-flute .gs-table thead { display: none; }
+      .gs-flute .gs-table, .gs-flute .gs-table tbody { display: block; width: 100%; }
+      .gs-flute .gs-table tr.mc-prow { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 10px 2px; border-bottom: 1px solid var(--border-subtle); }
+      .gs-flute .gs-table tr.mc-prow td { display: block; padding: 0; border: 0; font-size: 12.5px; text-align: left; min-width: 0; }
+      .gs-flute .gs-table tr.mc-prow td.mc-pname { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
+      .gs-flute .gs-table tr.mc-prow td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+      .gs-flute .table-wrap { overflow: visible; } .gs-flute .table-wrap::after { display: none; }
     }
   </style>
 </head>
@@ -8155,7 +8171,7 @@
         : d.syncedAt ? `Zoom data from <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()">Get new from Zoom</button>` : ""}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs" aria-label="Masterclass pages">
-          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"]].filter(([id]) => id !== "lists" || isAdmin())
+          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["months", "Months"]].filter(([id]) => id !== "lists" || isAdmin())
             .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')">${esc(l)}</button>`).join("")}
         </nav>
         <div class="mc-filters">
@@ -8172,7 +8188,7 @@
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
-      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml }[st.tab] || mcOverviewHtml)(d, P, all);
+      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml, months: (d, P, all) => mcWeeksHtml(d, P) + mcMonthsHtml(all) }[st.tab] || mcOverviewHtml)(d, P, all);
       el.innerHTML = html;
       ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all);
     }
@@ -8203,8 +8219,7 @@
           <p class="mc-foot">Numbers above and the groups leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedCameLater ? ` · ${mcNum(t.missedCameLater, "cameLater")} missed 11 am but came at 8 pm` : ""}</p>
         </section>
         ${mcEachHtml(P)}
-        ${mcWeeksHtml(d, P)}
-        ${mcMonthsHtml(all)}`;
+        <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>`;
     }
     // The next masterclasses (not held yet) and how many have registered on Zoom so far
     function mcUpcomingHtml(d) {
@@ -8258,7 +8273,58 @@
           <div class="chart-box" style="height:${(window.innerWidth < 760 ? 38 : 36) * n + 30}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass split into the six groups"></canvas></div></div>`; }).join("")}
         <p class="mc-foot" style="margin:6px 0 0;">People who had already bought before are not in the bars · bought = Silver within 7 days.</p></section>`;
     }
-    function mcDrawOverview(d, P) {
+    // Month on month, as a graph (Sai 18 Dec: Overview in graphs); the same people as the big numbers; tap = the people
+    function mcMonthsGraphHtml(all) {
+      const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort();
+      if (!months.length) return "";
+      return `<section class="card gs-graph"><div class="mc-each-top"><h3>Month on month</h3><span class="mc-legend">${[["Registered", "#c9d3df"], ["Came", "#9fb3c8"], ["Attended 45+ min", "#4f86c6"], ["Bought Silver", "#1f6b45"]].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</span></div>
+        <div class="chart-box" style="height:240px"><canvas id="mc-c-months" role="img" aria-label="Registered, came, attended 45+ and bought, each month"></canvas></div>
+        <p class="mc-foot" style="margin:6px 0 0;">Every masterclass of the type and source picked above · tap a bar for the people · the table is in the Months tab</p></section>`;
+    }
+    // Where they came from, as a graph: each source, registered and the share who bought
+    function mcSourceGraphHtml(P) {
+      const src = Object.entries(mcSum(P.cur).by.source).filter(([, v]) => v.registered).sort((a, b) => b[1].registered - a[1].registered);
+      if (!src.length) return "";
+      return `<section class="card gs-graph"><div class="mc-each-top"><h3>Where they came from</h3><span class="mc-legend"><span><i style="background:#1f6b45"></i>% of registered who bought Silver</span></span></div>
+        <div class="chart-box" style="height:${Math.max(160, 44 * src.length + 50)}px"><canvas id="mc-c-srcmini" role="img" aria-label="Registered and bought, by source"></canvas></div>
+        <p class="mc-foot" style="margin:6px 0 0;">${esc(P.label)} · tap a bar for the people · more in the Sources tab</p></section>`;
+    }
+    function mcDrawOverviewGraphs(d, P, all) {
+      if (typeof Chart === "undefined") return;
+      const phone = window.innerWidth < 760;
+      const cm = document.getElementById("mc-c-months");
+      if (cm) {
+        const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort();
+        const sums = months.map(m => { const t = mcSum(all.filter(x => x.day.startsWith(m))); return { reg: t.ncRegistered, came: t.ncJoined, stayed: (t.segments.stayed_unpaid || 0) + (t.segments.stayed_paid || 0), paid: t.paid }; });
+        const sets = [["reg6", "Registered", "#c9d3df", "reg"], ["came6", "Came", "#9fb3c8", "came"], ["stayed6", "Attended 45+ min", "#4f86c6", "stayed"], ["paid", "Bought Silver", "#1f6b45", "paid"]];
+        state.charts.mcMonths = new Chart(cm, {
+          type: "bar",
+          data: { labels: months.map(m => mcMonthName(m)), datasets: sets.map(([, l, c, k]) => ({ label: l, data: sums.map(x => x[k]), backgroundColor: c })) },
+          options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+            plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: {
+              label: i => { const x = sums[i.dataIndex], k = sets[i.datasetIndex][3]; const of = k === "stayed" ? x.came : x.reg; return `${i.dataset.label}: ${fmtNum(i.raw)}${k === "reg" ? "" : ` (${mcPct(i.raw, of)}${k === "stayed" ? " of those who came" : " of registered"})`}`; } } } },
+            scales: { y: { beginAtZero: true, ticks: { callback: v => fmtNum(v) } }, x: { ticks: { font: { size: phone ? 10.5 : 12 } } } },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
+            onClick: (_e, els) => { if (els.length && isAdmin()) { mcState().period = months[els[0].index]; mcList(sets[els[0].datasetIndex][0]); } } }
+        });
+      }
+      const cs = document.getElementById("mc-c-srcmini");
+      if (cs) {
+        const src = Object.entries(mcSum(P.cur).by.source).filter(([, v]) => v.registered).sort((a, b) => b[1].registered - a[1].registered);
+        state.charts.mcSrcMini = new Chart(cs, {
+          type: "bar",
+          data: { labels: src.map(([k]) => phone ? k.replace("Facebook / Instagram ads", "FB / Insta ads").replace("YouTube / Google ads", "YouTube / Google").replace(" (no sign-up form)", "") : k), datasets: [{ label: "Bought Silver", data: src.map(([, v]) => v.registered ? Math.round((v.paid / v.registered) * 1000) / 10 : 0), backgroundColor: "#1f6b45" }] },
+          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false }, layout: { padding: { right: 140 } },
+            plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: { label: i => { const v = src[i.dataIndex][1]; return `Bought Silver: ${fmtNum(v.paid)} of ${fmtNum(v.registered)} registered (${mcPct(v.paid, v.registered)})`; } } } },
+            scales: { x: { beginAtZero: true, ticks: { callback: v => v + "%" } }, y: { ticks: { font: { size: phone ? 10.5 : 12 } } } },
+            onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
+            onClick: (_e, els) => { if (els.length && isAdmin()) mcList("paid", "", src[els[0].index][0]); } },
+          plugins: [{ id: "mcSrcLbl", afterDatasetsDraw(ch) { const { ctx } = ch; ctx.save(); ctx.font = "600 11.5px Inter, sans-serif"; ctx.fillStyle = "#1f2937"; ctx.textBaseline = "middle"; ch.getDatasetMeta(0).data.forEach((el, i) => { const v = src[i][1]; ctx.fillText(`${mcPct(v.paid, v.registered)} · ${fmtNum(v.paid)} of ${fmtNum(v.registered)}`, el.x + 6, el.y); }); ctx.restore(); } }]
+        });
+      }
+    }
+    function mcDrawOverview(d, P, all) {
+      mcDrawOverviewGraphs(d, P, all);
       if (typeof Chart === "undefined") return;
       const pct = (mcState().show || "pct") === "pct";
       for (const k of mcEachTypes(P)) {
@@ -8338,15 +8404,15 @@
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
-            <tbody>${shown.map(p => `<tr>
-              <td>${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td>
-              <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
-              ${many ? `<td><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
-              <td>${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
-              <td class="num">${p.joined ? fmtNum(p.minutes) : "–"}</td>
-              <td>${p.nextReg ? `<span class="mc-next">Signed up · ${esc(mcDay(p.nextReg.day))}</span><small class="gs-sub">${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</small>` : `<span class="muted">Not yet</span>`}</td>
-              <td><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small></td>
-              <td>${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
+            <tbody>${shown.map(p => `<tr class="mc-prow">
+              <td class="mc-pname">${esc(p.name || "–")}<small class="gs-sub">${esc(p.email)}</small></td>
+              <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
+              <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
+              <td class="num" data-l="Minutes">${p.joined ? fmtNum(p.minutes) : "–"}</td>
+              <td data-l="Next">${p.nextReg ? `<span class="mc-next">Signed up · ${esc(mcDay(p.nextReg.day))}</span><small class="gs-sub">${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</small>` : `<span class="muted">Not yet</span>`}</td>
+              <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small></td>
+              <td data-l="Bought">${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
           ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
         </section>`;
