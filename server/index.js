@@ -301,6 +301,8 @@ export function createApp() {
   // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
   app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {
     const already = !!mc.masterclassSyncing();
+    // Vercel freezes a function once it has answered, so there the pull finishes before the answer (only new runs: small)
+    if (process.env.VERCEL) return res.json({ started: false, done: already ? null : await mc.syncMasterclasses() });
     if (!already) mc.syncMasterclasses().catch(e => console.error("Masterclass sync failed:", e.message));
     res.json({ started: !already });
   }));

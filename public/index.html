@@ -8149,7 +8149,11 @@
       mcMore() { mcState().limit += 200; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
       async mcSync() {
-        try { const r = await apiFetch("POST", "/api/masterclass/sync"); showToast(r.started ? "Getting the masterclasses from Zoom…" : "Already getting them…"); }
+        try {
+          showToast("Getting new masterclasses from Zoom…");
+          const r = await apiFetch("POST", "/api/masterclass/sync");
+          showToast(r.done ? `Done: ${fmtNum(r.done.pulled)} new from Zoom${r.done.errors.length ? ` · ${r.done.errors.length} failed` : ""}` : r.started ? "Getting the masterclasses from Zoom…" : "Already getting them…");
+        }
         catch (e) { showToast(e.message || "Couldn't start", "error"); }
         invalidate("masterclass");
       },
