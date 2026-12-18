@@ -1,6 +1,9 @@
 // Google Sheets, READ-ONLY (Sai 18 Dec: "connect sheets"). A Google service account that the three lead sheets are shared
 // with (Viewer) lets the server read them itself, every day, instead of someone downloading CSVs.
 // Env: GOOGLE_SERVICE_ACCOUNT_JSON = the key file's JSON (as is, or base64). Scope: spreadsheets.readonly — it can't change a sheet.
+// Or (Sai 18 Dec: "I have view access, can we use that?"): read AS SAI with his one-time sign-in -
+// GOOGLE_OAUTH_CLIENT_ID + GOOGLE_OAUTH_CLIENT_SECRET + GOOGLE_OAUTH_REFRESH_TOKEN (+ GOOGLE_OAUTH_EMAIL to show who).
+// The app is "Internal" (freedomwithai.com only), so the sign-in does not run out after 7 days. Same read-only scope.
 import crypto from "node:crypto";
 import { SHEET_TABS, importRows, rebuildReport } from "./masterclass.js";
 
@@ -16,7 +19,13 @@ export function serviceAccount(env = process.env) {
     return j.client_email && j.private_key ? { email: j.client_email, key: j.private_key } : null;
   } catch { return null; }
 }
-export const sheetsConfigured = (env = process.env) => !!serviceAccount(env);
+/** Sai's own sign-in (read-only), used before the service account when both are set. */
+export function userLogin(env = process.env) {
+  const id = String(env.GOOGLE_OAUTH_CLIENT_ID || "").trim(), secret = String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim(), refresh = String(env.GOOGLE_OAUTH_REFRESH_TOKEN || "").trim();
+  return id && secret && refresh ? { user: true, id, secret, refresh, email: String(env.GOOGLE_OAUTH_EMAIL || "the signed-in Google account").trim() } : null;
+}
+export const googleLogin = (env = process.env) => userLogin(env) || serviceAccount(env);
+export const sheetsConfigured = (env = process.env) => !!googleLogin(env);
 
 const b64url = b => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
@@ -33,9 +42,11 @@ export class SheetsClient {
   async auth() {
     if (this.token && Date.now() < this.until) return this.token;
     const res = await this.fetch(TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signedJwt(this.sa) }) });
+      body: new URLSearchParams(this.sa.user
+        ? { grant_type: "refresh_token", refresh_token: this.sa.refresh, client_id: this.sa.id, client_secret: this.sa.secret }
+        : { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signedJwt(this.sa) }) });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.access_token) throw new Error(`Google login failed: ${j.error_description || j.error || res.status}`);
+    if (!res.ok || !j.access_token) throw new Error(`Google login failed: ${j.error_description || j.error || res.status}${this.sa.user && j.error === "invalid_grant" ? " (sign in again: node scripts/google-signin.mjs)" : ""}`);
     this.token = j.access_token;
     this.until = Date.now() + (Number(j.expires_in || 3600) - 300) * 1000;
     return this.token;
@@ -48,7 +59,7 @@ export class SheetsClient {
       const res = await this.fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS`,
         { headers: { Authorization: `Bearer ${await this.auth()}` } });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`Sheet "${tab}": ${j.error?.message || res.status}${res.status === 403 ? " (share the sheet with " + this.sa.email + " as Viewer)" : ""}`);
+      if (!res.ok) throw new Error(`Sheet "${tab}": ${j.error?.message || res.status}${res.status === 403 ? (this.sa.user ? " (" + this.sa.email + " has no access to this sheet)" : " (share the sheet with " + this.sa.email + " as Viewer)") : ""}`);
       const rows = j.values || [];
       out.push(...rows);
       if (rows.length < PAGE_ROWS) break;
@@ -61,7 +72,7 @@ let running = null;
 /** Read every masterclass tab (5 sign-up tabs + 3 sales tabs) and save them. One tab failing doesn't stop the others. */
 export async function syncSheets({ env = process.env, fetchImpl = fetch, only = null } = {}) {
   if (running) return running;
-  const sa = serviceAccount(env);
+  const sa = googleLogin(env);
   if (!sa) return { configured: false, results: [] };
   running = (async () => {
     const client = new SheetsClient(sa, fetchImpl);
@@ -75,7 +86,7 @@ export async function syncSheets({ env = process.env, fetchImpl = fetch, only = 
       }
     }
     if (results.some(r => !r.error)) await rebuildReport().catch(e => results.push({ tab: "saving the numbers", error: e.message }));
-    return { configured: true, serviceAccount: sa.email, results };
+    return { configured: true, readsAs: sa.email, results };
   })().finally(() => { running = null; });
   return running;
 }

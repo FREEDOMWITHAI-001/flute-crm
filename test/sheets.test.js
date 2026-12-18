@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { signedJwt, SheetsClient, serviceAccount } from "../server/sheets.js";
+import { signedJwt, SheetsClient, serviceAccount, userLogin, googleLogin } from "../server/sheets.js";
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const sa = { email: "reader@x.iam.gserviceaccount.com", key: privateKey.export({ type: "pkcs8", format: "pem" }) };
@@ -37,4 +37,21 @@ test("a big tab is read in pages until a short page; a 403 says which account to
   assert.match(calls[1], /'Mastersheet'!A50001:AZ100000/);
   const denied = async (url) => url.includes("oauth2") ? { ok: true, json: async () => ({ access_token: "t" }) } : { ok: false, status: 403, json: async () => ({ error: { message: "The caller does not have permission" } }) };
   await assert.rejects(new SheetsClient(sa, denied).tabRows("ID", "GA"), /share the sheet with reader@x\.iam\.gserviceaccount\.com/);
+});
+
+// Sai 18 Dec: "I have view access, can we use that?" - read as Sai with his one-time sign-in (refresh token), read-only
+test("Sai's own sign-in: used before the service account; logs in with the refresh token; a missing piece = not used", async () => {
+  const env = { GOOGLE_OAUTH_CLIENT_ID: "cid", GOOGLE_OAUTH_CLIENT_SECRET: "sec", GOOGLE_OAUTH_REFRESH_TOKEN: "rt", GOOGLE_OAUTH_EMAIL: "sai@x.com" };
+  assert.equal(userLogin(env).email, "sai@x.com");
+  assert.equal(userLogin({ ...env, GOOGLE_OAUTH_REFRESH_TOKEN: "" }), null);
+  assert.equal(googleLogin({ ...env, GOOGLE_SERVICE_ACCOUNT_JSON: "" }).user, true);
+  let body = null;
+  const fetchImpl = async (url, opts) => {
+    if (url.includes("oauth2")) { body = new URLSearchParams(opts.body); return { ok: true, json: async () => ({ access_token: "t", expires_in: 3600 }) }; }
+    return { ok: false, status: 403, json: async () => ({ error: { message: "The caller does not have permission" } }) };
+  };
+  await assert.rejects(new SheetsClient(userLogin(env), fetchImpl).tabRows("ID", "GA"), /sai@x\.com has no access to this sheet/);
+  assert.equal(body.get("grant_type"), "refresh_token");
+  assert.equal(body.get("refresh_token"), "rt");
+  assert.equal(body.get("client_id"), "cid");
 });
