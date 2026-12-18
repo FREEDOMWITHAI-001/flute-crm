@@ -1324,7 +1324,10 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
-    .mc-gcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .mc-each-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; } .mc-each-top h3 { margin: 0; }
+    .mc-each-top .mc-seg-mini { margin-left: 0; } .mc-each-top .mc-legend { margin: 0; }
+    .mc-held { white-space: nowrap; font-size: 13px; cursor: help; }
+    .mc-gcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
     .mc-gcard { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--c); border-radius: 8px; background: var(--bg-surface); font: inherit; cursor: pointer; }
     .mc-gcard span { font-size: 12px; color: var(--text-secondary); line-height: 1.3; } .mc-gcard b { font-size: 18px; } .mc-gcard small { font-size: 11px; color: var(--text-muted); }
     .mc-gcard:hover:not([disabled]) { background: var(--accent-soft); }
@@ -3553,6 +3556,33 @@
       .wa-b { max-width: 88%; }
     }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    /* Phones (Sai 18 Dec: 'the top filters take more than half the screen'): one row of three small dropdowns, thin lines */
+    @media (max-width: 760px) {
+      .mc-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; align-items: center; }
+      .mc-f span { display: none; } .mc-filters .mc-f select.select-control, .mc-f-group select.select-control { min-width: 0; max-width: none; width: 100%; height: 34px; padding: 4px 22px 4px 8px; font-size: 12.5px; background-position: right 6px center; }
+      .mc-reset { grid-column: 1 / -1; justify-self: end; margin: 0; font-size: 12px; }
+      .mc-status { display: none; }
+      details.mc-showing { margin: 2px 2px 8px; font-size: 12px; } details.mc-showing summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mc-upcoming { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 12px; white-space: nowrap; scrollbar-width: none; }
+      .mc-upcoming::-webkit-scrollbar { display: none; }
+      .mc-tiles .mc-tile .mc-tile-all { display: none; }
+      .mc-tiles .gs-tile { padding: 10px 12px; } .mc-tiles .gs-tile b { font-size: 22px; }
+      .gs-filters .gs-f select { width: 100%; }
+    }
+    @media (max-width: 760px) {
+      .mc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; }
+      .mc-tiles .gs-tile { padding: 8px 8px; gap: 0; min-height: 0; }
+      .mc-tiles .gs-tile .k-l { font-size: 9.5px; letter-spacing: .02em; }
+      .mc-tiles .gs-tile b { font-size: 17px; line-height: 1.2; }
+      .mc-tiles .gs-tile small { font-size: 10.5px; line-height: 1.3; }
+      .mc-each h3 small { display: block; }
+      .mc-legend { gap: 4px 10px; font-size: 11px; }
+      /* the group cards stay cards (Sai 18 Dec), just smaller: two per row */
+      .mc-gcards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px; }
+      .mc-gcard { padding: 7px 9px; gap: 1px; }
+      .mc-gcard span { font-size: 11.5px; line-height: 1.25; } .mc-gcard .mc-gcard-of { display: none; } .mc-gcard b { font-size: 16px; } .mc-gcard small { font-size: 10.5px; }
+      .mc-tiles .mc-tile:nth-child(3) small:first-of-type { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    }
   </style>
 </head>
 <body>
@@ -8157,7 +8187,7 @@
       const T = nc(t), B = nc(b), A = nc(mcSum(all));
       const tile = (group, label, n, sub, delta, allN) => `<button class="gs-tile mc-tile" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${st.period !== "all" ? `<small class="mc-tile-all">All time: ${fmtNum(allN)}</small>` : ""}</button>`;
       // The six groups in one line (Sai 18 Dec: "clean and simple in one line"); tap one = its people
-      const six = `<div class="mc-gcards">${MC_SIX.map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}"><span>${esc(MC_GROUPS[k][0])}</span><b class="tabular">${fmtNum(t.segments[k])}</b><small>${mcPct(t.segments[k], T.reg)} of registered</small></button>`).join("")}</div>`;
+      const six = `<div class="mc-gcards">${MC_SIX.filter(k => k !== "missed").map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}"><span>${esc(MC_GROUPS[k][0])}</span><b class="tabular">${fmtNum(t.segments[k])}</b><small>${mcPct(t.segments[k], T.came)}<span class="mc-gcard-of"> of those who came</span></small></button>`).join("")}</div>`;
       return `
         ${mcUpcomingHtml(d)}
         <div class="gs-tiles mc-tiles">
@@ -8168,7 +8198,7 @@
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)), A.paid)}
         </div>
         <section class="card">
-          <h3 class="mc-h">The groups <small>· ${esc(P.label)} · tap one to see the people</small></h3>
+          <h3 class="mc-h">Of those who came <small>· ${esc(P.label)} · tap one to see the people</small></h3>
           ${six}
           <p class="mc-foot">Numbers above and the groups leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedCameLater ? ` · ${mcNum(t.missedCameLater, "cameLater")} missed 11 am but came at 8 pm` : ""}</p>
         </section>
@@ -8191,7 +8221,7 @@
       const weekOf = day => { const t = Date.parse(day + "T00:00:00Z"), dow = new Date(t).getUTCDay(); return new Date(t - ((dow + 1) % 7) * 864e5).toISOString().slice(0, 10); }; // the Saturday
       const weeks = [...new Set(rows.map(r => weekOf(r.day)))].sort().reverse();
       const cell = r => r ? `<button class="mc-cell" onclick="mcOpenSession('${r.key}')" title="Open this masterclass minute by minute">
-          <b>${fmtNum(r.joined)}</b> came <small>of ${fmtNum(r.registered)} · ${mcPct(r.joined, r.registered)}</small><br><span class="mc-cell-b">${fmtNum(r.paid)} bought · ${mcPct(r.paid, r.registered)}</span></button>` : `<span class="muted">–</span>`;
+          <b>${fmtNum(r.ncJoined ?? r.joined)}</b> came <small>of ${fmtNum(r.ncRegistered ?? r.registered)} · ${mcPct(r.ncJoined ?? r.joined, r.ncRegistered ?? r.registered)}</small><br><span class="mc-cell-b">${fmtNum(r.paid)} bought · ${mcPct(r.paid, r.ncRegistered ?? r.registered)}</span></button>` : `<span class="muted">–</span>`;
       return `<section class="card"><h3 class="mc-h">Week by week <small>· one International every Saturday, India 11 am and Retarget 8 pm every Sunday</small></h3>
         <div class="table-wrap"><table class="data-table mc-table mc-weeks"><thead><tr><th>Weekend</th>${types.map(k => `<th><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</th>`).join("")}</tr></thead>
         <tbody>${weeks.map(w => `<tr><td><b>${esc(mcDay(w))}</b><small class="gs-sub">+ ${esc(mcDay(new Date(Date.parse(w + "T00:00:00Z") + 864e5).toISOString().slice(0, 10)))}</small></td>
@@ -8201,12 +8231,13 @@
       const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort().reverse();
       if (months.length < 2) return "";
       return `<section class="card"><h3 class="mc-h">Month on month</h3><div class="table-wrap"><table class="data-table mc-table">
-        <thead><tr><th>Month</th><th>Masterclasses held</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought</th><th class="num">Avg min</th></tr></thead>
+        <thead><tr><th>Month</th><th>Masterclasses held</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th><th class="num">Avg min each</th></tr></thead>
         <tbody>${months.map(m => { const rs = all.filter(x => x.day.startsWith(m)), s = mcSum(rs);
           const n = (group, v, of) => `${isAdmin() && v ? `<button class="mc-n" onclick="mcPeriodPick('${m}'); ${mcGo(group)}">${fmtNum(v)}</button>` : fmtNum(v)}${of != null ? `<small class="mc-p">${mcPct(v, of)}</small>` : ""}`;
-          // One line per type: "India 11 am · 1, 15, 22, 29" (each date opens that masterclass)
-          const dates = ["intl", "india", "repeat"].map(k => { const ks = rs.filter(x => x.market === k).sort((a, b) => a.day.localeCompare(b.day)); return ks.length ? `<div class="mc-dline"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i><span>${esc(MC_TYPE_SHORT[k])}</span>${ks.map(x => `<button class="mc-chip" onclick="mcOpenSession('${x.key}')" title="Open ${esc(mcDay(x.day))}">${Number(x.day.slice(8))}</button>`).join("")}</div>` : ""; }).join("");
-          return `<tr><td><button class="mc-n" onclick="mcPeriodPick('${m}')"><b>${esc(mcMonthName(m))}</b></button><small class="gs-sub">${fmtNum(rs.length)} held</small></td><td>${dates}</td><td class="num">${n("registered", s.registered)}</td><td class="num">${n("joined", s.joined, s.registered)}</td><td class="num">${n("notcame", s.missed, s.registered)}</td><td class="num">${n("stayed", s.stayed, s.joined)}</td><td class="num">${n("paid", s.paid, s.registered)}</td><td class="num">${fmtNum(s.avgMin)}</td></tr>`; }).join("")}</tbody>
+          // "2 International · 2 India 11 am · 2 Retarget" (Sai 18 Dec: "5 12?" was unclear); the dates show on hover
+          const dates = ["intl", "india", "repeat"].map(k => { const ks = rs.filter(x => x.market === k).sort((a, b) => a.day.localeCompare(b.day)); return ks.length ? `<span class="mc-held" title="${esc(ks.map(x => mcDay(x.day)).join(", "))}"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(ks.length)} ${esc(MC_TYPE_SHORT[k])}</span>` : ""; }).filter(Boolean).join(" · ");
+          const T = { reg: s.ncRegistered, came: s.ncJoined, missed: s.segments.missed || 0, stayed: (s.segments.stayed_unpaid || 0) + (s.segments.stayed_paid || 0) };
+          return `<tr><td><button class="mc-n" onclick="mcPeriodPick('${m}')"><b>${esc(mcMonthName(m))}</b></button></td><td>${dates}</td><td class="num">${n("reg6", T.reg)}</td><td class="num">${n("came6", T.came, T.reg)}</td><td class="num">${n("missed", T.missed, T.reg)}</td><td class="num">${n("stayed6", T.stayed, T.came)}</td><td class="num">${n("paid", s.paid, T.reg)}</td><td class="num">${fmtNum(s.avgMin)}</td></tr>`; }).join("")}</tbody>
       </table></div></section>`;
     }
     // Each masterclass (Sai 18 Dec: the coloured bar was good, make it better): one chart per type, one bar per masterclass,
@@ -8220,12 +8251,12 @@
     const mcEachTypes = P => ["intl", "india", "repeat"].filter(k => (mcState().type === "all" || mcState().type === k) && P.cur.some(x => x.market === k));
     function mcEachHtml(P) {
       const st = mcState(), show = st.show || "pct";
-      return `<section class="card gs-graph"><h3>Each masterclass <small>· what happened to everyone who registered · tap a colour to see those people, a date to open it</small>
-          <span class="mc-seg-mini" role="group" aria-label="Show as">${[["pct", "%"], ["n", "People"]].map(([id, l]) => `<button class="${show === id ? "on" : ""}" aria-pressed="${show === id}" onclick="mcShow('${id}')">${l}</button>`).join("")}</span></h3>
-        <div class="mc-legend">${MC_FLOW.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div>
+      return `<section class="card gs-graph mc-each"><div class="mc-each-top"><h3 title="What happened to everyone who registered. Tap a colour to see those people, a date to open that masterclass.">Each masterclass</h3>
+          <span class="mc-seg-mini" role="group" aria-label="Show as">${[["pct", "%"], ["n", "People"]].map(([id, l]) => `<button class="${show === id ? "on" : ""}" aria-pressed="${show === id}" onclick="mcShow('${id}')">${l}</button>`).join("")}</span>
+        <div class="mc-legend">${MC_FLOW.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l.replace("Attended 45+ min, ", "45+ min, ").replace("Joined late, ", "Late, "))}</span>`).join("")}</div></div>
         ${mcEachTypes(P).map(k => { const n = P.cur.filter(x => x.market === k).length; return `<div class="mc-each-type"><div class="mc-each-h"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</div>
-          <div class="chart-box" style="height:${38 * n + 34}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass split into the six groups"></canvas></div></div>`; }).join("")}
-        <p class="mc-foot" style="margin:6px 0 0;">Already customers are not in these bars. Bought = Silver within 7 days of the masterclass.</p></section>`;
+          <div class="chart-box" style="height:${(window.innerWidth < 760 ? 38 : 36) * n + 30}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass split into the six groups"></canvas></div></div>`; }).join("")}
+        <p class="mc-foot" style="margin:6px 0 0;">People who had already bought before are not in the bars · bought = Silver within 7 days.</p></section>`;
     }
     function mcDrawOverview(d, P) {
       if (typeof Chart === "undefined") return;
@@ -8234,19 +8265,21 @@
         const c = document.getElementById(`mc-c-each-${k}`);
         if (!c) continue;
         const xs = P.cur.filter(x => x.market === k).sort((a, b) => b.day.localeCompare(a.day));
+        const phone = window.innerWidth < 760;
         const tot = x => MC_FLOW.reduce((a, [g]) => a + (x.segments[g] || 0), 0) || 1;
         const val = (x, g) => pct ? Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10 : x.segments[g] || 0;
         state.charts[`mcEach_${k}`] = new Chart(c, {
           type: "bar",
-          data: { labels: xs.map(x => mcDay(x.day)), datasets: MC_FLOW.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
-          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "nearest", axis: "xy", intersect: true },
-            layout: { padding: { right: 88 } },
+          data: { labels: xs.map(x => phone ? [mcDay(x.day), `${fmtNum(x.paid)} bought`] : mcDay(x.day)), datasets: MC_FLOW.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
+          // hover = every group of that masterclass (like before), the card next to the mouse (Sai 18 Dec)
+          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false },
+            layout: { padding: { right: phone ? 4 : 88 } },
             plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: {
               title: items => `${mcDay(xs[items[0].dataIndex].day)} · ${MC_TYPE_SHORT[k]}`,
               label: i => { const x = xs[i.dataIndex], n = x.segments[MC_FLOW[i.datasetIndex][0]] || 0; return `${MC_FLOW[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
               footer: items => { const x = xs[items[0].dataIndex]; return `Registered ${fmtNum(x.registered)} · came ${fmtNum(x.joined)} · bought ${fmtNum(x.paid)}`; } } } },
             scales: { x: { stacked: true, beginAtZero: true, grid: { color: "rgba(100,116,139,.12)" }, ...(pct ? { max: 100, ticks: { callback: v => v + "%" } } : { ticks: { callback: v => fmtNum(v) } }) },
-              y: { stacked: true, grid: { display: false }, ticks: { font: { size: 12, weight: "600" }, color: "#1f2937" } } },
+              y: { stacked: true, grid: { display: false }, ticks: { font: { size: window.innerWidth < 760 ? 10.5 : 12, weight: "600" }, color: "#1f2937" } } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
             onClick: (e, els, ch) => {
               if (els.length && isAdmin()) return mcList(MC_FLOW[els[0].datasetIndex][0], xs[els[0].index].key, "");
@@ -8262,8 +8295,9 @@
               const txt = mcPct(n, tot(x));
               if (n && w > ctx.measureText(txt).width + 8) { ctx.fillStyle = MC_FLOW[di][3]; ctx.textAlign = "center"; ctx.fillText(txt, (el.x + el.base) / 2, el.y); }
             }));
+            if (phone) { ctx.restore(); return; } // on phones "N bought" is under the date
             const last = ch.getDatasetMeta(ch.data.datasets.length - 1).data;
-            ctx.fillStyle = "#1f6b45"; ctx.textAlign = "left"; ctx.font = "700 12px Inter, sans-serif";
+            ctx.fillStyle = "#1f6b45"; ctx.textAlign = "left"; ctx.font = `700 ${window.innerWidth < 760 ? 10.5 : 12}px Inter, sans-serif`;
             last.forEach((el, i) => ctx.fillText(`${fmtNum(xs[i].paid)} bought`, Math.max(el.x, ch.chartArea.left) + 8, el.y));
             ctx.restore();
           } }]
@@ -8282,7 +8316,8 @@
       const helpers = ["missedNext", "missedNoNext", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : [])], totals = ["registered", "joined", "notcame", "stayed", "paid"];
       // Group: one dropdown (Sai 18 Dec), each option with its count
       const optG = g => `<option value="${g}" ${st.group === g ? "selected" : ""}>${esc(MC_GROUPS[g][0])} (${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)})</option>`;
-      const pickGroup = `<label class="gs-f mc-f-group"><span>Group</span><select class="select-control on" onchange="mcGroup(this.value)">
+      // drawn only once the people have loaded (18 Dec: drawn before them, it blanked the whole Lists tab)
+      const pickGroup = () => `<label class="gs-f mc-f-group"><span>Group</span><select class="select-control on" onchange="mcGroup(this.value)">
         <optgroup label="Harsh's six groups">${groups.filter(g => g !== "already").map(optG).join("")}</optgroup>
         <optgroup label="Missed: signed up again?">${helpers.map(optG).join("")}</optgroup>
         <optgroup label="Totals">${["came6", ...totals, "already"].map(optG).join("")}</optgroup></select></label>`;
@@ -8297,7 +8332,7 @@
       return `
         <section class="card gs-flute">
           
-          <div class="gs-filters">${pickGroup}${pickMc}${pickSrc}</div>
+          <div class="gs-filters">${pickGroup()}${pickMc}${pickSrc}</div>
           <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
