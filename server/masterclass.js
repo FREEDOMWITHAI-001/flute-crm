@@ -248,6 +248,8 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       registered: count(p => p.registered),
       joined: joined.length,
       missed: count(p => p.registered && !p.joined),
+      // the same people as the six groups (already customers left out): the page's big numbers use these
+      ncRegistered: count(p => p.registered && p.paid !== "already"), ncJoined: count(p => p.joined && p.paid !== "already"),
       missedCameLater: count(p => p.cameLater),
       missedNextReg: count(p => p.registered && !p.joined && p.nextReg),
       joinedNotRegistered: count(p => p.joined && !p.registered),
@@ -290,6 +292,7 @@ export function countsOf(people) {
   const segments = Object.fromEntries(SEGMENTS.map(([k]) => [k, c(p => p.segment === k)]));
   return {
     registered: c(p => p.registered), joined: c(p => p.joined), missed: c(p => p.registered && !p.joined),
+    ncRegistered: c(p => p.registered && p.paid !== "already"), ncJoined: c(p => p.joined && p.paid !== "already"),
     missedCameLater: c(p => p.cameLater), missedNextReg: c(p => p.registered && !p.joined && p.nextReg),
     left: c(p => p.clock === "left"), stayed: c(p => p.clock === "stayed"), late: c(p => p.clock === "late"),
     stayedPaid: c(p => p.clock === "stayed" && p.paid === "paid"), paid: c(p => p.paid === "paid"), already: c(p => p.paid === "already"),

@@ -1324,6 +1324,11 @@
     .mc-mini button { cursor: pointer; } .mc-mini button:hover:not([disabled]) { border-color: var(--accent, #2457a6); }
     .mc-mini span { font-size: 12px; color: var(--text-muted); } .mc-mini b { font-size: 18px; }
     .mc-dims { margin: 0 0 10px; }
+    .mc-gcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .mc-gcard { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--c); border-radius: 8px; background: var(--bg-surface); font: inherit; cursor: pointer; }
+    .mc-gcard span { font-size: 12px; color: var(--text-secondary); line-height: 1.3; } .mc-gcard b { font-size: 18px; } .mc-gcard small { font-size: 11px; color: var(--text-muted); }
+    .mc-gcard:hover:not([disabled]) { background: var(--accent-soft); }
+    @media (max-width: 1100px) { .mc-gcards { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (max-width: 560px) { .mc-gcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .mc-gline { display: flex; flex-wrap: wrap; gap: 6px; }
     .mc-gpill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
     .mc-gpill i { width: 9px; height: 9px; border-radius: 3px; } .mc-gpill:hover:not([disabled]) { border-color: var(--accent); background: var(--accent-soft); }
@@ -8041,6 +8046,8 @@
       missedNoNext: ["Missed, not signed up again", p => p.segment === "missed" && !p.nextReg, "Missed this one and not registered for any later masterclass yet"],
       cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
       came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
+      reg6: ["Registered (not yet customers)", p => p.registered && p.paid !== "already", "On the Zoom list and had not bought before"],
+      stayed6: ["Attended 45+ min (not yet customers)", p => p.clock === "stayed" && p.paid !== "already", "In the class at the 45-minute mark, had not bought before"],
       registered: ["All registered", p => p.registered, "Everyone on the Zoom registration list"],
       joined: ["All who came", p => p.joined, "Everyone who joined, for any time"],
       notcame: ["All who missed", p => p.registered && !p.joined, "Registered and did not come (customers included)"],
@@ -8066,7 +8073,7 @@
       if (!chs || !r.bySrc) return r;
       const parts = chs.map(c => r.bySrc[c]).filter(Boolean), add = k => parts.reduce((a, x) => a + (x[k] || 0), 0);
       const out = { ...r };
-      for (const k of ["registered", "joined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"]) out[k] = add(k);
+      for (const k of ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"]) out[k] = add(k);
       out.segments = Object.fromEntries(Object.keys(r.segments).map(g => [g, parts.reduce((a, x) => a + (x.segments[g] || 0), 0)]));
       out.avgMin = out.joined ? Math.round(add("minutes") / out.joined) : 0;
       return out;
@@ -8080,7 +8087,7 @@
       const [y, m] = period.split("-").map(Number), prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
       return { cur: rows.filter(r => r.day.startsWith(period)), prev: rows.filter(r => r.day.startsWith(prevYm)), label: mcMonthName(period), prevLabel: mcMonthName(prevYm) };
     }
-    const MC_SUM_KEYS = ["registered", "joined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"];
+    const MC_SUM_KEYS = ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"];
     function mcSum(rows) {
       const t = Object.fromEntries(MC_SUM_KEYS.map(k => [k, 0]));
       t.minutes = 0; t.segments = Object.fromEntries(MC_SIX.map(k => [k, 0])); t.by = { source: {}, platform: {}, placement: {}, sheet: {} };
@@ -8144,23 +8151,26 @@
     function mcOverviewHtml(d, P, all) {
       const st = mcState(), t = mcSum(P.cur), b = mcSum(P.prev);
       const rate = (a, z) => (z ? (a / z) * 100 : null);
-      const atT = mcSum(all), atK = { registered: "registered", joined: "joined", notcame: "missed", stayed: "stayed", paid: "paid" };
-      const tile = (group, label, n, sub, delta) => `<button class="gs-tile mc-tile" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${st.period !== "all" ? `<small class="mc-tile-all">All time: ${fmtNum(atT[atK[group]])}</small>` : ""}</button>`;
+      // The big numbers count the same people as the six groups (Sai 18 Dec: "why 2 numbers? it should be same"):
+      // people who had already bought before are left out and shown once, under the numbers
+      const nc = x => ({ reg: x.ncRegistered ?? x.registered, came: x.ncJoined ?? x.joined, missed: x.segments.missed || 0, stayed: (x.segments.stayed_unpaid || 0) + (x.segments.stayed_paid || 0), paid: x.paid });
+      const T = nc(t), B = nc(b), A = nc(mcSum(all));
+      const tile = (group, label, n, sub, delta, allN) => `<button class="gs-tile mc-tile" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${st.period !== "all" ? `<small class="mc-tile-all">All time: ${fmtNum(allN)}</small>` : ""}</button>`;
       // The six groups in one line (Sai 18 Dec: "clean and simple in one line"); tap one = its people
-      const six = `<div class="mc-gline">${MC_SIX.map(k => `<button class="mc-gpill" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}"><i style="background:${MC_SIX_COLOR[k]}"></i>${esc(MC_GROUPS[k][0])} <b class="tabular">${fmtNum(t.segments[k])}</b></button>`).join("")}</div>`;
+      const six = `<div class="mc-gcards">${MC_SIX.map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}"><span>${esc(MC_GROUPS[k][0])}</span><b class="tabular">${fmtNum(t.segments[k])}</b><small>${mcPct(t.segments[k], T.reg)} of registered</small></button>`).join("")}</div>`;
       return `
         ${mcUpcomingHtml(d)}
         <div class="gs-tiles mc-tiles">
-          ${tile("registered", "Registered", t.registered, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`)}
-          ${tile("joined", "Came", t.joined, `${mcPct(t.joined, t.registered)} of registered`, mcDelta(rate(t.joined, t.registered), rate(b.joined, b.registered)))}
-          ${tile("notcame", "Missed", t.missed, `${mcPct(t.missed, t.registered)} of registered${t.missedCameLater ? ` · ${fmtNum(t.missedCameLater)} came at 8 pm instead` : ""}${t.missedNextReg ? ` · ${fmtNum(t.missedNextReg)} signed up again` : ""}`,mcDelta(rate(t.missed, t.registered), rate(b.missed, b.registered), false))}
-          ${tile("stayed", "Attended 45+ min", t.stayed, `${mcPct(t.stayed, t.joined)} of those who came`, mcDelta(rate(t.stayed, t.joined), rate(b.stayed, b.joined)))}
-          ${tile("paid", "Bought Silver", t.paid, `${mcPct(t.paid, t.registered)} of registered`, mcDelta(rate(t.paid, t.registered), rate(b.paid, b.registered)))}
+          ${tile("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "", A.reg)}
+          ${tile("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)), A.came)}
+          ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered${t.missedNextReg ? ` · ${fmtNum(t.missedNextReg)} signed up again` : ""}`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false), A.missed)}
+          ${tile("stayed6", "Attended 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)), A.stayed)}
+          ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)), A.paid)}
         </div>
         <section class="card">
           <h3 class="mc-h">The groups <small>· ${esc(P.label)} · tap one to see the people</small></h3>
           ${six}
-          <p class="mc-foot">Not in the groups: ${mcNum(t.already, "already")} already customers${t.missedCameLater ? ` · ${mcNum(t.missedCameLater, "cameLater")} missed 11 am but came at 8 pm` : ""}</p>
+          <p class="mc-foot">Numbers above and the groups leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedCameLater ? ` · ${mcNum(t.missedCameLater, "cameLater")} missed 11 am but came at 8 pm` : ""}</p>
         </section>
         ${mcEachHtml(P)}
         ${mcWeeksHtml(d, P)}
@@ -8229,9 +8239,9 @@
         state.charts[`mcEach_${k}`] = new Chart(c, {
           type: "bar",
           data: { labels: xs.map(x => mcDay(x.day)), datasets: MC_FLOW.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
-          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "y", intersect: true },
+          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "nearest", axis: "xy", intersect: true },
             layout: { padding: { right: 88 } },
-            plugins: { legend: { display: false }, tooltip: { callbacks: {
+            plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: {
               title: items => `${mcDay(xs[items[0].dataIndex].day)} · ${MC_TYPE_SHORT[k]}`,
               label: i => { const x = xs[i.dataIndex], n = x.segments[MC_FLOW[i.datasetIndex][0]] || 0; return `${MC_FLOW[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
               footer: items => { const x = xs[items[0].dataIndex]; return `Registered ${fmtNum(x.registered)} · came ${fmtNum(x.joined)} · bought ${fmtNum(x.paid)}`; } } } },
@@ -8369,7 +8379,7 @@
         type: "line",
         data: { labels: times.map(t => mcTime(t.toISOString())), datasets: [{ label: "In the room", data: s.curve.inRoom, borderColor: color, backgroundColor: color + "22", fill: true, pointRadius: 0, pointHitRadius: 6, tension: 0.2 }] },
         options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { display: false }, tooltip: { callbacks: { label: i => `${fmtNum(i.raw)} in the room`, afterLabel: i => (marks.find(m => m[0] === i.dataIndex) || [, ""])[1] } } },
+          plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: { label: i => `${fmtNum(i.raw)} in the room`, afterLabel: i => (marks.find(m => m[0] === i.dataIndex) || [, ""])[1] } } },
           scales: { x: { ticks: { maxTicksLimit: 12, autoSkip: true } }, y: { beginAtZero: true } },
           onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
           onClick: (_e, els) => { if (els.length && isAdmin()) mcAt(times[els[0].index].toISOString()); } },
@@ -8415,7 +8425,7 @@
         type: "bar",
         data: { labels: src.map(([s]) => s), datasets: sets.map(([k, l, color]) => ({ label: l, data: src.map(([, v]) => v[k]), backgroundColor: color })) },
         options: { indexAxis: "y", maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: i => `${i.dataset.label}: ${fmtNum(i.raw)}${i.datasetIndex ? ` (${mcPct(i.raw, src[i.dataIndex][1].registered)} of registered)` : ""}` } } },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } }, tooltip: { position: "nearest", callbacks: { label: i => `${i.dataset.label}: ${fmtNum(i.raw)}${i.datasetIndex ? ` (${mcPct(i.raw, src[i.dataIndex][1].registered)} of registered)` : ""}` } } },
           scales: { x: { beginAtZero: true } },
           onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
           onClick: (_e, els) => { if (els.length && isAdmin()) mcList(sets[els[0].datasetIndex][0], "", src[els[0].index][0]); } }
@@ -11968,6 +11978,8 @@
     const startsHome = (hash, lastSeen, now, isOpen) => {
       const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
       if (!parts.length || parts[0] === "overview" || parts.length > 1) return false;
+      // Not for the separate modules (Sai 18 Dec: "sometimes the Masterclass tab is not opening" = a refresh threw him out)
+      if (["masterclass", "gosurila", "whatsapp", "learners"].includes(parts[0])) return false;
       return isOpen || !lastSeen || now - lastSeen > HOME_AFTER_MS;
     };
     (() => {

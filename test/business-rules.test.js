@@ -369,6 +369,11 @@ test("RULE opening the app always starts on the Overview; links to one learner/s
   assert.equal(startsHome("#/overview", old, now, true), false);
   assert.equal(startsHome("#/sessions", recent, now, false), false, "back to an open tab after 5 min = stay");
   assert.equal(startsHome("#/sessions", old, now, false), true, "back to an open tab after 2 hours = Overview");
+  // Sai 18 Dec: the separate modules stay where they are (a refresh on Masterclass threw him to the Hackathon Overview)
+  for (const m of ["#/masterclass", "#/gosurila", "#/whatsapp", "#/learners"]) {
+    assert.equal(startsHome(m, 0, now, true), false, `${m} opens where it points`);
+    assert.equal(startsHome(m, old, now, false), false, `${m} after 2 hours stays`);
+  }
   assert.match(html, /if \(startsHome\(location\.hash, Number\(safeGet\("fg_last_seen"\)\) \|\| 0, Date\.now\(\), true\)\)/);
 });
 
@@ -780,9 +785,10 @@ test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever
   assert.equal(mcx.pickLead([b, a, lead], "2026-11-15", "india"), lead, "a more trusted sheet still wins");
 });
 
-test("RULE Masterclass: overall numbers via 'All time' (period + on the big numbers); the six groups in ONE clean line; Lists picks a group from one dropdown (Sai 18 Dec)", () => {
+test("RULE Masterclass: overall numbers via 'All time' (period + on the big numbers); the six groups in one row of small cards; big numbers = the same people as the groups; Lists picks a group from one dropdown (Sai 18 Dec)", () => {
   assert.ok(html.includes('[["30", "Last 30 days"], ["all", "All time"]'));
   assert.ok(html.includes('class="mc-tile-all">All time: '));
-  assert.ok(html.includes('<div class="mc-gline">') && !html.includes("mcListAll("), "groups in one line, no all-time sub-lines");
+  assert.ok(html.includes('<div class="mc-gcards">') && !html.includes("mcListAll("), "groups as one row of small cards, no all-time sub-lines");
+  assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed big number = the Missed group (same people)");
   assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
 });

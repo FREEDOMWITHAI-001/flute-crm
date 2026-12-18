@@ -65,3 +65,15 @@ test("RULE the Source filter: each masterclass's numbers split by channel add ba
   assert.equal(mc.channelOf("Organic"), "organic");
   assert.equal(mc.channelOf(mc.ZOOM_ONLY), "zoom");
 });
+
+test("RULE the big numbers and the groups count the same people: Missed big number = Missed group (Sai 18 Dec 'why 2 numbers?')", async () => {
+  const sum = await mc.reportSummary();
+  for (const r of sum.rows) {
+    const [day] = await mc.reportPeople([r.key]);
+    const n = f => day.people.filter(f).length;
+    assert.equal(r.ncRegistered, n(p => p.registered && p.paid !== "already"));
+    assert.equal(r.ncJoined, r.segments.left + r.segments.stayed_unpaid + r.segments.stayed_paid + r.segments.late_unpaid + r.segments.late_paid, "Came = the five 'came' groups");
+    assert.equal(r.ncRegistered, r.segments.missed + n(p => p.registered && p.joined && p.paid !== "already"), "Registered = Missed + registered who came");
+    for (const ch of mc.SRC_CHANNELS) assert.ok(r.bySrc[ch].ncRegistered != null);
+  }
+});
