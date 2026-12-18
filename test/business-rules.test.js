@@ -779,3 +779,9 @@ test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever
   const lead = { ...a, sheet: "Lead Sheet · Indian Leads", source_key: "lead-indian:5000" };
   assert.equal(mcx.pickLead([b, a, lead], "2026-11-15", "india"), lead, "a more trusted sheet still wins");
 });
+
+test("RULE Masterclass Overview shows overall numbers too: an 'All time' period and all-time counts under each group (Sai 18 Dec)", () => {
+  assert.ok(html.includes('[["30", "Last 30 days"], ["all", "All time"]'));
+  assert.ok(html.includes('if (period === "all") return { cur: rows, prev: [], label: "all time"'));
+  assert.ok(html.includes("All time: <b>") && html.includes("mcListAll("));
+});
