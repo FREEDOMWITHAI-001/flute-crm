@@ -1328,7 +1328,7 @@
     .mc-each-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; } .mc-each-top h3 { margin: 0; }
     .mc-each-top .mc-seg-mini { margin-left: 0; } .mc-each-top .mc-legend { margin: 0; }
     .mc-held { white-space: nowrap; font-size: 13px; cursor: help; }
-    .mc-gcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .mc-gcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .mc-gcards.mc-when { grid-template-columns: repeat(3, minmax(0, 260px)); }
     .mc-gcard { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--c); border-radius: 8px; background: var(--bg-surface); font: inherit; cursor: pointer; }
     .mc-gcard span { font-size: 12px; color: var(--text-secondary); line-height: 1.3; } .mc-gcard b { font-size: 18px; } .mc-gcard small { font-size: 11px; color: var(--text-muted); }
     .mc-gcard:hover:not([disabled]) { background: var(--accent-soft); }
@@ -1410,6 +1410,10 @@
     .gs-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .gs-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
     .gs-status .bad { color: var(--danger, #B42318); }
+    .mc-help-btn { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border, #E5E7EB); background: var(--bg-surface, #fff); font-weight: 700; color: var(--text-muted); cursor: pointer; align-self: center; }
+    .mc-help-btn.on { background: #1f6b45; color: #fff; border-color: #1f6b45; }
+    .mc-help ul { margin: 0; padding-left: 18px; } .mc-help li { margin: 3px 0; font-size: 13.5px; }
+    .mc-cms td small { display: block; color: var(--text-muted); font-size: 11.5px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .gs-funnel.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -8170,6 +8174,7 @@
       missedNext: ["Missed, already signed up again", p => p.segment === "missed" && p.nextReg, "Missed this one but already registered for a later masterclass: don't send 'you missed it'"],
       missedNoNext: ["Missed, not signed up again", p => p.segment === "missed" && !p.nextReg, "Missed this one and not registered for any later masterclass yet"],
       cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
+      cameAfter: ["Missed, came in a later week", p => !!p.cameAfter && p.paid !== "already", "Missed this one (and the 8 pm), came to a later masterclass (Kundan 19 Dec)"],
       came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
       reg6: ["Registered (not yet customers)", p => p.registered && p.paid !== "already", "On the Zoom list and had not bought before"],
       stayed6: ["Attended 45+ min (not yet customers)", p => p.clock === "stayed" && p.paid !== "already", "In the class at the 45-minute mark, had not bought before"],
@@ -8183,7 +8188,8 @@
     const MC_SIX = ["missed", "left_unpaid", "left_paid", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid"];
     const MC_SIX_COLOR = { missed: "#c9d3df", left_unpaid: "#e3a76f", left_paid: "#8fbf9f", late_unpaid: "#9fb3c8", late_paid: "#4f7a5f", stayed_unpaid: "#5b8fc7", stayed_paid: "#2f6f4f" };
     const mcTime = iso => iso ? new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase() : "–";
-    const mcPct = (a, b) => b ? `${Math.round((a / b) * 100)}%` : "–";
+    // a few people never read as 0% (Kundan 19 Dec: "Joined late, paid 4 (0%)")
+    const mcPct = (a, b) => { if (!b) return "–"; const p = (a / b) * 100; return a > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`; };
     const mcMonthName = ym => new Date(ym + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
     const mcDay = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
     const mcRowsOf = (d, type) => d.rows.filter(r => type === "all" || r.market === type);
@@ -8199,7 +8205,7 @@
       if (!chs || !r.bySrc) return r;
       const parts = chs.map(c => r.bySrc[c]).filter(Boolean), add = k => parts.reduce((a, x) => a + (x[k] || 0), 0);
       const out = { ...r };
-      for (const k of ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"]) out[k] = add(k);
+      for (const k of ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedCameAfter", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"]) out[k] = add(k);
       out.segments = Object.fromEntries(Object.keys(r.segments).map(g => [g, parts.reduce((a, x) => a + (x.segments[g] || 0), 0)]));
       out.avgMin = out.joined ? Math.round(add("minutes") / out.joined) : 0;
       return out;
@@ -8209,11 +8215,18 @@
       const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
       const back = n => new Date(Date.parse(today + "T00:00:00Z") - n * 864e5).toISOString().slice(0, 10);
       if (period === "all") return { cur: rows, prev: [], label: "all time", prevLabel: "" };
+      // Kundan 19 Dec: 7 days, and your own dates ("custom:2026-11-01:2026-11-30")
+      if (period === "7") return { cur: rows.filter(r => r.day > back(7) && r.day <= today), prev: rows.filter(r => r.day > back(14) && r.day <= back(7)), label: "the last 7 days", prevLabel: "the 7 days before" };
+      if (String(period).startsWith("custom:")) {
+        const [, a, z] = period.split(":"), days = Math.max(1, Math.round((Date.parse(z) - Date.parse(a)) / 864e5) + 1);
+        const pa = new Date(Date.parse(a) - days * 864e5).toISOString().slice(0, 10), pz = new Date(Date.parse(a) - 864e5).toISOString().slice(0, 10);
+        return { cur: rows.filter(r => r.day >= a && r.day <= z), prev: rows.filter(r => r.day >= pa && r.day <= pz), label: `${fmtDate(a)} – ${fmtDate(z)}`, prevLabel: "the same number of days before" };
+      }
       if (period === "30") return { cur: rows.filter(r => r.day > back(30) && r.day <= today), prev: rows.filter(r => r.day > back(60) && r.day <= back(30)), label: "the last 30 days", prevLabel: "the 30 days before" };
       const [y, m] = period.split("-").map(Number), prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
       return { cur: rows.filter(r => r.day.startsWith(period)), prev: rows.filter(r => r.day.startsWith(prevYm)), label: mcMonthName(period), prevLabel: mcMonthName(prevYm) };
     }
-    const MC_SUM_KEYS = ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"];
+    const MC_SUM_KEYS = ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedCameAfter", "missedNextReg", "left", "stayed", "late", "stayedPaid", "paid", "already"];
     function mcSum(rows) {
       const t = Object.fromEntries(MC_SUM_KEYS.map(k => [k, 0]));
       t.minutes = 0; t.segments = Object.fromEntries(MC_SIX.map(k => [k, 0])); t.by = { source: {}, platform: {}, placement: {}, sheet: {} };
@@ -8221,7 +8234,7 @@
         for (const k of MC_SUM_KEYS) t[k] += r[k] || 0;
         t.minutes += (r.avgMin || 0) * (r.joined || 0);
         for (const [k, v] of Object.entries(r.segments || {})) t.segments[k] = (t.segments[k] || 0) + v;
-        for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
+        for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, missed: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
       }
       t.bySource = t.by.source;
       t.avgMin = t.joined ? Math.round(t.minutes / t.joined) : 0;
@@ -8236,7 +8249,7 @@
     // Open a group of people: on the Lists tab (keys = "" → every masterclass in the period)
     // one lead on a phone (Sai 18 Dec 'show leads better'): status on the right, one line of class + source, then contact; empty parts left out
     function mcPhoneCard(p, chip) {
-      const st = p.paidOn && p.paid !== "already" ? ["Bought " + fmtDate(p.paidOn), "mc-st-paid"] : p.joined ? [fmtNum(p.minutes) + " min", p.minutes >= 45 ? "mc-st-stayed" : "mc-st-came"] : p.cameLater ? ["Came at 8 pm", "mc-st-came"] : ["Did not come", "mc-st-missed"];
+      const st = p.paidOn && p.paid !== "already" ? ["Bought " + fmtDate(p.paidOn), "mc-st-paid"] : p.joined ? [fmtNum(p.minutes) + " min", p.minutes >= 45 ? "mc-st-stayed" : "mc-st-came"] : p.cameLater ? ["Came at 8 pm", "mc-st-came"] : p.cameAfter ? ["Came " + mcDay(p.cameAfter.day), "mc-st-came"] : ["Did not come", "mc-st-missed"];
       const tel = p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "";
       if (chip) return `<span class="mc-pc mc-pc-st ${st[1]}">${esc(st[0])}</span>`;
       return `<span class="mc-pc">
@@ -8248,6 +8261,14 @@
     const mcGo = (group, key = "", src = "") => `mcList('${group}','${key}','${esc(src).replace(/'/g, "\\'")}')`;
     const mcNum = (n, group, key = "", src = "") => n ? `<button class="mc-n" onclick="${mcGo(group, key, src)}" title="See these ${fmtNum(n)} people">${fmtNum(n)}</button>` : fmtNum(n);
     let mcPollTimer = null;
+    // Kundan 19 Dec: "write what you can do in Overview, what's in Lists, Sessions… or a ? icon"
+    const MC_TAB_HELP = {
+      overview: "The big picture: registered, came, missed, stayed 45+ min, bought; when people came (same day, 8 pm, a later week); each masterclass; month on month; where they came from.",
+      lists: "The people behind any number: pick a group, a masterclass and a source; search; download the list.",
+      sessions: "One masterclass minute by minute: how many were in the room at each minute; tap the line to see who was there.",
+      sources: "Each source (Facebook, YouTube, organic…), platform, placement or sheet: registered, came, stayed 45+ min, bought.",
+      months: "Week by week (all three types side by side) and month by month: registered, came, missed, stayed 45+, bought."
+    };
     function renderMasterclass(el) {
       const r = need("masterclass", () => getJSON("/api/masterclass"));
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message || "Couldn't load the masterclasses. Reload the page.") : "Loading the masterclasses…"}</p></section>`; return; }
@@ -8256,18 +8277,22 @@
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
       const all = mcRowsOf(d, st.type).map(mcSrcRow);
       const months = [...new Set(d.rows.map(x => x.day.slice(0, 7)))].sort().reverse();
-      if (st.period !== "30" && st.period !== "all" && !months.includes(st.period)) st.period = "30";
+      const custom = /^custom:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}$/.test(st.period);
+      if (st.period !== "30" && st.period !== "7" && st.period !== "all" && !custom && !months.includes(st.period)) st.period = "30";
       const P = mcPeriod(all, st.period);
       const status = `<div class="gs-status">${d.syncing ? `<b>Getting the masterclasses from Zoom…</b> ${fmtNum(d.syncing.done)} done so far.`
-        : d.syncedAt ? `Zoom data from <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()">Get new from Zoom</button>` : ""}</div>`;
+        : d.syncedAt ? `Zoom data from <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs" aria-label="Masterclass pages">
           ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["months", "Months"]].filter(([id]) => id !== "lists" || isAdmin())
-            .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')">${esc(l)}</button>`).join("")}
+            .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${esc(l)}</button>`).join("")}
+          <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-label="What each tab shows" title="What each tab shows">?</button>
         </nav>
+        ${st.help ? `<section class="card mc-help"><ul>${Object.entries(MC_TAB_HELP).filter(([id]) => id !== "lists" || isAdmin()).map(([id, t]) => `<li><b>${esc(id[0].toUpperCase() + id.slice(1))}</b> · ${esc(t)}</li>`).join("")}</ul></section>` : ""}
         <div class="mc-filters">
           <label class="mc-f"><span>Masterclass</span><select class="select-control ${st.type !== "all" ? "on" : ""}" onchange="mcType(this.value)">${MC_TYPES.map(([id, l]) => `<option value="${id}" ${st.type === id ? "selected" : ""}>${esc(id === "all" ? "All three types" : l)}</option>`).join("")}</select></label>
-          <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)])].map(([id, l]) => `<option value="${id}" ${st.period === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)]), ["custom", "Your own dates…"]].map(([id, l]) => `<option value="${id}" ${st.period === id || (id === "custom" && custom) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          ${custom || st.period === "custom" ? (() => { const [, a = "", z = ""] = custom ? st.period.split(":") : []; return `<label class="mc-f"><span>From</span><input type="date" class="select-control" id="mc-from" value="${a}" onchange="mcCustomDates()"></label><label class="mc-f"><span>To</span><input type="date" class="select-control" id="mc-to" value="${z}" onchange="mcCustomDates()"></label>`; })() : ""}
           <label class="mc-f"><span>Source</span><select class="select-control ${(st.srcF || "all") !== "all" ? "on" : ""}" onchange="mcSrcPick(this.value)">${MC_SRC.map(([id, l]) => `<option value="${id}" ${(st.srcF || "all") === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
           ${st.type !== "all" || st.period !== "30" || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
           <div class="mc-status">${status}</div>
@@ -8279,7 +8304,7 @@
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
-      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml, months: (d, P, all) => mcWeeksHtml(d, P) + mcMonthsHtml(all) }[st.tab] || mcOverviewHtml)(d, P, all);
+      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml, months: (d, P, all) => mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), mcState().period)) + mcMonthsHtml(all) }[st.tab] || mcOverviewHtml)(d, P, all);
       el.innerHTML = html;
       ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all);
     }
@@ -8305,12 +8330,32 @@
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)), A.paid)}
         </div>
         <section class="card">
+          <h3 class="mc-h">When they came <small>· of those who registered · tap one to see the people</small></h3>
+          <div class="mc-gcards mc-when">
+            <button class="mc-gcard" ${isAdmin() && T.came ? `onclick="${mcGo("came6")}"` : "disabled"} style="--c:#2f6f4f"><span>Came on the day</span><b class="tabular">${fmtNum(T.came)}</b><small>${mcPct(T.came, T.reg)}<span class="mc-gcard-of"> of registered</span></small></button>
+            ${st.type === "all" || st.type === "india" ? `<button class="mc-gcard" ${isAdmin() && t.missedCameLater ? `onclick="${mcGo("cameLater")}"` : "disabled"} style="--c:#b8641f"><span>Missed 11 am, came at the 8 pm Retarget</span><b class="tabular">${fmtNum(t.missedCameLater)}</b><small>same day</small></button>` : ""}
+            <button class="mc-gcard" ${isAdmin() && t.missedCameAfter ? `onclick="${mcGo("cameAfter")}"` : "disabled"} style="--c:#2457a6"><span>Missed, came in a later week</span><b class="tabular">${fmtNum(t.missedCameAfter || 0)}</b><small>${mcPct(t.missedCameAfter || 0, T.missed)}<span class="mc-gcard-of"> of those who missed</span></small></button>
+          </div>
+        </section>
+        <section class="card">
           <h3 class="mc-h">Of those who came <small>· ${esc(P.label)} · tap one to see the people</small></h3>
           ${six}
           <p class="mc-foot">Numbers above and the groups leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedCameLater ? ` · ${mcNum(t.missedCameLater, "cameLater")} missed 11 am but came at 8 pm` : ""}</p>
         </section>
         ${mcEachHtml(P)}
-        <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>`;
+        <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
+        ${mcCameMissedBySourceHtml(P)}`;
+    }
+    // Kundan 19 Dec: "out of those who missed, how many came from Facebook? YouTube?" - its own box (not merged into the
+    // bought graph): each source, how many came and how many missed, stayed 45+ and bought; every number opens its people
+    function mcCameMissedBySourceHtml(P) {
+      const src = Object.entries(mcSum(P.cur).by.source).filter(([, v]) => v.registered).sort((a, b) => b[1].registered - a[1].registered);
+      if (!src.length) return "";
+      const cell = (n, of, group, s, cls = "") => `<td class="num ${cls}">${isAdmin() && n ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(n)}</button>` : fmtNum(n)}${of != null ? `<small>${mcPct(n, of)}</small>` : ""}</td>`;
+      return `<section class="card"><h3 class="mc-h">Came and missed, by source <small>· ${esc(P.label)} · people who had not bought before · tap a number for the people</small></h3>
+        <div class="table-wrap"><table class="data-table mc-cms"><thead><tr><th>Source</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th></tr></thead><tbody>
+        ${src.map(([s, v]) => { const miss = v.missed ?? Math.max(0, v.registered - v.joined); return `<tr><td>${esc(s)}</td>${cell(v.registered, null, "reg6", s)}${cell(v.registered - miss, v.registered, "came6", s)}${cell(miss, v.registered, "missed", s)}${cell(v.stayed, v.joined, "stayed6", s)}${cell(v.paid, v.registered, "paid", s)}</tr>`; }).join("")}
+        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">Came + missed = registered (a few who joined without registering are only in 45+ min and the lists); 45+ min is % of those who came. Change the Period at the top for 7 days, a month, or your own dates.</p></section>`;
     }
     // The next masterclasses (not held yet) and how many have registered on Zoom so far
     function mcUpcomingHtml(d) {
@@ -8322,7 +8367,8 @@
     }
     // Week by week: Saturday International, Sunday India 11 am, Sunday Retarget 8 pm (they are weekly, not daily)
     function mcWeeksHtml(d, P) {
-      const st = mcState(), types = st.type === "all" ? ["intl", "india", "repeat"] : [st.type];
+      // all three types side by side, whatever the Masterclass box says (Kundan 19 Dec: "why are the other two missing?")
+      const types = ["intl", "india", "repeat"];
       const rows = P.cur.filter(r => types.includes(r.market)); // P.cur already follows the Source filter
       const weekOf = day => { const t = Date.parse(day + "T00:00:00Z"), dow = new Date(t).getUTCDay(); return new Date(t - ((dow + 1) % 7) * 864e5).toISOString().slice(0, 10); }; // the Saturday
       const weeks = [...new Set(rows.map(r => weekOf(r.day)))].sort().reverse();
@@ -8368,7 +8414,7 @@
     function mcMonthsGraphHtml(all) {
       const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort();
       if (!months.length) return "";
-      return `<section class="card gs-graph"><div class="mc-each-top"><h3>Month on month</h3><span class="mc-legend">${[["Registered", "#c9d3df"], ["Came", "#9fb3c8"], ["Attended 45+ min", "#4f86c6"], ["Bought Silver", "#1f6b45"]].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</span></div>
+      return `<section class="card gs-graph"><div class="mc-each-top"><h3>Month on month</h3><span class="mc-legend">${[["Registered", "#c9d3df"], ["Came", "#9fb3c8"], ["Missed", "#e3a76f"], ["Attended 45+ min", "#4f86c6"], ["Bought Silver", "#1f6b45"]].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</span></div>
         <div class="chart-box" style="height:240px"><canvas id="mc-c-months" role="img" aria-label="Registered, came, attended 45+ and bought, each month"></canvas></div>
         <p class="mc-foot" style="margin:6px 0 0;">Every masterclass of the type and source picked above · tap a bar for the people · the table is in the Months tab</p></section>`;
     }
@@ -8386,8 +8432,8 @@
       const cm = document.getElementById("mc-c-months");
       if (cm) {
         const months = [...new Set(all.map(x => x.day.slice(0, 7)))].sort();
-        const sums = months.map(m => { const t = mcSum(all.filter(x => x.day.startsWith(m))); return { reg: t.ncRegistered, came: t.ncJoined, stayed: (t.segments.stayed_unpaid || 0) + (t.segments.stayed_paid || 0), paid: t.paid }; });
-        const sets = [["reg6", "Registered", "#c9d3df", "reg"], ["came6", "Came", "#9fb3c8", "came"], ["stayed6", "Attended 45+ min", "#4f86c6", "stayed"], ["paid", "Bought Silver", "#1f6b45", "paid"]];
+        const sums = months.map(m => { const t = mcSum(all.filter(x => x.day.startsWith(m))); return { reg: t.ncRegistered, came: t.ncJoined, missed: t.segments.missed || 0, stayed: (t.segments.stayed_unpaid || 0) + (t.segments.stayed_paid || 0), paid: t.paid }; });
+        const sets = [["reg6", "Registered", "#c9d3df", "reg"], ["came6", "Came", "#9fb3c8", "came"], ["missed", "Missed", "#e3a76f", "missed"], ["stayed6", "Attended 45+ min", "#4f86c6", "stayed"], ["paid", "Bought Silver", "#1f6b45", "paid"]];
         state.charts.mcMonths = new Chart(cm, {
           type: "bar",
           data: { labels: months.map(m => mcMonthName(m)), datasets: sets.map(([, l, c, k]) => ({ label: l, data: sums.map(x => x[k]), backgroundColor: c })) },
@@ -8470,7 +8516,7 @@
       const r = need(`masterclass:${keys.join(",")}`, () => getJSON(`/api/masterclass/people?keys=${encodeURIComponent(keys.join(","))}`));
       const rowOf = k => d.rows.find(x => x.key === k);
       const groups = ["missed", "left_unpaid", "left_paid", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid", "already"];
-      const helpers = ["missedNext", "missedNoNext", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : [])], totals = ["registered", "joined", "notcame", "stayed", "paid"];
+      const helpers = ["missedNext", "missedNoNext", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : []), "cameAfter"], totals = ["registered", "joined", "notcame", "stayed", "paid"];
       // Group: one dropdown (Sai 18 Dec), each option with its count
       const optG = g => `<option value="${g}" ${st.group === g ? "selected" : ""}>${esc(MC_GROUPS[g][0])} (${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)})</option>`;
       // drawn only once the people have loaded (18 Dec: drawn before them, it blanked the whole Lists tab)
@@ -8501,7 +8547,7 @@
               <td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
-              <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : "Did not come"}</td>
+              <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : p.cameAfter ? `Did not come · came ${esc(mcDay(p.cameAfter.day))}` : "Did not come"}</td>
               <td class="num" data-l="Minutes">${p.joined ? fmtNum(p.minutes) : "–"}</td>
               <td data-l="Next">${p.nextReg ? `<span class="mc-next">Signed up · ${esc(mcDay(p.nextReg.day))}</span><small class="gs-sub">${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</small>` : `<span class="muted">Not yet</span>`}</td>
               <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small></td>
@@ -8628,9 +8674,18 @@
 
     Object.assign(window, {
       mcTab(t) { Object.assign(mcState(), { tab: t, q: "", limit: 100, at: null }); render(); },
+      mcHelp() { const st = mcState(); st.help = !st.help; render(); },
       mcType(k) { Object.assign(mcState(), { type: k, key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
-      mcPeriodPick(p) { Object.assign(mcState(), { period: p, key: "", sess: null, at: null, limit: 100 }); render(); },
+      mcPeriodPick(p) {
+        if (p === "custom") { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.now() + 330 * 60000 - 29 * 864e5).toISOString().slice(0, 10); p = `custom:${from}:${today}`; }
+        Object.assign(mcState(), { period: p, key: "", sess: null, at: null, limit: 100 }); render();
+      },
+      mcCustomDates() {
+        const a = document.getElementById("mc-from")?.value, z = document.getElementById("mc-to")?.value;
+        if (!a || !z) return;
+        mcPeriodPick(`custom:${a <= z ? a : z}:${a <= z ? z : a}`);
+      },
       mcDim(k) { mcState().dim = k; render(); },
       async mcSheetsSync() {
         try { showToast("Reading the lead sheets from Google…"); const r = await apiFetch("POST", "/api/masterclass/sheets-sync"); showToast(r.results ? `Done: ${fmtNum(r.results.filter(x => !x.error).length)} tabs read${r.results.some(x => x.error) ? ` · ${r.results.filter(x => x.error).length} failed` : ""}` : r.started ? "Reading the sheets… this page updates by itself" : "Google is not connected"); }
@@ -8643,7 +8698,7 @@
       mcPickKey(k) { Object.assign(mcState(), { key: k, limit: 100 }); render(); },
       mcPickSrc(s) { Object.assign(mcState(), { src: s, limit: 100 }); render(); },
       mcSrcSource(s) { Object.assign(mcState(), { src: s, srcDim: "source", limit: 100 }); render(); },
-      mcOpenSession(key) { Object.assign(mcState(), { tab: "sessions", sess: key, at: null, q: "", limit: 100 }); const d = store.data.get("masterclass"), r = d && d.rows.find(x => x.key === key); if (r) { const st = mcState(); if (st.type !== "all" && st.type !== r.market) st.type = r.market; if (st.period !== "30" && !r.day.startsWith(st.period)) st.period = r.day.slice(0, 7); else if (st.period === "30" && !mcPeriod(mcRowsOf(d, st.type), "30").cur.some(x => x.key === key)) st.period = r.day.slice(0, 7); } render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+      mcOpenSession(key) { Object.assign(mcState(), { tab: "sessions", sess: key, at: null, q: "", limit: 100 }); const d = store.data.get("masterclass"), r = d && d.rows.find(x => x.key === key); if (r) { const st = mcState(); if (st.type !== "all" && st.type !== r.market) st.type = r.market; if (!mcPeriod(mcRowsOf(d, st.type), st.period).cur.some(x => x.key === key)) st.period = r.day.slice(0, 7); } render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
       mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
       mcMore() { mcState().limit += 200; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
@@ -8651,7 +8706,8 @@
         try {
           showToast("Getting new masterclasses from Zoom…");
           const r = await apiFetch("POST", "/api/masterclass/sync");
-          showToast(r.done ? `Done: ${fmtNum(r.done.pulled)} new from Zoom${r.done.errors.length ? ` · ${r.done.errors.length} failed` : ""}` : r.started ? "Getting the masterclasses from Zoom…" : "Already getting them…");
+          // Kundan 19 Dec: "it's not fetching anything" - when Zoom has nothing new, say so
+          showToast(r.done ? (r.done.pulled ? `Done: ${fmtNum(r.done.pulled)} new from Zoom` : "Up to date: no new masterclass in Zoom") + (r.done.errors.length ? ` · ${r.done.errors.length} failed` : "") : r.started ? "Syncing with Zoom… new masterclasses show here when it finishes" : "Already syncing…");
         } catch (e) { showToast(e.message || "Couldn't start", "error"); }
         invalidate("masterclass");
       },

@@ -787,7 +787,9 @@ test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever
 });
 
 test("RULE Masterclass: overall numbers via 'All time' (period + on the big numbers); the six groups in one row of small cards; big numbers = the same people as the groups; Lists picks a group from one dropdown (Sai 18 Dec)", () => {
-  assert.ok(html.includes('[["30", "Last 30 days"], ["all", "All time"]'));
+  // Kundan 19 Dec added "Last 7 days" before it and "Your own dates…" at the end
+  assert.ok(html.includes('[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"]'));
+  assert.ok(html.includes('["custom", "Your own dates…"]') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec)");
   assert.ok(html.includes('class="mc-tile-all">All time: '));
   assert.ok(html.includes('<div class="mc-gcards">') && !html.includes("mcListAll("), "groups as one row of small cards, no all-time sub-lines");
   assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed big number = the Missed group (same people)");
@@ -823,4 +825,22 @@ test("RULE masterclass: left before the 45-minute mark and bought Silver = 'Atte
   assert.equal(people.find(p => p.name === "LeftUnpaid").segment, "left_unpaid");
   assert.equal(row.segments.left_paid + row.segments.left_unpaid, row.left, "together they are everyone who left early");
   assert.ok(html.includes('left_paid: ["Attended < 45 min, paid"'), "the page names the group");
+});
+
+// Kundan 19 Dec: "who came immediately, who came in retargeting, who came in later weeks" - a missed person who came to a
+// later masterclass (any type, a later day) is marked with that masterclass; the 8 pm Retarget the same day is not "later"
+test("RULE masterclass: missed, came in a later week = the first later masterclass they joined (Kundan 19 Dec)", () => {
+  const person = (email, joined, extra = {}) => ({ keys: [`e:${email}`], joined, paid: "none", source: "Organic", ...extra });
+  const byKey = new Map([
+    ["india:2026-12-06", { row: {}, people: [person("a@x.in", false), person("b@x.in", false, { cameLater: true }), person("c@x.in", false), person("d@x.in", false, { paid: "already" })] }],
+    ["repeat:2026-12-06", { row: {}, people: [person("b@x.in", true)] }],
+    ["intl:2026-12-12", { row: {}, people: [person("a@x.in", true)] }],
+    ["india:2026-12-13", { row: {}, people: [person("a@x.in", true), person("d@x.in", true)] }]
+  ]);
+  mcx.markCameAfter(byKey);
+  const p6 = byKey.get("india:2026-12-06").people;
+  assert.deepEqual(p6[0].cameAfter, { day: "2026-12-12", kind: "intl" }, "the first later one");
+  assert.equal(p6[1].cameAfter, null, "came at 8 pm the same day: Retarget, not 'later'");
+  assert.equal(p6[2].cameAfter, null, "never came back");
+  assert.equal(byKey.get("india:2026-12-06").row.missedCameAfter, 1, "already customers are left out of the count, like the big numbers");
 });

@@ -235,8 +235,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   const by = { source: {}, platform: {}, placement: {}, sheet: {} };
   // the same people as the big numbers and the groups: people who had already bought are left out (Sai 18 Dec)
   for (const p of people.filter(x => x.paid !== "already")) for (const dim of Object.keys(by)) {
-    const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, stayed: 0, paid: 0 });
+    const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, missed: 0, stayed: 0, paid: 0 });
     if (p.registered) b.registered++;
+    if (p.registered && !p.joined) b.missed++; // Kundan 19 Dec: of those who missed, where did they come from
     if (p.joined) b.joined++;
     if (p.clock === "stayed") b.stayed++;
     if (p.paid === "paid") b.paid++;
@@ -376,9 +377,36 @@ async function loadAll() {
     }
     byKey.set(key, dayReport(days.get(key), buyers, { skipEmails, leadIx, cameElsewhere, signups }));
   }
+  markCameAfter(byKey);
   const rows = [...byKey.values()].map(x => x.row).sort((a, b) => b.start.localeCompare(a.start));
   return { at: Date.now(), byKey, rows, salesRows: Number(counts.sales), leadRows: Number(counts.leads), syncedAt: counts.synced, sheets,
     upcoming: upcoming.map(u => ({ webinarId: u.webinar_id, kind: u.kind, topic: u.topic, start: new Date(u.start_time).toISOString(), day: istDate(u.start_time), registered: u.registrants, syncedAt: u.synced_at })) };
+}
+
+/**
+ * Kundan 19 Dec: of those who registered, who came straight away, who came at the 8 pm Retarget the same day, and who
+ * came to a LATER masterclass (any type, a later day). Each person who missed (and not at 8 pm) gets cameAfter =
+ * { day, kind } of the first later masterclass they joined; each row counts them (not-yet-customers, like the big numbers).
+ */
+export function markCameAfter(byKey) {
+  const joinedOn = new Map(); // e:/p: key -> [{ day, kind }] of masterclasses they joined
+  for (const [key, x] of byKey) {
+    const [kind, day] = key.split(":");
+    for (const p of x.people) if (p.joined) for (const k of p.keys) { if (!joinedOn.has(k)) joinedOn.set(k, []); joinedOn.get(k).push({ day, kind }); }
+  }
+  for (const list of joinedOn.values()) list.sort((a, b) => a.day.localeCompare(b.day));
+  for (const [key, x] of byKey) {
+    const day = key.split(":")[1];
+    for (const p of x.people) {
+      p.cameAfter = null;
+      if (p.joined || p.cameLater) continue;
+      const later = p.keys.flatMap(k => (joinedOn.get(k) || []).filter(j => j.day > day)).sort((a, b) => a.day.localeCompare(b.day))[0];
+      if (later) p.cameAfter = later;
+    }
+    const n = ps => ps.filter(p => p.cameAfter && p.paid !== "already").length;
+    x.row.missedCameAfter = n(x.people);
+    if (x.row.bySrc) for (const ch of SRC_CHANNELS) if (x.row.bySrc[ch]) x.row.bySrc[ch].missedCameAfter = n(x.people.filter(p => channelOf(p.source) === ch));
+  }
 }
 
 /** The whole report, worked out now (scripts, tests, and the rebuild below). */
@@ -468,7 +496,7 @@ async function personJourneyOnce(ems, phs) {
     const x = parse(m.person), market = MARKET_NAME[m.key.split(":")[0]] || "Masterclass";
     const start = x.firstJoin || `${m.day}T${m.key.startsWith("repeat") ? "20:00" : m.key.startsWith("intl") ? "20:30" : "11:00"}:00+05:30`;
     items.push({ kind: x.joined ? "masterclass" : "missed", at: new Date(start).toISOString(), key: m.key,
-      title: x.joined ? `Came to the ${market} masterclass` : `Registered for the ${market} masterclass, did not come${x.cameLater ? " (came at 8 pm instead)" : ""}`,
+      title: x.joined ? `Came to the ${market} masterclass` : `Registered for the ${market} masterclass, did not come${x.cameLater ? " (came at 8 pm instead)" : x.cameAfter ? ` (came on ${dayLabel(x.cameAfter.day)} instead)` : ""}`,
       detail: [x.joined ? `${x.minutes} min` : "", SEGMENT_NAME[x.segment] && x.segment !== "missed" ? SEGMENT_NAME[x.segment] : "", x.source ? `from ${x.source}` : ""].filter(Boolean).join(" · ") });
   }
   for (const u of upcoming) items.push({ kind: "upcoming", at: new Date(u.start_time).toISOString(),
