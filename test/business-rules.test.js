@@ -920,3 +920,10 @@ test("RULE masterclass: minutes for 'came at 8 pm' and 'came in a later week' (S
   assert.deepEqual(byKey.get("india:2026-12-06").people[0].cameAfter, { day: "2026-12-13", kind: "india", minutes: 41 });
   assert.ok(html.includes('const mcMin = n => (n === 0 ? "<1" : fmtNum(n));'));
 });
+
+// Audit 19 Dec: 'tied' counts buyers who signed up for OR came to a masterclass before buying (live: 1,037 of 1,064;
+// only 923 came), so the line must not say "a masterclass they were in"
+test("RULE masterclass buyers line says 'signed up for or came to' (audit 19 Dec)", () => {
+  assert.ok(html.includes("signed up for or came to a masterclass before buying (same email or phone)"));
+  assert.ok(!html.includes("are tied to a masterclass they were in"));
+});

@@ -8395,7 +8395,7 @@
       const key = `masterclass:buyers:${from}:${to}`, r = need(key, () => getJSON(`/api/masterclass/buyers?from=${from}&to=${to}`));
       if (!r.data) return `<div class="mc-buyers muted">${r.error ? "Couldn't check the buyers." : "Checking the buyers…"}</div>`;
       const b = r.data, st = mcState(), open = st.buyersOpen === key;
-      return `<section class="card mc-buyers"><div><b>${fmtNum(b.matched)} of ${fmtNum(b.buyers)}</b> Silver buyers (${esc(fmtDate(from))} – ${esc(fmtDate(to))}) are tied to a masterclass they were in, by email or phone ·
+      return `<section class="card mc-buyers"><div><b>${fmtNum(b.matched)} of ${fmtNum(b.buyers)}</b> Silver buyers (${esc(fmtDate(from))} – ${esc(fmtDate(to))}) signed up for or came to a masterclass before buying (same email or phone) ·
         ${b.unmatched.length ? `<button class="mc-n" onclick="mcBuyersToggle('${key}')">${fmtNum(b.unmatched.length)} not tied</button> <small class="muted">(bought with another email/phone, a typo, or not from a masterclass)</small>` : "all tied"}</div>
         ${open ? `<div class="gs-tools" style="margin-top:8px;"><button class="btn btn-sm" onclick="mcBuyersExport('${key}')">${iconSvg("download", 14)} CSV (${fmtNum(b.unmatched.length)})</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>Bought</th><th class="num">Amount</th><th>Note</th></tr></thead><tbody>
