@@ -891,3 +891,11 @@ test("RULE masterclass Session filter: one masterclass, compared with the one be
   assert.deepEqual(mcOneSession(rows, "intl:2026-12-12").prev, [], "first of its type: nothing to compare");
   assert.ok(html.includes('onchange="mcOnePick(this.value)"') && html.includes("mcType(k) { Object.assign(mcState(), { type: k, one: \"\""), "picking a type or a period clears the session");
 });
+
+// Sai 19 Dec "if I change percent and people why bars changing, just numbers right": Each masterclass bars are always
+// the share of each group; % / People only changes the numbers written inside
+test("RULE masterclass Each masterclass: % and People draw the same bars, only the labels change (Sai 19 Dec)", () => {
+  const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcInside"'));
+  assert.ok(src.includes("const val = (x, g) => Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views");
+  assert.ok(!/pct \? \{ max: 100/.test(src), "the axis is 0-100% in both views");
+});

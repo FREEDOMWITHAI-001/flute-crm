@@ -8512,7 +8512,9 @@
         const xs = P.cur.filter(x => x.market === k).sort((a, b) => b.day.localeCompare(a.day));
         const phone = window.innerWidth < 760;
         const tot = x => MC_FLOW.reduce((a, [g]) => a + (x.segments[g] || 0), 0) || 1;
-        const val = (x, g) => pct ? Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10 : x.segments[g] || 0;
+        // Sai 19 Dec "if I change percent and people, why do the bars change? just the numbers": the bars are always the
+        // share of each group; % or People only changes the numbers written inside them
+        const val = (x, g) => Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10;
         state.charts[`mcEach_${k}`] = new Chart(c, {
           type: "bar",
           data: { labels: xs.map(x => phone ? [mcDay(x.day), `${fmtNum(x.paid)} bought`] : mcDay(x.day)), datasets: MC_FLOW.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
@@ -8523,7 +8525,7 @@
               title: items => `${mcDay(xs[items[0].dataIndex].day)} · ${MC_TYPE_SHORT[k]}`,
               label: i => { const x = xs[i.dataIndex], n = x.segments[MC_FLOW[i.datasetIndex][0]] || 0; return `${MC_FLOW[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
               footer: items => { const x = xs[items[0].dataIndex]; return `Registered ${fmtNum(x.registered)} · came ${fmtNum(x.joined)} · bought ${fmtNum(x.paid)}`; } } } },
-            scales: { x: { stacked: true, beginAtZero: true, grid: { color: "rgba(100,116,139,.12)" }, ...(pct ? { max: 100, ticks: { callback: v => v + "%" } } : { ticks: { callback: v => fmtNum(v) } }) },
+            scales: { x: { stacked: true, beginAtZero: true, grid: { color: "rgba(100,116,139,.12)" }, max: 100, ticks: { callback: v => v + "%" } },
               y: { stacked: true, grid: { display: false }, ticks: { font: { size: window.innerWidth < 760 ? 10.5 : 12, weight: "600" }, color: "#1f2937" } } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
             onClick: (e, els, ch) => {
