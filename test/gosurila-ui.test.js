@@ -65,3 +65,18 @@ test("GoSurila sort: most recent, longest unused (never last), most videos, best
   assert.equal(order("videos"), "AEBFCD", "most videos first; a tie keeps its order");
   assert.equal(order("score")[0], "A");
 });
+
+// Sai 19 Dec ("if they done we have to show in respective filter"): the groups at the top of People to help are one step
+// each - every paid learner is in exactly one of them, so they add up to Everyone
+test("GoSurila groups: each person in exactly one step group", () => {
+  const s = html.indexOf("    function gsFilterOf(id, d) {");
+  const e = html.indexOf("    // One flute's data;");
+  const { gsFilterOf, GS_CHIPS } = new Function("fmtShortDay", "GS_WEEKDAYS", "gsWeekdayMon", `${html.slice(s, e)}; return { gsFilterOf, GS_CHIPS };`)(x => x, [], () => 0);
+  const steps = GS_CHIPS.filter(id => id !== "all");
+  assert.deepEqual(steps, ["not_activated", "no_video", "no_eval", "evaluated"]);
+  const people = [
+    { activated: false, videos: 0, evals: 0 }, { activated: true, videos: 0, evals: 0 },
+    { activated: true, videos: 5, evals: 0 }, { activated: true, videos: 9, evals: 2 }
+  ];
+  people.forEach((p, i) => assert.deepEqual(steps.filter(id => gsFilterOf(id)[1](p)), [steps[i]]));
+});

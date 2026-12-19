@@ -8051,8 +8051,10 @@
       const cat = (d && d.catalog) || { steps: [], exercises: [] }, stageWord = Object.fromEntries((d && d.stages) || []);
       const fixed = {
         not_activated: ["Not activated", p => !p.activated, "Never signed in to GoSurila (or no account with their email)."],
-        no_video: ["No video watched", p => !p.videos, "Have not watched any GoSurila video yet."],
-        no_eval: ["No evaluation", p => !p.evals, "Have not sent any recording for evaluation yet."],
+        // One step each (Sai 19 Dec: "if they done we have to show in respective filter"): every person is in exactly one of
+        // Not activated / Signed in, no video / Watched, no evaluation / Did an evaluation, and the four add up to Everyone
+        no_video: ["Signed in, no video yet", p => p.activated && !p.videos, "Signed in to GoSurila but have not watched any video yet."],
+        no_eval: ["Watched, no evaluation yet", p => p.videos > 0 && !p.evals, "Watched GoSurila videos but have not sent any recording for evaluation yet."],
         came_not_activated: ["Came to class, not activated", p => p.weeksAttended > 0 && !p.activated, "Joined a Zoom class this batch but never signed in to GoSurila: easy to help on a call."],
         inactive7: ["Signed in, then stopped (7+ days)", p => p.activated && (p.daysSince == null || p.daysSince >= 7), "Signed in to GoSurila before but not used it in the last 7 days."],
         all: ["Everyone", () => true, "Every paid learner."],
@@ -8082,7 +8084,7 @@
       };
       return (by[kind] || (() => fixed.not_activated))();
     }
-    const GS_CHIPS = ["not_activated", "no_video", "no_eval", "came_not_activated", "inactive7", "all"];
+    const GS_CHIPS = ["not_activated", "no_video", "no_eval", "evaluated", "all"];
     // One flute's data; "both" gets its people from Straight + Side (each person is sent once)
     const gsFluteData = (d, k) => { const f = d.flutes[k] || d.flutes.both; return k === "both" && (d.flutes.straight?.people || d.flutes.side?.people) ? { ...f, people: [...(d.flutes.straight?.people || []), ...(d.flutes.side?.people || [])] } : f; };
     // ---------------------------------------------------------------- Masterclass (meeting 17 Dec, built 18 Dec)
@@ -8647,7 +8649,7 @@
           ["Did an evaluation", fmtNum(c.evaluated), `${gsPct(c.evaluated, c.paid)} of paid`, "evaluated"],
           ["Active last 7 days", fmtNum(a.active7), `${fmtNum(a.activeToday)} today`, "active7"]
         ])}
-        <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.noVideo], ["no_eval", c.noEval]].map(([id, n]) => `<button class="gs-chip" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
+        <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.byStage?.no_video], ["no_eval", c.byStage?.no_eval]].map(([id, n]) => `<button class="gs-chip" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
         <div class="gs-grid2">
           ${gsCard("How far have they got?", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
           ${gsCard("Does coming to class help?", lines, "gs-c-came")}
@@ -8687,8 +8689,7 @@
       const st = gsState(), c = f.counts;
       if (!isAdmin() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
       const [fLabel, fTest, fNote] = gsFilterOf(st.filter, d);
-      const chipN = { not_activated: c.notActivated, no_video: c.noVideo, no_eval: c.noEval, all: c.paid,
-        came_not_activated: f.people.filter(gsFilterOf("came_not_activated")[1]).length, inactive7: f.people.filter(gsFilterOf("inactive7")[1]).length };
+      const chipN = Object.fromEntries(GS_CHIPS.map(id => [id, f.people.filter(gsFilterOf(id, d)[1]).length]));
       const base = f.people.filter(fTest).length;
       const list = gsPeopleList(d, f);
       const shown = list.slice(0, st.limit), stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
@@ -10956,6 +10957,8 @@
         if (ev) ev.preventDefault();
         state.phase = p; state.parkedPhase = null; state.learnersLimit = LEARNER_PAGE;
         state.dash = { ...state.dash, flute: p === "Phase 2" ? "side" : p === "Phase 1" ? "straight" : null }; state.listsLimit = LIST_PAGE; state.mobileMenuOpen = false;
+        // The left menu's flute also switches the GoSurila page (Sai 19 Dec: picked a flute there, the list still showed both)
+        if (state.gs) { state.gs.flute = p === "Phase 2" ? "side" : p === "Phase 1" ? "straight" : "both"; state.gs.limit = 50; }
         const { screen } = getRoute();
         if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) navigate("#/overview"); else render();
       },
