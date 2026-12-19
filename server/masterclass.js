@@ -16,6 +16,17 @@ import { parseCsv } from "./tagmango.js";
 import { istDate, istInstant, addDays } from "./time.js";
 
 export const CUTOFF_MIN = 45;
+// The class timeline (Harsh, 17 Dec: "10:45 doors open, 11:00 my webinar starts, 11 to 12 I deliver, 12:05 I start
+// pitching, around 12:10 payment collection starts"). The same recording runs at 8 pm and for International, so the
+// same minutes after the start. Pointer 1 (19 Dec): "left before the pitch" next to "left before 45 min".
+export const DOORS_MIN = 15, PITCH_MIN = 65, PAY_MIN = 70;
+/** heard = in the room at the pitch minute; before = came, but not in the room at the pitch and came before it; after = first came after it. */
+export function pitchState(intervals, start) {
+  if (!intervals.length) return null;
+  const at = +start + PITCH_MIN * 60_000;
+  if (intervals.some(([a, z]) => a <= at && z > at)) return "heard";
+  return intervals[0][0] >= at ? "after" : "before";
+}
 export const PAID_DAYS = 7;
 // Harsh's groups, in his words (meeting 17 Dec). Kundan 19 Dec: "Attended < 45 min" is split like the others into
 // did not pay / paid ("where are the people who left before 45 minutes and paid?")
@@ -221,6 +232,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       firstJoin: iv.length ? new Date(iv[0][0]).toISOString() : null,
       lastLeave: iv.length ? new Date(iv[iv.length - 1][1]).toISOString() : null,
       minutes: minutesOf(iv), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
+      pitch: top ? pitchState(top.iv, top.s.start) : null,
       cameLater: !iv.length && !!cameElsewhere && keys.some(k => cameElsewhere.has(k)),
       nextReg: signups ? nextSignup(signups, keys, day, main.kind) : null,
       ...sourceOf(p, day, leadIx, main.kind), iv, keys
@@ -249,6 +261,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       key: `${main.kind}:${day}`, market: main.kind, day,
       sessions: ss.map(s => ({ uuid: s.w.uuid, topic: s.w.topic, start: s.start.toISOString(), cutoff: s.cutoff.toISOString(), error: s.w.error || null })),
       start: main.start.toISOString(), cutoff: main.cutoff.toISOString(),
+      doors: new Date(+main.start - DOORS_MIN * 60_000).toISOString(), pitch: new Date(+main.start + PITCH_MIN * 60_000).toISOString(), payOpen: new Date(+main.start + PAY_MIN * 60_000).toISOString(),
       registered: count(p => p.registered),
       joined: joined.length,
       missed: count(p => p.registered && !p.joined),
@@ -259,6 +272,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       joinedNotRegistered: count(p => p.joined && !p.registered),
       late: count(p => p.clock === "late"), left: count(p => p.clock === "left"), stayed: count(p => p.clock === "stayed"),
       stayedPaid: count(p => p.clock === "stayed" && p.paid === "paid"),
+      leftBeforePitch: count(p => p.pitch === "before" && p.paid === "none"),
       avgMin: joined.length ? Math.round(joined.reduce((a, p) => a + p.minutes, 0) / joined.length) : 0,
       peak: Math.max(0, ...curve.inRoom),
       segments: seg,
@@ -300,6 +314,7 @@ export function countsOf(people) {
     missedCameLater: c(p => p.cameLater), missedNextReg: c(p => p.registered && !p.joined && p.nextReg),
     left: c(p => p.clock === "left"), stayed: c(p => p.clock === "stayed"), late: c(p => p.clock === "late"),
     stayedPaid: c(p => p.clock === "stayed" && p.paid === "paid"), paid: c(p => p.paid === "paid"), already: c(p => p.paid === "already"),
+    leftBeforePitch: c(p => p.pitch === "before" && p.paid === "none"),
     minutes: people.filter(p => p.joined).reduce((a, p) => a + p.minutes, 0), segments
   };
 }
@@ -444,6 +459,39 @@ export async function reportSummary() {
   const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
   const meta = parse(rows.find(r => r.key === "_meta")?.row || "{}");
   return { ...meta, rows: rows.filter(r => r.key !== "_meta").map(r => parse(r.row)).sort((a, b) => b.start.localeCompare(a.start)) };
+}
+
+/**
+ * Pointer 6 (19 Dec): Silver buyers (the sales sheets) from..to, and how many we can tie to a masterclass they were in
+ * (registered or came) on or before the purchase day, by email or phone. The rest are a worklist: bought, but we can't
+ * see which masterclass brought them (another email/phone, a typo, or not from a masterclass).
+ */
+export function matchBuyers(sales, mcPeople) {
+  const seen = new Map(); // e:/p: key -> earliest masterclass day
+  for (const p of mcPeople) for (const k of [normEmail(p.email) && `e:${normEmail(p.email)}`, phoneKey(p.phone) && `p:${phoneKey(p.phone)}`, ...(p.ids || [])].filter(Boolean)) {
+    if (!seen.has(k) || p.day < seen.get(k)) seen.set(k, p.day);
+  }
+  const one = new Map(); // one row per buyer (email, else phone)
+  for (const b of sales) {
+    const k = normEmail(b.email) ? `e:${normEmail(b.email)}` : phoneKey(b.phone) ? `p:${phoneKey(b.phone)}` : `o:${b.order_id || b.source_key}`;
+    if (!one.has(k) || (b.day && b.day < one.get(k).day)) one.set(k, b);
+  }
+  const unmatched = [];
+  let matched = 0;
+  for (const b of one.values()) {
+    const keys = [normEmail(b.email) && `e:${normEmail(b.email)}`, phoneKey(b.phone) && `p:${phoneKey(b.phone)}`].filter(Boolean);
+    if (keys.some(k => seen.has(k) && seen.get(k) <= (b.day || "9999"))) matched++;
+    else unmatched.push({ name: b.name || "", email: b.email || "", phone: b.phone || "", day: b.day || "", amount: b.amount, currency: b.currency || "", sheet: b.sheet || "", inLaterOnly: keys.some(k => seen.has(k)) });
+  }
+  return { buyers: one.size, matched, unmatched: unmatched.sort((a, b) => b.day.localeCompare(a.day)) };
+}
+export async function buyersMatch({ from = null, to = null } = {}) {
+  const sales = await q(`SELECT source_key, sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency FROM mc_sales
+    WHERE coalesce(amount, 0) > 0 AND ($1::date IS NULL OR paid_on >= $1::date) AND ($2::date IS NULL OR paid_on <= $2::date)`, [from, to]);
+  const people = await q(`SELECT r.row->>'day' AS day, p.v->>'email' AS email, p.v->>'phone' AS phone, p.v->'ids' AS ids
+    FROM mc_report r, jsonb_array_elements(r.people) AS p(v) WHERE r.key <> '_meta'`);
+  const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
+  return matchBuyers(sales, people.map(p => ({ ...p, ids: parse(p.ids) || [] })));
 }
 
 /** The people of some masterclasses (a clicked number shows exactly these). */

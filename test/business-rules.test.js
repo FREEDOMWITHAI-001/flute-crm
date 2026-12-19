@@ -844,3 +844,31 @@ test("RULE masterclass: missed, came in a later week = the first later mastercla
   assert.equal(p6[2].cameAfter, null, "never came back");
   assert.equal(byKey.get("india:2026-12-06").row.missedCameAfter, 1, "already customers are left out of the count, like the big numbers");
 });
+
+// Pointer 1 (19 Dec) + Harsh 17 Dec timeline: doors 10:45, start 11:00, pitch 12:05, payments 12:10 (start + 65 / + 70)
+test("RULE masterclass pitch line: heard = in the room at start + 65 min; left before it = the retarget list", () => {
+  const start = new Date("2026-12-13T05:30:00Z"), m = n => +start + n * 60_000;
+  assert.equal(mcx.PITCH_MIN, 65); assert.equal(mcx.PAY_MIN, 70); assert.equal(mcx.DOORS_MIN, 15);
+  assert.equal(mcx.pitchState([[m(-10), m(120)]], start), "heard");
+  assert.equal(mcx.pitchState([[m(0), m(50)]], start), "before", "stayed past 45 min, gone before the pitch");
+  assert.equal(mcx.pitchState([[m(0), m(30)], [m(80), m(100)]], start), "before", "back after the pitch started: missed it");
+  assert.equal(mcx.pitchState([[m(70), m(100)]], start), "after");
+  assert.equal(mcx.pitchState([], start), null);
+  const { row } = mcRun(india13, [{ name: "A", email: "a@x.in" }], [{ email: "a@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T06:20:00Z" }]);
+  assert.equal(row.pitch, "2026-12-13T06:35:00.000Z", "12:05 IST");
+  assert.equal(row.leftBeforePitch, 1);
+});
+
+// Pointer 6 (19 Dec): buyers tied to a masterclass by email or phone, on or before the purchase; the rest are a worklist
+test("RULE masterclass buyers: tied = in a masterclass on or before buying (email or phone); one row per buyer", () => {
+  const people = [{ day: "2026-12-06", email: "a@x.in", phone: "" }, { day: "2026-12-13", email: "", phone: "98765 00002" }, { day: "2026-12-20", email: "late@x.in" }];
+  const sales = [
+    { email: "A@x.in", day: "2026-12-06", amount: 499 }, { email: "a@x.in", day: "2026-12-07", amount: 499 }, // same buyer twice
+    { email: "other@x.in", phone: "+91 9876500002", day: "2026-12-13", amount: 499 }, // tied by phone
+    { email: "late@x.in", day: "2026-12-14", amount: 499 }, // masterclass only after buying
+    { email: "nobody@x.in", day: "2026-12-14", amount: 499 }
+  ];
+  const r = mcx.matchBuyers(sales, people);
+  assert.deepEqual([r.buyers, r.matched, r.unmatched.length], [4, 2, 2]);
+  assert.equal(r.unmatched.find(x => x.email === "late@x.in").inLaterOnly, true);
+});

@@ -303,7 +303,9 @@ export function createApp() {
   app.get("/api/masterclass", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const d = await mc.reportSummary();
     const s = mc.masterclassSyncing();
-    res.json({ rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS, builtAt: d.builtAt, upcoming: d.upcoming || [],
+    // Pointer 5 (19 Dec): how fresh each source is, not one badge for the whole page
+    const tm = await q1(`SELECT max(finished_at) AS at FROM sync_runs WHERE source = 'TagMango' AND finished_at IS NOT NULL AND error IS NULL`).catch(() => null);
+    res.json({ tagmangoAt: tm?.at || null, rows: d.rows, markets: mc.MARKETS, segments: mc.SEGMENTS, cutoffMin: mc.CUTOFF_MIN, paidDays: mc.PAID_DAYS, builtAt: d.builtAt, upcoming: d.upcoming || [],
       syncedAt: d.syncedAt, salesRows: d.salesRows, leadRows: d.leadRows, sheets: d.sheets, sheetsConnected: sheets.sheetsConfigured(), syncing: s ? { startedAt: s.startedAt, done: s.done, found: s.found } : null });
   }));
   // People of several masterclasses at once (a period = the masterclasses in it), e.g. ?keys=india:2026-12-13,india:2026-12-06
@@ -312,6 +314,11 @@ export function createApp() {
     const days = await mc.reportPeople(keys);
     if (!days.length) return res.status(404).json({ error: "Masterclass not found" });
     res.json({ days: days.map(x => ({ key: x.key, day: x.day, people: x.people.map(mc.publicPerson) })) });
+  }));
+  // Pointer 6 (19 Dec): buyers tied to a masterclass, and the ones we can't tie (a worklist), Admins
+  app.get("/api/masterclass/buyers", ADMIN, h(async (req, res) => {
+    const d = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+    res.json(await mc.buyersMatch({ from: d(req.query.from), to: d(req.query.to) }));
   }));
   // One masterclass minute by minute (Sessions tab); ?at=<ISO minute> adds who was in the room then (Admins)
   app.get("/api/masterclass/session", requireRole("Admin", "Viewer"), h(async (req, res) => {
