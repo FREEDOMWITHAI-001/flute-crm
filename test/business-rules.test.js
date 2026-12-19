@@ -985,3 +985,11 @@ test("RULE person journey: story line, one tag per step, plain titles, same form
   assert.ok(html.includes('<p class="pj-story">${story}</p>') && html.includes("const shownPF = Object.entries(PF).filter("), "story line + only the filters the person has");
   assert.ok(!/\(\$\{fmtNum\(kinds \?/.test(html), "no counts on the filters");
 });
+
+// Sai 19 Dec "for this table give eye icon to close and on": the Meta campaign table opens and closes with an eye in the
+// box header; closed at first (the summary cards stay)
+test("RULE Meta box: the campaign table is behind an eye, closed at first (Sai 19 Dec)", () => {
+  assert.ok(html.includes('onclick="mcState().adsOpen = !mcState().adsOpen; render()"'));
+  assert.ok(html.includes('${st.adsOpen ? `<div class="table-wrap"><table class="data-table mc-ads-t">'));
+  assert.ok(html.includes("campaigns · tap the eye to see each one"));
+});

@@ -1303,7 +1303,7 @@
     .mc-ads-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; } .mc-ads-real { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mc-ad { display: grid; gap: 1px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface); }
     .mc-ad span { font-size: 12px; color: var(--text-secondary); } .mc-ad b { font-size: 18px; } .mc-ad small { font-size: 11.5px; color: var(--text-muted); }
-    .mc-ads-real .mc-ad { border-left: 4px solid #1f6b45; }
+    .mc-ads-real .mc-ad { border-left: 4px solid #1f6b45; } .mc-ads-h { display: flex; align-items: center; gap: 8px; } .mc-ads-h .mc-help-btn { margin-left: 0; flex: none; }
     @media (max-width: 900px) { .mc-ads-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (max-width: 560px) { .mc-ads-row, .mc-ads-real { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .mc-tile.mc-click { cursor: pointer; } .mc-tile.mc-click:hover { background: var(--accent-soft); }
     .mc-tile-later { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--border-subtle); font-size: 12px; color: var(--text-secondary); }
@@ -8476,7 +8476,7 @@
       const a = r.data;
       if (!a.connected) return "";
       const t = a.total, read = a.accounts.map(x => x.synced_at).filter(Boolean).sort()[0], bad = a.accounts.filter(x => x.error);
-      const head = `<h3 class="mc-h">Meta ads <small>· ${esc(P.label)} · Meta <b>${read ? esc(relTime(read)) : "not read yet"}</b> · <button class="gs-link" onclick="mcMetaSync()">Sync</button>${bad.length ? ` · <span class="bad" title="${esc(bad.map(x => `${x.name || x.account_id}: ${x.error}`).join("\n"))}">${fmtNum(bad.length)} account${bad.length === 1 ? "" : "s"} not readable</span>` : ""}</small></h3>`;
+      const head = `<h3 class="mc-h mc-ads-h"><button class="mc-help-btn ${st.adsOpen ? "on" : ""}" onclick="mcState().adsOpen = !mcState().adsOpen; render()" aria-pressed="${!!st.adsOpen}" aria-label="${st.adsOpen ? "Hide" : "Show"} the campaigns" title="${st.adsOpen ? "Hide" : "Show"} the campaigns">${iconSvg("eye", 15)}</button>Meta ads <small>· ${esc(P.label)} · Meta <b>${read ? esc(relTime(read)) : "not read yet"}</b> · <button class="gs-link" onclick="mcMetaSync()">Sync</button>${bad.length ? ` · <span class="bad" title="${esc(bad.map(x => `${x.name || x.account_id}: ${x.error}`).join("\n"))}">${fmtNum(bad.length)} account${bad.length === 1 ? "" : "s"} not readable</span>` : ""}</small></h3>`;
       if (!t) return `<section class="card">${head}<p class="muted" style="margin:0;">No masterclass in this view has ad days.</p></section>`;
       const per = (n, d) => d ? mcRs(n / d) : "–";
       const cell = (label, val, sub = "") => `<div class="mc-ad"><span>${esc(label)}</span><b class="tabular">${val}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
@@ -8495,10 +8495,10 @@
           ${cell("Came", fmtNum(t.came), `${mcPct(t.came, t.signups)} · ${per(t.spend, t.came)} each`)}
           ${cell("Bought Silver", fmtNum(t.bought), `${mcPct(t.bought, t.signups)} · ${per(t.spend, t.bought)} each`)}
         </div>
-        <div class="table-wrap"><table class="data-table mc-ads-t"><thead><tr><th>Campaign</th><th class="num">Spent</th><th class="num">Clicks</th><th class="num">Leads (Meta)</th><th class="num">Signed up</th><th class="num">Came</th><th class="num">Bought</th><th class="num">₹ per sign-up</th><th class="num">₹ per buyer</th></tr></thead><tbody>
+        ${st.adsOpen ? `<div class="table-wrap"><table class="data-table mc-ads-t"><thead><tr><th>Campaign</th><th class="num">Spent</th><th class="num">Clicks</th><th class="num">Leads (Meta)</th><th class="num">Signed up</th><th class="num">Came</th><th class="num">Bought</th><th class="num">₹ per sign-up</th><th class="num">₹ per buyer</th></tr></thead><tbody>
         ${list.map(c => `<tr><td>${esc(c.campaign_name || c.campaign_id)}<small class="gs-sub">${esc(c.account)}</small></td><td class="num">${mcRs(c.spend)}</td><td class="num">${fmtNum(c.clicks)}</td><td class="num">${fmtNum(c.leads)}</td><td class="num">${fmtNum(c.signups)}</td><td class="num">${fmtNum(c.came)}</td><td class="num">${fmtNum(c.bought)}</td><td class="num">${per(c.spend, c.signups)}</td><td class="num">${per(c.spend, c.bought)}</td></tr>`).join("")}
         </tbody></table></div>
-        ${a.campaigns.length > 12 ? `<button class="gs-link" onclick="mcState().adsAll = !mcState().adsAll; render()">${all ? "Show the top 12" : `Show all ${fmtNum(a.campaigns.length)} campaigns`}</button>` : ""}
+        ${a.campaigns.length > 12 ? `<button class="gs-link" onclick="mcState().adsAll = !mcState().adsAll; render()">${all ? "Show the top 12" : `Show all ${fmtNum(a.campaigns.length)} campaigns`}</button>` : ""}` : `<p class="mc-foot" style="margin:0;">${fmtNum(a.campaigns.length)} campaigns · tap the eye to see each one</p>`}
         <p class="mc-foot" style="margin:6px 0 0;">Spent = every day after the previous masterclass up to this one (India 11 am and the 8 pm Retarget share the India ads; International has its own account). People = sign-ups whose sheet row carries a Meta ad ID, not yet customers${t.unmatched ? ` · ${fmtNum(t.unmatched)} with an ad not in this week's campaigns are in the totals only` : ""}.</p></section>`;
     }
     function mcCameMissedBySourceHtml(P) {
