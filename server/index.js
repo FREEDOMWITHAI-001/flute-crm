@@ -18,6 +18,7 @@ import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
 import * as meta from "./meta.js";
+import * as kit from "./kit.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -182,11 +183,14 @@ export function createApp() {
     if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
       return res.status(401).json({ error: "unauthorized" });
     }
+    const started = Date.now();
     const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
     const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
     const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
     const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
-    res.json({ zoom, leadSheets, numbers, ads });
+    // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
+    const email = kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
+    res.json({ zoom, leadSheets, numbers, ads, kit: email });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -689,6 +693,26 @@ export function createApp() {
     const { counts, items } = await learnerJourney(id);
     res.json({ counts, items: items.slice(0, 150), total: items.length });
   }));
+  // Kit (email), read-only (Sai 19 Dec): numbers, every email, who opened / clicked, and where Kit's tags are wrong
+  app.get("/api/kit", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json(await kit.kitSummary()); }));
+  app.get("/api/kit/emails", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json({ emails: await kit.kitEmails({ all: req.query.all === "1" }) }); }));
+  app.get("/api/kit/emails/:id/people", ADMIN, h(async (req, res) => {
+    res.json({ people: await kit.kitEmailPeople(Number(req.params.id), req.query.kind === "clicked" ? "clicked" : "opened") });
+  }));
+  app.get("/api/kit/check/:key", ADMIN, h(async (req, res) => {
+    const people = await kit.kitCheckPeople(String(req.params.key));
+    if (!people) throw bad("Unknown check", 404);
+    res.json({ people });
+  }));
+  // Read Kit now (Admin). Only reads. Vercel: finish (or stop at 4 min and carry on next time) before answering.
+  app.post("/api/kit/sync", ADMIN, h(async (req, res) => {
+    if (!kit.kitConfigured()) return res.json({ configured: false });
+    const force = req.body && req.body.force === true;
+    if (process.env.VERCEL) return res.json(await kit.syncKit({ force, deadline: Date.now() + 240_000 }));
+    if (!kit.kitSyncing()) kit.syncKit({ force }).catch(e => console.error("Kit sync failed:", e.message));
+    res.json({ started: true });
+  }));
+
   // One person from start to end, oldest first (Sai 18 Dec): masterclass sign-ups, masterclasses, purchases, and the
   // Hackathon journey when the same email/phone is a learner. Opened from any name (#/person/<email or phone>).
   app.get("/api/person", requireRole("Admin", "Team member"), h(async (req, res) => {
@@ -710,8 +734,14 @@ export function createApp() {
     }
     // a purchase sorts after that day's masterclass (dates only, no time)
     const sortAt = x => (x.kind === "paid" && (x.dateOnly || /T00:00:00/.test(x.at)) ? istDay(x.at) + "T23:59" : x.at);
-    const items = [...person.items.filter(x => !x.merged), ...hack].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
-    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items });
+    // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
+    const kitP = await kit.kitPerson(ems).catch(() => null);
+    const kitItems = kitP && kitP.inKit ? [
+      ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
+      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` }))
+    ] : [];
+    const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
+    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP });
   }));
   async function learnerJourney(id) {
     const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
@@ -1142,6 +1172,8 @@ function scheduleSync() {
   const tick = async () => {
     globalThis.__fgNextSyncAt = Date.now() + minutes * 60_000;
     try { await runSync("all", { scheduled: true }); } catch (e) { console.error("Scheduled sync failed:", e.message); }
+    // Kit (email), read-only: each part refreshes about once a day; the rest of the time this does nothing
+    if (kit.kitConfigured()) kit.syncKit().catch(e => console.error("Kit sync failed:", e.message));
   };
   globalThis.__fgNextSyncAt = Date.now() + 60_000;
   setTimeout(() => { tick(); setInterval(tick, minutes * 60_000); }, 60_000);

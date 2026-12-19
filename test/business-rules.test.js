@@ -813,7 +813,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
   const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
-  assert.ok(server.includes("...hack].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first");
+  assert.ok(server.includes("...hack, ...kitItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first (Kit email lines too, 19 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
@@ -992,4 +992,16 @@ test("RULE Meta box: the campaign table is behind an eye, closed at first (Sai 1
   assert.ok(html.includes('onclick="mcState().adsOpen = !mcState().adsOpen; render()"'));
   assert.ok(html.includes('${st.adsOpen ? `<div class="table-wrap"><table class="data-table mc-ads-t">'));
   assert.ok(html.includes("campaigns · tap the eye to see each one"));
+});
+
+// Sai 19 Dec: "dont change any for now" - Kit is read only. The CRM never tags, sends or edits anything in Kit: the only
+// non-GET call is Kit's subscriber search (it reads). If a write is ever added, this rule must be changed on purpose.
+test("RULE Kit is read only: GET requests and the subscriber search, nothing else", () => {
+  const src = fs.readFileSync(path.join(ROOT, "server", "kit.js"), "utf8");
+  assert.ok(src.includes('method = "GET"'), "GET unless said otherwise");
+  const methods = [...src.matchAll(/method:\s*"([A-Z]+)"/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(methods)], ["POST"], "no PUT / PATCH / DELETE anywhere");
+  const posts = [...src.matchAll(/kitFetch\(("[^"]+"|`[^`]+`)[^)]*method:\s*"POST"/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(posts)], ['"/v4/subscribers/filter"'], "the only POST is the search");
+  assert.ok(!/\/v4\/(tags\/[^"`]*\/subscribers"?\s*,\s*\{[^}]*POST|broadcasts"?\s*,\s*\{[^}]*POST|bulk)/.test(src), "no tagging, no sending, no bulk");
 });

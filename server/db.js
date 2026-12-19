@@ -466,7 +466,64 @@ const MIGRATIONS = [
      registrants INTEGER,
      synced_at TIMESTAMPTZ
    );
-   ALTER TABLE mc_upcoming ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE mc_upcoming ENABLE ROW LEVEL SECURITY`,
+  // Kit (email), read-only copy (Sai 19 Dec): people, tags with dates, one-off emails, who opened / clicked each
+  `CREATE TABLE IF NOT EXISTS kit_people (
+     id BIGINT PRIMARY KEY,
+     email TEXT,
+     first_name TEXT,
+     state TEXT,
+     created_at TIMESTAMPTZ,
+     phone TEXT
+   );
+   CREATE INDEX IF NOT EXISTS kit_people_email ON kit_people(email);
+   ALTER TABLE kit_people ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS kit_tags (
+     id BIGINT NOT NULL,
+     kind TEXT NOT NULL,
+     name TEXT,
+     created_at TIMESTAMPTZ,
+     PRIMARY KEY (kind, id)
+   );
+   ALTER TABLE kit_tags ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS kit_people_tags (
+     person_id BIGINT NOT NULL,
+     tag_id BIGINT NOT NULL,
+     tagged_at TIMESTAMPTZ,
+     PRIMARY KEY (person_id, tag_id)
+   );
+   ALTER TABLE kit_people_tags ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS kit_emails (
+     id BIGINT PRIMARY KEY,
+     subject TEXT,
+     send_at TIMESTAMPTZ,
+     status TEXT,
+     audience JSONB,
+     recipients INTEGER,
+     opened INTEGER,
+     clicks INTEGER,
+     unsubscribes INTEGER,
+     open_rate NUMERIC,
+     click_rate NUMERIC,
+     from_email TEXT,
+     people_at TIMESTAMPTZ
+   );
+   ALTER TABLE kit_emails ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS kit_opens (
+     email_id BIGINT NOT NULL,
+     person_id BIGINT NOT NULL,
+     clicked BOOLEAN NOT NULL DEFAULT false,
+     PRIMARY KEY (email_id, person_id)
+   );
+   CREATE INDEX IF NOT EXISTS kit_opens_person ON kit_opens(person_id);
+   ALTER TABLE kit_opens ENABLE ROW LEVEL SECURITY;
+   CREATE TABLE IF NOT EXISTS kit_state (
+     key TEXT PRIMARY KEY,
+     done_at TIMESTAMPTZ,
+     error TEXT,
+     info JSONB
+   );
+   ALTER TABLE kit_state ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

@@ -1428,6 +1428,18 @@
     .mc-help-btn.on { background: #1f6b45; color: #fff; border-color: #1f6b45; } .mc-help-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0; } .mc-help > b { display: block; margin-bottom: 4px; } .mc-help-fresh { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-subtle); }
     .mc-help ul { margin: 0; padding-left: 18px; } .mc-help li { margin: 3px 0; font-size: 13.5px; }
     .mc-cms td small { display: block; color: var(--text-muted); font-size: 11.5px; }
+    /* Email (Kit) */
+    .kit-checks { display: grid; gap: 6px; }
+    .kit-check { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 1px solid var(--border, #E5E7EB); background: var(--bg-surface, #fff); border-radius: 10px; padding: 9px 12px; font: inherit; cursor: pointer; }
+    .kit-check:hover { background: var(--bg-surface-hover, #F8FAFC); }
+    .kit-check > b { min-width: 64px; font-size: 18px; color: var(--danger, #B42318); }
+    .kit-check.zero > b { color: var(--text-muted); }
+    .kit-check .kit-ck-l { display: block; font-weight: 600; } .kit-check small { color: var(--text-muted); }
+    .kit-cell { white-space: nowrap; } .kit-cell small { display: block; color: var(--text-muted); }
+    .kit-bar { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--bg-surface-subtle, #F1F5F9); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+    .kit-bar i { display: block; height: 100%; background: #2457a6; } .kit-bar.no i { background: #94A3B8; }
+    .kit-emails tr.on td { background: var(--bg-surface-subtle, #F1F5F9); }
+    .pj-kit .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-kit .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .gs-funnel.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -3716,9 +3728,9 @@
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "person", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "person", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass"],
+      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "person", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass", "kit"],
       "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
-      "Viewer": ["overview", "journey", "soon", "gosurila", "masterclass"]
+      "Viewer": ["overview", "journey", "soon", "gosurila", "masterclass", "kit"]
     };
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
@@ -3802,7 +3814,7 @@
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
     // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
-    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass", "person"];
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass", "person", "kit"];
 
     const COMING_SOON = [
       { label: "Leads & Ads", icon: "megaphone" },
@@ -3869,6 +3881,11 @@
       if (screen === "masterclass") return `
         <div class="page-head">
           <h1>Masterclass</h1>
+        </div>`;
+      if (screen === "kit") return `
+        <div class="page-head">
+          <h1>Email (Kit)</h1>
+          <p>Every email sent from Kit: who opened it, who clicked, and where Kit's masterclass tags don't match what really happened. Read from Kit; nothing is changed there.</p>
         </div>`;
       if (screen === "whatsapp") return `
         <div class="page-head">
@@ -7344,6 +7361,20 @@
       const h = isAdmin() ? personHash(p.email, p.phone) : "";
       return h ? `<a class="nm" href="${h}" onclick="event.stopPropagation()" title="See ${esc(p.name || "this person")}'s journey">${text}</a>` : text;
     }
+    // Kit on the person page (Sai 19 Dec): in Kit or not, tags with the date each was added, emails opened / clicked,
+    // and Kit's own totals (they include the automatic series, which Kit doesn't name per email)
+    function kitPersonHtml(k) {
+      if (!k) return "";
+      if (!k.inKit) return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">Email (Kit)</h3><p class="muted" style="margin:0;">Not in Kit with this email, so no emails from Kit reach them.</p></section>`;
+      const p = k.people[0] || {}, t = k.totals;
+      const clicked = k.opens.filter(o => o.clicked).length;
+      return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">Email (Kit)</h3>
+        <p style="margin:0;">${esc(p.state === "active" ? "Gets our emails" : p.state === "cancelled" ? "Unsubscribed" : p.state || "")}${p.since ? ` · in Kit since ${esc(fmtDate(String(p.since).slice(0, 10)))}` : ""}
+          · opened <b>${fmtNum(k.opens.length)}</b> one-off email${k.opens.length === 1 ? "" : "s"}${clicked ? `, clicked <b>${fmtNum(clicked)}</b>` : ""}
+          ${t ? ` · all emails (Kit's count): ${fmtNum(t.sent)} sent, ${fmtNum(t.opened)} opened, ${fmtNum(t.clicked)} clicked${t.last_opened ? `, last opened ${esc(fmtStamp(t.last_opened))}` : ""}` : ""}</p>
+        ${k.tags.length ? `<div class="kit-tags">${k.tags.map(x => `<span title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}${x.at ? ` · ${esc(fmtDate(x.at.slice(0, 10)))}` : ""}</span>`).join("")}</div>` : `<p class="muted" style="margin:6px 0 0;">No tags in Kit.</p>`}
+      </section>`;
+    }
     function renderPerson(el, ctx) {
       const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
       if (!val || !["e:", "p:"].includes(kind)) { el.innerHTML = renderErrorCard(new ApiError(404, "That link isn't valid."), "", { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" }); return; }
@@ -7351,7 +7382,7 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails (Kit)", ["mail", "tag"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
@@ -7359,7 +7390,7 @@
       const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
       const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
-      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
+      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
       const day = x => fmtStamp(x.at).split(",")[0], time = x => x.dateOnly ? "" : (fmtStamp(x.at).split(",")[1] || "").trim();
       const first = all.find(x => x.kind === "signup"), buys = all.filter(x => x.kind === "paid");
       const srcOf = x => ((x.detail || "").match(/^From ([^·]+)/) || [])[1];
@@ -7378,6 +7409,7 @@
           <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p>
           <p class="pj-story">${story}</p>
         </section>
+        ${kitPersonHtml(d.kit)}
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
@@ -8194,6 +8226,149 @@
     const GS_CHIPS = ["not_activated", "no_video", "no_eval", "evaluated", "all"];
     // One flute's data; "both" gets its people from Straight + Side (each person is sent once)
     const gsFluteData = (d, k) => { const f = d.flutes[k] || d.flutes.both; return k === "both" && (d.flutes.straight?.people || d.flutes.side?.people) ? { ...f, people: [...(d.flutes.straight?.people || []), ...(d.flutes.side?.people || [])] } : f; };
+    // ---------------------------------------------------------------- Email (Kit), read-only (Sai 19 Dec)
+    // Meeting 17 Dec (Harsh): "did they open my mail in Kit?" and the right tags in Kit "so that the right emails are fired".
+    // Overview (numbers, did opening the reminder go with coming, where Kit's tags are wrong), Emails (each email: who
+    // opened, who clicked), Tag check (the people behind each wrong tag). Nothing is changed in Kit.
+    const KIT_TABS = [["overview", "Overview"], ["emails", "Emails"], ["check", "Tag check"]];
+    const kitState = () => (state.kit ||= { tab: "overview", email: null, kind: "opened", check: null, q: "", limit: 100 });
+    let kitPollTimer = null;
+    const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+    const KIT_MARKET = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
+    const kitClassLabel = key => { const [k, day] = String(key || "").split(":"); return day ? `${KIT_MARKET[k] || k} · ${fmtDate(day)}` : ""; };
+    function renderKit(el) {
+      const r = need("kit", () => getJSON("/api/kit"));
+      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load Kit. Reload the page." : "Loading…"}</p></section>`; return; }
+      const d = r.data, st = kitState();
+      clearTimeout(kitPollTimer);
+      if (d.syncing) kitPollTimer = setTimeout(() => { if (getRoute().screen === "kit") invalidate("kit", "kitemails", "kitcheck"); }, 15000);
+      if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">Kit is not connected</h2><p class="muted" style="margin:0;">Add the Kit API key as KIT_API_KEY in the server settings (.env) and restart. The CRM only reads from Kit.</p></section>`; return; }
+      const s = d.state || {}, lastAt = [s.opens, s.emails, s.people].map(x => x && x.done_at).filter(Boolean).sort().pop();
+      const err = Object.values(s).find(x => x && x.error);
+      const status = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `Read from Kit <b>${esc(relTime(lastAt))}</b> · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
+      if (!d.synced) { el.innerHTML = `<section class="card">${status}</section>`; return; }
+      el.innerHTML = `<div class="gs-top">${status}</div>
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${KIT_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}</nav>
+        ${({ overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
+    }
+    const kitTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, go]) => `
+      <button class="gs-tile" ${go ? `onclick="${go}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`).join("")}</div>`;
+    function kitOverviewHtml(d) {
+      const c = d.counts || {}, e = d.emails || {}, f = d.footprints || {};
+      const eff = (d.effect || []).filter(x => x.inKit);
+      const bar = (n, of, cls) => `<span class="kit-bar ${cls}" title="${fmtNum(n)} of ${fmtNum(of)} came"><i style="width:${of ? Math.round((n / of) * 100) : 0}%"></i></span><b>${kitPct(n, of)}</b>`;
+      return `
+        ${kitTiles([
+          ["People in Kit", fmtNum(c.active || 0), `${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`],
+          ["Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "kitTab('emails')"],
+          ["Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} opens of ${fmtNum(e.recipients || 0)} sent`, "kitTab('emails')"],
+          ["Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "kitTab('emails')"],
+          ["Opened an email, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email, Kit's own count"],
+          ["Cold: no open in 90 days", f.cold90 == null ? "–" : fmtNum(f.cold90), `of ${fmtNum(c.active || 0)} people in Kit`]
+        ])}
+        <section class="card">
+          <h3 class="card-title" style="margin:0 0 4px;">Where Kit's tags are wrong</h3>
+          <p class="gs-say">Kit's masterclass tags (added by Pabbly) checked against Zoom, the sales sheet and TagMango. Tap a line to see the people.</p>
+          <div class="kit-checks">${(d.checks || []).map(x => `<button class="kit-check ${x.n ? "" : "zero"}" onclick="kitOpenCheck('${x.key}')"><b class="tabular">${fmtNum(x.n)}</b><span><span class="kit-ck-l">${esc(x.label)}</span><small>${esc(x.help)}</small></span></button>`).join("")}</div>
+        </section>
+        <section class="card">
+          <h3 class="card-title" style="margin:0 0 4px;">Did opening the emails go with coming to the masterclass?</h3>
+          <p class="gs-say">For each masterclass: people in Kit who opened any email sent in the 3 days before the class, and how many of them came, against those who opened none.</p>
+          ${eff.length ? `<div class="table-wrap"><table class="data-table kit-eff"><thead><tr><th>Masterclass</th><th class="num">In Kit</th><th>Opened an email → came</th><th>Did not open → came</th></tr></thead><tbody>
+            ${eff.map(x => `<tr title="${esc(x.subjects.slice(0, 6).join(" · "))}"><td>${esc(kitClassLabel(x.key))}<small class="gs-sub">${fmtNum(x.emails)} email${x.emails === 1 ? "" : "s"} before it</small></td><td class="num">${fmtNum(x.inKit)}</td>
+              <td class="kit-cell">${bar(x.openedCame, x.opened, "op")}<small>${fmtNum(x.openedCame)} of ${fmtNum(x.opened)}</small></td>
+              <td class="kit-cell">${bar(x.notOpenedCame, x.notOpened, "no")}<small>${fmtNum(x.notOpenedCame)} of ${fmtNum(x.notOpened)}</small></td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="muted">Not enough emails read yet.</p>`}
+        </section>
+        <p class="gs-foot">Replies are not in Kit (they reach connect@daveharsh.com). Kit names who opened or clicked each one-off email; for its automatic email series it gives each person's totals only (on their page).</p>`;
+    }
+    function kitEmailsHtml() {
+      const st = kitState();
+      const r = need("kitemails", () => getJSON("/api/kit/emails"));
+      if (!r.data) return `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load the emails." : "Loading…"}</p></section>`;
+      const qq = st.q.toLowerCase();
+      const list = r.data.emails.filter(e => !qq || `${e.subject} ${e.audience}`.toLowerCase().includes(qq));
+      const shown = list.slice(0, st.limit);
+      const pick = st.email && r.data.emails.find(e => e.id === st.email);
+      return `
+        ${pick ? kitEmailPeopleHtml(pick) : ""}
+        <section class="card">
+          <div class="gs-tools"><input class="search-input" type="search" placeholder="Search subject or who it went to" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" /></div>
+          <div class="table-wrap"><table class="data-table kit-emails"><thead><tr><th>Sent</th><th>Email</th><th class="num">Got it</th><th class="num">Opened</th><th class="num">Clicked</th><th class="num">Unsubscribed</th></tr></thead><tbody>
+            ${shown.map(e => { const can = isAdmin() && e.people;
+              return `<tr class="${st.email === e.id ? "on" : ""}"><td>${esc(e.sendAt ? fmtStamp(e.sendAt) : "–")}${e.status !== "completed" ? `<small class="gs-sub">${esc(e.status || "")}</small>` : ""}</td>
+                <td><b>${esc(e.subject || "(no subject)")}</b><small class="gs-sub">to: ${esc(e.audience)}</small></td>
+                <td class="num">${e.recipients == null ? "–" : fmtNum(e.recipients)}</td>
+                <td class="num">${can ? `<button class="link-btn" onclick="kitEmail(${e.id}, 'opened')">${fmtNum(e.opened || 0)}</button>` : fmtNum(e.opened || 0)}<small class="gs-sub">${e.openRate == null ? "" : `${Math.round(Number(e.openRate))}%`}</small></td>
+                <td class="num">${can ? `<button class="link-btn" onclick="kitEmail(${e.id}, 'clicked')">${fmtNum(e.clicks || 0)}</button>` : fmtNum(e.clicks || 0)}</td>
+                <td class="num">${fmtNum(e.unsubscribes || 0)}</td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">No emails.</td></tr>`}
+          </tbody></table></div>
+          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="kitMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
+          <p class="gs-foot">Tap an opened or clicked number to see the people. Opens are counted by Kit; some phones (Apple Mail) mark an email opened by themselves, so clicks are the surer sign.</p>
+        </section>`;
+    }
+    function kitEmailPeopleHtml(e) {
+      const st = kitState(), key = `kitpeople:${e.id}:${st.kind}`;
+      const r = need(key, () => getJSON(`/api/kit/emails/${e.id}/people?kind=${st.kind}`));
+      const list = r.data ? r.data.people : [];
+      return `<section class="card" id="kit-people">
+        <div class="pj-bar"><h3>${st.kind === "clicked" ? "Clicked" : "Opened"}: ${esc(e.subject)} <small class="muted">· ${esc(e.sendAt ? fmtStamp(e.sendAt) : "")}</small></h3>
+          <span><button class="btn btn-sm" onclick="kitEmail(${e.id}, '${st.kind === "clicked" ? "opened" : "clicked"}')">Show ${st.kind === "clicked" ? "who opened" : "who clicked"}</button>
+          ${list.length ? `<button class="btn btn-sm" onclick="kitExportEmail()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>` : ""}
+          <button class="btn btn-sm" onclick="kitEmail(null)">Close</button></span></div>
+        ${!r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : "Loading…"}</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Clicked</th></tr></thead><tbody>
+          ${list.slice(0, 500).map(p => `<tr><td>${personLink({ email: p.email, name: p.name }, esc(p.name || "–"))}</td><td>${esc(p.email)}</td><td>${p.clicked ? "Yes" : ""}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Nobody.</td></tr>`}
+        </tbody></table></div>${list.length > 500 ? `<p class="muted">First 500 shown; the CSV has all ${fmtNum(list.length)}.</p>` : ""}`}
+      </section>`;
+    }
+    function kitCheckHtml(d) {
+      const st = kitState(), checks = d.checks || [];
+      const cur = checks.find(x => x.key === st.check) || checks.find(x => x.n) || checks[0];
+      if (!cur) return "";
+      const r = need(`kitcheck:${cur.key}`, () => getJSON(`/api/kit/check/${cur.key}`));
+      const list = r.data ? r.data.people : [];
+      const qq = st.q.toLowerCase(), rows = list.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq)), shown = rows.slice(0, st.limit);
+      return `
+        <section class="card">
+          <div class="gs-chips" role="tablist">${checks.map(x => `<button class="gs-chip ${x.key === cur.key ? "on" : ""}" role="tab" aria-selected="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')">${esc(x.label)} <b>${fmtNum(x.n)}</b></button>`).join("")}</div>
+          <div class="gs-listhead"><b>${esc(cur.label)}</b> · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}<p class="gs-note">${esc(cur.help)}</p></div>
+          ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : "Loading…"}</p>` : `
+          <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" />
+            <button class="btn btn-sm" onclick="kitExportCheck()">${iconSvg("download", 14)} CSV (${fmtNum(rows.length)})</button></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>${cur.key.startsWith("paid") ? "Bought" : cur.key === "kit_paid_not_ours" ? "" : "Last masterclass"}</th><th>Kit tag</th></tr></thead><tbody>
+            ${shown.map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td>
+              <td>${p.phone ? esc(p.phone) : "–"}</td>
+              <td>${p.key ? `${esc(kitClassLabel(p.key))}${p.key && cur.key !== "signed_up_not_in_kit" ? (p.came ? " · came" : " · did not come") : ""}` : p.day ? esc(fmtDate(p.day)) : ""}</td>
+              <td>${p.tag ? `${esc(p.tag)}${p.tagAt ? `<small class="gs-sub">added ${esc(fmtStamp(p.tagAt))}</small>` : ""}` : p.tagAt ? `<small>added ${esc(fmtStamp(p.tagAt))}</small>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody here.</td></tr>`}
+          </tbody></table></div>
+          ${rows.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="kitMore()">Show more (${fmtNum(rows.length - shown.length)} left)</button>` : ""}`}
+        </section>`;
+    }
+    Object.assign(window, {
+      kitTab(id) { Object.assign(kitState(), { tab: id, q: "", limit: 100 }); render(); },
+      kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); render(); },
+      kitEmail(id, kind) { Object.assign(kitState(), { email: id, kind: kind || "opened" }); render(); if (id) setTimeout(() => document.getElementById("kit-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); },
+      kitSearch(v) { Object.assign(kitState(), { q: v, limit: 100 }); render(); },
+      kitMore() { kitState().limit += 200; render(); },
+      async kitSync() {
+        try { const r = await apiFetch("POST", "/api/kit/sync"); showToast(r && r.configured === false ? "Kit is not connected" : "Reading Kit… (only reads; a first read takes a few minutes)"); }
+        catch (e) { showToast(e.message || "Couldn't start reading Kit", "error"); }
+        invalidate("kit", "kitemails", "kitcheck", "kitpeople");
+      },
+      kitExportEmail() {
+        const st = kitState(), e = (store.data.get("kitemails")?.emails || []).find(x => x.id === st.email), r = store.data.get(`kitpeople:${st.email}:${st.kind}`);
+        if (!e || !r) return;
+        exportCSV(`kit-${st.kind}-${String(e.subject || "email").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}.csv`, ["Name", "Email", "Clicked"], r.people.map(p => [p.name, p.email, p.clicked ? "Yes" : ""]));
+      },
+      kitExportCheck() {
+        const st = kitState(), d = store.data.get("kit"), cur = (d?.checks || []).find(x => x.key === st.check) || (d?.checks || []).find(x => x.n);
+        const r = cur && store.data.get(`kitcheck:${cur.key}`);
+        if (!r) return;
+        const qq = st.q.toLowerCase(), rows = r.people.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq));
+        exportCSV(`kit-check-${cur.key}.csv`, ["Name", "Email", "Phone", "Masterclass", "Came", "Bought", "Kit tag", "Tag added"],
+          rows.map(p => [p.name, p.email, p.phone || "", p.key ? kitClassLabel(p.key) : "", p.key ? (p.came ? "Yes" : "No") : "", p.key ? "" : p.day || "", p.tag || "", p.tagAt || ""]));
+      }
+    });
     // ---------------------------------------------------------------- Masterclass (meeting 17 Dec, built 18 Dec)
     // Three types (Sai 18 Dec): India 11 am (Sunday), Retarget India 8 pm (same Sunday, for people who missed), International
     // (Saturday). Each has its own 45-minute mark. Tabs like Hackathon: Overview (the groups), Lists, Sessions, Sources.
@@ -10833,6 +11008,11 @@
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Masterclass</span>
                       </a>` : ""}
+                    ${allowed.includes("kit") ? `
+                      <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
+                        <span class="nav-icon">${iconSvg("inbox", 18)}</span>
+                        <span class="nav-label">Email (Kit)</span>
+                      </a>` : ""}
                     ${allowed.includes("whatsapp") ? `
                       <a href="#/whatsapp" class="nav-item ${screen === "whatsapp" ? "active" : ""}" ${screen === "whatsapp" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="WhatsApp: messages people send us, and our replies">
                         <span class="nav-icon">${iconSvg("message", 18)}</span>
@@ -10864,7 +11044,7 @@
               <main class="content-area">
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
-                  ${screen === "whatsapp" || screen === "masterclass" || screen === "person" ? "" : `<div class="page-controls">
+                  ${screen === "whatsapp" || screen === "masterclass" || screen === "person" || screen === "kit" ? "" : `<div class="page-controls">
                     <select class="select-control" aria-label="Select batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
@@ -11105,6 +11285,7 @@
       else if (screen === "soon") renderSoon(contentEl, ctx);
       else if (screen === "gosurila") renderGosurila(contentEl, ctx);
       else if (screen === "masterclass") renderMasterclass(contentEl, ctx);
+      else if (screen === "kit") renderKit(contentEl, ctx);
       else if (screen === "whatsapp") renderWhatsApp(contentEl, ctx);
 
       restoreUi(snap);
@@ -12396,7 +12577,7 @@
       const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
       if (!parts.length || parts[0] === "overview" || parts.length > 1) return false;
       // Not for the separate modules (Sai 18 Dec: "sometimes the Masterclass tab is not opening" = a refresh threw him out)
-      if (["masterclass", "gosurila", "whatsapp", "learners"].includes(parts[0])) return false;
+      if (["masterclass", "gosurila", "whatsapp", "learners", "kit"].includes(parts[0])) return false;
       return isOpen || !lastSeen || now - lastSeen > HOME_AFTER_MS;
     };
     (() => {
