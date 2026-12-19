@@ -1299,6 +1299,11 @@
     .mc-six .mc-gcard { grid-template-rows: 1fr auto; min-height: 84px; align-content: space-between; }
     .mc-six .mc-gl { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); line-height: 1.25; } .mc-six .mc-gl small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
     .mc-six .mc-gv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .mc-six .mc-gv b { font-size: 20px; } .mc-six .mc-gv small { font-size: 12px; color: var(--text-muted); }
+    .mc-ads-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; } .mc-ads-real { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mc-ad { display: grid; gap: 1px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface); }
+    .mc-ad span { font-size: 12px; color: var(--text-secondary); } .mc-ad b { font-size: 18px; } .mc-ad small { font-size: 11.5px; color: var(--text-muted); }
+    .mc-ads-real .mc-ad { border-left: 4px solid #1f6b45; }
+    @media (max-width: 900px) { .mc-ads-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (max-width: 560px) { .mc-ads-row, .mc-ads-real { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .mc-tile.mc-click { cursor: pointer; } .mc-tile.mc-click:hover { background: var(--accent-soft); }
     .mc-tile-later { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--border-subtle); font-size: 12px; color: var(--text-secondary); }
     .mc-alltime { margin: 8px 2px 0; }
@@ -8379,6 +8384,7 @@
           <div class="mc-pitchline">${isAdmin() && t.leftBeforePitch ? `<button class="mc-n" onclick="${mcGo("leftPitch")}">${fmtNum(t.leftBeforePitch)}</button>` : fmtNum(t.leftBeforePitch || 0)} came but <b>left before the pitch</b> and did not buy <small>(not in the room at class start + 65 min, e.g. 12:05 for 11 am · they never heard the offer: the retarget list)</small></div>
           <p class="mc-foot">These numbers leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
         </section>
+        ${isAdmin() ? mcAdsHtml(P) : ""}
         ${mcEachHtml(P)}
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
         ${mcCameMissedBySourceHtml(P)}
@@ -8401,6 +8407,43 @@
     }
     // Kundan 19 Dec: "out of those who missed, how many came from Facebook? YouTube?" - its own box (not merged into the
     // bought graph): each source, how many came and how many missed, stayed 45+ and bought; every number opens its people
+    // Meta ads (Sai 19 Dec "how much they spent also you can show"): the money straight from Meta for the masterclasses on
+    // screen, next to the real people from the sign-up sheets (who signed up from those ads, came, bought). Read only.
+    const mcRs = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN");
+    function mcAdsHtml(P) {
+      const st = mcState();
+      if (!["all", "ads", "fb"].includes(st.srcF || "all")) return "";
+      const keys = P.cur.map(x => x.key).sort(), key = `masterclass:ads:${keys.join(",")}`;
+      const r = need(key, () => getJSON(`/api/masterclass/ads?keys=${encodeURIComponent(keys.join(","))}`));
+      if (!r.data) return r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">Reading the Meta ads…</p></section>`;
+      const a = r.data;
+      if (!a.connected) return "";
+      const t = a.total, read = a.accounts.map(x => x.synced_at).filter(Boolean).sort()[0], bad = a.accounts.filter(x => x.error);
+      const head = `<h3 class="mc-h">Meta ads <small>· ${esc(P.label)} · Meta <b>${read ? esc(relTime(read)) : "not read yet"}</b> · <button class="gs-link" onclick="mcMetaSync()">Sync</button>${bad.length ? ` · <span class="bad" title="${esc(bad.map(x => `${x.name || x.account_id}: ${x.error}`).join("\n"))}">${fmtNum(bad.length)} account${bad.length === 1 ? "" : "s"} not readable</span>` : ""}</small></h3>`;
+      if (!t) return `<section class="card">${head}<p class="muted" style="margin:0;">No masterclass in this view has ad days.</p></section>`;
+      const per = (n, d) => d ? mcRs(n / d) : "–";
+      const cell = (label, val, sub = "") => `<div class="mc-ad"><span>${esc(label)}</span><b class="tabular">${val}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+      const all = st.adsAll, list = all ? a.campaigns : a.campaigns.slice(0, 12);
+      return `<section class="card mc-ads">${head}
+        <div class="mc-ads-row">
+          ${cell("Spent", mcRs(t.spend), `${a.ranges.length} masterclass week${a.ranges.length === 1 ? "" : "s"}`)}
+          ${cell("Impressions", fmtNum(t.impressions))}
+          ${cell("Clicks", fmtNum(t.clicks), `${per(t.spend, t.clicks)} per click`)}
+          ${cell("Landing page views", fmtNum(t.lpv))}
+          ${cell("Leads (Meta's count)", fmtNum(t.leads), "Meta's estimate")}
+          ${cell("Purchases (Meta's count)", fmtNum(t.purchases), "Meta's estimate")}
+        </div>
+        <div class="mc-ads-row mc-ads-real">
+          ${cell("Signed up from these ads", fmtNum(t.signups), `real people in the sign-up sheets · ${per(t.spend, t.signups)} each`)}
+          ${cell("Came", fmtNum(t.came), `${mcPct(t.came, t.signups)} · ${per(t.spend, t.came)} each`)}
+          ${cell("Bought Silver", fmtNum(t.bought), `${mcPct(t.bought, t.signups)} · ${per(t.spend, t.bought)} each`)}
+        </div>
+        <div class="table-wrap"><table class="data-table mc-ads-t"><thead><tr><th>Campaign</th><th class="num">Spent</th><th class="num">Clicks</th><th class="num">Leads (Meta)</th><th class="num">Signed up</th><th class="num">Came</th><th class="num">Bought</th><th class="num">₹ per sign-up</th><th class="num">₹ per buyer</th></tr></thead><tbody>
+        ${list.map(c => `<tr><td>${esc(c.campaign_name || c.campaign_id)}<small class="gs-sub">${esc(c.account)}</small></td><td class="num">${mcRs(c.spend)}</td><td class="num">${fmtNum(c.clicks)}</td><td class="num">${fmtNum(c.leads)}</td><td class="num">${fmtNum(c.signups)}</td><td class="num">${fmtNum(c.came)}</td><td class="num">${fmtNum(c.bought)}</td><td class="num">${per(c.spend, c.signups)}</td><td class="num">${per(c.spend, c.bought)}</td></tr>`).join("")}
+        </tbody></table></div>
+        ${a.campaigns.length > 12 ? `<button class="gs-link" onclick="mcState().adsAll = !mcState().adsAll; render()">${all ? "Show the top 12" : `Show all ${fmtNum(a.campaigns.length)} campaigns`}</button>` : ""}
+        <p class="mc-foot" style="margin:6px 0 0;">Spent = every day after the previous masterclass up to this one (India 11 am and the 8 pm Retarget share the India ads; International has its own account). People = sign-ups whose sheet row carries a Meta ad ID, not yet customers${t.unmatched ? ` · ${fmtNum(t.unmatched)} with an ad not in this week's campaigns are in the totals only` : ""}.</p></section>`;
+    }
     function mcCameMissedBySourceHtml(P) {
       const src = Object.entries(mcSum(P.cur).by.source).filter(([, v]) => v.registered).sort((a, b) => b[1].registered - a[1].registered);
       if (!src.length) return "";
@@ -8734,6 +8777,12 @@
       mcBuyersToggle(key) { const st = mcState(); st.buyersOpen = st.buyersOpen === key ? null : key; render(); },
       mcBuyersExport(key) { const r = store.data.get(key); if (!r) return; exportCSV(`masterclass-buyers-not-tied-${key.split(":").slice(2).join("-")}.csv`, ["Name", "Email", "Phone", "Bought", "Sheet", "Amount", "Currency", "Note"], r.unmatched.map(x => [x.name, x.email, x.phone, x.day, x.sheet, x.amount, x.currency, x.inLaterOnly ? "in a masterclass only after buying" : "in no masterclass we have"])); },
       mcType(k) { Object.assign(mcState(), { type: k, one: "", key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
+      async mcMetaSync() {
+        try { showToast("Reading the ads from Meta (read only)…"); const r = await apiFetch("POST", "/api/masterclass/meta-sync"); const bad = (r.accounts || []).filter(x => x.error);
+          showToast(r.configured === false ? "Meta is not connected" : `Meta read: ${fmtNum((r.accounts || []).length - bad.length)} accounts${bad.length ? ` · ${bad.length} not readable` : ""}`, bad.length ? "error" : undefined); }
+        catch (e) { showToast(e.message || "Couldn't read Meta", "error"); }
+        invalidate("masterclass:ads");
+      },
       mcOnePick(k) { Object.assign(mcState(), { one: k, key: "", sess: k || null, at: null, limit: 100 }); render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
       mcPeriodPick(p) {

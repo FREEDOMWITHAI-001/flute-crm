@@ -17,6 +17,7 @@ import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./go
 import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
+import * as meta from "./meta.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -184,7 +185,8 @@ export function createApp() {
     const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
     const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
     const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
-    res.json({ zoom, leadSheets, numbers });
+    const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
+    res.json({ zoom, leadSheets, numbers, ads });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -327,6 +329,14 @@ export function createApp() {
     res.json(out);
   }));
   // Work the numbers out again now (after new purchases), Admin
+  // Meta ads (Sai 19 Dec): read spend per ad per day from Meta (GET only), and the money for the chosen masterclasses
+  app.post("/api/masterclass/meta-sync", ADMIN, h(async (req, res) => { res.json(await meta.syncMeta()); }));
+  app.get("/api/masterclass/ads", ADMIN, h(async (req, res) => {
+    const keys = String(req.query.keys || "").split(",").filter(Boolean).slice(0, 60);
+    const all = (await mc.reportSummary()).rows.map(r => r.key);
+    const days = await mc.reportPeople(keys.filter(k => !k.startsWith("repeat:")));
+    res.json(await meta.adsReport(keys, all, new Map(days.map(d => [d.key, d.people]))));
+  }));
   app.post("/api/masterclass/rebuild", ADMIN, h(async (req, res) => { res.json(await mc.rebuildReport()); }));
   // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
   app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {

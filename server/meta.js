@@ -1,0 +1,154 @@
+// Meta ads, READ ONLY (Sai 19 Dec: "pull directly from Meta; for the others use the sheets"). Meta gives the money -
+// spend, impressions, clicks and its own lead / purchase counts per ad per day. WHO signed up still comes from the sign-up
+// sheets (each row carries the ad ID), who came from Zoom, who bought from the sales sheet: Meta never sees the people
+// (the ads send them to the website, no Instant Forms - checked 19 Dec). Only GET requests are ever sent to Meta.
+import { q, db, insertMany } from "./db.js";
+
+const V = "v23.0";
+export const META_SINCE = "2026-09-01"; // the masterclasses we hold start 27 Sep
+export const metaConfigured = (env = process.env) => !!(env.META_ACCESS_TOKEN && env.META_AD_ACCOUNTS);
+const accountsOf = (env = process.env) => String(env.META_AD_ACCOUNTS || "").split(",").map(s => s.trim()).filter(Boolean).map(a => (a.startsWith("act_") ? a : `act_${a}`));
+
+let ready = null;
+/** The two tables, made on first use (not a numbered migration, so it never clashes with other branches' migrations). */
+export function ensureMetaTables() {
+  ready ||= (async () => {
+    await q(`CREATE TABLE IF NOT EXISTS mc_meta_daily (
+      day DATE NOT NULL, account_id TEXT NOT NULL, ad_id TEXT NOT NULL, ad_name TEXT, adset_id TEXT, adset_name TEXT,
+      campaign_id TEXT, campaign_name TEXT, spend NUMERIC NOT NULL DEFAULT 0, impressions BIGINT NOT NULL DEFAULT 0,
+      clicks BIGINT NOT NULL DEFAULT 0, lpv INTEGER NOT NULL DEFAULT 0, leads INTEGER NOT NULL DEFAULT 0, purchases INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, ad_id))`);
+    await q(`CREATE INDEX IF NOT EXISTS mc_meta_daily_account ON mc_meta_daily(account_id, day)`);
+    await q(`CREATE TABLE IF NOT EXISTS mc_meta_accounts (
+      account_id TEXT PRIMARY KEY, name TEXT, currency TEXT, timezone TEXT, market TEXT, synced_at TIMESTAMPTZ, synced_to DATE, error TEXT)`);
+    await q(`ALTER TABLE mc_meta_daily ENABLE ROW LEVEL SECURITY`).catch(() => {});
+    await q(`ALTER TABLE mc_meta_accounts ENABLE ROW LEVEL SECURITY`).catch(() => {});
+  })().catch(e => { ready = null; throw e; });
+  return ready;
+}
+
+/** One GET to the Graph API (the token never leaves the server, never in a log). */
+async function graph(pathOrUrl, params = {}, env = process.env, fetchImpl = fetch) {
+  const u = new URL(pathOrUrl.startsWith("http") ? pathOrUrl : `https://graph.facebook.com/${V}/${pathOrUrl}`);
+  if (!pathOrUrl.startsWith("http")) for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  u.searchParams.set("access_token", env.META_ACCESS_TOKEN);
+  const r = await fetchImpl(u, { method: "GET", signal: AbortSignal.timeout(60_000) });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) throw new Error(`Meta: ${j.error.message || "error"} (${j.error.code || r.status})`);
+  return j;
+}
+/** Every page of a list answer. */
+async function graphAll(path, params, env, fetchImpl) {
+  const out = [];
+  let j = await graph(path, params, env, fetchImpl);
+  for (let i = 0; i < 200; i++) { out.push(...(j.data || [])); if (!j.paging?.next) break; j = await graph(j.paging.next, {}, env, fetchImpl); }
+  return out;
+}
+const act = (a, type) => Number(((a || []).find(x => x.action_type === type) || {}).value || 0);
+const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const todayIst = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+
+/** International = the account named International; every other account runs the India masterclasses (11 am + 8 pm). */
+export const marketOfAccount = name => (/international/i.test(name || "") ? "intl" : "india");
+
+/**
+ * Read spend per ad per day from Meta into mc_meta_daily. From the day after the last read minus 3 (Meta still moves the
+ * last days a little) to today; the first time from META_SINCE. 30 days per request (Meta refuses bigger answers).
+ */
+export async function syncMeta({ env = process.env, fetchImpl = fetch, since = null, until = null, log = () => {} } = {}) {
+  if (!metaConfigured(env)) return { configured: false };
+  await ensureMetaTables();
+  const out = [];
+  for (const id of accountsOf(env)) {
+    try {
+      const info = await graph(id, { fields: "name,currency,timezone_name" }, env, fetchImpl);
+      const prev = (await q(`SELECT synced_to::text AS d FROM mc_meta_accounts WHERE account_id = $1`, [id]))[0];
+      let from = since || (prev?.d ? addDays(prev.d, -3) : META_SINCE);
+      const to = until || todayIst();
+      let rows = 0;
+      for (; from <= to; from = addDays(from, 30)) {
+        const end = [addDays(from, 29), to].sort()[0];
+        const data = await graphAll(`${id}/insights`, { level: "ad", time_increment: 1, time_range: JSON.stringify({ since: from, until: end }), limit: 500,
+          fields: "ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,clicks,actions" }, env, fetchImpl);
+        await db().tx(async t => {
+          await t.query(`DELETE FROM mc_meta_daily WHERE account_id = $1 AND day BETWEEN $2 AND $3`, [id, from, end]);
+          await insertMany(t, "mc_meta_daily", ["day", "account_id", "ad_id", "ad_name", "adset_id", "adset_name", "campaign_id", "campaign_name", "spend", "impressions", "clicks", "lpv", "leads", "purchases"],
+            data.map(x => [x.date_start, id, x.ad_id, x.ad_name || "", x.adset_id || "", x.adset_name || "", x.campaign_id || "", x.campaign_name || "",
+              Number(x.spend || 0), Number(x.impressions || 0), Number(x.clicks || 0), act(x.actions, "landing_page_view"), act(x.actions, "lead"), act(x.actions, "purchase")]));
+        });
+        rows += data.length;
+        log(`${info.name}: ${from} - ${end}: ${data.length} ad-days`);
+      }
+      await q(`INSERT INTO mc_meta_accounts (account_id, name, currency, timezone, market, synced_at, synced_to, error) VALUES ($1,$2,$3,$4,$5,now(),$6,NULL)
+        ON CONFLICT (account_id) DO UPDATE SET name = $2, currency = $3, timezone = $4, market = $5, synced_at = now(), synced_to = $6, error = NULL`,
+        [id, info.name, info.currency, info.timezone_name, marketOfAccount(info.name), to]);
+      out.push({ account: id, name: info.name, rows });
+    } catch (e) {
+      await q(`INSERT INTO mc_meta_accounts (account_id, error, synced_at) VALUES ($1, $2, now()) ON CONFLICT (account_id) DO UPDATE SET error = $2, synced_at = now()`, [id, e.message]).catch(() => {});
+      out.push({ account: id, error: e.message });
+    }
+  }
+  return { configured: true, accounts: out };
+}
+
+/**
+ * Sheets write a Meta ad ID as a number, so Google Sheets keeps only its first 15 digits (120240381247450095 becomes
+ * 120240381247450100). Exact ID first, else the one Meta ad with the same first 15 digits (never a guess between two).
+ */
+export function adMatcher(adIds) {
+  const exact = new Set(adIds), bySig = new Map();
+  for (const id of adIds) { const k = String(id).slice(0, 15); bySig.set(k, bySig.has(k) && bySig.get(k) !== id ? null : id); }
+  return raw => { const s = String(raw || "").trim(); if (!s) return null; if (exact.has(s)) return s; return /^\d{16,}$/.test(s) ? bySig.get(s.slice(0, 15)) || null : null; };
+}
+
+/**
+ * Which days' spend belongs to which masterclass: the days after the previous masterclass of the same market up to and
+ * including its own day (India = the Sunday 11 am, whose ads also fill the 8 pm Retarget; International = Saturday).
+ * days: sorted class days of one market. Returns [{ day, from, to }].
+ */
+export function adWindows(days) {
+  const ds = [...new Set(days)].sort();
+  return ds.map((d, i) => ({ day: d, from: i ? addDays(ds[i - 1], 1) : addDays(d, -6), to: d }));
+}
+
+/**
+ * The ads money for some masterclasses (the page's period / session): spend in their windows per market and per campaign,
+ * next to the real people from the sheets who signed up from those ads (registered, came - at 11 am or 8 pm -, bought).
+ * keys: masterclass keys ("india:2026-12-13"); people: their saved people (with adId, platform, joined, segment, paid).
+ */
+export async function adsReport(keys, allKeys, peopleByKey) {
+  await ensureMetaTables();
+  // only the accounts on the list now (an account taken off, like GoSurila for now, does not show as "not readable")
+  const listed = new Set(accountsOf());
+  const accts = (await q(`SELECT account_id, name, currency, market, synced_at, synced_to::text AS synced_to, error FROM mc_meta_accounts ORDER BY name`)).filter(a => !listed.size || listed.has(a.account_id));
+  if (!accts.length) return { connected: false };
+  const marketOfKey = k => (k.startsWith("intl:") ? "intl" : "india");
+  const wins = { india: adWindows(allKeys.filter(k => k.startsWith("india:")).map(k => k.split(":")[1])), intl: adWindows(allKeys.filter(k => k.startsWith("intl:")).map(k => k.split(":")[1])) };
+  // the windows of the chosen masterclasses (a Retarget shares its India day's window: counted once)
+  const chosen = new Map();
+  for (const k of keys) { const m = marketOfKey(k), w = wins[m].find(x => x.day === k.split(":")[1]); if (w) chosen.set(`${m}:${w.day}`, { market: m, ...w }); }
+  const ranges = [...chosen.values()];
+  if (!ranges.length) return { connected: true, accounts: accts, ranges: [], total: null, campaigns: [] };
+  const cond = ranges.map((r, i) => `(a.market = $${i * 3 + 1} AND d.day BETWEEN $${i * 3 + 2} AND $${i * 3 + 3})`).join(" OR ");
+  const params = ranges.flatMap(r => [r.market, r.from, r.to]);
+  const rows = await q(`SELECT a.market, d.campaign_id, max(d.campaign_name) AS campaign_name, max(a.name) AS account, sum(d.spend)::float AS spend,
+      sum(d.impressions)::float AS impressions, sum(d.clicks)::float AS clicks, sum(d.lpv)::int AS lpv, sum(d.leads)::int AS leads, sum(d.purchases)::int AS purchases
+    FROM mc_meta_daily d JOIN mc_meta_accounts a ON a.account_id = d.account_id WHERE ${cond} GROUP BY 1, 2`, params);
+  // every ad we hold, to tie each sheet row's ad ID to its campaign
+  const ads = await q(`SELECT DISTINCT ad_id, campaign_id FROM mc_meta_daily`);
+  const match = adMatcher(ads.map(a => a.ad_id)), campOf = new Map(ads.map(a => [a.ad_id, a.campaign_id]));
+  const camps = new Map(rows.map(r => [r.campaign_id, { ...r, signups: 0, came: 0, bought: 0 }]));
+  const total = { spend: 0, impressions: 0, clicks: 0, lpv: 0, leads: 0, purchases: 0, signups: 0, came: 0, bought: 0, unmatched: 0 };
+  for (const r of rows) for (const k of ["spend", "impressions", "clicks", "lpv", "leads", "purchases"]) total[k] += r[k];
+  for (const k of keys) {
+    if (k.startsWith("repeat:")) continue; // the 8 pm people signed up for the 11 am (or came to both): counted with India
+    for (const p of peopleByKey.get(k) || []) {
+      if (!p.registered || p.paid === "already" || p.platform !== "Meta") continue;
+      const came = p.joined || p.segment === "came8pm", bought = p.paid === "paid";
+      total.signups++; if (came) total.came++; if (bought) total.bought++;
+      const ad = match(p.adId), c = ad && camps.get(campOf.get(ad));
+      if (c) { c.signups++; if (came) c.came++; if (bought) c.bought++; } else total.unmatched++;
+    }
+  }
+  return { connected: true, accounts: accts, ranges, total, campaigns: [...camps.values()].sort((a, b) => b.spend - a.spend) };
+}
