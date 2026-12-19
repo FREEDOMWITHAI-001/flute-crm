@@ -53,7 +53,7 @@ test("RULE 'missed' people who already signed up for a later masterclass are mar
 
 // Harsh's names (17 Dec); Kundan 19 Dec split "Attended < 45 min" into did not pay / paid
 test("RULE the groups carry Harsh's names from the meeting (17 Dec), with < 45 min split by paid (Kundan 19 Dec)", () => {
-  assert.deepEqual(mc.SEGMENTS.map(s => s[1]), ["Missed", "Attended < 45 min, did not pay", "Attended < 45 min, paid", "Attended 45+ min, did not pay", "Attended 45+ min, paid", "Joined late (after 45 min), did not pay", "Joined late (after 45 min), paid"]);
+  assert.deepEqual(mc.SEGMENTS.map(s => s[1]), ["Missed", "Missed 11 am, came at 8 pm", "Attended < 45 min, did not pay", "Attended < 45 min, paid", "Attended 45+ min, did not pay", "Attended 45+ min, paid", "Joined late (after 45 min), did not pay", "Joined late (after 45 min), paid"]);
 });
 
 test("RULE the Source filter: each masterclass's numbers split by channel add back up to the whole (Sai 18 Dec)", async () => {

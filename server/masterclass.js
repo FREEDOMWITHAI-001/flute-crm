@@ -32,6 +32,8 @@ export const PAID_DAYS = 7;
 // did not pay / paid ("where are the people who left before 45 minutes and paid?")
 export const SEGMENTS = [
   ["missed", "Missed"],
+  // Sai 19 Dec: missed India 11 am but came to the 8 pm Retarget the same day = not missed, its own group
+  ["came8pm", "Missed 11 am, came at 8 pm"],
   ["left_unpaid", "Attended < 45 min, did not pay"],
   ["left_paid", "Attended < 45 min, paid"],
   ["stayed_unpaid", "Attended 45+ min, did not pay"],
@@ -223,10 +225,11 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
     const paid = paidState([...dates], day);
     const clock = top ? top.clock : "missed";
     if (clock === "missed" && !p.registered) return null;
-    const segment = paid.state === "already" ? "already"
-      : clock === "missed" ? "missed" : `${clock}_${paid.state === "paid" ? "paid" : "unpaid"}`;
-    const iv = mergeIntervals(runs.flatMap(x => x.iv.map(([s, e]) => ({ join: new Date(s).toISOString(), leave: new Date(e).toISOString() }))));
     const keys = [...[...p.emails].map(e => `e:${e}`), ...[...p.phones].map(ph => `p:${ph}`)];
+    const at8 = clock === "missed" && !!cameElsewhere && keys.some(k => cameElsewhere.has(k));
+    const segment = paid.state === "already" ? "already"
+      : clock === "missed" ? (at8 ? "came8pm" : "missed") : `${clock}_${paid.state === "paid" ? "paid" : "unpaid"}`;
+    const iv = mergeIntervals(runs.flatMap(x => x.iv.map(([s, e]) => ({ join: new Date(s).toISOString(), leave: new Date(e).toISOString() }))));
     return {
       name: p.name, email: [...p.emails][0] || "", phone: p.phone || "", registered: p.registered,
       firstJoin: iv.length ? new Date(iv[0][0]).toISOString() : null,
@@ -251,7 +254,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   for (const p of people.filter(x => x.paid !== "already")) for (const dim of Object.keys(by)) {
     const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, missed: 0, stayed: 0, paid: 0 });
     if (p.registered) b.registered++;
-    if (p.registered && !p.joined) b.missed++; // Kundan 19 Dec: of those who missed, where did they come from
+    if (p.registered && !p.joined && p.segment !== "came8pm") b.missed++; // Kundan 19 Dec: of those who missed, where did they come from (came at 8 pm = not missed, Sai 19 Dec)
     if (p.joined) b.joined++;
     if (p.clock === "stayed") b.stayed++;
     if (p.paid === "paid") b.paid++;

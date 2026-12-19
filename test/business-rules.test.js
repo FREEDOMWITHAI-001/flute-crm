@@ -647,7 +647,7 @@ test("RULE masterclass segments go by the clock at the 45-minute mark; one perso
   ];
   const { row, people } = mcRun(india13, regs, parts);
   // Kundan 19 Dec: "Attended < 45 min" is split into did not pay / paid like the other groups
-  assert.deepEqual(row.segments, { missed: 1, left_unpaid: 1, left_paid: 0, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
+  assert.deepEqual(row.segments, { missed: 1, came8pm: 0, left_unpaid: 1, left_paid: 0, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
   assert.equal(row.registered, 4);
   assert.equal(row.joinedNotRegistered, 1, "a second email not on the list is its own person unless email or phone ties it");
   // Overlapping devices count once
@@ -668,7 +668,7 @@ test("RULE masterclass paid = bought Silver on the day or within 7 days; before 
   const { row } = mcRun(india13, regs, parts, learners, [{ email: "zero@x.in", amount: 0, paid_on: "2026-12-13" }]);
   assert.equal(row.paid, 2);
   assert.equal(row.already, 1);
-  assert.deepEqual(row.segments, { missed: 0, left_unpaid: 0, left_paid: 0, stayed_unpaid: 2, stayed_paid: 2, late_unpaid: 0, late_paid: 0 }, "already customers are kept out of the segments");
+  assert.deepEqual(row.segments, { missed: 0, came8pm: 0, left_unpaid: 0, left_paid: 0, stayed_unpaid: 2, stayed_paid: 2, late_unpaid: 0, late_paid: 0 }, "already customers are kept out of the segments");
   assert.equal(mcx.PAID_DAYS, 7);
 });
 
@@ -790,9 +790,9 @@ test("RULE Masterclass: overall numbers via 'All time' (period + on the big numb
   // Kundan 19 Dec added "Last 7 days" before it and "Your own dates…" at the end
   assert.ok(html.includes('[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"]'));
   assert.ok(html.includes('["custom", "Your own dates…"]') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec)");
-  // Sai 19 Dec ("old cards only but better"): five cards, All time on one line, the groups as three cards (did not pay / paid inside)
+  // Sai 19 Dec ("old cards only but better", then "six small cards in one row"): five cards, All time on one line, six group cards
   assert.ok(html.includes('class="mc-foot mc-alltime">All time: '));
-  assert.ok(html.includes('<div class="mc-g3">') && !html.includes("mcListAll("), "groups as three cards, no all-time sub-lines");
+  assert.ok(html.includes('<div class="mc-gcards mc-six">') && !html.includes("mcListAll("), "groups as six cards in one row, no all-time sub-lines");
   assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed card = the Missed group (same people)");
   assert.ok(html.includes('left6: ["Left before 45 min (not yet customers)"') && html.includes('late6: ["Joined after 45 min (not yet customers)"'), "each group card's total opens its people");
   assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
@@ -927,4 +927,19 @@ test("RULE masterclass: minutes for 'came at 8 pm' and 'came in a later week' (S
 test("RULE masterclass buyers line says 'signed up for or came to' (audit 19 Dec)", () => {
   assert.ok(html.includes("signed up for or came to a masterclass before buying (same email or phone)"));
   assert.ok(!html.includes("are tied to a masterclass they were in"));
+});
+
+// Sai 19 Dec "in missed persons why we have came at persons": missed India 11 am but came to the 8 pm Retarget the same day
+// = their own group (came8pm), never in Missed; the Missed list holds only people who did not come that day
+test("RULE masterclass: came at 8 pm instead is its own group, not Missed (Sai 19 Dec)", () => {
+  const morning = { w: india13, regs: [{ name: "R", email: "r@x.in" }, { name: "No", email: "n@x.in" }], parts: [] };
+  const rt = { w: mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm", "2026-12-13T14:15:00Z", "u2"), regs: [{ name: "R", email: "r@x.in" }],
+    parts: [{ email: "r@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T15:30:00Z" }] };
+  const R = mcx.dayReport([rt], mcx.buildBuyerIndex([]));
+  const I = mcx.dayReport([morning], mcx.buildBuyerIndex([]), { cameElsewhere: new Map(R.people.filter(p => p.joined).flatMap(p => p.keys.map(k => [k, p.minutes]))) });
+  assert.equal(I.people.find(p => p.name === "R").segment, "came8pm");
+  assert.equal(I.people.find(p => p.name === "No").segment, "missed");
+  assert.deepEqual([I.row.segments.missed, I.row.segments.came8pm, I.row.missed], [1, 1, 2], "Sessions' 'did not come to this class' still counts both");
+  assert.equal(I.row.by.source[I.people[0].source].missed, 1, "by source: came at 8 pm is not missed");
+  assert.ok(html.includes('came8pm: ["Came at 8 pm instead (missed 11 am)", p => p.segment === "came8pm"'));
 });

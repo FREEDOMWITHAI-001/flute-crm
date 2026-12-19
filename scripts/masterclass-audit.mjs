@@ -126,7 +126,10 @@ for (const key of keys) {
   eq(`${key} came, not yet customers (big number)`, c(p => p.came && nc(p)), row.ncJoined);
   eq(`${key} already customers`, c(p => p.paid === "already"), row.already);
   eq(`${key} bought Silver`, c(p => p.paid === "paid"), row.paid);
-  for (const [seg, f] of [["missed", p => p.reg && !p.came], ["left_unpaid", p => p.clock === "left" && p.paid === "none"], ["left_paid", p => p.clock === "left" && p.paid === "paid"],
+  // India: missed 11 am but came at the 8 pm Retarget the same day = its own group, not missed (Sai 19 Dec)
+  const rt8 = key.startsWith("india:") ? cameKeys.get(`repeat:${key.slice(6)}`) || new Set() : new Set();
+  const at8 = p => p.reg && !p.came && p.keys.some(k => rt8.has(k));
+  for (const [seg, f] of [["missed", p => p.reg && !p.came && !at8(p)], ["came8pm", at8], ["left_unpaid", p => p.clock === "left" && p.paid === "none"], ["left_paid", p => p.clock === "left" && p.paid === "paid"],
     ["stayed_unpaid", p => p.clock === "stayed" && p.paid === "none"], ["stayed_paid", p => p.clock === "stayed" && p.paid === "paid"],
     ["late_unpaid", p => p.clock === "late" && p.paid === "none"], ["late_paid", p => p.clock === "late" && p.paid === "paid"]])
     eq(`${key} group ${seg}`, c(p => nc(p) && f(p)), row.segments[seg] || 0);
