@@ -1296,16 +1296,14 @@
     .mc-table th.num { white-space: normal; min-width: 72px; font-size: 12px; }
     .mc-tile .mc-d { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
     .mc-d.good { color: #2f6f4f; } .mc-d.bad { color: #b3412e; }
-    .mc-funnel { display: flex; align-items: stretch; gap: 6px; }
-    .mc-fstep { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface); font: inherit; cursor: pointer; }
-    .mc-fstep[disabled] { cursor: default; } .mc-fstep:hover:not([disabled]) { background: var(--accent-soft); }
-    .mc-fstep .k-l { font-size: 12px; color: var(--text-secondary); font-weight: 600; } .mc-fstep b { font-size: 24px; line-height: 1.15; } .mc-fstep small { font-size: 12px; color: var(--text-muted); }
-    .mc-farrow { align-self: center; color: var(--text-muted); font-size: 18px; }
-    .mc-missed-line { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: #F3F6F4; font-size: 13.5px; }
-    .mc-missed-line .mc-ml-h { font-weight: 600; } .mc-missed-line small { color: var(--text-muted); font-weight: 400; } .mc-missed-line .mc-d { display: inline; margin-left: 4px; }
+    .mc-tile.mc-click { cursor: pointer; } .mc-tile.mc-click:hover { background: var(--accent-soft); }
+    .mc-tile-later { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--border-subtle); font-size: 12px; color: var(--text-secondary); }
+    .mc-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .mc-g3c { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--c); border-radius: 10px; background: var(--bg-surface); }
+    .mc-g3h { font-size: 13px; font-weight: 600; color: var(--text-secondary); } .mc-g3c > b { font-size: 22px; line-height: 1.2; } .mc-g3c > small { font-size: 12px; color: var(--text-muted); }
+    .mc-g3s { display: flex; gap: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-subtle); font-size: 12.5px; color: var(--text-secondary); } .mc-g3s b { font-weight: 700; }
+    @media (max-width: 640px) { .mc-g3 { grid-template-columns: 1fr; } }
     .mc-alltime { margin: 8px 2px 0; }
-    .mc-grid { max-width: 620px; } .mc-grid td small { display: block; color: var(--text-muted); font-size: 11.5px; } .mc-grid td:first-child { font-weight: 600; }
-    @media (max-width: 640px) { .mc-funnel { flex-wrap: wrap; } .mc-fstep { flex: 1 1 calc(50% - 6px); } .mc-farrow { display: none; } .mc-fstep b { font-size: 19px; } }
     .mc-foot { font-size: 12.5px; color: var(--text-muted); margin: 6px 2px 10px; }
     .mc-h { margin: 0 0 8px; font-size: 15px; }
     .mc-h small, .gs-graph h3 small { font-weight: 400; color: var(--text-muted); font-size: 12.5px; }
@@ -8190,6 +8188,8 @@
       cameAfter: ["Missed, came in a later week", p => !!p.cameAfter && p.paid !== "already", "Missed this one (and the 8 pm), came to a later masterclass (Kundan 19 Dec)"],
       came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
       reg6: ["Registered (not yet customers)", p => p.registered && p.paid !== "already", "On the Zoom list and had not bought before"],
+      left6: ["Left before 45 min (not yet customers)", p => p.clock === "left" && p.paid !== "already", "Came on time, left before the 45-minute mark, had not bought before"],
+      late6: ["Joined after 45 min (not yet customers)", p => p.clock === "late" && p.paid !== "already", "First came after the 45-minute mark, had not bought before"],
       stayed6: ["Attended 45+ min (not yet customers)", p => p.clock === "stayed" && p.paid !== "already", "In the class at the 45-minute mark, had not bought before"],
       registered: ["All registered", p => p.registered, "Everyone on the Zoom registration list"],
       joined: ["All who came", p => p.joined, "Everyone who joined, for any time"],
@@ -8354,33 +8354,30 @@
       // people who had already bought before are left out and shown once, under the numbers
       const nc = x => ({ reg: x.ncRegistered ?? x.registered, came: x.ncJoined ?? x.joined, missed: x.segments.missed || 0, stayed: (x.segments.stayed_unpaid || 0) + (x.segments.stayed_paid || 0), paid: x.paid });
       const T = nc(t), B = nc(b), A = nc(mcSum(all));
-      // Sai 19 Dec "represent these cards in a better way" (picked: funnel + grid): one funnel line, the missed once,
-      // the groups as when they left x paid / not paid, all time on one line - no number shown twice
-      const step = (group, label, n, sub, delta) => `<button class="mc-fstep" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b>${sub ? `<small>${sub}</small>` : ""}${delta || ""}</button>`;
-      const arrow = `<span class="mc-farrow" aria-hidden="true">→</span>`;
-      const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
-      const GRID = [["Left before 45 min", "left_unpaid", "left_paid", "Came on time, left before the 45-minute mark"], ["Stayed 45+ min", "stayed_unpaid", "stayed_paid", "In the class at the 45-minute mark"], ["Joined after 45 min", "late_unpaid", "late_paid", "First came after the 45-minute mark"]];
+      // Sai 19 Dec "give me old cards only but better": the five big cards in one row (Missed says who came later),
+      // All time on one line, the groups as three cards (when they left) with did not pay / paid inside; no number twice
+      const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="event.stopPropagation(); ${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
+      const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${extra}</div>`;
+      const later = (st.type === "all" || st.type === "india" ? `<span>${g("cameLater", t.missedCameLater)} came at 8 pm</span>` : "") + `<span>${g("cameAfter", t.missedCameAfter || 0)} came a later week</span>`;
+      const GROUPS = [["Left before 45 min", "left6", "left_unpaid", "left_paid", "Came on time, left before the 45-minute mark", "#e3a76f"], ["Stayed 45+ min", "stayed6", "stayed_unpaid", "stayed_paid", "In the class at the 45-minute mark", "#2f6f4f"], ["Joined after 45 min", "late6", "late_unpaid", "late_paid", "First came after the 45-minute mark", "#9fb3c8"]];
       return `
         ${mcUpcomingHtml(d)}
-        <section class="card mc-funnel-card">
-          <div class="mc-funnel">
-            ${step("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "")}${arrow}
-            ${step("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)))}${arrow}
-            ${step("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}${arrow}
-            ${step("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
-          </div>
-          <div class="mc-missed-line"><span class="mc-ml-h">Missed ${g("missed", T.missed)} <small>${mcPct(T.missed, T.reg)} of registered</small> ${mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false)}</span>
-            <span class="mc-ml-p">${st.type === "all" || st.type === "india" ? `${g("cameLater", t.missedCameLater)} came at the 8 pm Retarget · ` : ""}${g("cameAfter", t.missedCameAfter || 0)} came in a later week${t.missedNextReg ? ` · ${g("missedNext", t.missedNextReg)} signed up again` : ""}</span></div>
-          ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
-        </section>
+        <div class="gs-tiles mc-tiles">
+          ${tile("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "")}
+          ${tile("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)))}
+          ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false), `<span class="mc-tile-later">${later}</span>`)}
+          ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
+          ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
+        </div>
+        ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
         <section class="card">
           <h3 class="mc-h">Of the ${fmtNum(T.came)} who came <small>· ${esc(P.label)} · tap a number to see the people</small></h3>
-          <div class="table-wrap"><table class="data-table mc-grid"><thead><tr><th></th><th class="num">Did not pay</th><th class="num">Paid</th><th class="num">Total</th></tr></thead><tbody>
-          ${GRID.map(([l, a, b, help]) => { const n = (t.segments[a] || 0) + (t.segments[b] || 0); return `<tr><td title="${esc(help)}"><i class="mc-dot" style="background:${MC_SIX_COLOR[b]}"></i>${esc(l)}</td><td class="num">${g(a, t.segments[a] || 0)}</td><td class="num">${g(b, t.segments[b] || 0)}</td><td class="num"><b>${fmtNum(n)}</b><small>${mcPct(n, T.came)}</small></td></tr>`; }).join("")}
-          </tbody></table></div>
+          <div class="mc-g3">${GROUPS.map(([l, all, a, b, help, c]) => { const n = (t.segments[a] || 0) + (t.segments[b] || 0); return `<div class="mc-g3c" style="--c:${c}" title="${esc(help)}">
+            <span class="mc-g3h">${esc(l)}</span><b class="tabular">${g(all, n)}</b><small>${mcPct(n, T.came)} of those who came</small>
+            <span class="mc-g3s"><span>Did not pay <b>${g(a, t.segments[a] || 0)}</b></span><span>Paid <b>${g(b, t.segments[b] || 0)}</b></span></span></div>`; }).join("")}</div>
           <div class="mc-pitchline">${isAdmin() && t.leftBeforePitch ? `<button class="mc-n" onclick="${mcGo("leftPitch")}">${fmtNum(t.leftBeforePitch)}</button>` : fmtNum(t.leftBeforePitch || 0)} came but <b>left before the pitch</b> and did not buy <small>(not in the room at class start + 65 min, e.g. 12:05 for 11 am · they never heard the offer: the retarget list)</small></div>
-          <p class="mc-foot">These numbers leave out ${mcNum(t.already, "already")} people who had already bought before.</p>
+          <p class="mc-foot">These numbers leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
         </section>
         ${mcEachHtml(P)}
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>

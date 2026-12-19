@@ -790,10 +790,11 @@ test("RULE Masterclass: overall numbers via 'All time' (period + on the big numb
   // Kundan 19 Dec added "Last 7 days" before it and "Your own dates…" at the end
   assert.ok(html.includes('[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"]'));
   assert.ok(html.includes('["custom", "Your own dates…"]') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec)");
-  // Sai 19 Dec (funnel + grid): All time is one line under the funnel; the groups are a when-they-left x paid grid
+  // Sai 19 Dec ("old cards only but better"): five cards, All time on one line, the groups as three cards (did not pay / paid inside)
   assert.ok(html.includes('class="mc-foot mc-alltime">All time: '));
-  assert.ok(html.includes('<table class="data-table mc-grid">') && !html.includes("mcListAll("), "groups as one grid, no all-time sub-lines");
-  assert.ok(html.includes('Missed ${g("missed", T.missed)}'), "the Missed number = the Missed group (same people)");
+  assert.ok(html.includes('<div class="mc-g3">') && !html.includes("mcListAll("), "groups as three cards, no all-time sub-lines");
+  assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed card = the Missed group (same people)");
+  assert.ok(html.includes('left6: ["Left before 45 min (not yet customers)"') && html.includes('late6: ["Joined after 45 min (not yet customers)"'), "each group card's total opens its people");
   assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
 });
 
