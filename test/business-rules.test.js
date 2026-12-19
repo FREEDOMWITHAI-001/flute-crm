@@ -646,7 +646,8 @@ test("RULE masterclass segments go by the clock at the 45-minute mark; one perso
     { email: "late@x.in", join_time: "2026-12-13T06:30:00Z", leave_time: "2026-12-13T07:20:00Z" }
   ];
   const { row, people } = mcRun(india13, regs, parts);
-  assert.deepEqual(row.segments, { missed: 1, left: 1, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
+  // Kundan 19 Dec: "Attended < 45 min" is split into did not pay / paid like the other groups
+  assert.deepEqual(row.segments, { missed: 1, left_unpaid: 1, left_paid: 0, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
   assert.equal(row.registered, 4);
   assert.equal(row.joinedNotRegistered, 1, "a second email not on the list is its own person unless email or phone ties it");
   // Overlapping devices count once
@@ -667,7 +668,7 @@ test("RULE masterclass paid = bought Silver on the day or within 7 days; before 
   const { row } = mcRun(india13, regs, parts, learners, [{ email: "zero@x.in", amount: 0, paid_on: "2026-12-13" }]);
   assert.equal(row.paid, 2);
   assert.equal(row.already, 1);
-  assert.deepEqual(row.segments, { missed: 0, left: 0, stayed_unpaid: 2, stayed_paid: 2, late_unpaid: 0, late_paid: 0 }, "already customers are kept out of the segments");
+  assert.deepEqual(row.segments, { missed: 0, left_unpaid: 0, left_paid: 0, stayed_unpaid: 2, stayed_paid: 2, late_unpaid: 0, late_paid: 0 }, "already customers are kept out of the segments");
   assert.equal(mcx.PAID_DAYS, 7);
 });
 
@@ -812,4 +813,14 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
+});
+// Kundan 19 Dec: "where are the people who joined on time, left before 45 minutes, and paid?" - their own group
+test("RULE masterclass: left before the 45-minute mark and bought Silver = 'Attended < 45 min, paid' (Kundan 19 Dec)", () => {
+  const regs = [{ name: "LeftPaid", email: "lp@x.in" }, { name: "LeftUnpaid", email: "lu@x.in" }];
+  const parts = ["lp", "lu"].map(k => ({ email: `${k}@x.in`, join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T06:00:00Z" }));
+  const { row, people } = mcRun(india13, regs, parts, [{ email: "lp@x.in", paymentDate: "2026-12-13", status: "paid" }]);
+  assert.equal(people.find(p => p.name === "LeftPaid").segment, "left_paid");
+  assert.equal(people.find(p => p.name === "LeftUnpaid").segment, "left_unpaid");
+  assert.equal(row.segments.left_paid + row.segments.left_unpaid, row.left, "together they are everyone who left early");
+  assert.ok(html.includes('left_paid: ["Attended < 45 min, paid"'), "the page names the group");
 });

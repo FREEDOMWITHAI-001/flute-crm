@@ -17,10 +17,12 @@ import { istDate, istInstant, addDays } from "./time.js";
 
 export const CUTOFF_MIN = 45;
 export const PAID_DAYS = 7;
-// Harsh's six groups, in his words (meeting 17 Dec)
+// Harsh's groups, in his words (meeting 17 Dec). Kundan 19 Dec: "Attended < 45 min" is split like the others into
+// did not pay / paid ("where are the people who left before 45 minutes and paid?")
 export const SEGMENTS = [
   ["missed", "Missed"],
-  ["left", "Attended < 45 min"],
+  ["left_unpaid", "Attended < 45 min, did not pay"],
+  ["left_paid", "Attended < 45 min, paid"],
   ["stayed_unpaid", "Attended 45+ min, did not pay"],
   ["stayed_paid", "Attended 45+ min, paid"],
   ["late_unpaid", "Joined late (after 45 min), did not pay"],
@@ -211,7 +213,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
     const clock = top ? top.clock : "missed";
     if (clock === "missed" && !p.registered) return null;
     const segment = paid.state === "already" ? "already"
-      : clock === "stayed" || clock === "late" ? `${clock}_${paid.state === "paid" ? "paid" : "unpaid"}` : clock;
+      : clock === "missed" ? "missed" : `${clock}_${paid.state === "paid" ? "paid" : "unpaid"}`;
     const iv = mergeIntervals(runs.flatMap(x => x.iv.map(([s, e]) => ({ join: new Date(s).toISOString(), leave: new Date(e).toISOString() }))));
     const keys = [...[...p.emails].map(e => `e:${e}`), ...[...p.phones].map(ph => `p:${ph}`)];
     return {

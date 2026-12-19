@@ -8160,7 +8160,8 @@
     // Groups: [label, who, help]. The six are Harsh's, in his words (meeting 17 Dec); then totals and helpers.
     const MC_GROUPS = {
       missed: ["Missed", p => p.segment === "missed", "Registered, did not come"],
-      left: ["Attended < 45 min", p => p.segment === "left", "Came on time but left before the 45-minute mark"],
+      left_unpaid: ["Attended < 45 min, did not pay", p => p.segment === "left_unpaid", "Came on time but left before the 45-minute mark, no Silver yet"],
+      left_paid: ["Attended < 45 min, paid", p => p.segment === "left_paid", "Came on time, left before the 45-minute mark, and bought Silver (Kundan 19 Dec)"],
       stayed_unpaid: ["Attended 45+ min, did not pay", p => p.segment === "stayed_unpaid", "In the class at the 45-minute mark, no Silver yet"],
       stayed_paid: ["Attended 45+ min, paid", p => p.segment === "stayed_paid", "In the class at the 45-minute mark, bought Silver"],
       late_unpaid: ["Joined late (after 45 min), did not pay", p => p.segment === "late_unpaid", "First came after the 45-minute mark, no Silver yet"],
@@ -8178,8 +8179,9 @@
       stayed: ["All attended 45+ min", p => p.clock === "stayed", "In the class at the 45-minute mark (customers included)"],
       paid: ["All who bought Silver", p => p.paid === "paid", "Bought Silver on the masterclass day or within 7 days"]
     };
-    const MC_SIX = ["missed", "left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid"];
-    const MC_SIX_COLOR = { missed: "#c9d3df", left: "#e3a76f", late_unpaid: "#9fb3c8", late_paid: "#4f7a5f", stayed_unpaid: "#5b8fc7", stayed_paid: "#2f6f4f" };
+    // Harsh's groups (17 Dec) with "Attended < 45 min" split into did not pay / paid (Kundan 19 Dec): seven
+    const MC_SIX = ["missed", "left_unpaid", "left_paid", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid"];
+    const MC_SIX_COLOR = { missed: "#c9d3df", left_unpaid: "#e3a76f", left_paid: "#8fbf9f", late_unpaid: "#9fb3c8", late_paid: "#4f7a5f", stayed_unpaid: "#5b8fc7", stayed_paid: "#2f6f4f" };
     const mcTime = iso => iso ? new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase() : "–";
     const mcPct = (a, b) => b ? `${Math.round((a / b) * 100)}%` : "–";
     const mcMonthName = ym => new Date(ym + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -8348,9 +8350,9 @@
     // the six groups left → right (missed, left early, joined late, stayed; the bought ones in green at the end),
     // the % written inside each colour. Tap a colour = those people; tap a date = that masterclass minute by minute.
     const MC_FLOW = [
-      ["missed", "Missed", "#d3dae3", "#4b5563"], ["left", "Attended < 45 min", "#eaa468", "#3b2a14"],
+      ["missed", "Missed", "#d3dae3", "#4b5563"], ["left_unpaid", "Attended < 45 min, did not pay", "#eaa468", "#3b2a14"],
       ["late_unpaid", "Joined late, did not pay", "#b9c9db", "#1f2a37"], ["stayed_unpaid", "Attended 45+ min, did not pay", "#4f86c6", "#ffffff"],
-      ["late_paid", "Joined late, paid", "#6fae8a", "#ffffff"], ["stayed_paid", "Attended 45+ min, paid", "#1f6b45", "#ffffff"]
+      ["left_paid", "Attended < 45 min, paid", "#9cc9ab", "#163322"], ["late_paid", "Joined late, paid", "#6fae8a", "#ffffff"], ["stayed_paid", "Attended 45+ min, paid", "#1f6b45", "#ffffff"]
     ];
     const mcEachTypes = P => ["intl", "india", "repeat"].filter(k => (mcState().type === "all" || mcState().type === k) && P.cur.some(x => x.market === k));
     function mcEachHtml(P) {
@@ -8447,7 +8449,7 @@
             ctx.save(); ctx.font = "600 11px Inter, sans-serif"; ctx.textBaseline = "middle";
             ch.data.datasets.forEach((ds, di) => ch.getDatasetMeta(di).data.forEach((el, i) => {
               const x = xs[i], n = x.segments[MC_FLOW[di][0]] || 0, w = Math.abs(el.x - el.base);
-              const txt = mcPct(n, tot(x));
+              const txt = pct ? mcPct(n, tot(x)) : fmtNum(n); // People = counts inside the colours (Kundan 19 Dec: it still showed %)
               if (n && w > ctx.measureText(txt).width + 8) { ctx.fillStyle = MC_FLOW[di][3]; ctx.textAlign = "center"; ctx.fillText(txt, (el.x + el.base) / 2, el.y); }
             }));
             if (phone) { ctx.restore(); return; } // on phones "N bought" is under the date
@@ -8467,15 +8469,17 @@
       const keys = st.key ? [st.key] : P.cur.map(x => x.key);
       const r = need(`masterclass:${keys.join(",")}`, () => getJSON(`/api/masterclass/people?keys=${encodeURIComponent(keys.join(","))}`));
       const rowOf = k => d.rows.find(x => x.key === k);
-      const groups = ["missed", "left", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid", "already"];
+      const groups = ["missed", "left_unpaid", "left_paid", "stayed_unpaid", "stayed_paid", "late_unpaid", "late_paid", "already"];
       const helpers = ["missedNext", "missedNoNext", ...(st.type === "india" || st.type === "all" ? ["cameLater"] : [])], totals = ["registered", "joined", "notcame", "stayed", "paid"];
       // Group: one dropdown (Sai 18 Dec), each option with its count
       const optG = g => `<option value="${g}" ${st.group === g ? "selected" : ""}>${esc(MC_GROUPS[g][0])} (${fmtNum(inSrc.filter(MC_GROUPS[g][1]).length)})</option>`;
       // drawn only once the people have loaded (18 Dec: drawn before them, it blanked the whole Lists tab)
       const pickGroup = () => `<label class="gs-f mc-f-group"><span>Group</span><select class="select-control on" onchange="mcGroup(this.value)">
-        <optgroup label="Harsh's six groups">${groups.filter(g => g !== "already").map(optG).join("")}</optgroup>
+        <optgroup label="Harsh's groups">${groups.filter(g => g !== "already").map(optG).join("")}</optgroup>
         <optgroup label="Missed: signed up again?">${helpers.map(optG).join("")}</optgroup>
-        <optgroup label="Totals">${["came6", ...totals, "already"].map(optG).join("")}</optgroup></select></label>`;
+        ${[...groups, ...helpers].includes(st.group) || !MC_GROUPS[st.group] ? "" : `<optgroup label="Opened from a number">${optG(st.group)}</optgroup>`}</select></label>`;
+      // Kundan 19 Dec: no Totals in the box (the big numbers still open them). A list opened from a number shows itself
+      // here - before, the box fell back to its first choice and said "Missed" above a list of people who came.
       const pickMc = `<label class="gs-f"><span>Masterclass</span><select class="select-control" onchange="mcPickKey(this.value)"><option value="">All ${fmtNum(P.cur.length)} in ${esc(P.label)}</option>${P.cur.map(x => `<option value="${x.key}" ${st.key === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>`;
       const sd = st.srcDim || "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
       const sources = Object.keys(mcSum(st.key ? [rowOf(st.key)].filter(Boolean) : P.cur).by[sd]).sort();

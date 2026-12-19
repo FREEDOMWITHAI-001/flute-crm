@@ -31,7 +31,8 @@ test("RULE a clicked number opens exactly that many people, read from the saved 
   assert.equal(n(p => p.paid === "paid"), row.paid);
   assert.equal(n(p => p.registered), row.registered);
   assert.equal(n(p => p.joined), row.joined);
-  assert.equal(n(p => p.segment === "left"), row.segments.left);
+  assert.equal(n(p => p.segment === "left_unpaid"), row.segments.left_unpaid);
+  assert.equal(n(p => p.segment === "left_paid"), row.segments.left_paid);
   assert.deepEqual([row.registered, row.joined, row.paid, row.segments.missed], [4, 2, 1, 2]);
   assert.equal(sum.upcoming.length, 1, "the next masterclass is listed with its registrations so far");
 });
@@ -50,8 +51,9 @@ test("RULE 'missed' people who already signed up for a later masterclass are mar
   assert.equal(mc.nextSignup(s, ["e:a@x.in"], "2026-12-13", "repeat"), null);
 });
 
-test("RULE the six groups carry Harsh's names from the meeting (17 Dec)", () => {
-  assert.deepEqual(mc.SEGMENTS.map(s => s[1]), ["Missed", "Attended < 45 min", "Attended 45+ min, did not pay", "Attended 45+ min, paid", "Joined late (after 45 min), did not pay", "Joined late (after 45 min), paid"]);
+// Harsh's names (17 Dec); Kundan 19 Dec split "Attended < 45 min" into did not pay / paid
+test("RULE the groups carry Harsh's names from the meeting (17 Dec), with < 45 min split by paid (Kundan 19 Dec)", () => {
+  assert.deepEqual(mc.SEGMENTS.map(s => s[1]), ["Missed", "Attended < 45 min, did not pay", "Attended < 45 min, paid", "Attended 45+ min, did not pay", "Attended 45+ min, paid", "Joined late (after 45 min), did not pay", "Joined late (after 45 min), paid"]);
 });
 
 test("RULE the Source filter: each masterclass's numbers split by channel add back up to the whole (Sai 18 Dec)", async () => {
@@ -72,7 +74,7 @@ test("RULE the big numbers and the groups count the same people: Missed big numb
     const [day] = await mc.reportPeople([r.key]);
     const n = f => day.people.filter(f).length;
     assert.equal(r.ncRegistered, n(p => p.registered && p.paid !== "already"));
-    assert.equal(r.ncJoined, r.segments.left + r.segments.stayed_unpaid + r.segments.stayed_paid + r.segments.late_unpaid + r.segments.late_paid, "Came = the five 'came' groups");
+    assert.equal(r.ncJoined, r.segments.left_unpaid + r.segments.left_paid + r.segments.stayed_unpaid + r.segments.stayed_paid + r.segments.late_unpaid + r.segments.late_paid, "Came = the six 'came' groups");
     assert.equal(r.ncRegistered, r.segments.missed + n(p => p.registered && p.joined && p.paid !== "already"), "Registered = Missed + registered who came");
     for (const ch of mc.SRC_CHANNELS) assert.ok(r.bySrc[ch].ncRegistered != null);
   }
