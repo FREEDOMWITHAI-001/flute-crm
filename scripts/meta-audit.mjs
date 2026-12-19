@@ -52,7 +52,8 @@ for (const a of accts) {
 // 3. the box: people = a separate count; campaigns add up
 const sum = await mc.reportSummary(), allKeys = sum.rows.map(r => r.key);
 for (const keys of [sum.rows.filter(r => r.day >= from).map(r => r.key), ["india:2026-12-13"], ["intl:2026-12-12"], ["repeat:2026-12-13", "india:2026-12-13"]]) {
-  const days = await mc.reportPeople(keys.filter(k => !k.startsWith("repeat:")));
+  // one masterclass at a time (many people lists in one answer drop the live connection)
+  const days = []; for (const k of keys.filter(k => !k.startsWith("repeat:"))) days.push(...await mc.reportPeople([k]));
   const pk = new Map(days.map(d => [d.key, d.people]));
   const r = await meta.adsReport(keys, allKeys, pk);
   const ppl = days.flatMap(d => d.people).filter(p => p.registered && p.paid !== "already" && p.platform === "Meta");
