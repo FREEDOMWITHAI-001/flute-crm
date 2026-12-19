@@ -8230,6 +8230,11 @@
       return { cur: rows.filter(r => r.day.startsWith(period)), prev: rows.filter(r => r.day.startsWith(prevYm)), label: mcMonthName(period), prevLabel: mcMonthName(prevYm) };
     }
     const MC_SUM_KEYS = ["registered", "joined", "ncRegistered", "ncJoined", "missed", "missedCameLater", "missedCameAfter", "missedNextReg", "left", "stayed", "late", "stayedPaid", "leftBeforePitch", "paid", "already"];
+    /** One masterclass as the "period": the one before of the same type is what it is compared with. */
+    function mcOneSession(all, key) {
+      const row = all.find(x => x.key === key), prev = all.filter(x => x.market === row.market && x.start < row.start).sort((a, b) => b.start.localeCompare(a.start))[0];
+      return { cur: [row], prev: prev ? [prev] : [], label: `${mcDay(row.day)} · ${MC_TYPE_SHORT[row.market]}`, prevLabel: prev ? `the ${MC_TYPE_SHORT[row.market]} before (${mcDay(prev.day)})` : "" };
+    }
     function mcSum(rows) {
       const t = Object.fromEntries(MC_SUM_KEYS.map(k => [k, 0]));
       t.minutes = 0; t.segments = Object.fromEntries(MC_SIX.map(k => [k, 0])); t.by = { source: {}, platform: {}, placement: {}, sheet: {} };
@@ -8294,7 +8299,11 @@
       const months = [...new Set(d.rows.map(x => x.day.slice(0, 7)))].sort().reverse();
       const custom = /^custom:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}$/.test(st.period);
       if (st.period !== "30" && st.period !== "7" && st.period !== "all" && !custom && !months.includes(st.period)) st.period = "30";
-      const P = mcPeriod(all, st.period);
+      // Kundan 19 Dec "in the overview too, I want individual dates here - like Sunday 13th": a Session filter picks one
+      // masterclass of the period; the change arrows then compare it with the one before of the same type
+      const P0 = mcPeriod(all, st.period);
+      if (st.one && !P0.cur.some(x => x.key === st.one)) st.one = "";
+      const P = st.one ? mcOneSession(all, st.one) : P0;
       const status = `<div class="gs-status">${d.syncing ? `<b>Getting the masterclasses from Zoom…</b> ${fmtNum(d.syncing.done)} done so far.`
         : d.syncedAt ? `Zoom <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}${mcFreshness(d)}</div>`;
       let html = `
@@ -8308,14 +8317,15 @@
           <label class="mc-f"><span>Masterclass</span><select class="select-control ${st.type !== "all" ? "on" : ""}" onchange="mcType(this.value)">${MC_TYPES.map(([id, l]) => `<option value="${id}" ${st.type === id ? "selected" : ""}>${esc(id === "all" ? "All three types" : l)}</option>`).join("")}</select></label>
           <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)]), ["custom", "Your own dates…"]].map(([id, l]) => `<option value="${id}" ${st.period === id || (id === "custom" && custom) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
           ${custom || st.period === "custom" ? (() => { const [, a = "", z = ""] = custom ? st.period.split(":") : []; return `<label class="mc-f"><span>From</span><input type="date" class="select-control" id="mc-from" value="${a}" onchange="mcCustomDates()"></label><label class="mc-f"><span>To</span><input type="date" class="select-control" id="mc-to" value="${z}" onchange="mcCustomDates()"></label>`; })() : ""}
+          <label class="mc-f" ${st.tab === "months" ? "hidden" : ""}><span>Session</span><select class="select-control ${st.one ? "on" : ""}" onchange="mcOnePick(this.value)"><option value="">All ${fmtNum(P0.cur.length)} in ${esc(P0.label)}</option>${[...P0.cur].sort((a, b) => b.start.localeCompare(a.start)).map(x => `<option value="${x.key}" ${st.one === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>
           <label class="mc-f"><span>Source</span><select class="select-control ${(st.srcF || "all") !== "all" ? "on" : ""}" onchange="mcSrcPick(this.value)">${MC_SRC.map(([id, l]) => `<option value="${id}" ${(st.srcF || "all") === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          ${st.type !== "all" || st.period !== "30" || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
+          ${st.type !== "all" || st.period !== "30" || st.one || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
           <div class="mc-status">${status}</div>
         </div>
         ${P.cur.length ? (() => {
           const span = [...P.cur].map(x => x.day).sort(), counts = ["intl", "india", "repeat"].map(k => [k, P.cur.filter(x => x.market === k)]).filter(([, xs]) => xs.length);
           const srcL = (MC_SRC.find(x => x[0] === (st.srcF || "all")) || MC_SRC[0])[1];
-          return `<details class="mc-showing"><summary><b>${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}</b> · ${esc(mcDay(span[0]))} – ${esc(mcDay(span[span.length - 1]))} · ${counts.map(([k, xs]) => `<i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(xs.length)} ${esc(MC_TYPE_SHORT[k])}`).join(" · ")}${(st.srcF || "all") !== "all" ? ` · <b>${esc(srcL)}</b> only` : ""} <span class="mc-dates-l">dates</span></summary>
+          return `<details class="mc-showing"><summary><b>${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}</b> · ${esc(mcDay(span[0]))}${span[0] !== span[span.length - 1] ? ` – ${esc(mcDay(span[span.length - 1]))}` : ""} ·${counts.map(([k, xs]) => `<i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(xs.length)} ${esc(MC_TYPE_SHORT[k])}`).join(" · ")}${(st.srcF || "all") !== "all" ? ` · <b>${esc(srcL)}</b> only` : ""} <span class="mc-dates-l">dates</span></summary>
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
@@ -8710,11 +8720,12 @@
       mcHelp() { const st = mcState(); st.help = !st.help; render(); },
       mcBuyersToggle(key) { const st = mcState(); st.buyersOpen = st.buyersOpen === key ? null : key; render(); },
       mcBuyersExport(key) { const r = store.data.get(key); if (!r) return; exportCSV(`masterclass-buyers-not-tied-${key.split(":").slice(2).join("-")}.csv`, ["Name", "Email", "Phone", "Bought", "Sheet", "Amount", "Currency", "Note"], r.unmatched.map(x => [x.name, x.email, x.phone, x.day, x.sheet, x.amount, x.currency, x.inLaterOnly ? "in a masterclass only after buying" : "in no masterclass we have"])); },
-      mcType(k) { Object.assign(mcState(), { type: k, key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
+      mcType(k) { Object.assign(mcState(), { type: k, one: "", key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
+      mcOnePick(k) { Object.assign(mcState(), { one: k, key: "", sess: k || null, at: null, limit: 100 }); render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
       mcPeriodPick(p) {
         if (p === "custom") { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.now() + 330 * 60000 - 29 * 864e5).toISOString().slice(0, 10); p = `custom:${from}:${today}`; }
-        Object.assign(mcState(), { period: p, key: "", sess: null, at: null, limit: 100 }); render();
+        Object.assign(mcState(), { period: p, one: "", key: "", sess: null, at: null, limit: 100 }); render();
       },
       mcCustomDates() {
         const a = document.getElementById("mc-from")?.value, z = document.getElementById("mc-to")?.value;

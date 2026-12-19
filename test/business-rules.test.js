@@ -872,3 +872,22 @@ test("RULE masterclass buyers: tied = in a masterclass on or before buying (emai
   assert.deepEqual([r.buyers, r.matched, r.unmatched.length], [4, 2, 2]);
   assert.equal(r.unmatched.find(x => x.email === "late@x.in").inLaterOnly, true);
 });
+
+// Kundan 19 Dec "in the overview too, I want individual dates here - like Sunday 13th": the Session filter shows one
+// masterclass; its change arrows compare it with the one before of the SAME type (not the 8 pm the same day)
+test("RULE masterclass Session filter: one masterclass, compared with the one before of the same type (Kundan 19 Dec)", () => {
+  const src = html.slice(html.indexOf("function mcOneSession"), html.indexOf("function mcSum("));
+  const mcDay = d => d, MC_TYPE_SHORT = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
+  const mcOneSession = new Function("mcDay", "MC_TYPE_SHORT", src + "; return mcOneSession;")(mcDay, MC_TYPE_SHORT);
+  const rows = [
+    { key: "india:2026-12-13", market: "india", day: "2026-12-13", start: "2026-12-13T05:30:00Z" },
+    { key: "repeat:2026-12-13", market: "repeat", day: "2026-12-13", start: "2026-12-13T14:30:00Z" },
+    { key: "india:2026-12-06", market: "india", day: "2026-12-06", start: "2026-12-06T05:30:00Z" },
+    { key: "intl:2026-12-12", market: "intl", day: "2026-12-12", start: "2026-12-12T15:00:00Z" }
+  ];
+  const P = mcOneSession(rows, "india:2026-12-13");
+  assert.deepEqual(P.cur.map(x => x.key), ["india:2026-12-13"]);
+  assert.deepEqual(P.prev.map(x => x.key), ["india:2026-12-06"], "the India 11 am before, not the 8 pm or International");
+  assert.deepEqual(mcOneSession(rows, "intl:2026-12-12").prev, [], "first of its type: nothing to compare");
+  assert.ok(html.includes('onchange="mcOnePick(this.value)"') && html.includes("mcType(k) { Object.assign(mcState(), { type: k, one: \"\""), "picking a type or a period clears the session");
+});
