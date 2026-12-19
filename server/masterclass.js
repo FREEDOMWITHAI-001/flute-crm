@@ -559,26 +559,43 @@ async function personJourneyOnce(ems, phs) {
   ]);
   const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
   const items = [];
-  for (const l of leads) items.push({ kind: "signup", at: `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: true,
-    title: `Signed up${l.webinar ? ` for the masterclass on ${dayLabel(l.webinar)}` : ""}`,
-    detail: [l.lead_source || l.platform, l.placement && l.placement !== l.lead_source ? l.placement : "", `in ${l.sheet}`].filter(Boolean).join(" · ") });
+  // Sai 19 Dec "this page is not even understandable": plain sentences, one tag per line (Signed up / Came / Did not
+  // come / Bought / Next), the sheet names behind hover. The same form filled for the same masterclass in two sheets is one line.
+  const plain = s => String(s || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const forms = new Map();
+  for (const l of leads) {
+    const k = `${l.day || ""}|${l.webinar || ""}`, f = forms.get(k);
+    if (f) { if (!f.sheets.includes(l.sheet)) f.sheets.push(l.sheet); continue; }
+    forms.set(k, { l, sheets: [l.sheet] });
+  }
+  for (const { l, sheets } of forms.values()) {
+    const src = sourceGroup(l), how = plain(l.placement || l.platform);
+    items.push({ kind: "signup", tag: "Signed up", at: `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: true,
+      title: l.webinar ? `Filled the sign-up form for the ${dayLabel(l.webinar)} masterclass` : "Filled the sign-up form",
+      detail: [src === "Not given" ? "" : `From ${src}`, how && how.toLowerCase() !== src.toLowerCase() ? how : ""].filter(Boolean).join(" · "),
+      where: `Sign-up sheet: ${sheets.join(", ")}${l.lead_source ? ` · source written as "${l.lead_source}"` : ""}` });
+  }
+  const PITCH = { heard: "heard the pitch", before: "left before the pitch", after: "joined after the pitch" };
   for (const m of mcs) {
     const x = parse(m.person), market = MARKET_NAME[m.key.split(":")[0]] || "Masterclass";
     const start = x.firstJoin || `${m.day}T${m.key.startsWith("repeat") ? "20:00" : m.key.startsWith("intl") ? "20:30" : "11:00"}:00+05:30`;
-    items.push({ kind: x.joined ? "masterclass" : "missed", at: new Date(start).toISOString(), key: m.key,
-      title: x.joined ? `Came to the ${market} masterclass` : `Registered for the ${market} masterclass, did not come${x.cameLater ? " (came at 8 pm instead)" : x.cameAfter ? ` (came on ${dayLabel(x.cameAfter.day)} instead)` : ""}`,
-      detail: [x.joined ? `${x.minutes} min` : "", SEGMENT_NAME[x.segment] && x.segment !== "missed" ? SEGMENT_NAME[x.segment] : "", x.source ? `from ${x.source}` : ""].filter(Boolean).join(" · ") });
+    items.push({ kind: x.joined ? "masterclass" : "missed", tag: x.joined ? "Came" : "Did not come", at: new Date(start).toISOString(), key: m.key,
+      title: x.joined ? `Came to the ${market} masterclass, stayed ${x.minutes} min` : `Did not come to the ${market} masterclass`,
+      detail: x.joined
+        ? [SEGMENT_NAME[x.segment] ? `Group: ${SEGMENT_NAME[x.segment]}` : "", PITCH[x.pitch] || "", x.source ? `signed up from ${x.source}` : ""].filter(Boolean).join(" · ")
+        : [x.cameLater ? "came to the 8 pm Retarget the same day instead" : x.cameAfter ? `came on ${dayLabel(x.cameAfter.day)} instead` : "", x.source ? `signed up from ${x.source}` : ""].filter(Boolean).join(" · ") });
   }
-  for (const u of upcoming) items.push({ kind: "upcoming", at: new Date(u.start_time).toISOString(),
-    title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`, detail: "not held yet" });
-  for (const b of sales) items.push({ kind: "paid", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: true,
-    title: `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : "", b.order_id ? `order ${b.order_id}` : ""].filter(Boolean).join(" · ") });
+  for (const u of upcoming) items.push({ kind: "upcoming", tag: "Next", at: new Date(u.start_time).toISOString(),
+    title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`.replace("  ", " "), detail: "not held yet" });
+  for (const b of sales) items.push({ kind: "paid", tag: "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: true,
+    title: `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
+    where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") });
   const all = [...mcs.map(m => parse(m.person)), ...leads, ...sales, ...upcoming];
   const pick = f => all.map(f).find(v => v && String(v).trim()) || "";
   const ids = new Set(mcs.flatMap(m => parse(m.person).ids || []));
   for (const x of [...leads, ...sales, ...upcoming]) { if (normEmail(x.email)) ids.add("e:" + normEmail(x.email)); if (phoneKey(x.phone)) ids.add("p:" + phoneKey(x.phone)); }
   return { ids: [...ids], name: pick(x => x.name), email: ems[0] || normEmail(pick(x => x.email)), phone: pick(x => phoneKey(x.phone) ? x.phone : "") || phs[0] || "",
-    counts: { signups: leads.length, masterclasses: mcs.length, came: mcs.filter(m => parse(m.person).joined).length, bought: sales.length }, items };
+    counts: { signups: forms.size, masterclasses: mcs.length, came: mcs.filter(m => parse(m.person).joined).length, bought: sales.length }, items };
 }
 
 /** One masterclass minute by minute; with at = who was in the room at that minute. */

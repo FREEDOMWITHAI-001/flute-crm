@@ -3636,8 +3636,27 @@
     .pj-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
     .pj-head h2 { margin: 0 0 4px; } .pj-contact { margin: 0 0 10px; font-size: 14px; }
     .pj-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; } .pj-bar h3 { margin: 0; }
-    .pj-f { max-width: 220px; }
-    .pj-tl .pj-year { list-style: none; font-weight: 700; font-size: 12px; color: var(--text-muted); letter-spacing: .05em; margin: 12px 0 4px; }
+    .pj-story { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+    .pj-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #F3F6F4; padding: 3px; border-radius: 10px; }
+    .pj-seg button { border: 0; background: none; padding: 5px 11px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+    .pj-seg button.on { background: #fff; color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .pj-tl { list-style: none; margin: 0; padding: 0; }
+    .pj-tl .pj-year { font-weight: 700; font-size: 12px; color: var(--text-muted); letter-spacing: .05em; margin: 14px 0 4px; }
+    .pj-tl .pj-year:first-child { margin-top: 2px; }
+    .pj-i { display: grid; grid-template-columns: 96px 1fr; gap: 14px; padding: 10px 0; border-bottom: 1px solid #F0F3F1; }
+    .pj-i:last-child { border-bottom: 0; }
+    .pj-when b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; } .pj-when small { color: var(--text-muted); font-size: 12px; }
+    .pj-what { min-width: 0; font-size: 14px; line-height: 1.45; }
+    .pj-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 6px; background: #F3F6F4; color: var(--text-secondary); vertical-align: 1px; }
+    .pj-title { font-weight: 600; } .pj-title[title] { cursor: help; }
+    .pj-detail { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+    .pj-foot { display: flex; gap: 12px; align-items: center; margin-top: 4px; font-size: 13px; }
+    .k-masterclass .pj-tag { background: #E3F0EA; color: #1f6b45; }
+    .k-missed .pj-tag { background: #FEF6EC; color: #B54708; }
+    .k-paid .pj-tag { background: #1f6b45; color: #fff; }
+    .k-upcoming .pj-tag, .k-registered .pj-tag, .k-batch .pj-tag, .k-email .pj-tag { background: #EFF4FF; color: #175CD3; }
+    .k-refund .pj-tag, .k-dnc .pj-tag { background: #FDF0EF; color: #B42318; }
+    @media (max-width: 640px) { .pj-i { grid-template-columns: 1fr; gap: 2px; } .pj-when { display: flex; gap: 8px; align-items: baseline; } }
     .mc-pname a.nm { color: inherit; font-weight: 600; text-decoration: none; border-bottom: 1px dashed var(--border-strong, #9aa5b1); }
     /* Lists filters: space between Group, Masterclass and Source */
     .gs-flute .gs-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; }
@@ -7332,11 +7351,24 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const ico = { signup: "list", masterclass: "calendar", missed: "x", upcoming: "calendar", paid: "credit", refund: "credit", call: "phone", whatsapp: "message", email: "inbox", meeting: "users", note: "list", session: "calendar", registered: "check", batch: "users", dnc: "lock" };
       const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]] };
-      const pf = PF[state.personFilter] ? state.personFilter : "all";
-      const items = (d.items || []).filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
+      const all = d.items || [];
+      // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
+      // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
+      const shownPF = Object.entries(PF).filter(([k, [, kinds]]) => !kinds || all.some(x => kinds.includes(x.kind)));
+      const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
+      const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
+      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
+      const day = x => fmtStamp(x.at).split(",")[0], time = x => x.dateOnly ? "" : (fmtStamp(x.at).split(",")[1] || "").trim();
+      const first = all.find(x => x.kind === "signup"), buys = all.filter(x => x.kind === "paid");
+      const srcOf = x => ((x.detail || "").match(/^From ([^·]+)/) || [])[1];
+      const story = [
+        c.signups ? `Signed up ${c.signups === 1 ? "once" : `${fmtNum(c.signups)} times`}${first ? `, first on ${esc(day(first))}${srcOf(first) ? ` from ${esc(srcOf(first).trim())}` : ""}` : ""}.` : "",
+        c.masterclasses ? `Came to ${fmtNum(c.came || 0)} of the ${fmtNum(c.masterclasses)} masterclass${c.masterclasses === 1 ? "" : "es"} they registered for.` : "",
+        buys.length ? `Bought on ${buys.map(b => esc(day(b))).join(", ")}.` : "Has not bought.",
+        d.learners && d.learners.length ? "In the Hackathon." : ""
+      ].filter(Boolean).join(" ");
       let year = "";
       el.innerHTML = `
         <div class="pj-top"><button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/masterclass')">${iconSvg("chevronLeft", 14)} Back</button>
@@ -7344,25 +7376,22 @@
         <section class="card pj-head">
           <h2>${esc(d.name || "Unnamed")}</h2>
           <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p>
-          <div class="jr-counts">
-            <span class="jr-c"><b>${fmtNum(c.signups || 0)}</b> sign-ups</span>
-            <span class="jr-c"><b>${fmtNum(c.came || 0)}</b> of ${fmtNum(c.masterclasses || 0)} masterclasses came</span>
-            <span class="jr-c"><b>${fmtNum(c.bought || 0)}</b> bought</span>
-            ${d.learners && d.learners.length ? `<span class="jr-c">in the Hackathon</span>` : ""}
-          </div>
+          <p class="pj-story">${story}</p>
         </section>
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
-            <select class="select-control pj-f" onchange="state.personFilter = this.value; render()" aria-label="Show">${Object.entries(PF).map(([k, [l, kinds]]) => `<option value="${k}" ${pf === k ? "selected" : ""}>${esc(l)} (${fmtNum(kinds ? (d.items || []).filter(x => kinds.includes(x.kind)).length : (d.items || []).length)})</option>`).join("")}</select></div>
-          ${items.length ? `<ul class="jr-tl pj-tl">${items.map(x => {
+            ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
+          ${items.length ? `<ol class="pj-tl">${items.map(x => {
             const y = x.at.slice(0, 4), head = y !== year ? `<li class="pj-year">${y}</li>` : ""; year = y;
-            const open = x.key && x.kind !== "upcoming" ? ` <button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">open</button>` : x.learnerId ? ` <a class="link-btn" href="#/learner/${Number(x.learnerId)}">open</a>` : "";
-            return head + `<li class="jr-i k-${esc(x.kind)}">
-              <span class="jr-ic">${iconSvg(ico[x.kind] || "list", 13)}</span>
-              <div class="jr-t"><b>${esc(x.title)}</b>${x.detail ? ` <span class="muted">· ${esc(x.detail)}</span>` : ""}${open}
+            const open = x.key && x.kind !== "upcoming" ? `<button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">See the class →</button>` : x.learnerId ? `<a class="link-btn" href="#/learner/${Number(x.learnerId)}">Open →</a>` : "";
+            return head + `<li class="pj-i k-${esc(x.kind)}">
+              <div class="pj-when"><b>${esc(day(x))}</b>${time(x) ? `<small>${esc(time(x))}</small>` : ""}</div>
+              <div class="pj-what"><span class="pj-tag">${esc(x.tag || TAG[x.kind] || "")}</span>
+                <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(x.title)}</b>
+                ${x.detail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
                 ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
-                <small>${esc(x.dateOnly ? fmtStamp(x.at).split(",")[0] : fmtStamp(x.at))}${x.by ? ` · ${esc(x.by)}` : ""}</small></div></li>`;
-          }).join("")}</ul>` : `<p class="muted">Nothing of this kind.</p>`}
+                ${x.by || open ? `<div class="pj-foot">${x.by ? `<small class="muted">by ${esc(x.by)}</small>` : ""}${open}</div>` : ""}</div></li>`;
+          }).join("")}</ol>` : `<p class="muted">Nothing of this kind.</p>`}
         </section>`;
     }
 

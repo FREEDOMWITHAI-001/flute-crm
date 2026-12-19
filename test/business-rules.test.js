@@ -971,3 +971,17 @@ test("RULE masterclass: registered = same session + 8 pm + later session + none;
   assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P)'), "Meta ads on Sources");
   assert.ok(!html.includes("<p>Every free masterclass on Zoom"), "no sentence under the title");
 });
+
+// Sai 19 Dec "this page is not even understandable": the person page is a one-line story, then each step as
+// date | tag | plain sentence; the same form filled for the same masterclass in two sheets is one line; filters only
+// for kinds the person has, no counts on them
+test("RULE person journey: story line, one tag per step, plain titles, same form in two sheets = one line (Sai 19 Dec)", () => {
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
+  assert.ok(pj.includes("const forms = new Map();") && pj.includes("if (!f.sheets.includes(l.sheet)) f.sheets.push(l.sheet); continue;"), "one line per form + masterclass");
+  assert.ok(pj.includes('tag: "Signed up"') && pj.includes('tag: x.joined ? "Came" : "Did not come"') && pj.includes('tag: "Bought"'));
+  assert.ok(pj.includes("came to the 8 pm Retarget the same day instead"), "missed 11 am but came at 8 pm says so");
+  assert.ok(pj.includes("counts: { signups: forms.size"), "sign-ups counted once per form");
+  assert.ok(html.includes('<p class="pj-story">${story}</p>') && html.includes("const shownPF = Object.entries(PF).filter("), "story line + only the filters the person has");
+  assert.ok(!/\(\$\{fmtNum\(kinds \?/.test(html), "no counts on the filters");
+});
