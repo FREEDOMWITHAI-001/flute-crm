@@ -1296,9 +1296,10 @@
     .mc-table th.num { white-space: normal; min-width: 72px; font-size: 12px; }
     .mc-tile .mc-d { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
     .mc-d.good { color: #2f6f4f; } .mc-d.bad { color: #b3412e; }
-    .mc-six .mc-gcard { grid-template-rows: 1fr auto; min-height: 84px; align-content: space-between; }
+    .mc-tiles { gap: 12px; } .mc-tiles .gs-tile { padding: 10px 13px; } .mc-tiles .gs-tile b { font-size: 23px; } /* Sai 19 Dec: a few pixels smaller */
+    .mc-six .mc-gcard { grid-template-rows: 1fr auto; min-height: 72px; align-content: space-between; padding: 7px 9px; }
     .mc-six .mc-gl { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); line-height: 1.25; } .mc-six .mc-gl small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
-    .mc-six .mc-gv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .mc-six .mc-gv b { font-size: 20px; } .mc-six .mc-gv small { font-size: 12px; color: var(--text-muted); }
+    .mc-six .mc-gv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .mc-six .mc-gv b { font-size: 18px; } .mc-six .mc-gv small { font-size: 12px; color: var(--text-muted); }
     .mc-ads-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; } .mc-ads-real { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mc-ad { display: grid; gap: 1px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface); }
     .mc-ad span { font-size: 12px; color: var(--text-secondary); } .mc-ad b { font-size: 18px; } .mc-ad small { font-size: 11.5px; color: var(--text-muted); }
@@ -1339,7 +1340,7 @@
     .mc-each-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; } .mc-each-top h3 { margin: 0; }
     .mc-each-top .mc-seg-mini { margin-left: 0; } .mc-each-top .mc-legend { margin: 0; }
     .mc-held { white-space: nowrap; font-size: 13px; cursor: help; }
-    .mc-gcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .mc-gcards.mc-when { grid-template-columns: repeat(3, minmax(0, 260px)); }
+    .mc-gcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .mc-gcards.mc-when { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .mc-gcard { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--c); border-radius: 8px; background: var(--bg-surface); font: inherit; cursor: pointer; }
     .mc-gcard span { font-size: 12px; color: var(--text-secondary); line-height: 1.3; } .mc-gcard b { font-size: 18px; } .mc-gcard small { font-size: 11px; color: var(--text-muted); }
     .mc-gcard:hover:not([disabled]) { background: var(--accent-soft); }
@@ -1424,7 +1425,7 @@
     .mc-buyers { font-size: 13.5px; } .mc-buyers .table-wrap { margin-top: 8px; }
     .mc-pitchline { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #FFF6EC; font-size: 13.5px; } .mc-pitchline small { color: var(--text-muted); }
     .mc-help-btn { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border, #E5E7EB); background: var(--bg-surface, #fff); font-weight: 700; color: var(--text-muted); cursor: pointer; align-self: center; }
-    .mc-help-btn.on { background: #1f6b45; color: #fff; border-color: #1f6b45; }
+    .mc-help-btn.on { background: #1f6b45; color: #fff; border-color: #1f6b45; } .mc-help-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0; } .mc-help > b { display: block; margin-bottom: 4px; } .mc-help-fresh { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-subtle); }
     .mc-help ul { margin: 0; padding-left: 18px; } .mc-help li { margin: 3px 0; font-size: 13.5px; }
     .mc-cms td small { display: block; color: var(--text-muted); font-size: 11.5px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
@@ -3849,7 +3850,6 @@
       if (screen === "masterclass") return `
         <div class="page-head">
           <h1>Masterclass</h1>
-          <p>Every free masterclass on Zoom: who registered, who came, how long they stayed, and who bought Silver after it. Read from Zoom; nothing is changed there.</p>
         </div>`;
       if (screen === "whatsapp") return `
         <div class="page-head">
@@ -8177,28 +8177,31 @@
     // Groups: [label, who, help]. The six are Harsh's, in his words (meeting 17 Dec); then totals and helpers.
     const MC_GROUPS = {
       missed: ["Missed", p => p.segment === "missed", "Registered, did not come"],
-      left_unpaid: ["Attended < 45 min, did not pay", p => p.segment === "left_unpaid", "Came on time but left before the 45-minute mark, no Silver yet"],
-      left_paid: ["Attended < 45 min, paid", p => p.segment === "left_paid", "Came on time, left before the 45-minute mark, and bought Silver (Kundan 19 Dec)"],
-      stayed_unpaid: ["Attended 45+ min, did not pay", p => p.segment === "stayed_unpaid", "In the class at the 45-minute mark, no Silver yet"],
-      stayed_paid: ["Attended 45+ min, paid", p => p.segment === "stayed_paid", "In the class at the 45-minute mark, bought Silver"],
+      left_unpaid: ["Attended < 45 min, did not pay", p => p.segment === "left_unpaid", "Came before the 45-minute mark, under 45 minutes in the class (counted from the start), no Silver yet"],
+      left_paid: ["Attended < 45 min, paid", p => p.segment === "left_paid", "Came before the 45-minute mark, under 45 minutes in the class, and bought Silver (Kundan 19 Dec)"],
+      stayed_unpaid: ["Attended 45+ min, did not pay", p => p.segment === "stayed_unpaid", "45+ minutes in the class after it started, no Silver yet"],
+      stayed_paid: ["Attended 45+ min, paid", p => p.segment === "stayed_paid", "45+ minutes in the class after it started, bought Silver"],
       late_unpaid: ["Joined late (after 45 min), did not pay", p => p.segment === "late_unpaid", "First came after the 45-minute mark, no Silver yet"],
       late_paid: ["Joined late (after 45 min), paid", p => p.segment === "late_paid", "First came after the 45-minute mark, bought Silver"],
       already: ["Already customers", p => p.paid === "already", "Bought before this masterclass; not in the six groups"],
       missedNext: ["Missed, already signed up again", p => p.segment === "missed" && p.nextReg, "Missed this one but already registered for a later masterclass: don't send 'you missed it'"],
       missedNoNext: ["Missed, not signed up again", p => p.segment === "missed" && !p.nextReg, "Missed this one and not registered for any later masterclass yet"],
+      regCame: ["Registered and joined the same session", p => p.registered && p.joined && p.paid !== "already", "On the Zoom list and joined that masterclass (not yet customers)"],
+      neverCame: ["Registered, did not join any", p => p.segment === "missed" && !p.cameAfter, "Missed it, not at the 8 pm, not in a later week (not yet customers)"],
+      walkIn: ["Joined without registering", p => p.joined && !p.registered && p.paid !== "already", "In the class but not on the Zoom list (not yet customers)"],
       came8pm: ["Came at 8 pm instead (missed 11 am)", p => p.segment === "came8pm", "Missed the 11 am but came to the 8 pm Retarget the same day: not counted as missed (Sai 19 Dec)"],
       cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
       leftPitch: ["Left before the pitch, did not pay", p => p.pitch === "before" && p.paid === "none", "Came, but was not in the room when the pitch started (class start + 65 min) and has not bought: they never heard the offer - the list to retarget"],
       cameAfter: ["Missed, came in a later week", p => !!p.cameAfter && p.paid !== "already", "Missed this one (and the 8 pm), came to a later masterclass (Kundan 19 Dec)"],
       came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
       reg6: ["Registered (not yet customers)", p => p.registered && p.paid !== "already", "On the Zoom list and had not bought before"],
-      left6: ["Left before 45 min (not yet customers)", p => p.clock === "left" && p.paid !== "already", "Came on time, left before the 45-minute mark, had not bought before"],
+      left6: ["Left before 45 min (not yet customers)", p => p.clock === "left" && p.paid !== "already", "Came before the 45-minute mark, under 45 minutes in the class, had not bought before"],
       late6: ["Joined after 45 min (not yet customers)", p => p.clock === "late" && p.paid !== "already", "First came after the 45-minute mark, had not bought before"],
-      stayed6: ["Attended 45+ min (not yet customers)", p => p.clock === "stayed" && p.paid !== "already", "In the class at the 45-minute mark, had not bought before"],
+      stayed6: ["Attended 45+ min (not yet customers)", p => p.clock === "stayed" && p.paid !== "already", "45+ minutes in the class after it started, had not bought before"],
       registered: ["All registered", p => p.registered, "Everyone on the Zoom registration list"],
       joined: ["All who came", p => p.joined, "Everyone who joined, for any time"],
       notcame: ["All who missed", p => p.registered && !p.joined, "Registered and did not come (customers included)"],
-      stayed: ["All attended 45+ min", p => p.clock === "stayed", "In the class at the 45-minute mark (customers included)"],
+      stayed: ["All attended 45+ min", p => p.clock === "stayed", "45+ minutes in the class after it started (customers included)"],
       paid: ["All who bought Silver", p => p.paid === "paid", "Bought Silver on the masterclass day or within 7 days"]
     };
     // Harsh's groups (17 Dec) with "Attended < 45 min" split into did not pay / paid (Kundan 19 Dec): seven
@@ -8286,8 +8289,20 @@
     const mcNum = (n, group, key = "", src = "") => n ? `<button class="mc-n" onclick="${mcGo(group, key, src)}" title="See these ${fmtNum(n)} people">${fmtNum(n)}</button>` : fmtNum(n);
     let mcPollTimer = null;
     // Kundan 19 Dec: "write what you can do in Overview, what's in Lists, Sessions… or a ? icon"
+    // the eye on each tab (Sai 19 Dec "after opening every tab give one eye icon, it specifies about that page")
+    const MC_TAB_INFO = {
+      overview: ["Every free masterclass (International Saturday, India 11 am and the 8 pm Retarget on Sunday) for the Period, Session and Source you pick.",
+        "Registered, Came, Missed, Stayed 45+ min, Bought Silver: people who had not bought before. Tap a card to see them.",
+        "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
+        "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
+        "Then each masterclass, month on month, where they came from and week by week. Meta ad money is on the Sources tab.",
+        "Read from Zoom, the sign-up and sales sheets, TagMango and Meta; nothing is changed there."],
+      lists: ["The people behind any number: pick a group, a masterclass and a source, search, download a CSV.", "Each name opens that person's whole journey: every sign-up, masterclass and purchase."],
+      sessions: ["One masterclass minute by minute: how many were in the room each minute, with doors, start, 45-minute mark, pitch and payments open marked.", "Tap the line to see who was in the room at that minute."],
+      sources: ["Meta ads: what was spent (read from Meta) for the masterclasses in the Period, next to the real people from the sign-up sheets who came from those ads; cost per sign-up, per person who came, per buyer; each campaign.", "Each source (Facebook, YouTube, organic, Zoom only), platform, placement or sheet: registered, came, stayed 45+ min, bought. Tap a bar to see those people."]
+    };
     const MC_TAB_HELP = {
-      overview: "The big picture: registered → came → stayed 45+ min → bought; who missed and came later; the groups; each masterclass; month on month; where they came from; week by week.",
+      overview: "Registered, came, missed, stayed 45+ min, bought; when they came; the groups; Meta ads; each masterclass; month on month; sources; week by week.",
       lists: "The people behind any number: pick a group, a masterclass and a source; search; download the list.",
       sessions: "One masterclass minute by minute: how many were in the room at each minute; tap the line to see who was there.",
       sources: "Each source (Facebook, YouTube, organic…), platform, placement or sheet: registered, came, stayed 45+ min, bought.",
@@ -8326,9 +8341,9 @@
         <nav class="hub-tabs gs-tabs" aria-label="Masterclass pages">
           ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"]].filter(([id]) => id !== "lists" || isAdmin())
             .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${esc(l)}</button>`).join("")}
-          <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-label="What each tab shows" title="What each tab shows">?</button>
+          <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
-        ${st.help ? `<section class="card mc-help"><ul>${Object.entries(MC_TAB_HELP).filter(([id]) => id !== "lists" || isAdmin()).map(([id, t]) => `<li><b>${esc(id[0].toUpperCase() + id.slice(1))}</b> · ${esc(t)}</li>`).join("")}</ul></section>` : ""}
+        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
         <div class="mc-filters">
           <label class="mc-f"><span>Masterclass</span><select class="select-control ${st.type !== "all" ? "on" : ""}" onchange="mcType(this.value)">${MC_TYPES.map(([id, l]) => `<option value="${id}" ${st.type === id ? "selected" : ""}>${esc(id === "all" ? "All three types" : l)}</option>`).join("")}</select></label>
           <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)]), ["custom", "Your own dates…"]].map(([id, l]) => `<option value="${id}" ${st.period === id || (id === "custom" && custom) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
@@ -8336,7 +8351,7 @@
           <label class="mc-f"><span>Session</span><select class="select-control ${st.one ? "on" : ""}" onchange="mcOnePick(this.value)"><option value="">All ${fmtNum(P0.cur.length)} in ${esc(P0.label)}</option>${[...P0.cur].sort((a, b) => b.start.localeCompare(a.start)).map(x => `<option value="${x.key}" ${st.one === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>
           <label class="mc-f"><span>Source</span><select class="select-control ${(st.srcF || "all") !== "all" ? "on" : ""}" onchange="mcSrcPick(this.value)">${MC_SRC.map(([id, l]) => `<option value="${id}" ${(st.srcF || "all") === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
           ${st.type !== "all" || st.period !== "30" || st.one || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
-          <div class="mc-status">${status}</div>
+          ${d.syncing ? `<div class="mc-status">${status}</div>` : ""}
         </div>
         ${P.cur.length ? (() => {
           const span = [...P.cur].map(x => x.day).sort(), counts = ["intl", "india", "repeat"].map(k => [k, P.cur.filter(x => x.market === k)]).filter(([, xs]) => xs.length);
@@ -8345,7 +8360,7 @@
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
-      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: mcSourcesHtml }[st.tab] || mcOverviewHtml)(d, P, all);
+      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P) }[st.tab] || mcOverviewHtml)(d, P, all);
       el.innerHTML = html;
       ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all);
     }
@@ -8362,8 +8377,6 @@
       // All time on one line, the groups as three cards (when they left) with did not pay / paid inside; no number twice
       const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="event.stopPropagation(); ${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
       const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${extra}</div>`;
-      // Sai 19 Dec: people who missed 11 am but came at 8 pm the same day are not "missed" (their own group)
-      const later = `<span>${g("cameAfter", t.missedCameAfter || 0)} of them came a later week</span>` + (st.type === "all" || st.type === "india" ? `<span>Not counted: ${g("came8pm", t.segments.came8pm || 0)} came at 8 pm instead</span>` : "");
       // the six groups as six small cards in one row (Sai 19 Dec), the same height, % of those who came on each
       const SIX_L = { left_unpaid: ["Left before 45 min", "did not pay"], left_paid: ["Left before 45 min", "paid"], stayed_unpaid: ["Stayed 45+ min", "did not pay"], stayed_paid: ["Stayed 45+ min", "paid"], late_unpaid: ["Joined after 45 min", "did not pay"], late_paid: ["Joined after 45 min", "paid"] };
       return `
@@ -8371,11 +8384,27 @@
         <div class="gs-tiles mc-tiles">
           ${tile("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "")}
           ${tile("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)))}
-          ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false), `<span class="mc-tile-later">${later}</span>`)}
+          ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false))}
           ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
         </div>
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
+        <section class="card">
+          ${(() => {
+            // Sai 19 Dec "how many registered, how many joined the same session, the next session and the retarget": the
+            // registered split four ways that add up exactly (people who had not bought before, like the cards)
+            const c8 = t.segments.came8pm || 0, later = t.missedCameAfter || 0, same = Math.max(0, T.reg - T.missed - c8), never = Math.max(0, T.missed - later), walkIn = Math.max(0, T.came - same);
+            const box = (group, n, label, sub, c) => `<button class="mc-gcard" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"} style="--c:${c}"><span>${label}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small></button>`;
+            return `<h3 class="mc-h">Of the ${fmtNum(T.reg)} who registered <small>· when they joined · tap one to see the people</small></h3>
+            <div class="mc-gcards mc-when">
+              ${box("regCame", same, "Joined the same session", `${mcPct(same, T.reg)} of registered`, "#2f6f4f")}
+              ${st.type === "all" || st.type === "india" ? box("came8pm", c8, "Joined the 8 pm Retarget instead", `${mcPct(c8, T.reg)} · same day, missed 11 am`, "#b8641f") : ""}
+              ${box("cameAfter", later, "Joined a later session", `${mcPct(later, T.reg)} · a later week`, "#2457a6")}
+              ${box("neverCame", never, "Did not join any", `${mcPct(never, T.reg)} of registered`, "#c9d3df")}
+            </div>
+            <p class="mc-foot" style="margin:6px 0 0;">${fmtNum(same)} + ${fmtNum(c8)} + ${fmtNum(later)} + ${fmtNum(never)} = ${fmtNum(T.reg)} registered${walkIn ? ` · ${mcNum(walkIn, "walkIn")} more joined without registering (in Came, not here)` : ""}</p>`;
+          })()}
+        </section>
         ${isAdmin() ? mcBuyersHtml(P) : ""}
         <section class="card">
           <h3 class="mc-h">Of the ${fmtNum(T.came)} who came <small>· % of those who came · ${esc(P.label)} · tap a card to see the people</small></h3>
@@ -8384,7 +8413,6 @@
           <div class="mc-pitchline">${isAdmin() && t.leftBeforePitch ? `<button class="mc-n" onclick="${mcGo("leftPitch")}">${fmtNum(t.leftBeforePitch)}</button>` : fmtNum(t.leftBeforePitch || 0)} came but <b>left before the pitch</b> and did not buy <small>(not in the room at class start + 65 min, e.g. 12:05 for 11 am · they never heard the offer: the retarget list)</small></div>
           <p class="mc-foot">These numbers leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
         </section>
-        ${isAdmin() ? mcAdsHtml(P) : ""}
         ${mcEachHtml(P)}
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
         ${mcCameMissedBySourceHtml(P)}

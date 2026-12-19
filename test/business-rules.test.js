@@ -640,19 +640,19 @@ test("RULE masterclass segments go by the clock at the 45-minute mark; one perso
   ];
   const parts = [
     { email: "l@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T06:00:00Z" },       // gone by 11:45
-    { email: "l@x.in", join_time: "2026-12-13T06:40:00Z", leave_time: "2026-12-13T07:00:00Z" },       // back after: still "left"
+    { email: "l@x.in", join_time: "2026-12-13T06:40:00Z", leave_time: "2026-12-13T07:00:00Z" },       // back after: 30 + 20 = 50 min after the start = stayed (Sai 19 Dec)
     { email: "s@x.in", join_time: "2026-12-13T05:20:00Z", leave_time: "2026-12-13T07:20:00Z" },       // phone…
     { email: "s.other@x.in", join_time: "2026-12-13T05:25:00Z", leave_time: "2026-12-13T07:00:00Z" }, // …a 2nd device
     { email: "late@x.in", join_time: "2026-12-13T06:30:00Z", leave_time: "2026-12-13T07:20:00Z" }
   ];
   const { row, people } = mcRun(india13, regs, parts);
   // Kundan 19 Dec: "Attended < 45 min" is split into did not pay / paid like the other groups
-  assert.deepEqual(row.segments, { missed: 1, came8pm: 0, left_unpaid: 1, left_paid: 0, stayed_unpaid: 2, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
+  assert.deepEqual(row.segments, { missed: 1, came8pm: 0, left_unpaid: 0, left_paid: 0, stayed_unpaid: 3, stayed_paid: 0, late_unpaid: 1, late_paid: 0 });
   assert.equal(row.registered, 4);
   assert.equal(row.joinedNotRegistered, 1, "a second email not on the list is its own person unless email or phone ties it");
   // Overlapping devices count once
   assert.equal(mcx.minutesOf(mcx.mergeIntervals([parts[2], { join_time: "2026-12-13T05:25:00Z", leave_time: "2026-12-13T07:00:00Z" }])), 120);
-  assert.equal(people.find(p => p.name === "Left").minutes, 60);
+  assert.equal(people.find(p => p.name === "Left").minutes, 50, "minutes after the 11:00 start (10:50-11:00 waiting not counted)");
 });
 
 test("RULE masterclass paid = bought Silver on the day or within 7 days; before = Already a customer; refunds never (Sai 18 Dec)", () => {
@@ -942,4 +942,32 @@ test("RULE masterclass: came at 8 pm instead is its own group, not Missed (Sai 1
   assert.deepEqual([I.row.segments.missed, I.row.segments.came8pm, I.row.missed], [1, 1, 2], "Sessions' 'did not come to this class' still counts both");
   assert.equal(I.row.by.source[I.people[0].source].missed, 1, "by source: came at 8 pm is not missed");
   assert.ok(html.includes('came8pm: ["Came at 8 pm instead (missed 11 am)", p => p.segment === "came8pm"'));
+});
+
+// Sai 19 Dec "in attended less than 45 min why minutes are 110 min" -> "minutes after class start": joined after the
+// 45-minute mark = late; else 45+ minutes in the room after the class started = stayed; else left. Waiting before the
+// start is not counted; a Zoom drop does not matter (the minutes are added up); the pitch allows a 10-minute drop
+test("RULE masterclass: attended 45+ min = 45+ minutes after class start; minutes = after the start (Sai 19 Dec)", () => {
+  const start = new Date("2026-12-13T05:30:00Z"), cut = new Date(+start + 45 * 60_000), m = n => +start + n * 60_000;
+  assert.equal(mcx.clockSegment([[m(-7), m(43)], [m(47), m(112)]], cut, start), "stayed", "aditya49: a 4-minute drop at 11:45");
+  assert.equal(mcx.clockSegment([[m(-15), m(33)]], cut, start), "left", "Prashant 10:45-11:33: 47 min in Zoom, 33 after the start");
+  assert.equal(mcx.clockSegment([[m(-4), m(30)], [m(55), m(80)]], cut, start), "stayed", "away 25 min, but 55 min in the class in all");
+  assert.equal(mcx.clockSegment([[m(10), m(40)]], cut, start), "left");
+  assert.equal(mcx.clockSegment([[m(46), m(120)]], cut, start), "late", "first came after 11:45");
+  assert.equal(mcx.clockSegment([], cut, start), "missed");
+  assert.equal(mcx.classMinutes([[m(-15), m(33)]], start), 33);
+  assert.equal(mcx.classMinutes([[m(-7), m(43)], [m(47), m(112)]], start), 108);
+  assert.equal(mcx.pitchState([[m(0), m(63)], [m(67), m(100)]], start), "heard", "a drop over the pitch minute");
+});
+
+// Sai 19 Dec "how many registered, how many joined the same session, the next session and the retarget": the registered
+// split four ways that add up (same session + 8 pm Retarget + a later session + none = registered); the freshness line
+// is behind the eye, shown only while a Zoom read runs; the Meta box is on Sources
+test("RULE masterclass: registered = same session + 8 pm + later session + none; status behind the eye (Sai 19 Dec)", () => {
+  assert.ok(html.includes("same = Math.max(0, T.reg - T.missed - c8), never = Math.max(0, T.missed - later)"));
+  assert.ok(html.includes('regCame: ["Registered and joined the same session", p => p.registered && p.joined && p.paid !== "already"'));
+  assert.ok(html.includes('neverCame: ["Registered, did not join any", p => p.segment === "missed" && !p.cameAfter'));
+  assert.ok(html.includes('${d.syncing ? `<div class="mc-status">${status}</div>` : ""}'), "status only while a Zoom read runs");
+  assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P)'), "Meta ads on Sources");
+  assert.ok(!html.includes("<p>Every free masterclass on Zoom"), "no sentence under the title");
 });

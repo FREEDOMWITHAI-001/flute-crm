@@ -95,14 +95,18 @@ function recount(key) {
     const came = m.length > 0;
     // best place by the clock over the Zoom runs, each with its own start
     const runs = [...new Set(p.iv.map(x => x[2]))].map(u => {
-      const iv = merge(p.iv.filter(x => x[2] === u)), st = +g.runStart.get(u), cut = st + 45 * 60000, pitch = st + 65 * 60000;
-      return { clock: iv.some(([s, e]) => s <= cut && e > cut) ? "stayed" : iv[0][0] >= cut ? "late" : "left", before: !iv.some(([s, e]) => s <= pitch && e > pitch) && iv[0][0] < pitch };
+      // Sai 19 Dec: late = first came after the 45-minute mark; stayed = 45+ minutes in the room after the class started;
+      // left = less. The pitch: in the room at start + 65, a Zoom drop of up to 10 minutes still counts as in the room
+      const raw = merge(p.iv.filter(x => x[2] === u)), iv = []; for (const [s, e] of raw) { const l = iv[iv.length - 1]; if (l && s - l[1] <= 10 * 60000) l[1] = Math.max(l[1], e); else iv.push([s, e]); }
+      const st = +g.runStart.get(u), cut = st + 45 * 60000, pitch = st + 65 * 60000;
+      const after = raw.reduce((t, [s, e]) => t + Math.max(0, e - Math.max(s, st)), 0) / 60000;
+      return { mins: Math.round(after), clock: raw[0][0] >= cut ? "late" : Math.round(after) >= 45 ? "stayed" : "left", before: !iv.some(([s, e]) => s <= pitch && e > pitch) && iv[0][0] < pitch };
     }).sort((a, b) => RANK[b.clock] - RANK[a.clock]);
     if (!came && !p.reg) continue;
     const days = [...p.keys].flatMap(k => buyBy.get(k) || []);
     const paid = days.some(d => d < day) ? "already" : days.some(d => d >= day && d <= addDays(day, 7)) ? "paid" : "none";
     const clock = !came ? "missed" : runs[0].clock;
-    out.push({ keys: [...p.keys], reg: p.reg, came, clock, paid, minutes: Math.round(m.reduce((a, [s, e]) => a + e - s, 0) / 60000),
+    out.push({ keys: [...p.keys], reg: p.reg, came, clock, paid, minutes: runs.reduce((a, r) => a + r.mins, 0), // each run from its own start
       beforePitch: came && runs[0].before });
   }
   return out;

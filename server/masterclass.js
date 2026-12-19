@@ -24,7 +24,7 @@ export const DOORS_MIN = 15, PITCH_MIN = 65, PAY_MIN = 70;
 export function pitchState(intervals, start) {
   if (!intervals.length) return null;
   const at = +start + PITCH_MIN * 60_000;
-  if (intervals.some(([a, z]) => a <= at && z > at)) return "heard";
+  if (bridgeGaps(intervals).some(([a, z]) => a <= at && z > at)) return "heard";
   return intervals[0][0] >= at ? "after" : "before";
 }
 export const PAID_DAYS = 7;
@@ -85,12 +85,27 @@ export function mergeIntervals(rows) {
 
 export const minutesOf = intervals => Math.round(intervals.reduce((a, [s, e]) => a + (e - s), 0) / 60_000);
 
-/** Where a person sits by the clock: missed / left / stayed / late. */
-export function clockSegment(intervals, cutoff) {
-  const c = +cutoff;
+/**
+ * Sai 19 Dec ("attended < 45 min, why 110 min?"): Zoom drops people for a minute or two and they come straight back;
+ * a drop of up to GAP_MIN minutes counts as still in the class (for the 45-minute mark and the pitch). Minutes stay the
+ * real time in the room.
+ */
+export const GAP_MIN = 10;
+export function bridgeGaps(intervals, gapMin = GAP_MIN) {
+  const out = [];
+  for (const [s, e] of intervals) { const l = out[out.length - 1]; if (l && s - l[1] <= gapMin * 60_000) l[1] = Math.max(l[1], e); else out.push([s, e]); }
+  return out;
+}
+/** Minutes in the room after the class started (the waiting before the start, doors at start - 15, not counted). */
+export const classMinutes = (intervals, start) => Math.round(intervals.reduce((a, [s, e]) => a + Math.max(0, e - Math.max(s, +start)), 0) / 60_000);
+/**
+ * Where a person sits (Sai 19 Dec, "minutes after class start"): late = first came after the 45-minute mark; stayed =
+ * came before it and was in the room 45+ minutes after the class started; left = came before it, under 45 minutes.
+ */
+export function clockSegment(intervals, cutoff, start = +cutoff - CUTOFF_MIN * 60_000) {
   if (!intervals.length) return "missed";
-  if (intervals.some(([s, e]) => s <= c && e > c)) return "stayed";
-  return intervals[0][0] >= c ? "late" : "left";
+  if (intervals[0][0] >= +cutoff) return "late";
+  return classMinutes(intervals, start) >= CUTOFF_MIN ? "stayed" : "left";
 }
 
 /** Paid state from Silver purchase dates ("YYYY-MM-DD"): already (before the class day) / paid (day … day+7) / none. */
@@ -216,7 +231,7 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   const parts = ss.flatMap(s => (s.parts || []).map(p => ({ ...p, _s: s.i })));
   const people = groupPeople(regs, parts, { skipEmails }).map(p => {
     // Each run with its own 45-minute mark; the best place by the clock counts
-    const runs = ss.map(s => { const iv = mergeIntervals(p.rows.filter(r => r._s === s.i)); return { s, iv, clock: clockSegment(iv, s.cutoff) }; }).filter(x => x.iv.length);
+    const runs = ss.map(s => { const iv = mergeIntervals(p.rows.filter(r => r._s === s.i)); return { s, iv, clock: clockSegment(iv, s.cutoff, s.start) }; }).filter(x => x.iv.length);
     runs.sort((a, b) => CLOCK_RANK[b.clock] - CLOCK_RANK[a.clock]);
     const top = runs[0];
     const dates = new Set();
@@ -234,7 +249,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       name: p.name, email: [...p.emails][0] || "", phone: p.phone || "", registered: p.registered,
       firstJoin: iv.length ? new Date(iv[0][0]).toISOString() : null,
       lastLeave: iv.length ? new Date(iv[iv.length - 1][1]).toISOString() : null,
-      minutes: minutesOf(iv), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
+      // minutes in the class after it started (Sai 19 Dec: the waiting before the start is not counted)
+      // (a day with two runs, 15 Nov 11 am + 1 pm: each run's minutes from its own start, like its group)
+      minutes: runs.reduce((a, x) => a + classMinutes(x.iv, x.s.start), 0), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
       pitch: top ? pitchState(top.iv, top.s.start) : null,
       cameLater: !iv.length && !!cameElsewhere && keys.some(k => cameElsewhere.has(k)),
       // Sai 19 Dec "came but minutes not showing": how long they stayed at the 8 pm (cameElsewhere: key -> minutes)
