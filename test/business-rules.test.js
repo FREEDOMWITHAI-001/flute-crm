@@ -790,9 +790,10 @@ test("RULE Masterclass: overall numbers via 'All time' (period + on the big numb
   // Kundan 19 Dec added "Last 7 days" before it and "Your own dates…" at the end
   assert.ok(html.includes('[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"]'));
   assert.ok(html.includes('["custom", "Your own dates…"]') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec)");
-  assert.ok(html.includes('class="mc-tile-all">All time: '));
-  assert.ok(html.includes('<div class="mc-gcards">') && !html.includes("mcListAll("), "groups as one row of small cards, no all-time sub-lines");
-  assert.ok(html.includes('${tile("missed", "Missed", T.missed,'), "the Missed big number = the Missed group (same people)");
+  // Sai 19 Dec (funnel + grid): All time is one line under the funnel; the groups are a when-they-left x paid grid
+  assert.ok(html.includes('class="mc-foot mc-alltime">All time: '));
+  assert.ok(html.includes('<table class="data-table mc-grid">') && !html.includes("mcListAll("), "groups as one grid, no all-time sub-lines");
+  assert.ok(html.includes('Missed ${g("missed", T.missed)}'), "the Missed number = the Missed group (same people)");
   assert.ok(html.includes('<span>Group</span><select') && !html.includes("function mcGroupBoxes("), "Lists: one Group dropdown, no boxes");
 });
 
@@ -839,7 +840,7 @@ test("RULE masterclass: missed, came in a later week = the first later mastercla
   ]);
   mcx.markCameAfter(byKey);
   const p6 = byKey.get("india:2026-12-06").people;
-  assert.deepEqual(p6[0].cameAfter, { day: "2026-12-12", kind: "intl" }, "the first later one");
+  assert.deepEqual([p6[0].cameAfter.day, p6[0].cameAfter.kind], ["2026-12-12", "intl"], "the first later one");
   assert.equal(p6[1].cameAfter, null, "came at 8 pm the same day: Retarget, not 'later'");
   assert.equal(p6[2].cameAfter, null, "never came back");
   assert.equal(byKey.get("india:2026-12-06").row.missedCameAfter, 1, "already customers are left out of the count, like the big numbers");
@@ -898,4 +899,24 @@ test("RULE masterclass Each masterclass: % and People draw the same bars, only t
   const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcInside"'));
   assert.ok(src.includes("const val = (x, g) => Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views");
   assert.ok(!/pct \? \{ max: 100/.test(src), "the axis is 0-100% in both views");
+});
+
+// Sai 19 Dec "came but minutes not showing": a person who missed 11 am and came at 8 pm carries their 8 pm minutes
+// (laterMin), one who came in a later week carries that masterclass's minutes; under a minute reads <1, not 0
+test("RULE masterclass: minutes for 'came at 8 pm' and 'came in a later week' (Sai 19 Dec)", () => {
+  const morning = { w: india13, regs: [{ name: "R", email: "r@x.in" }, { name: "Z", email: "z@x.in" }, { name: "No", email: "n@x.in" }], parts: [] };
+  const rt = { w: mcWeb("Flute Masterclass with Harsh Dave - Sunday 13th Dec, 8 pm", "2026-12-13T14:15:00Z", "u2"), regs: [{ name: "R", email: "r@x.in" }, { name: "Z", email: "z@x.in" }],
+    parts: [{ email: "r@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T15:22:00Z" }, { email: "z@x.in", join_time: "2026-12-13T14:30:00Z", leave_time: "2026-12-13T14:30:20Z" }] };
+  const R = mcx.dayReport([rt], mcx.buildBuyerIndex([]));
+  const cameElsewhere = new Map(R.people.filter(p => p.joined).flatMap(p => p.keys.map(k => [k, p.minutes])));
+  const I = mcx.dayReport([morning], mcx.buildBuyerIndex([]), { cameElsewhere });
+  const by = n => I.people.find(p => p.name === n);
+  assert.deepEqual([by("R").cameLater, by("R").laterMin], [true, 52]);
+  assert.deepEqual([by("Z").cameLater, by("Z").laterMin], [true, 0], "20 seconds = 0 min, still shown (<1)");
+  assert.equal(by("No").laterMin, null);
+  const byKey = new Map([["india:2026-12-06", { row: {}, people: [{ keys: ["e:a@x.in"], joined: false, paid: "none" }] }],
+    ["india:2026-12-13", { row: {}, people: [{ keys: ["e:a@x.in"], joined: true, minutes: 41, paid: "none" }] }]]);
+  mcx.markCameAfter(byKey);
+  assert.deepEqual(byKey.get("india:2026-12-06").people[0].cameAfter, { day: "2026-12-13", kind: "india", minutes: 41 });
+  assert.ok(html.includes('const mcMin = n => (n === 0 ? "<1" : fmtNum(n));'));
 });

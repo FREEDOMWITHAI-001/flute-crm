@@ -234,6 +234,8 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       minutes: minutesOf(iv), joined: iv.length > 0, clock, paid: paid.state, paidOn: paid.on, segment,
       pitch: top ? pitchState(top.iv, top.s.start) : null,
       cameLater: !iv.length && !!cameElsewhere && keys.some(k => cameElsewhere.has(k)),
+      // Sai 19 Dec "came but minutes not showing": how long they stayed at the 8 pm (cameElsewhere: key -> minutes)
+      laterMin: !iv.length && cameElsewhere instanceof Map ? (ms => ms.length ? Math.max(...ms) : null)(keys.map(k => cameElsewhere.get(k)).filter(v => v != null)) : null,
       nextReg: signups ? nextSignup(signups, keys, day, main.kind) : null,
       ...sourceOf(p, day, leadIx, main.kind), iv, keys
     };
@@ -388,7 +390,7 @@ async function loadAll() {
     let cameElsewhere = null;
     if (key.startsWith("india:")) {
       const rt = byKey.get(`repeat:${key.slice(6)}`);
-      if (rt) cameElsewhere = new Set(rt.people.filter(p => p.joined).flatMap(p => p.keys));
+      if (rt) cameElsewhere = new Map(rt.people.filter(p => p.joined).flatMap(p => p.keys.map(k => [k, p.minutes])));
     }
     byKey.set(key, dayReport(days.get(key), buyers, { skipEmails, leadIx, cameElsewhere, signups }));
   }
@@ -407,7 +409,7 @@ export function markCameAfter(byKey) {
   const joinedOn = new Map(); // e:/p: key -> [{ day, kind }] of masterclasses they joined
   for (const [key, x] of byKey) {
     const [kind, day] = key.split(":");
-    for (const p of x.people) if (p.joined) for (const k of p.keys) { if (!joinedOn.has(k)) joinedOn.set(k, []); joinedOn.get(k).push({ day, kind }); }
+    for (const p of x.people) if (p.joined) for (const k of p.keys) { if (!joinedOn.has(k)) joinedOn.set(k, []); joinedOn.get(k).push({ day, kind, minutes: p.minutes }); }
   }
   for (const list of joinedOn.values()) list.sort((a, b) => a.day.localeCompare(b.day));
   for (const [key, x] of byKey) {
