@@ -3723,6 +3723,30 @@
     .gs-flute .gs-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; }
     .gs-flute .gs-filters > label { flex: 1 1 200px; min-width: 0; max-width: 320px; } .gs-flute .gs-filters > label select { width: 100%; min-width: 0; box-sizing: border-box; }
     .gs-flute td.mc-pname a.nm { border-bottom: 1px dashed currentColor; } .gs-flute td.mc-pname a.nm:hover { color: var(--accent, #1f6b45); }
+
+    /* =========================================================================
+       Kundan's review 21 Dec (pointers 53-60): the look. One block, last, so it wins and is easy to undo.
+       ========================================================================= */
+    /* 53/54: a flat page, white panels, one hairline border - no wood photograph behind the data */
+    .main-column, html:not([data-theme="dark"]) .main-column { background: #FAF8F4 !important; background-image: none !important; }
+    .app-body .sidebar { background-image: none !important; background-color: #F4EFE6 !important; }
+    .appbar { background-image: none !important; background-color: #3A2A1F !important; }
+    .card, .gs-tile, .mc-gcard, .jr-step, .wa-pane { border: 1px solid #E7E2D8; box-shadow: none; }
+    /* 55: four text sizes - 28 title / KPI numbers, 20 section headings, 14 body, 11 labels */
+    .page-head h1 { font-size: 28px !important; }
+    .card-title, .mc-h, .gs-graph h3, .pj-bar h3, .kit-eff-head h3, .dash-sec .card-title { font-size: 18px !important; font-weight: 600; }
+    .gs-tile b, .dash-kpi .k-v, .kpi-value { font-size: 24px; }
+    .gs-tile .k-l, .mc-gcard span, .k-l { font-size: 11px; }
+    /* 56: controls 36 px, a visible arrow, 12 px gaps; 44 px touch targets on a phone */
+    .select-control { height: 36px; padding: 0 36px 0 12px; font-size: 14px; appearance: none; -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B6476' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; }
+    .mc-filters, .gs-filters, .page-controls { gap: 12px; }
+    @media (max-width: 760px) { .select-control, .btn, .search-input, .wa-search { min-height: 44px; } }
+    /* 57: table rows 44 px, 12 px padding both sides */
+    .data-table td, .data-table th { padding: 11px 12px; }
+    /* 60: the content column stops at 1,200 px so charts and tables don't stretch on a wide screen */
+    .content-area { max-width: 1200px; }
   </style>
 </head>
 <body>
@@ -4044,8 +4068,10 @@
       journeyOpen: new Set(),      // learner ids whose lead journey is open      // learner ids whose whole journey is shown            // learner id -> outcome chip picked in the Next up log
       // Overview: "simple" = five numbers only (remembered per viewer)
       showNotes: safeGet("fg_show_notes") === "1", // phones: explanation lines under titles, off until the eye is tapped (Sai, 7 Dec)
-      overviewSimple: false, // Overview always opens on Detailed
-      overviewDash: true, // Harsh's dashboard (3 Dec) is the first view of the Overview
+      // Harsh's dashboard (3 Dec) is the first view; the last view picked on this device is remembered (review 21 Dec, pointer 14)
+      overviewSimple: safeGet("fg_ov_view") === "simple",
+      overviewDash: !["simple", "detailed"].includes(safeGet("fg_ov_view")),
+      overviewBrief: safeGet("fg_ov_view") === "brief",
       dash: { flute: null, type: "learning", region: "All", show: "both" }, // show stays "both": the # / % switch was removed (7 Dec)
       dashPick: null, // { week, bucket }: the people behind a weekly-movement number
       overviewDetails: safeGet("fg_overview_details") === "1", // the full numbers and charts under "Show details"
@@ -4990,10 +5016,10 @@
 
       const viewToggle = `
           <div class="view-toggle" role="group" aria-label="Overview detail">
-            <button aria-pressed="${!!state.overviewBrief}" onclick="setOverviewBrief()" title="One page for Harsh: 3 numbers, 3 things to do, 1 chart">Brief</button>
-            <button aria-pressed="${state.overviewDash && !state.overviewBrief}" onclick="setOverviewDash()">Dashboard</button>
-            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)">Detailed</button>
-            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)">Simple</button>
+            <button aria-pressed="${!!state.overviewBrief}" onclick="setOverviewBrief()" title="One page: 3 numbers, 3 things to do, 1 chart">One page</button>
+            <button aria-pressed="${state.overviewDash && !state.overviewBrief}" onclick="setOverviewDash()" title="Today, each flute and the charts">Summary</button>
+            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)" title="Every number by class and week">By session</button>
+            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)" title="The main numbers only, big">Big numbers</button>
           </div>`;
       // On the Dashboard the switch sits in the Today card; the other views keep it on its own row
       if (!state.overviewDash || state.overviewBrief) html += `<div style="display:flex;justify-content:flex-end;">${viewToggle}</div>`;
@@ -11710,9 +11736,9 @@
         navigate("#/learners");
       },
       toggleOverviewDetails() { state.overviewDetails = !state.overviewDetails; safeSet("fg_overview_details", state.overviewDetails ? "1" : "0"); render(); },
-      setOverviewSimple(on) { state.overviewBrief = false; state.overviewDash = false; state.overviewSimple = !!on; render(); },
-      setOverviewDash() { state.overviewBrief = false; state.overviewDash = true; render(); },
-      setOverviewBrief() { state.overviewBrief = true; state.overviewDash = true; render(); },
+      setOverviewSimple(on) { state.overviewBrief = false; state.overviewDash = false; state.overviewSimple = !!on; safeSet("fg_ov_view", on ? "simple" : "detailed"); render(); },
+      setOverviewDash() { state.overviewBrief = false; state.overviewDash = true; safeSet("fg_ov_view", "dash"); render(); },
+      setOverviewBrief() { state.overviewBrief = true; state.overviewDash = true; safeSet("fg_ov_view", "brief"); render(); },
       setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; if (key === "type" || key === "flute") { state.dashConcType = null; state.dashConcId = null; } state.dashPick = null; render(); },
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
