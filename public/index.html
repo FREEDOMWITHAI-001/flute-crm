@@ -9902,7 +9902,7 @@
           <select class="select-control" aria-label="Suggested match" onchange="setReviewFilter('sugg', this.value)">
             ${[["All", "Suggested match: All"], ["Yes", "Has a suggested match"], ["No", "No suggestion"]].map(([v, t]) => `<option value="${v}" ${rf.sugg === v ? "selected" : ""}>${t}</option>`).join("")}
           </select>
-          ${(() => { const n = sure90(allItems).length; return `<button class="btn btn-sm ${n ? "btn-primary" : ""}" ${n && !state.reviewBulk ? "" : "disabled"} onclick="confirmAll90()" title="Confirm every match that is 90%+ the same and has no second learner close to it">${state.reviewBulk ? "Confirming…" : `Confirm all 90%+ (${fmtNum(n)})`}</button>`; })()}
+          ${(() => { const n = sure90(allItems).length; return `<button class="btn btn-sm ${n ? "btn-primary" : ""}" ${n && !state.reviewBulk ? "" : "disabled"} onclick="confirmAll90()" title="Confirm every match that is 90%+ the same and has no second learner close to it">${state.reviewBulk ? "Confirming…" : n ? `Confirm the ${fmtNum(n)} sure matches (90%+)` : "No sure matches to confirm in one go"}</button>`; })()}
           ${rq || rf.sugg !== "All" ? `<span class="muted" style="font-size:13px;">${fmtNum(queue.length)} of ${fmtNum(allItems.length)} shown · <button class="link-btn" onclick="setReviewFilter('clear')">Clear filters</button></span>` : ""}
         </div></div>
       `;
