@@ -789,7 +789,7 @@ test("RULE two sign-ups for the same masterclass: the FIRST one counts, whatever
 test("RULE Masterclass: overall numbers via 'All time' (period + on the big numbers); the six groups in one row of small cards; big numbers = the same people as the groups; Lists picks a group from one dropdown (Sai 18 Dec)", () => {
   // Kundan 19 Dec added "Last 7 days" before it and "Your own dates…" at the end
   assert.ok(html.includes('[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"]'));
-  assert.ok(html.includes('["custom", "Your own dates…"]') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec)");
+  assert.ok(html.includes('<span>Your own dates</span>') && html.includes("mcCustomDates()"), "own dates (Kundan 19 Dec), now inside the period menu (review 21 Dec)");
   // Sai 19 Dec ("old cards only but better", then "six small cards in one row"): five cards, All time on one line, six group cards
   assert.ok(html.includes('class="mc-foot mc-alltime">All time: '));
   assert.ok(html.includes('<div class="mc-gcards mc-six">') && !html.includes("mcListAll("), "groups as six cards in one row, no all-time sub-lines");
@@ -891,7 +891,7 @@ test("RULE masterclass Session filter: one masterclass, compared with the one be
   assert.deepEqual(P.cur.map(x => x.key), ["india:2026-12-13"]);
   assert.deepEqual(P.prev.map(x => x.key), ["india:2026-12-06"], "the India 11 am before, not the 8 pm or International");
   assert.deepEqual(mcOneSession(rows, "intl:2026-12-12").prev, [], "first of its type: nothing to compare");
-  assert.ok(html.includes('onchange="mcOnePick(this.value)"') && html.includes("mcType(k) { Object.assign(mcState(), { type: k, one: \"\""), "picking a type or a period clears the session");
+  assert.ok(html.includes("onclick=\"mcOnePick('${x.key}')\"") && html.includes("mcType(k) { Object.assign(mcState(), { type: k, one: \"\""), "picking a type or a period clears the session");
 });
 
 // Sai 19 Dec "if I change percent and people why bars changing, just numbers right": Each masterclass bars are always

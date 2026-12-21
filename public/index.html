@@ -3724,6 +3724,39 @@
     .gs-flute .gs-filters > label { flex: 1 1 200px; min-width: 0; max-width: 320px; } .gs-flute .gs-filters > label select { width: 100%; min-width: 0; box-sizing: border-box; }
     .gs-flute td.mc-pname a.nm { border-bottom: 1px dashed currentColor; } .gs-flute td.mc-pname a.nm:hover { color: var(--accent, #1f6b45); }
 
+
+    /* Kundan's review 21 Dec, section 13: the filter row - switch, period button, Filters button with a count, chips */
+    .fb-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; }
+    .fb-seg { display: inline-flex; border: 1px solid #E0DACE; border-radius: 10px; background: #fff; padding: 2px; }
+    .fb-seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .fb-seg button.on { background: #0A4434; color: #fff; font-weight: 600; }
+    .fb-pop { position: relative; }
+    .fb-btn { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid #E0DACE; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+    .fb-btn:hover { background: #FBF6EC; border-color: #C9BFAE; } .fb-btn:focus-visible { outline: 2px solid #0A4434; outline-offset: 2px; }
+    .fb-btn.on { border-color: #0A4434; } .fb-car { color: var(--text-muted); font-size: 11px; }
+    .fb-n { background: #0A4434; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11.5px; line-height: 18px; }
+    .fb-menu, .fb-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; background: #fff; border: 1px solid #E0DACE; border-radius: 12px; box-shadow: 0 12px 32px rgba(40, 30, 20, .14); }
+    .fb-menu { min-width: 220px; padding: 6px; display: flex; flex-direction: column; }
+    .fb-menu > button { text-align: left; padding: 8px 10px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; cursor: pointer; }
+    .fb-menu > button:hover { background: #F4F6F8; } .fb-menu > button.on { font-weight: 600; color: #0A4434; }
+    .fb-dates { border-top: 1px solid #EEE8DD; margin-top: 4px; padding: 8px 4px 2px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .fb-dates span { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-muted); } .fb-dates .btn { grid-column: 1 / -1; }
+    .fb-panel { width: 400px; max-height: 470px; display: flex; flex-direction: column; }
+    .fb-sec { padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 4px; } .fb-sec > b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .fb-sec .search-input { height: 34px !important; min-height: 0 !important; flex: none; width: 100%; box-sizing: border-box; padding: 0 10px; margin: 2px 0 4px; }
+    .fb-panel { overflow-y: auto; } .fb-sec { flex: none; }
+    .fb-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; }
+    .fb-opt { display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 8px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; cursor: pointer; }
+    .fb-opt:hover { background: #F4F6F8; } .fb-opt.on { background: #E6F1EC; color: #0A4434; font-weight: 600; } .fb-opt small { margin-left: auto; color: var(--text-muted); font-weight: 400; }
+    .fb-dot { width: 8px; height: 8px; border-radius: 50%; background: #2457a6; } .fb-dot.india { background: #1f6b45; } .fb-dot.repeat { background: #D97706; }
+    .fb-foot { margin-top: auto; border-top: 1px solid #EEE8DD; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .fb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 6px; }
+    .fb-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #E6F1EC; color: #0A4434; font-size: 12px; font-weight: 600; }
+    .fb-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #0A4434; padding: 0 4px; }
+    @media (max-width: 760px) {
+      .fb-row { flex-wrap: nowrap; overflow-x: auto; } .fb-seg button, .fb-btn { height: 44px; }
+      .fb-panel { position: fixed; inset: auto 0 0 0; top: 20vh; width: auto; max-height: none; border-radius: 16px 16px 0 0; }
+      .fb-chips { flex-wrap: nowrap; overflow-x: auto; }
+    }
     /* =========================================================================
        Kundan's review 21 Dec (pointers 53-60): the look. One block, last, so it wins and is easy to undo.
        ========================================================================= */
@@ -7461,6 +7494,8 @@
       return `<div class="pj-line"><b>Email (Kit)</b><span>${bits.map(esc).join(" · ")}</span>
         ${k.tags.length ? `<div class="kit-tags">${k.tags.map(x => `<span title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
     }
+    document.addEventListener("click", e => window.mcCloseMenus && window.mcCloseMenus(e));
+    document.addEventListener("keydown", e => window.mcCloseMenus && window.mcCloseMenus(e));
     function renderPerson(el, ctx) {
       const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
       if (!val || !["e:", "p:"].includes(kind)) { el.innerHTML = renderErrorCard(new ApiError(404, "That link isn't valid."), "", { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" }); return; }
@@ -8787,15 +8822,42 @@
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
         ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
-        <div class="mc-filters">
-          <label class="mc-f"><span>Masterclass</span><select class="select-control ${st.type !== "all" ? "on" : ""}" onchange="mcType(this.value)">${MC_TYPES.map(([id, l]) => `<option value="${id}" ${st.type === id ? "selected" : ""}>${esc(id === "all" ? "All three types" : l)}</option>`).join("")}</select></label>
-          <label class="mc-f"><span>Period</span><select class="select-control ${st.period !== "30" ? "on" : ""}" onchange="mcPeriodPick(this.value)">${[["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)]), ["custom", "Your own dates…"]].map(([id, l]) => `<option value="${id}" ${st.period === id || (id === "custom" && custom) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          ${custom || st.period === "custom" ? (() => { const [, a = "", z = ""] = custom ? st.period.split(":") : []; return `<label class="mc-f"><span>From</span><input type="date" class="select-control" id="mc-from" value="${a}" onchange="mcCustomDates()"></label><label class="mc-f"><span>To</span><input type="date" class="select-control" id="mc-to" value="${z}" onchange="mcCustomDates()"></label>`; })() : ""}
-          <label class="mc-f"><span>Session</span><select class="select-control ${st.one ? "on" : ""}" onchange="mcOnePick(this.value)"><option value="">All ${fmtNum(P0.cur.length)} in ${esc(P0.label)}</option>${[...P0.cur].sort((a, b) => b.start.localeCompare(a.start)).map(x => `<option value="${x.key}" ${st.one === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>
-          <label class="mc-f"><span>Source</span><select class="select-control ${(st.srcF || "all") !== "all" ? "on" : ""}" onchange="mcSrcPick(this.value)">${MC_SRC.map(([id, l]) => `<option value="${id}" ${(st.srcF || "all") === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-          ${st.type !== "all" || st.period !== "30" || st.one || (st.srcF || "all") !== "all" ? `<button class="gs-link mc-reset" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Reset</button>` : ""}
-          ${d.syncing ? `<div class="mc-status">${status}</div>` : ""}
-        </div>
+        ${(() => {
+          // Kundan's review 21 Dec (section 13, pointers 4, 41, 43, 44): the type as a switch, the period as a button that
+          // says its value (presets one click away), session and source behind one Filters button with a count, and a chip
+          // per active filter with its own x. Same filters and the same numbers as before - only the controls changed.
+          const periods = [["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)])];
+          const perLabel = custom ? P0.label : (periods.find(([id]) => id === st.period) || [, "Last 30 days"])[1];
+          const srcF = st.srcF || "all", srcLabel = (MC_SRC.find(([id]) => id === srcF) || [, "All sources"])[1];
+          const nOn = (st.one ? 1 : 0) + (srcF !== "all" ? 1 : 0);
+          const chips = [
+            st.type !== "all" ? [MC_TYPE_SHORT[st.type] || st.type, "mcType('all')"] : null,
+            st.period !== "30" ? [perLabel, "mcPeriodPick('30')"] : null,
+            st.one ? [(() => { const x = P0.cur.find(r => r.key === st.one); return x ? `${mcDay(x.day)} · ${MC_TYPE_SHORT[x.market]}` : "One session"; })(), "mcOnePick('')"] : null,
+            srcF !== "all" ? [srcLabel, "mcSrcPick('all')"] : null
+          ].filter(Boolean);
+          return `<div class="fb-row" role="group" aria-label="Filters">
+            <div class="fb-seg" role="radiogroup" aria-label="Masterclass">${MC_TYPES.map(([id, l]) => `<button role="radio" aria-checked="${st.type === id}" class="${st.type === id ? "on" : ""}" onclick="mcType('${id}')">${esc(id === "all" ? "All types" : l)}</button>`).join("")}</div>
+            <div class="fb-pop">
+              <button class="fb-btn" aria-haspopup="menu" aria-expanded="${!!st.perOpen}" onclick="mcState().perOpen = !mcState().perOpen; mcState().fOpen = false; render()">${iconSvg("calendar", 14)} ${esc(perLabel)} <span class="fb-car">▾</span></button>
+              ${st.perOpen ? `<div class="fb-menu" role="menu">${periods.map(([id, l]) => `<button role="menuitem" class="${st.period === id ? "on" : ""}" onclick="mcState().perOpen = false; mcPeriodPick('${id}')">${esc(l)}</button>`).join("")}
+                <div class="fb-dates"><span>Your own dates</span><input type="date" class="select-control" id="mc-from" value="${custom ? st.period.split(":")[1] : ""}" aria-label="From"><input type="date" class="select-control" id="mc-to" value="${custom ? st.period.split(":")[2] : ""}" aria-label="To">
+                  <button class="btn btn-sm" onclick="mcState().perOpen = false; mcCustomDates()">Show</button></div></div>` : ""}
+            </div>
+            <div class="fb-pop">
+              <button class="fb-btn ${nOn ? "on" : ""}" aria-haspopup="dialog" aria-expanded="${!!st.fOpen}" onclick="mcState().fOpen = !mcState().fOpen; mcState().perOpen = false; render()">${iconSvg("filter", 14)} Filters${nOn ? ` <b class="fb-n">${nOn}</b>` : ""}</button>
+              ${st.fOpen ? `<div class="fb-panel" role="dialog" aria-label="Session and source">
+                <div class="fb-sec"><b>Source</b>${MC_SRC.map(([id, l]) => `<button class="fb-opt ${srcF === id ? "on" : ""}" onclick="mcSrcPick('${id}')">${esc(l)}</button>`).join("")}</div>
+                <div class="fb-sec"><b>One session</b><input class="search-input" id="mc-sess-q" placeholder="Search a date, e.g. 20" value="${esc(st.sessQ || "")}" oninput="mcState().sessQ = this.value; render()">
+                  <div class="fb-list"><button class="fb-opt ${!st.one ? "on" : ""}" onclick="mcOnePick('')">All ${fmtNum(P0.cur.length)} in ${esc(P0.label)}</button>${[...P0.cur].sort((a, b) => b.start.localeCompare(a.start)).filter(x => !st.sessQ || `${mcDay(x.day)} ${MC_TYPE_SHORT[x.market]}`.toLowerCase().includes(String(st.sessQ).toLowerCase()))
+                    .map(x => `<button class="fb-opt ${st.one === x.key ? "on" : ""}" onclick="mcOnePick('${x.key}')"><i class="fb-dot ${x.market}"></i>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}<small>${fmtNum(x.registered)}</small></button>`).join("")}</div></div>
+                <div class="fb-foot"><button class="gs-link" onclick="mcSrcPick('all'); mcOnePick('')">Clear</button><button class="btn btn-sm btn-primary" onclick="mcState().fOpen = false; render()">Done</button></div>
+              </div>` : ""}
+            </div>
+            ${d.syncing ? `<div class="mc-status">${status}</div>` : ""}
+          </div>
+          ${chips.length ? `<div class="fb-chips">${chips.map(([l, go]) => `<span class="fb-chip">${esc(l)}<button aria-label="Remove ${esc(l)}" onclick="${go}">×</button></span>`).join("")}<button class="gs-link" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Clear all</button></div>` : ""}`;
+        })()}
         ${P.cur.length ? (() => {
           const span = [...P.cur].map(x => x.day).sort(), counts = ["intl", "india", "repeat"].map(k => [k, P.cur.filter(x => x.market === k)]).filter(([, xs]) => xs.length);
           const srcL = (MC_SRC.find(x => x[0] === (st.srcF || "all")) || MC_SRC[0])[1];
@@ -9260,6 +9322,8 @@
       },
       mcOnePick(k) { Object.assign(mcState(), { one: k, key: "", sess: k || null, at: null, limit: 100 }); render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
+      // a click outside the period menu or the Filters panel closes it; Esc too (review 21 Dec, section 13)
+      mcCloseMenus(ev) { const st = state.mc; if (!st || !(st.perOpen || st.fOpen)) return; if (ev.type === "keydown" ? ev.key !== "Escape" : ev.target.closest(".fb-pop")) return; st.perOpen = false; st.fOpen = false; render(); },
       mcPeriodPick(p) {
         if (p === "custom") { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.now() + 330 * 60000 - 29 * 864e5).toISOString().slice(0, 10); p = `custom:${from}:${today}`; }
         Object.assign(mcState(), { period: p, one: "", key: "", sess: null, at: null, limit: 100 }); render();
