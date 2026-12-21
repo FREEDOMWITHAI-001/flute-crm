@@ -1560,6 +1560,16 @@
     @media (min-width: 761px) { .lw { grid-template-columns: 290px minmax(0, 1fr) !important; } .lw.with-pv { grid-template-columns: 290px minmax(0, 1fr) 320px !important; } .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } }
     .lw-views h3, .lw-views .lw-h { white-space: nowrap; }
     .kit-rest { align-self: center; font-style: italic; } .pj-mailsum { margin: 4px 0 12px; padding: 8px 12px; border-radius: 8px; background: #F3F7FC; font-size: 13px; color: var(--text-secondary, #4b5563); }
+    /* Send email panel (Sai 21 Dec) */
+    .em { width: min(620px, 100vw) !important; } .em-title { font-size: 15px; margin-right: auto; } .em-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+    .em-to { display: flex; gap: 10px; align-items: baseline; padding: 10px 12px; border-radius: 8px; background: #F3F7FC; font-size: 13.5px; } .em-to > span, .em-f > span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .em-f { display: flex; flex-direction: column; gap: 4px; } .em-f .search-input, .em-f .select-control { width: 100%; height: 38px !important; flex: none !important; box-sizing: border-box; }
+    .em-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--border-subtle); border-radius: 8px; resize: vertical; }
+    .em-prev { width: 100%; height: 260px; border: 1px solid var(--border-subtle); border-radius: 8px; background: #fff; }
+    .em-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .em-note { font-size: 12.5px; color: var(--text-muted); }
+    .em-ok { padding: 8px 12px; border-radius: 8px; background: #E3F0EA; color: #1f6b45; font-size: 13px; } .em-bad { padding: 8px 12px; border-radius: 8px; background: #FDECEC; color: #b42318; font-size: 13px; }
+    .em-yes { background: #b42318 !important; border-color: #b42318 !important; } .em-live { color: #b42318; } .em-test { color: #6b7280; } .em-code summary { cursor: pointer; font-size: 12.5px; color: #0A4434; }
+    .em-mode { align-self: flex-start; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -8537,7 +8547,7 @@
     // Meeting 17 Dec (Harsh): "did they open my mail in Kit?" and the right tags in Kit "so that the right emails are fired".
     // Overview (numbers, did opening the reminder go with coming, where Kit's tags are wrong), Emails (each email: who
     // opened, who clicked), Tag check (the people behind each wrong tag). Nothing is changed in Kit.
-    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["check", "Tag check"]]; // Emails tab taken off (Sai 21 Dec)
+    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["check", "Tag check"], ["send", "Send"]]; // Emails tab taken off (Sai 21 Dec)
     const kitState = () => (state.kit ||= { tab: isAdmin() ? "people" : "overview", email: null, kind: "opened", check: null, q: "", limit: 100, chat: null, pf: "all", pq: "", pqIn: "", plimit: 60 });
     let kitPollTimer = null;
     const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
@@ -8554,7 +8564,7 @@
       const err = Object.values(s).find(x => x && x.error);
       const status = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `Read from Kit <b>${esc(relTime(lastAt))}</b> · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
       if (!d.synced) { el.innerHTML = `<section class="card">${status}</section>`; return; }
-      const tabs = KIT_TABS.filter(([id]) => id !== "people" || isAdmin());
+      const tabs = KIT_TABS.filter(([id]) => (id !== "people" && id !== "send") || isAdmin());
       if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
       el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
@@ -8562,7 +8572,7 @@
           return `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}${n ? `<span class="tab-n">${fmtNum(n)}</span>` : ""}</button>`; }).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
         ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
-        ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
+        ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml, send: kitSendHtml }[st.tab] || kitOverviewHtml)(d)}`;
       // a newly opened chat starts at the newest email, like WhatsApp (once its emails have loaded)
       const rowsEl = el.querySelector(".kit-chat-grid .wa-rows"), msgs = el.querySelector("#kit-msgs");
       if (rowsEl && keep.list) rowsEl.scrollTop = keep.list; // a redraw keeps where the list and the chat were scrolled
@@ -8603,6 +8613,110 @@
         </section>
         <section class="wa-pane wa-chat-pane" aria-label="Emails">${st.chat ? kitChatHtml(st.chat, d) : `<div class="wa-note" style="margin:auto;">Pick a person to see the emails they opened and the tags Kit gave them.</div>`}</section>
       </div>`;
+    }
+    // ---------- Send email (Sai 21 Dec "send emails from our CRM, anywhere"): one panel opened from every list and person.
+    // Write new or start from a Kit email -> a test to me -> the list (a second "Yes" click). Kit delivers it.
+    // The panel paints itself (not the whole page), so typing never loses focus.
+    window.openEmailSend = (o) => {
+      state.em = { label: o.label || "List", learnerIds: o.learnerIds || [], people: o.people || [], kitFilter: o.kitFilter || null, kitQuery: o.kitQuery || "",
+        mode: "write", subject: "", text: "Hi {name},\n\n", html: "", tplId: "", counts: null, confirm: false, busy: false, sendId: null, send: null, msg: "" };
+      emPaint();
+      const em = state.em;
+      apiFetch("POST", "/api/email/recipients", emWho(em)).then(c => { if (state.em === em) { em.counts = c; emPaint(); } })
+        .catch(e => { if (state.em === em) { em.msg = e.message || "Couldn't count the people"; emPaint(); } });
+    };
+    const emWho = em => ({ learnerIds: em.learnerIds, people: em.people, kitFilter: em.kitFilter, kitQuery: em.kitQuery });
+    window.emClose = () => { state.em = null; clearTimeout(emPollT); emPaint(); };
+    let emPollT = null, emTpls = null;
+    function emPoll(id) {
+      clearTimeout(emPollT);
+      emPollT = setTimeout(async () => {
+        const em = state.em; if (!em || em.sendId !== id) return;
+        try { em.send = (await getJSON(`/api/email/sends/${id}`)).send; } catch (e) { em.msg = e.message; }
+        emPaint();
+        if (em.send && !["sent", "failed"].includes(em.send.status)) emPoll(id); else invalidate("emailsends");
+      }, 2500);
+    }
+    async function emSend(test) {
+      const em = state.em; if (!em || em.busy) return;
+      if (!em.subject.trim()) { em.msg = "Add a subject"; emPaint(); return; }
+      em.busy = true; em.msg = ""; emPaint();
+      try {
+        const body = { ...emWho(em), label: em.label, subject: em.subject, test, ...(em.mode === "kit" ? { html: em.html } : { text: em.text }) };
+        const r = await apiFetch("POST", "/api/email/send", body);
+        Object.assign(em, { sendId: r.id, send: { status: "queued", total: test ? 1 : (em.counts || {}).total, tagged: 0, test }, confirm: false });
+        emPoll(r.id);
+      } catch (e) { em.msg = e.message || "Couldn't send"; }
+      em.busy = false; emPaint();
+    }
+    window.emSendTest = () => emSend(true);
+    window.emSendList = () => { const em = state.em; if (!em) return; if (!em.confirm) { em.confirm = true; emPaint(); return; } emSend(false); };
+    window.emMode = m => { state.em.mode = m; if (m === "kit") emLoadTpls(); emPaint(); };
+    window.emSet = (k, v) => { state.em[k] = v; if (k === "subject" || k === "text" || k === "html") { state.em.confirm = false; const p = document.getElementById("em-prev"); if (p && k !== "subject") p.srcdoc = emPreviewDoc(); } };
+    async function emLoadTpls() {
+      if (emTpls) return;
+      try { emTpls = (await getJSON("/api/email/templates")).emails; } catch { emTpls = []; }
+      emPaint();
+    }
+    window.emPickTpl = async id => {
+      const em = state.em; em.tplId = id; if (!id) { em.html = ""; emPaint(); return; }
+      em.msg = "Loading the email…"; emPaint();
+      try { const t = await getJSON(`/api/email/templates/${Number(id)}`); Object.assign(em, { subject: t.subject, html: t.html, msg: "" }); }
+      catch (e) { em.msg = e.message || "Couldn't load that email"; }
+      emPaint();
+    };
+    // the preview: Kit's name field reads "(name)"; scripts never run (sandboxed frame)
+    function emPreviewDoc() {
+      const em = state.em, NAME = /\{\{\s*subscriber\.first_name[^}]*\}\}/g;
+      const body = em.mode === "kit" ? String(em.html || "") : String(em.text || "").split(/\n\s*\n/).filter(x => x.trim()).map(p => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+      return `<!doctype html><meta charset="utf-8"><style>body{font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937;margin:16px;}img{max-width:100%;height:auto}</style>${body.replace(NAME, "(name)").replace(/\{name\}/g, "(name)")}`;
+    }
+    function emPaint() {
+      let w = document.getElementById("fg-em");
+      const em = state.em;
+      if (!em) { if (w) w.remove(); return; }
+      if (!w) { w = document.createElement("div"); w.id = "fg-em"; w.className = "drw-wrap em-wrap"; document.body.appendChild(w); }
+      const c = em.counts, s = em.send, live = c && c.live;
+      const who = !c ? "Counting the people…" : `<b>${fmtNum(c.total)}</b> ${c.total === 1 ? "person" : "people"}${c.notInKit ? ` · ${fmtNum(c.notInKit)} not in Kit yet, they'll be added` : ""}${c.cantSend ? ` · ${fmtNum(c.cantSend)} unsubscribed or bounced, Kit won't send to them` : ""}`;
+      const sending = s && !["sent", "failed"].includes(s.status);
+      const status = !s ? "" : s.status === "sent" ? `<div class="em-ok">${s.test ? "Test sent to you" : `Sent to ${fmtNum(s.tagged || s.total)} people`} · Kit is delivering it.</div>`
+        : s.status === "failed" ? `<div class="em-bad">Couldn't send: ${esc(s.error || "")}${s.tagged ? ` (stopped after ${fmtNum(s.tagged)})` : ""}</div>`
+        : `<div class="em-note">Sending… ${s.added ? `added ${fmtNum(s.added)} to Kit · ` : ""}${fmtNum(s.tagged || 0)} of ${fmtNum(s.total || 0)} ready</div>`;
+      const n = c ? c.total - (c.cantSend || 0) : 0;
+      w.innerHTML = `<div class="drw-back" onclick="emClose()"></div><aside class="drw em" role="dialog" aria-modal="true" aria-label="Send email">
+        <div class="drw-top"><b class="em-title">Send email · ${esc(em.label)}</b><button class="btn btn-sm" onclick="emClose()">Close</button></div>
+        <div class="drw-body em-body">
+          <div class="em-to"><span>To</span><div>${who}</div></div>
+          <div class="seg pj-seg em-mode" role="tablist">${[["write", "Write new"], ["kit", "Start from a Kit email"]].map(([k, l]) => `<button class="${em.mode === k ? "on" : ""}" onclick="emMode('${k}')">${l}</button>`).join("")}</div>
+          ${em.mode === "kit" ? `<label class="em-f"><span>Kit email</span><select class="select-control" onchange="emPickTpl(this.value)"><option value="">${emTpls ? "Pick a past email" : "Loading…"}</option>${(emTpls || []).map(t => `<option value="${t.id}" ${String(em.tplId) === String(t.id) ? "selected" : ""}>${esc(fmtDate(String(t.sendAt || "").slice(0, 10)))} · ${esc(t.subject)}</option>`).join("")}</select></label>` : ""}
+          <label class="em-f"><span>Subject</span><input class="search-input" value="${esc(em.subject)}" oninput="emSet('subject', this.value)" placeholder="e.g. Hi {name}, your class link" maxlength="200"></label>
+          ${em.mode === "write" ? `<label class="em-f"><span>Email</span><textarea class="em-text" rows="9" oninput="emSet('text', this.value)" placeholder="Write the email. {name} becomes their first name.">${esc(em.text)}</textarea></label>`
+            : em.html ? `<details class="em-code"><summary>Edit the email code</summary><textarea class="em-text" rows="8" oninput="emSet('html', this.value)">${esc(em.html)}</textarea></details>` : ""}
+          <div class="em-f"><span>Preview</span><iframe id="em-prev" class="em-prev" sandbox="" title="Preview" srcdoc="${esc(emPreviewDoc())}"></iframe></div>
+          ${em.msg ? `<div class="em-bad">${esc(em.msg)}</div>` : ""}${status}
+          <div class="em-acts">
+            <button class="btn" onclick="emSendTest()" ${em.busy || sending ? "disabled" : ""}>Send a test to me</button>
+            ${!c ? "" : !live ? `<span class="em-note">Test mode: sending to the list is off. Ask Sai to switch it on.</span>`
+              : em.confirm ? `<button class="btn btn-primary em-yes" onclick="emSendList()" ${em.busy || sending ? "disabled" : ""}>Yes, send to ${fmtNum(n)} people</button><button class="btn" onclick="state.em.confirm=false; emPaint()">Cancel</button>`
+              : `<button class="btn btn-primary" onclick="emSendList()" ${!n || em.busy || sending ? "disabled" : ""}>Send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}</button>`}
+          </div>
+        </div></aside>`;
+    }
+    window.emPaint = emPaint;
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && state.em) window.emClose(); });
+    // Kit > Send: every email sent from the CRM, newest first
+    function kitSendHtml() {
+      const r = need("emailsends", () => getJSON("/api/email/sends"));
+      if (!r.data) return `<section class="card"><p class="muted">${r.error ? "Couldn't load the sends." : SKEL}</p></section>`;
+      const rows = r.data.sends;
+      return `<section class="card">
+        <div class="pj-bar"><h3>Sent from the CRM</h3><span>${r.data.live ? `<b class="em-live">Live</b>` : `<b class="em-test">Test mode</b>`}</span></div>
+        <p class="muted" style="margin:0 0 10px;">To send: tick people on any list (or open a person) and press <b>Send email</b>; or send to a People filter here: ${[["all", "All"], ["opened", "Opened, no click"], ["clicked", "Clicked"], ["none", "Never opened"]].map(([f, l]) => `<button class="btn btn-sm" onclick="openEmailSend({ label: 'Kit · ${l}', kitFilter: '${f}' })">${l}</button>`).join(" ")}</p>
+        ${rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>By</th><th>To</th><th>Subject</th><th class="num">People</th><th>Status</th></tr></thead><tbody>${rows.map(x => `<tr>
+          <td>${esc(fmtStamp(x.created_at))}</td><td>${esc(x.by_name || x.by_email || "")}</td><td>${esc(x.label || "")}</td><td>${esc(x.subject || "")}</td>
+          <td class="num">${fmtNum(x.tagged || 0)} / ${fmtNum(x.total || 0)}</td>
+          <td>${x.status === "sent" ? `<span class="pj-badge ok">${x.test ? "Test sent" : "Sent"}</span>` : x.status === "failed" ? `<span class="pj-badge no" title="${esc(x.error || "")}">Failed</span>` : `<span class="pj-badge no">${esc(x.status)}</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing sent from the CRM yet.</p>`}
+      </section>`;
     }
     function kitChatHtml(id, d) {
       const r = need(`kitchat:${id}`, () => getJSON(`/api/kit/chats/${id}`));

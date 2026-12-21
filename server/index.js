@@ -737,13 +737,15 @@ export function createApp() {
   // People as chats (Sai 21 Dec "like whats app"): the list, and one person's emails + tags
   // Send email from the CRM through Kit (Sai 21 Dec). Admins: any list; callers ("Team member"): call-list learners only.
   const SENDERS = requireRole("Admin", "Team member");
-  const sendBody = (req) => {
+  const sendBody = async (req) => {
     const b = req.body || {};
-    if (req.user.role !== "Admin" && (b.people || []).length) throw bad("Callers can send to their call lists only", 403);
-    return { learnerIds: (b.learnerIds || []).map(Number).filter(Number.isFinite).slice(0, 50000), people: (b.people || []).slice(0, 100000) };
+    if (req.user.role !== "Admin" && ((b.people || []).length || b.kitFilter)) throw bad("Callers can send to their call lists only", 403);
+    // a Kit People filter (e.g. "never opened") is looked up here, so the page doesn't download every row
+    const fromKit = b.kitFilter ? (await kit.kitChats({ filter: String(b.kitFilter), query: String(b.kitQuery || ""), limit: 200000 })).rows.map(r => ({ email: r.email, name: r.name })) : [];
+    return { learnerIds: (b.learnerIds || []).map(Number).filter(Number.isFinite).slice(0, 50000), people: [...(b.people || []).slice(0, 100000), ...fromKit] };
   };
   app.post("/api/email/recipients", SENDERS, h(async (req, res) => {
-    const r = await kitSend.resolveRecipients(sendBody(req));
+    const r = await kitSend.resolveRecipients(await sendBody(req));
     res.json({ total: r.list.length, inKit: r.inKit, notInKit: r.notInKit, cantSend: r.cantSend, live: kitSend.sendLive(), me: req.user.email });
   }));
   app.post("/api/email/send", SENDERS, h(async (req, res) => {
@@ -752,7 +754,7 @@ export function createApp() {
     const subject = String(b.subject || "").trim().slice(0, 200), html = b.html ? String(b.html) : kitSend.bodyHtml(b.text);
     if (!subject || !html) throw bad("Add a subject and the email text", 400);
     if (!test && !kitSend.sendLive()) throw bad("Live sending is off (test mode). Send a test to yourself, or ask to switch it on.", 409);
-    const recipients = test ? await kitSend.resolveRecipients({ people: [{ email: req.user.email, name: req.user.name }] }) : await kitSend.resolveRecipients(sendBody(req));
+    const recipients = test ? await kitSend.resolveRecipients({ people: [{ email: req.user.email, name: req.user.name }] }) : await kitSend.resolveRecipients(await sendBody(req));
     if (!recipients.list.length) throw bad("No one with an email", 400);
     const label = (test ? "Test · " : "") + String(b.label || "List").slice(0, 80);
     res.json({ ...(await kitSend.startSend({ by: { email: req.user.email, name: req.user.name }, label, subject, html, recipients, test })), test });

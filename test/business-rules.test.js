@@ -1061,3 +1061,11 @@ test("RULE Zoom names waiting more than 24 hours raise a red alert (Data contain
   const src = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
   assert.ok(src.includes('reviewVisible(m, c).filter(u => u.lastSeen && u.lastSeen < addDays(c.today, -1))') && src.includes('id: "unmatched-24h", severity: "red"'));
 });
+
+test("RULE send email: one panel everywhere - write new or start from a Kit email, a test to me, then the list (Sai 21 Dec)", () => {
+  assert.ok(html.includes("window.openEmailSend = (o) =>"));
+  assert.ok(html.includes('[["write", "Write new"], ["kit", "Start from a Kit email"]]'));
+  assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${fmtNum(n)} people"), "the list needs a second 'Yes' click");
+  assert.ok(html.includes('["send", "Send"]'), "Kit has a Send tab");
+  assert.ok(html.includes('sandbox="" title="Preview"'), "the preview never runs scripts");
+});
