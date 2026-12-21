@@ -6779,16 +6779,17 @@
           <div class="toolbar" style="margin:0;">
             <button class="btn btn-sm sess-filter-btn ${state.sessFiltersOpen || filtersOn ? "on" : ""}" onclick="toggleSessFilters()" aria-expanded="${!!state.sessFiltersOpen}" title="Filters, grid or table, status counts and the Zoom account">${iconSvg("eye", 15)} ${state.sessFiltersOpen || filtersOn ? "Hide options" : "Show options"}${filtersOn ? " · filters on" : ""}</button>
             <div class="sess-filters ${state.sessFiltersOpen || filtersOn ? "" : "folded"}">
-              <select class="select-control" aria-label="Session type" onchange="setSessFilter('type', this.value)">
-                ${opt("All", "All session types", f.type)}${SESS_TYPES.map(t => opt(t, t, f.type)).join("")}
-              </select>
-              <select class="select-control" aria-label="Status" onchange="setSessFilter('status', this.value)">
-                ${opt("All", "All statuses", f.status)}${SESS_STATES.map(t => opt(t, t, f.status)).join("")}
-              </select>
-              <select class="select-control" aria-label="Zoom account" onchange="setSessFilter('host', this.value)">
-                ${opt("All", "All Zoom accounts", f.host)}${hosts.map(h => opt(h, h, f.host)).join("")}
-              </select>
-              ${filtersOn ? `<button class="btn btn-sm" onclick="clearSessFilters()">Clear filters</button>` : ""}
+              ${(() => {
+                // review 21 Dec (section 13 on Sessions): the class as a switch, status and Zoom account behind one Filters button, chips for what is on
+                const nOn = (f.status !== "All" ? 1 : 0) + (f.host !== "All" ? 1 : 0);
+                const chips = [f.type !== "All" ? [f.type, "setSessFilter('type','All')"] : null, f.status !== "All" ? [f.status, "setSessFilter('status','All')"] : null, f.host !== "All" ? [f.host, "setSessFilter('host','All')"] : null].filter(Boolean);
+                return `<div class="fb-seg" role="radiogroup" aria-label="Class">${[["All", "All classes"], ...SESS_TYPES.map(t => [t, t])].map(([v, l]) => `<button role="radio" aria-checked="${f.type === v}" class="${f.type === v ? "on" : ""}" onclick="setSessFilter('type', '${v}')">${esc(l)}</button>`).join("")}</div>
+                  <div class="fb-pop"><button class="fb-btn ${nOn ? "on" : ""}" aria-expanded="${!!state.sessFOpen}" onclick="state.sessFOpen = !state.sessFOpen; render()">${iconSvg("filter", 14)} Filters${nOn ? ` <b class="fb-n">${nOn}</b>` : ""}</button>
+                    ${state.sessFOpen ? `<div class="fb-panel" role="dialog" aria-label="Status and Zoom account"><div class="fb-sec"><b>Status</b>${["All", ...SESS_STATES].map(t => `<button class="fb-opt ${f.status === t ? "on" : ""}" onclick="setSessFilter('status', '${t}')">${esc(t === "All" ? "All statuses" : t)}</button>`).join("")}</div>
+                      <div class="fb-sec"><b>Zoom account</b>${["All", ...hosts].map(h => `<button class="fb-opt ${f.host === h ? "on" : ""}" onclick="setSessFilter('host', '${esc(h)}')">${esc(h === "All" ? "All Zoom accounts" : h)}</button>`).join("")}</div>
+                      <div class="fb-foot"><button class="gs-link" onclick="clearSessFilters()">Clear</button><button class="btn btn-sm btn-primary" onclick="state.sessFOpen = false; render()">Done</button></div></div>` : ""}</div>
+                  ${chips.length ? `<div class="fb-chips" style="width:100%;">${chips.map(([l, go]) => `<span class="fb-chip">${esc(l)}<button aria-label="Remove ${esc(l)}" onclick="${go}">×</button></span>`).join("")}<button class="gs-link" onclick="clearSessFilters()">Clear all</button></div>` : ""}`;
+              })()}
             </div>
             <div class="segmented" role="tablist" aria-label="Sessions view mode">
               <button class="seg-btn ${state.sessionsView === "calendar" ? "active" : ""}" role="tab" aria-selected="${state.sessionsView === "calendar"}" onclick="setSessionsView('calendar')">Weekly grid</button>
@@ -8063,6 +8064,9 @@
         const phone = String(r.phone || "").toLowerCase();
         return name.includes(q) || email.includes(q) || phone.includes(q);
       });
+      // review 21 Dec (pointer 19): Showcase invites sort by any number column (click again to reverse)
+      const DIA_SORT = { reg: r => r.regularityScore || 0, run: r => r.regularRunNow || r.bestRegularRun || 0, min: r => r.totalMinutes || 0, qa: r => r.qaWeeks || 0, name: r => String(r.name || "").toLowerCase() };
+      if (activeTab.id === "diamond" && DIA_SORT[state.diaSort]) { const f = DIA_SORT[state.diaSort], dir = state.diaDir === "asc" ? 1 : -1; visibleRows.sort((a, b) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0) * dir); }
       const listsPg = pageOf(visibleRows, state.listsLimit, LIST_PAGE);
       const shown = listsPg.rows;
       window.__currentListData = { tab: activeTab, rows: visibleRows };
@@ -8138,7 +8142,7 @@
               <label class="lw-q"><input type="search" id="lists-search" placeholder="Search name, phone or email" aria-label="Search this list" value="${esc(state.listsSearch)}" oninput="setListsSearch(this.value)" /></label>
               ${activeTab.id === "diamond" ? `
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
-              ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("list", 14)} Filters${nFilters ? ` · ${nFilters}` : ""}</button>` : ""}
+              ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("filter", 14)} Filters${nFilters ? ` <b class="fb-n">${nFilters}</b>` : ""}</button>` : ""}
               ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Opens a check first: who gets it and the message, then Send">${iconSvg("message", 14)} WhatsApp ${fmtNum(tabCount(activeTab))} · ${esc(activeTab.label)}</button>` : ""}
               ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
               <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>` : ""}
@@ -8156,9 +8160,15 @@
                       ${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${lf[k] === v ? "selected" : ""}>${esc(t)}</option>`; }).join("")}
                     </select>
                   </label>`).join("")}
-                ${nFilters ? `<button class="link-btn" onclick="clearListsFilters()">Clear filters</button>` : ""}
                 <span class="lw-fp-n">${fmtNum(visibleRows.length)} of ${fmtNum(activeTab.rows.length)} shown</span>
-              </div>` : ""}`}
+              </div>` : ""}
+            ${filterable && nFilters ? (() => {
+              // review 21 Dec (section 13 on the Call list): what is on, as chips, each with its own x
+              const W = { band: { Solid: "Comes regularly", Okay: "Comes sometimes", Slipping: "Rarely comes", First: "First week", None: "Not come yet" }, followup: { Due: "Follow-up due", Set: "Has a follow-up date" } };
+              const name = (k, v) => (W[k] && W[k][v]) || (k === "called" ? v : k === "practice" ? (v === "Yes" ? "Came to practice" : "No practice") : v);
+              const on = ["called", "practice", "band", "followup"].filter(k => lf[k] && lf[k] !== "All");
+              return `<div class="fb-chips">${on.map(k => `<span class="fb-chip">${esc(name(k, lf[k]))}<button aria-label="Remove" onclick="setListsFilter('${k}', 'All')">×</button></span>`).join("")}<button class="gs-link" onclick="clearListsFilters()">Clear all</button></div>`;
+            })() : ""}`}
       `;
       if (allMode) {
         el.innerHTML = html;
@@ -8222,7 +8232,8 @@
             ${isAdmin() ? `<button class="btn btn-sm btn-primary" ${sel.size ? "" : "disabled"} onclick="copyDiamondPicked()">${iconSvg("copy", 14)} Copy their numbers</button>` : ""}</div>
           <div class="table-wrap lists-table">
             <table class="data-table">
-              <thead><tr><th><span class="visually-hidden">Invite</span></th><th>Learner</th><th class="pv-hide-sm">Phone</th><th class="pv-hide">Flute</th><th class="num">Regularity</th><th class="num">Sundays in a row</th><th class="num">Total min</th><th class="num">Q&amp;A weeks</th></tr></thead>
+              <thead><tr><th><span class="visually-hidden">Invite</span></th>${(() => { const h = (k, l, c = "num") => `<th class="${c} mc-sort ${state.diaSort === k ? "on" : ""}"><button onclick="diaSortBy('${k}')">${l}${state.diaSort === k ? (state.diaDir === "asc" ? " ▲" : " ▼") : ""}</button></th>`;
+                return `${h("name", "Learner", "")}<th class="pv-hide-sm">Phone</th><th class="pv-hide">Flute</th>${h("reg", "Regularity")}${h("run", "Sundays in a row")}${h("min", "Total min")}${h("qa", "Q&amp;A weeks")}`; })()}</tr></thead>
               <tbody>${shown.map(l => `
                 <tr>
                   <td><input type="checkbox" aria-label="Invite ${esc(l.name)}" ${sel.has(Number(l.id)) ? "checked" : ""} onchange="diamondPick(${Number(l.id)}, this.checked)" /></td>
@@ -9361,7 +9372,11 @@
       mcOnePick(k) { Object.assign(mcState(), { one: k, key: "", sess: k || null, at: null, limit: 100 }); render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
       // a click outside the period menu or the Filters panel closes it; Esc too (review 21 Dec, section 13)
-      mcCloseMenus(ev) { const st = state.mc; if (!st || !(st.perOpen || st.fOpen)) return; if (ev.type === "keydown" ? ev.key !== "Escape" : ev.target.closest(".fb-pop")) return; st.perOpen = false; st.fOpen = false; render(); },
+      mcCloseMenus(ev) {
+        const st = state.mc || {}, open = st.perOpen || st.fOpen || state.sessFOpen || state.listFOpen;
+        if (!open || (ev.type === "keydown" ? ev.key !== "Escape" : ev.target.closest(".fb-pop"))) return;
+        st.perOpen = false; st.fOpen = false; state.sessFOpen = false; state.listFOpen = false; render();
+      },
       mcPeriodPick(p) {
         if (p === "custom") { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), from = new Date(Date.now() + 330 * 60000 - 29 * 864e5).toISOString().slice(0, 10); p = `custom:${from}:${today}`; }
         Object.assign(mcState(), { period: p, one: "", key: "", sess: null, at: null, limit: 100 }); render();
@@ -12619,6 +12634,7 @@
       },
 
       diamondPick(id, on) { const s = state.diamondPick || (state.diamondPick = new Set()); on ? s.add(Number(id)) : s.delete(Number(id)); render(); },
+      diaSortBy(k) { state.diaDir = state.diaSort === k && state.diaDir !== "asc" ? "asc" : "desc"; state.diaSort = k; render(); },
       diamondPickAll(on) {
         const s = state.diamondPick || (state.diamondPick = new Set());
         if (!on) s.clear(); else for (const r of ((window.__currentListData || {}).rows || [])) s.add(Number(r.id));
