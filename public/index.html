@@ -3558,6 +3558,9 @@
     .chat-how summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
     .chat-how ul { margin: 6px 0 0; padding-left: 16px; }
     .chat-how li small { display: block; color: var(--text-muted); }
+    .chat-draft { margin: 6px 0 8px; border: 1px solid #E3D8C6; border-radius: 10px; background: #fff; overflow: hidden; }
+    .chat-draft pre { margin: 0; padding: 9px 11px; white-space: pre-wrap; word-wrap: break-word; font: inherit; font-size: 13px; line-height: 1.5; max-height: 280px; overflow-y: auto; }
+    .chat-draft-acts { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-top: 1px dashed #E3D8C6; background: #FBF8F3; }
     .chat-think { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
     .chat-think img { width: 84px; height: 84px; object-fit: cover; border-radius: 14px; background: #F3EEE4; }
     .chat-msg.typing { display: flex; gap: 4px; padding: 12px 14px; }
@@ -11897,8 +11900,20 @@
       if (role === "Team member") return ["My call list for today", "My callbacks due", "Find a learner by phone", "What should I say on a call?"];
       return ["How did last Sunday go?", "Who should we call today?", "Who paid but never came?", "Compare with the last batch"];
     }
-    // Plain text in, safe HTML out: **bold**, "- " bullets, line breaks, and #/page links
+    // Plain text in, safe HTML out: **bold**, "- " bullets, line breaks, and #/page links. A ```draft ... ``` block
+    // (Sai 21 Dec: "if they ask to reply draft it will also give so they can copy") becomes a box with Copy and,
+    // for those who can send email, "Use in Send email".
     function chatFormat(t) {
+      return String(t || "").split(/```draft[^\n]*\n?([\s\S]*?)(?:```|$)/).map((p, i) => (i % 2 ? chatDraftHtml(p) : chatLines(p))).join("");
+    }
+    function chatDraftHtml(d) {
+      const i = chat.drafts.push(String(d || "").replace(/^\s*\n/, "").replace(/\s+$/, "")) - 1;
+      const role = (state.user || {}).role;
+      const canSend = (role === "Admin" || role === "Team member") && typeof window.openEmailSend === "function";
+      return `<div class="chat-draft"><pre id="chat-draft-${i}">${esc(chat.drafts[i])}</pre>
+        <div class="chat-draft-acts"><button class="btn btn-sm" type="button" onclick="chatDraftCopy(${i})">Copy</button>${canSend ? `<button class="btn btn-sm" type="button" onclick="chatDraftEmail(${i})">Use in Send email</button>` : ""}</div></div>`;
+    }
+    function chatLines(t) {
       const lines = esc(String(t || "")).split(/\n/);
       let html = "", inList = false;
       for (const raw of lines) {
@@ -11914,6 +11929,7 @@
     const MIC_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/></svg>`;
     function renderChat() {
       chatMsgs(); // another login on this tab starts with an empty chat
+      chat.drafts = []; // filled by chatFormat as the messages are drawn (the Copy buttons point into it)
       let root = document.getElementById("chat-root");
       const show = !state.authRequired && !!state.user;
       if (!show) { if (root) root.innerHTML = ""; return; }
@@ -11966,6 +11982,32 @@
       const body = document.getElementById("chat-body");
       if (body) body.scrollTop = body.scrollHeight;
     }
+    // Copy the draft; if the browser blocks the clipboard, select its text so Ctrl+C works
+    window.chatDraftCopy = i => {
+      const text = chat.drafts[i];
+      if (text == null) return;
+      const select = () => {
+        const el = document.getElementById(`chat-draft-${i}`);
+        if (!el) return;
+        const r = document.createRange(); r.selectNodeContents(el);
+        const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        showToast("Selected. Press Ctrl+C to copy.");
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast("Copied"), select);
+      else select();
+    };
+    // Open Send email with the draft: a first line "Subject: ..." becomes the subject, the rest the email
+    window.chatDraftEmail = i => {
+      const text = chat.drafts[i];
+      if (text == null || typeof window.openEmailSend !== "function") return;
+      const lines = String(text).split("\n");
+      const m = /^\s*subject\s*:\s*(.*)$/i.exec(lines[0] || "");
+      window.openEmailSend({ label: "From the assistant", people: [] });
+      if (!state.em) return;
+      state.em.subject = m ? m[1].trim() : "";
+      state.em.text = (m ? lines.slice(1) : lines).join("\n").trim() + "\n";
+      window.emPaint();
+    };
     async function chatAskServer() {
       chat.busy = true; renderChat();
       try {

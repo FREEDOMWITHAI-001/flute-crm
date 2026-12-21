@@ -1,0 +1,100 @@
+// One person's journeys (moved out of index.js on 21 Dec so the assistant reads the same thing as the pages):
+// a learner's Hackathon timeline (GET /api/learners/:id/journey) and one person from start to end (GET /api/person).
+// Read-only.
+import { q } from "./db.js";
+import * as store from "./store.js";
+import { CALL_LISTS } from "./model.js";
+import { normEmail, phoneKey } from "./match.js";
+import { gosurilaNow } from "./gosurila.js";
+import * as mc from "./masterclass.js";
+import * as kit from "./kit.js";
+
+/** A learner's Hackathon timeline, newest first: calls, marks, nudges, life events and sessions, with counts. */
+export async function learnerJourney(id) {
+  const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
+  const acts = await q(`SELECT id, channel, action, note, by_name AS "by", created_at AS "at" FROM activity_logs WHERE learner_id = $1`, [id]);
+  const nudges = await q(`SELECT status, error, link, call_list AS "callList", for_sunday::text AS "forSunday", by_name AS "by", coalesce(sent_at, created_at) AS "at" FROM nudges WHERE learner_id = $1 AND status <> 'sending'`, [id]);
+  // Which list's message it was (8 Dec: every call list can send its own template)
+  const nudgeTitle = x => (!x.callList || x.callList === "just_slipped" ? "WhatsApp: nudge sent (missed Sunday)" : `WhatsApp sent (${CALL_LISTS.find(l => l.key === x.callList)?.label || x.callList})`);
+  const sessions = await store.learnerSessions(id);
+  const life = await store.learnerLifeEvents(id);
+  const cnt = (ch, a) => acts.filter(x => x.channel === ch && (!a || x.action === a)).length;
+  const counts = {
+    calls: calls.length,
+    whatsapp: cnt("whatsapp") + nudges.filter(n => n.status === "sent").length,
+    emailsSent: cnt("email", "Sent an email"), emailsOpened: cnt("email", "They opened it"), emailsClicked: cnt("email", "They clicked a link"), emailsReplied: cnt("email", "They replied"),
+    meetings: cnt("meeting"), notes: cnt("note"),
+    sessions: sessions.filter(s => s.came).length,
+    missedSundays: life.filter(x => x.kind === "missed").length,
+    registrations: life.filter(x => x.kind === "registered").length
+  };
+  const items = [
+    ...calls.map(x => ({ kind: "call", at: new Date(x.at).toISOString(), title: `Call: ${x.outcome}`, detail: [x.reason, x.followUp ? `follow up ${x.followUp}` : null].filter(Boolean).join(" · "), note: x.note, by: x.by })),
+    ...acts.map(x => ({ kind: x.channel, at: new Date(x.at).toISOString(), title: x.channel === "note" ? "Note" : `${{ whatsapp: "WhatsApp", email: "Email", meeting: "Meeting" }[x.channel]}: ${x.action}`, note: x.note, by: x.by })),
+    ...nudges.map(x => ({ kind: "whatsapp", at: new Date(x.at).toISOString(), title: x.status === "sent" ? nudgeTitle(x) : "WhatsApp: nudge failed", detail: x.status === "sent" ? `for Sunday ${x.forSunday} · ${x.link}` : x.error, by: x.by })),
+    ...life,
+    ...sessions.map(s => ({ kind: "session", at: new Date(`${s.date}T${/^\d{1,2}:\d{2}$/.test(s.startTime || "") ? s.startTime.padStart(5, "0") : "00:00"}:00+05:30`).toISOString(), title: `${s.came ? "Came to" : "Joined"} ${s.type}, week ${s.week}`, detail: `${s.minutes} min · ${s.batch} batch`, came: s.came }))
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return { counts, items };
+}
+
+/**
+ * One person from start to end, oldest first (Sai 18 Dec): masterclass sign-ups, masterclasses, purchases, the Hackathon
+ * journey when the same email/phone is a learner, Kit, GoSurila and WhatsApp. null when neither an email nor a phone is given.
+ */
+export async function personTimeline({ email = "", phone = "" } = {}) {
+  email = String(email || "").trim(); phone = String(phone || "").trim();
+  const person = await mc.personJourney({ email, phone });
+  if (!person) return null;
+  const ids = [...new Set([...person.ids, normEmail(email) && "e:" + normEmail(email), phoneKey(phone) && "p:" + phoneKey(phone)].filter(Boolean))];
+  const ems = ids.filter(k => k.startsWith("e:")).map(k => k.slice(2)), phs = ids.filter(k => k.startsWith("p:")).map(k => k.slice(2));
+  const learners = await q(`SELECT id, name FROM learners
+    WHERE lower(trim(coalesce(email, ''))) = ANY($1::text[]) OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ANY($2::text[]) ORDER BY id`, [ems.length ? ems : ["-"], phs.length ? phs : ["-"]]);
+  const hack = [];
+  for (const l of learners) hack.push(...(await learnerJourney(l.id)).items.map(x => ({ ...x, learnerId: l.id })));
+  // One purchase, one line: the sales sheet row and the TagMango payment of the same day are the same purchase
+  const istDay = at => new Date(new Date(at).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  const sales = person.items.filter(x => x.sale);
+  for (const x of hack.filter(x => x.kind === "paid")) {
+    const same = sales.find(s => istDay(s.at) === istDay(x.at));
+    if (same) { x.detail = [x.detail, same.detail].filter(Boolean).join(" · "); same.merged = true; }
+  }
+  // a purchase sorts after that day's masterclass (dates only, no time)
+  const sortAt = x => (x.kind === "paid" && (x.dateOnly || /T00:00:00/.test(x.at)) ? istDay(x.at) + "T23:59" : x.at);
+  // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
+  const kitP = await kit.kitPerson(ems).catch(() => null);
+  const kitItems = kitP && kitP.inKit ? [
+    ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
+    // Sai 21 Dec "all journeys must be better": the email's id (to open it as sent), subject and what they did with it
+    ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: o.clicked ? "clicked" : "opened", title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` })),
+    ...(kitP.sent || []).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: "sent", title: `Sent the email "${o.subject}"`, detail: "not opened" }))
+  ] : [];
+  // GoSurila (Data container, 21 Dec): account made, videos watched (one line a day), each evaluation with its score
+  const g = await gosurilaNow().catch(() => null);
+  const gsP = g && g.data && g.data.byEmail ? ems.map(e => g.data.byEmail.get(e)).find(Boolean) : null;
+  const gsItems = [];
+  let gosurila = null;
+  if (gsP) {
+    const cat = g.data.catalog || { steps: [], exercises: [] }, iso = m => new Date(m * 60000).toISOString();
+    gosurila = { activated: !!gsP.activated, videos: gsP.videos || 0, evals: gsP.evals || 0, bestScore: gsP.bestScore ?? null,
+      firstVideoAt: gsP.firstVideoAt || null, lastVideoAt: gsP.lastVideoAt || null, lastEvalAt: gsP.lastEvalAt || null, since: gsP.createdAt || null,
+      activeDays: (gsP.a || []).length };
+    if (gsP.createdAt) gsItems.push({ kind: "app", at: new Date(gsP.createdAt).toISOString(), title: "Made a GoSurila account" });
+    const days = new Map();
+    for (const [si, m] of gsP.v || []) { const at = iso(m), d = istDay(at); (days.get(d) || days.set(d, []).get(d)).push({ at, name: (cat.steps[si] || {}).name || "a video" }); }
+    for (const vs of days.values()) {
+      const names = [...new Set(vs.map(v => v.name))];
+      gsItems.push({ kind: "app", at: vs[0].at, title: names.length === 1 ? `Watched "${names[0]}" on GoSurila` : `Watched ${names.length} GoSurila videos`, detail: names.length > 1 ? names.slice(0, 6).join(" · ") + (names.length > 6 ? " …" : "") : "" });
+    }
+    for (const [ei, sc, m] of gsP.e || []) gsItems.push({ kind: "app", at: iso(m), title: `GoSurila evaluation: ${(cat.exercises[ei] || {}).name || "an exercise"}`, detail: sc != null ? `score ${sc}` : "" });
+  }
+  // WhatsApp (Data container, 21 Dec): every message with this number, ours with sent / delivered / read (from AiSensy)
+  const wa = phs.length ? await q(`SELECT m.dir, m.kind, m.body, m.template_name AS template, m.status, m.fail_reason AS fail, m.sent_by_name AS "byName", m.created_at AS at
+    FROM wa_messages m JOIN wa_threads t ON t.id = m.thread_id WHERE right(regexp_replace(t.phone, '\\D', '', 'g'), 10) = ANY($1::text[]) ORDER BY m.created_at`, [phs]).catch(() => []) : [];
+  const WA_ST = { sent: "sent", delivered: "delivered", read: "read", failed: "failed" };
+  const waItems = wa.map(m => ({ kind: "whatsapp", at: new Date(m.at).toISOString(),
+    title: m.dir === "in" ? `WhatsApp from them: ${String(m.body || "").slice(0, 90)}` : `WhatsApp ${WA_ST[m.status] || "sent"}: ${String(m.template || m.body || "").slice(0, 90)}`,
+    detail: [m.dir === "out" && m.byName ? `by ${m.byName}` : "", m.status === "failed" && m.fail ? m.fail : ""].filter(Boolean).join(" · ") }));
+  const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
+  return { name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila };
+}
