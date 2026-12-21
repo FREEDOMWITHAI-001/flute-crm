@@ -1005,3 +1005,12 @@ test("RULE Kit is read only: GET requests and the subscriber search, nothing els
   assert.deepEqual([...new Set(posts)], ['"/v4/subscribers/filter"'], "the only POST is the search");
   assert.ok(!/\/v4\/(tags\/[^"`]*\/subscribers"?\s*,\s*\{[^}]*POST|broadcasts"?\s*,\s*\{[^}]*POST|bulk)/.test(src), "no tagging, no sending, no bulk");
 });
+
+// Sai 21 Dec "hackathon tab not opening": the Hackathon link in the left menu opens the Hackathon page from every other
+// page (Kit, Masterclass, WhatsApp, a person, Customers); on GoSurila a Straight / Side pick only switches GoSurila
+test("RULE menu: Hackathon opens from every other page (Sai 21 Dec)", () => {
+  const src = html.slice(html.indexOf("      setFlute(p, ev) {"), html.indexOf("      changeRegion(r) {"));
+  assert.ok(src.includes('const stay = screen === "gosurila" && p !== "All";'));
+  assert.ok(src.includes('if (screen === "soon" || (OWN_SCREENS.includes(screen) && !stay)) navigate("#/overview"); else render();'));
+  for (const s of ["kit", "masterclass", "whatsapp", "person", "learners"]) assert.ok(html.includes(`"${s}"`) && /const OWN_SCREENS = \[\.\.\.CUSTOMER_SCREENS, [^\]]*\]/.test(html));
+});

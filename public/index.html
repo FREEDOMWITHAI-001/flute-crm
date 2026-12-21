@@ -11581,7 +11581,11 @@
         // The left menu's flute also switches the GoSurila page (Sai 19 Dec: picked a flute there, the list still showed both)
         if (state.gs) { state.gs.flute = p === "Phase 2" ? "side" : p === "Phase 1" ? "straight" : "both"; state.gs.limit = 50; }
         const { screen } = getRoute();
-        if (screen === "soon" || CUSTOMER_SCREENS.includes(screen)) navigate("#/overview"); else render();
+        // From any page that is not a Hackathon page (Customers, GoSurila, Masterclass, Kit, WhatsApp, a person) go to the
+        // Hackathon overview - Sai 21 Dec "hackathon tab not opening" from Kit / Masterclass: it only redrew that page
+        // (on GoSurila a Straight / Side pick under Hackathon still only switches GoSurila's flute)
+        const stay = screen === "gosurila" && p !== "All";
+        if (screen === "soon" || (OWN_SCREENS.includes(screen) && !stay)) navigate("#/overview"); else render();
       },
       changeRegion(r) { state.region = r; state.dash = { ...state.dash, region: r }; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
       // Paid learners -> the Learners page for this batch, with every filter cleared so the count matches
