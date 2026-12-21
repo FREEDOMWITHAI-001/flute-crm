@@ -1459,6 +1459,8 @@
     .kit-chat-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); max-height: 74px; overflow-y: auto; }
     .kit-chat-tags span { font-size: 11.5px; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 1px 8px; color: var(--text-secondary); }
     .wa-row.gone .wa-name { color: var(--text-muted); }
+    .kit-mail { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+    .kit-mail-people { display: block; } .kit-mail-people .table-wrap { background: var(--bg-surface); }
     .pj-kit .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-kit .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -8436,6 +8438,9 @@
         } }]
       });
     }
+    // Emails like the People tab (Sai 21 Dec "can we show sent templates?"): the emails on the left, newest first; tap one
+    // for the email as it was sent (Kit's own copy, in a locked frame) with its numbers and who opened / clicked it
+    const kitTo = a => { const [inc, not] = String(a || "Everyone").split(/, not /); return { inc: inc.replace(/ \+ /g, " · "), not: not ? `Not: ${not.replace(/ \/ /g, ", ")}` : "" }; };
     function kitEmailsHtml() {
       const st = kitState();
       const r = need("kitemails", () => getJSON("/api/kit/emails"));
@@ -8444,32 +8449,43 @@
       const list = r.data.emails.filter(e => !qq || `${e.subject} ${e.audience}`.toLowerCase().includes(qq));
       const shown = list.slice(0, st.limit);
       const pick = st.email && r.data.emails.find(e => e.id === st.email);
-      return `
-        ${pick ? kitEmailPeopleHtml(pick) : ""}
-        <section class="card">
-          <div class="gs-tools"><input class="search-input" type="search" placeholder="Search subject or who it went to" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" /></div>
-          <div class="table-wrap"><table class="data-table kit-emails"><thead><tr><th>Sent</th><th>Email</th><th class="num">Got it</th><th class="num">Opened</th><th class="num">Clicked</th><th class="num">Unsubscribed</th></tr></thead><tbody>
-            ${shown.map(e => { const can = isAdmin() && e.people;
-              return `<tr class="${st.email === e.id ? "on" : ""}"><td>${esc(e.sendAt ? fmtStamp(e.sendAt) : "–")}${e.status !== "completed" ? `<small class="gs-sub">${esc(e.status || "")}</small>` : ""}</td>
-                <td><b>${esc(e.subject || "(no subject)")}</b><small class="gs-sub">to: ${esc(e.audience)}</small></td>
-                <td class="num">${e.recipients == null ? "–" : fmtNum(e.recipients)}</td>
-                <td class="num">${can ? `<button class="link-btn" onclick="kitEmail(${e.id}, 'opened')">${fmtNum(e.opened || 0)}</button>` : fmtNum(e.opened || 0)}<small class="gs-sub">${e.openRate == null ? "" : `${Math.round(Number(e.openRate))}%`}</small></td>
-                <td class="num">${can ? `<button class="link-btn" onclick="kitEmail(${e.id}, 'clicked')">${fmtNum(e.clicks || 0)}</button>` : fmtNum(e.clicks || 0)}</td>
-                <td class="num">${fmtNum(e.unsubscribes || 0)}</td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">No emails.</td></tr>`}
-          </tbody></table></div>
-          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="kitMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
-          <p class="gs-foot">Tap an opened or clicked number to see the people. Opens are counted by Kit; some phones (Apple Mail) mark an email opened by themselves, so clicks are the surer sign.</p>
-        </section>`;
+      const pct = e => (e.openRate == null ? kitPct(e.opened, e.recipients) : `${Math.round(Number(e.openRate))}%`);
+      const rows = shown.map(e => `
+          <a class="wa-row ${st.email === e.id ? "on" : ""}" href="javascript:void 0" onclick="kitEmail(${e.id}, 'email')" ${st.email === e.id ? 'aria-current="true"' : ""}>
+            <span class="wa-row-main">
+              <span class="wa-row-top"><span class="wa-name">${esc(e.subject || "(no subject)")}</span><span class="wa-time">${esc(e.sendAt ? waWhen(e.sendAt) : e.status || "")}</span></span>
+              <span class="wa-prev" title="${esc(e.audience)}">to ${esc(kitTo(e.audience).inc)}</span>
+              <span class="wa-meta"><span class="wa-tag">${e.recipients == null ? "–" : fmtNum(e.recipients)} got it</span><span class="wa-tag">${pct(e)} opened</span>${e.clicks ? `<span class="wa-new">${fmtNum(e.clicks)} clicked</span>` : ""}</span>
+            </span>
+          </a>`).join("") + (list.length > shown.length ? `<div class="wa-note"><button class="btn btn-sm" onclick="kitMore()">Show more</button></div>` : "");
+      return `<div class="wa-grid kit-chat-grid ${pick ? "has-chat" : ""}">
+        <section class="wa-pane wa-list-pane" aria-label="Emails sent">
+          <div class="wa-list-head"><input id="kit-eq" class="wa-search" type="search" placeholder="Search subject or tag" aria-label="Search emails" autocomplete="off" value="${esc(st.q)}" oninput="kitSearch(this.value)" /></div>
+          <div class="wa-rows">${rows || `<div class="wa-note">No emails.</div>`}</div>
+        </section>
+        <section class="wa-pane wa-chat-pane" aria-label="The email">${pick ? kitEmailPaneHtml(pick) : `<div class="wa-note" style="margin:auto;">Pick an email to see it as it was sent, and who opened it.</div>`}</section>
+      </div>`;
+    }
+    function kitEmailPaneHtml(e) {
+      const st = kitState(), to = kitTo(e.audience), can = isAdmin() && e.people;
+      const tab = (k, label) => `<button class="wa-chip ${st.kind === k ? "on" : ""}" aria-pressed="${st.kind === k}" onclick="kitEmail(${e.id}, '${k}')">${label}</button>`;
+      return `<div class="wa-chat-head">
+          <button class="btn btn-sm wa-back" onclick="kitEmail(null)" aria-label="Back to emails">${iconSvg("chevronLeft", 16)}</button>
+          <div style="min-width:0;flex:1;"><h2>${esc(e.subject || "(no subject)")}</h2>
+            <div class="wa-sub"><span>${esc(e.sendAt ? fmtStamp(e.sendAt) : e.status || "")}</span><span title="${esc(to.not)}">to ${esc(to.inc)}</span></div>
+            <div class="wa-sub"><span><b>${e.recipients == null ? "–" : fmtNum(e.recipients)}</b> got it</span><span><b>${fmtNum(e.opened || 0)}</b> opened${e.openRate == null ? "" : ` (${Math.round(Number(e.openRate))}%)`}</span><span><b>${fmtNum(e.clicks || 0)}</b> clicked</span><span><b>${fmtNum(e.unsubscribes || 0)}</b> unsubscribed</span></div></div>
+        </div>
+        <div class="kit-chat-tags">${tab("email", "The email")}${can ? tab("opened", `Who opened`) + tab("clicked", `Who clicked`) : ""}</div>
+        ${st.kind === "email" || !can ? `<iframe class="kit-mail" src="/api/kit/emails/${Number(e.id)}/preview" title="The email as sent" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe>`
+          : `<div class="wa-msgs kit-mail-people">${kitEmailPeopleHtml(e)}</div>`}`;
     }
     function kitEmailPeopleHtml(e) {
       const st = kitState(), key = `kitpeople:${e.id}:${st.kind}`;
       const r = need(key, () => getJSON(`/api/kit/emails/${e.id}/people?kind=${st.kind}`));
       const list = r.data ? r.data.people : [];
-      return `<section class="card" id="kit-people">
-        <div class="pj-bar"><h3>${st.kind === "clicked" ? "Clicked" : "Opened"}: ${esc(e.subject)} <small class="muted">· ${esc(e.sendAt ? fmtStamp(e.sendAt) : "")}</small></h3>
-          <span><button class="btn btn-sm" onclick="kitEmail(${e.id}, '${st.kind === "clicked" ? "opened" : "clicked"}')">Show ${st.kind === "clicked" ? "who opened" : "who clicked"}</button>
-          ${list.length ? `<button class="btn btn-sm" onclick="kitExportEmail()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>` : ""}
-          <button class="btn btn-sm" onclick="kitEmail(null)">Close</button></span></div>
+      return `<section id="kit-people" style="width:100%;">
+        <div class="pj-bar"><h3>${fmtNum(list.length)} ${st.kind === "clicked" ? "clicked" : "opened"}</h3>
+          <span>${list.length ? `<button class="btn btn-sm" onclick="kitExportEmail()">${iconSvg("download", 14)} CSV</button>` : ""}</span></div>
         ${!r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : "Loading…"}</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Clicked</th></tr></thead><tbody>
           ${list.slice(0, 500).map(p => `<tr><td>${personLink({ email: p.email, name: p.name }, esc(p.name || "–"))}</td><td>${esc(p.email)}</td><td>${p.clicked ? "Yes" : ""}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Nobody.</td></tr>`}
         </tbody></table></div>${list.length > 500 ? `<p class="muted">First 500 shown; the CSV has all ${fmtNum(list.length)}.</p>` : ""}`}
@@ -8509,7 +8525,7 @@
       kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
       kitPeopleMore() { kitState().plimit += 120; render(); },
       kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); render(); },
-      kitEmail(id, kind) { Object.assign(kitState(), { email: id, kind: kind || "opened" }); render(); if (id) setTimeout(() => document.getElementById("kit-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); },
+      kitEmail(id, kind) { Object.assign(kitState(), { email: id, kind: kind || "email" }); render(); },
       kitSearch(v) { Object.assign(kitState(), { q: v, limit: 100 }); render(); },
       kitMore() { kitState().limit += 200; render(); },
       async kitSync() {

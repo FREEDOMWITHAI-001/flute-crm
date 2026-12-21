@@ -377,6 +377,20 @@ export async function kitEmails({ all = false } = {}) {
       audience: audienceOf(typeof e.audience === "string" ? JSON.parse(e.audience) : e.audience, tagNames, segNames),
       recipients: e.recipients, opened: e.opened, clicks: e.clicks, unsubscribes: e.unsubscribes, openRate: e.open_rate, clickRate: e.click_rate, people: !!e.people_at }));
 }
+// What an email looked like (Sai 21 Dec "can we show sent templates?"): Kit's own copy of a one-off email, read with a GET
+// when someone opens it and kept in memory (a sent email doesn't change). Kit's {{ subscriber.first_name }} reads "(name)".
+const contentMemo = new Map();
+export async function kitEmailContent(id, { fetchImpl = fetch } = {}) {
+  if (contentMemo.has(id)) return contentMemo.get(id);
+  const b = (await kitFetch(`/v4/broadcasts/${Number(id)}`, { gap: 0, fetchImpl })).broadcast;
+  if (!b) return null;
+  const html = String(b.content || "").replace(/\{\{\s*subscriber\.first_name[^}]*\}\}/g, "(name)").replace(/\{%[^%]*%\}/g, "").replace(/\{\{[^}]*\}\}/g, "");
+  const out = { id: Number(b.id), subject: plainSubject(b.subject), preview: plainSubject(b.preview_text || ""), html };
+  if (contentMemo.size > 300) contentMemo.clear();
+  contentMemo.set(id, out);
+  return out;
+}
+
 /** Who opened (or clicked) one email, with whether we know them (masterclass, bought). */
 export async function kitEmailPeople(id, kind = "opened") {
   const rows = await q(`SELECT p.email, p.first_name AS name, o.clicked FROM kit_opens o JOIN kit_people p ON p.id = o.person_id

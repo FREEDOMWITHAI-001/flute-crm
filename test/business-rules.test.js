@@ -1014,3 +1014,13 @@ test("RULE menu: Hackathon opens from every other page (Sai 21 Dec)", () => {
   assert.ok(src.includes('if (screen === "soon" || (OWN_SCREENS.includes(screen) && !stay)) navigate("#/overview"); else render();'));
   for (const s of ["kit", "masterclass", "whatsapp", "person", "learners"]) assert.ok(html.includes(`"${s}"`) && /const OWN_SCREENS = \[\.\.\.CUSTOMER_SCREENS, [^\]]*\]/.test(html));
 });
+
+// Sai 21 Dec "in kit email can we show sent templates?": each one-off email as Kit sent it, in a locked frame - its own
+// page with no scripts or forms, framed only by this site, and a sandboxed iframe (links open in a new tab)
+test("RULE Kit email preview: locked page in a sandboxed frame (Sai 21 Dec)", () => {
+  const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  const route = idx.slice(idx.indexOf('app.get("/api/kit/emails/:id/preview"'), idx.indexOf("// People as chats (Sai 21 Dec"));
+  assert.ok(route.includes(`"Content-Security-Policy": "default-src 'none';`) && route.includes("form-action 'none'") && route.includes("frame-ancestors 'self'"));
+  assert.ok(!/script-src/.test(route), "no scripts in the email page");
+  assert.ok(html.includes('sandbox="allow-popups allow-popups-to-escape-sandbox"'), "the frame can't run scripts or reach the CRM");
+});
