@@ -1471,6 +1471,11 @@
     .mc-sort button { border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; padding: 0; } .mc-sort.on button { color: #0A4434; }
     thead th { position: sticky; top: 0; z-index: 2; }
     .mc-more { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 10px; } .mc-size { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--text-muted); } .mc-size .select-control { width: auto; }
+    .skel { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; padding: 4px 0; }
+    .skel i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #EEE9DF 25%, #F7F3EC 50%, #EEE9DF 75%); background-size: 200% 100%; animation: skel 1.2s infinite linear; }
+    .skel i:nth-child(2) { width: 85%; } .skel i:nth-child(3) { width: 60%; }
+    @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -4445,6 +4450,8 @@
       apiFetch("POST", "/api/exports", { kind, what, rows }).catch(() => { /* the export itself already happened */ });
     }
 
+    // review 21 Dec (pointer 6): one loading look everywhere - grey bars, not the word "Loading..."
+    const SKEL = `<span class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></span>`;
     function exportCSV(filename, headers, rows) {
       if (!isAdmin()) { showToast("Only an admin can export lists.", "error"); return; }
       logExport("csv", filename, rows.length);
@@ -5330,7 +5337,7 @@
                 ${canAccessHash("#/journey") ? `<button class="link-btn card-link" onclick="navigate('#/journey')">Open Retention →</button>` : ""}
               </div>
             </div>
-            <div class="chart-box">${newRetDetail().data ? '<canvas id="chart-new-ret" aria-label="New and returning learners each week" role="img"></canvas>' : `<p class="muted" style="margin:0;padding:24px 0;text-align:center;font-size:13px;">${newRetDetail().error ? "Couldn't load these numbers. Reload the page." : "Loading…"}</p>`}</div>
+            <div class="chart-box">${newRetDetail().data ? '<canvas id="chart-new-ret" aria-label="New and returning learners each week" role="img"></canvas>' : `<p class="muted" style="margin:0;padding:24px 0;text-align:center;font-size:13px;">${newRetDetail().error ? "Couldn't load these numbers. Reload the page." : SKEL}</p>`}</div>
           </div>
         </section>
       `;
@@ -5548,7 +5555,7 @@
       const tiles = [
         state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left Sunday class before ${DASH_RISK_MIN} min`, "Straight Flute, week 1 · call first", canDashPeople() ? "pickDashRisk()" : "") : "",
         tile(n("never_started") + n("came_before"), "paid, not in a class yet", `${fmtNum(n("never_started"))} never came · ${fmtNum(n("came_before"))} came before`, canLists ? "openListTab('never_started')" : ""),
-        dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : "",
+        dh ? tile((dh.unmatched || 0) + (dh.typoEmails || 0), "need attention", `${fmtNum(dh.unmatched || 0)} names to check${dh.typoEmails ? ` · ${fmtNum(dh.typoEmails)} email typo${dh.typoEmails === 1 ? "" : "s"}` : ""} · ${own && own.name ? `owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "no owner yet"}`, isAdmin() ? "navigate('#/review')" : dh.typoEmails && canDashPeople() ? "pickDashTypo()" : "") : "",
         // 11 Dec (Sai): WhatsApp can be checked from the Dashboard too: scheduled sends waiting, sent for this Sunday
         canLists ? (() => {
           const w = need(`nudgesched:${state.batchId}`, () => getJSON(`/api/batches/${state.batchId}/nudges/schedules`)).data;
@@ -5560,6 +5567,7 @@
         <section class="card td" aria-label="Today">
           <div class="td-h">${viewToggle ? `<div class="td-vt">${viewToggle}</div>` : ""}<h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2></div>
           <div class="td-ts">${tiles}</div>
+          ${dh && dh.typoEmails && canDashPeople() ? `<button class="gs-link td-typo" onclick="pickDashTypo()">See the ${fmtNum(dh.typoEmails)} email typo${dh.typoEmails === 1 ? "" : "s"}</button>` : ""}
           <div class="td-b">${canLists ? `<button class="btn btn-primary" onclick="openListTab(null); openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}${isAdmin() ? `<button class="btn" onclick="navigate('#/review')">Open Setup</button>` : ""}</div>
         </section>`;
     }
@@ -5609,7 +5617,7 @@
           </select></div>`;
       const { r } = dashTrend();
       if (r.error) return html + `<section class="card"><p class="muted" style="margin:0;">Couldn't load the trend. Reload the page.</p></section>`;
-      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
+      if (!r.data) return html + `<section class="card"><p class="muted" style="margin:0;">${SKEL}</p></section>`;
       const rows = r.data.rows;
       if (!rows.length) return html + `<section class="card"><p class="muted" style="margin:0;">No ${fl === "side" ? "Side" : "Straight"} Flute classes in Zoom yet.</p></section>`;
       const typeName = DASH_TYPE_SHORT[state.dash.type];
@@ -5687,10 +5695,7 @@
       const dot = st => (st === "Sync failed" ? "red" : st === "Partial" || st === "Never synced" || st === "Not connected" ? "amber" : "green");
       const short = n => (/zoom/i.test(n) ? "Zoom" : /tagmango/i.test(n) ? "TagMango" : n);
       const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) + " IST" : esc(String(s.status || "").toLowerCase())}</span>`);
-      if (dh) {
-        items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
-        if (dh.typoEmails) items.push(`<button class="trust-i warn" ${canDashPeople() ? `onclick="pickDashTypo()"` : "disabled"} title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). In this batch. Tap to see who. Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</button>`);
-      }
+      // review 21 Dec (pointer 8): names to check and email typos are to-dos - they are the Needs attention box in Today now
       if (isAdmin() && allowedScreens().includes("sync")) {
         const busy = state.syncRunning.zoom;
         items.push(`<button class="trust-i" ${busy ? "disabled" : ""} onclick="runSync('zoom')" title="Pull the latest Zoom reports now (the automatic sync does this ${syncEvery(boot).every})">${busy ? `<span class="spinner" aria-hidden="true"></span> Syncing Zoom…` : `${iconSvg("refresh", 13)} Sync Zoom now`}</button>`);
@@ -5720,7 +5725,7 @@
     function dashOriginHtml() {
       const r = dashOrigin();
       const o = r.data && r.data.origin;
-      if (!o) return r.data || r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">Loading…</p></section>`;
+      if (!o) return r.data || r.error ? "" : `<section class="card"><p class="muted" style="margin:0;">${SKEL}</p></section>`;
       const people = canDashPeople();
       const go = (origin, band) => (people ? `onclick="pickDashOrigin('${origin}'${band ? `,'${band}'` : ""})"` : "disabled");
       const short = g => String(g || "").replace(/ \d{4}$/, "");
@@ -5834,7 +5839,9 @@
       // Audit 7 Dec (U1): the At-risk card sits under the Straight card, in the space the taller Side card left empty
       // Sai 21 Dec "too much gap": the At risk card runs under both flutes, not under Straight only (empty space beside it)
       // Sai 21 Dec "these all in one line": Straight Flute, Side Flute and At risk after week 1 in one row
-      if (showS && showD) { const risk = dashRiskHtml(); return head + `<div class="grid-2 dash-cols ${risk ? "with-risk" : ""}">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}${risk}</div>`; }
+      // review 21 Dec (pointers 13, 59): one key for the colours - the % is against week 1 of the same class; arrows are the change in people
+      const key = `<p class="pop dash-key">% = this week against week 1 of the same class: <b class="text-green">green</b> at or above the ${goal != null ? esc(goal) + "%" : ""} goal · <b class="text-amber">amber</b> 40% to the goal · <b class="text-red">red</b> below 40% · ▲▼ = people up or down against week 1</p>`;
+      if (showS && showD) { const risk = dashRiskHtml(); return head + `<div class="grid-2 dash-cols ${risk ? "with-risk" : ""}">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}${risk}</div>${key}`; }
       return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>` + (showS ? dashRiskHtml() : "");
     }
 
@@ -5928,13 +5935,13 @@
       const ct = dashConcType();
       const tabs = `<div class="view-toggle" role="group" aria-label="Which class" style="margin-bottom:10px;">${[["learning", "Learning"], ["practice", "Practice"], ["qa", "Q&amp;A"]].map(([k, l]) => `<button aria-pressed="${k === ct}" onclick="setDashConcType('${k}')">${l}</button>`).join("")}</div>`;
       if (x.empty) return dashSection("dash-conc", title, esc(x.empty), tabs + `<p class="muted" style="margin:0;">No ${esc(x.empty)} class with Zoom data yet.</p>`);
-      if (!x.pick) return dashSection("dash-conc", title, "", `<p class="muted" style="margin:0;">${x.error ? "Couldn't load the classes." : "Loading…"}</p>`);
+      if (!x.pick) return dashSection("dash-conc", title, "", `<p class="muted" style="margin:0;">${x.error ? "Couldn't load the classes." : SKEL}</p>`);
       const off = dashOff();
       const breaks = ((batchById(boot, state.batchId) || {}).breakWeeks) || [];
       const brk = (a, b) => breaks.filter(d => d > a && (!b || d < b)).map(d => `<span class="sess-chip brk" title="Break week: no classes">Break · ${esc(shortDay(d))}</span>`).join("");
       const chips = tabs + `<div class="sess-chips">${x.list.map((s, i) => `<button class="sess-chip${s.id === x.pick.id ? " on" : ""}" onclick="setDashConc('${esc(s.id)}')">W${s.week + off} · ${esc(shortDay(s.date))}</button>${brk(s.date, x.list[i + 1] && x.list[i + 1].date)}`).join("")}</div>`;
       const s = x.det.data;
-      if (!s) return dashSection("dash-conc", title, esc(x.pick.type), chips + `<p class="muted">${x.det.error ? "Couldn't load this class." : "Loading…"}</p>`);
+      if (!s) return dashSection("dash-conc", title, esc(x.pick.type), chips + `<p class="muted">${x.det.error ? "Couldn't load this class." : SKEL}</p>`);
       const k = concStats(s);
       if (!k) return dashSection("dash-conc", title, esc(s.type), chips + `<p class="muted">No minute-by-minute data for this class.</p>`);
       const t = m => clockAdd(s.startTime, m);
@@ -5959,7 +5966,7 @@
     /** Engagement levels of the batch's flute: share of its sessions each person joined. */
     function dashEngagementHtml() {
       const r = dashEngagement();
-      if (!r.data) return dashSection("dash-eng", "Engagement", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : "Loading…"}</p>`);
+      if (!r.data) return dashSection("dash-eng", "Engagement", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : SKEL}</p>`);
       const e = r.data, people = canDashPeople();
       if (!e.total) return "";
       // 8 Dec (empty space): with one class everyone is "core", so one line until the 2nd class
@@ -5981,7 +5988,7 @@
     /** India vs Overseas: week 1, the latest week and the % kept, side by side. */
     function dashRegionHtml(off) {
       const parts = ["India", "Overseas"].map(reg => [reg, dashTrend(reg).r]);
-      if (parts.some(([, r]) => !r.data)) return dashSection("dash-region", "India vs Overseas", "", `<p class="muted" style="margin:0;">Loading…</p>`);
+      if (parts.some(([, r]) => !r.data)) return dashSection("dash-region", "India vs Overseas", "", `<p class="muted" style="margin:0;">${SKEL}</p>`);
       const rowsOf = reg => parts.find(([x]) => x === reg)[1].data.rows;
       const ids = [...new Set(rowsOf("India").concat(rowsOf("Overseas")).map(r => r.batchId))];
       const stat = (reg, id) => {
@@ -6035,7 +6042,7 @@
       const head = `<div class="card-header"><div><h2 class="card-title" style="color:${color};">${esc(title)}</h2><p class="card-subtitle">${esc(desc)}</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}${r.data && r.data.people.length && isAdmin() ? `<button class="btn btn-sm" onclick="downloadDashPeople()" title="Everyone in this list, opens in Excel · Admin only · logged">${iconSvg("download", 14)} Download for Excel</button>` : ""}</div></div>`;
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
-      if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">Loading…</p></section>`;
+      if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">${SKEL}</p></section>`;
       const ppl = pick.origin ? r.data.people.filter(x => x.origin === pick.origin && (!pick.band || x.band === pick.band)) : r.data.people;
       const shown = ppl.slice(0, 300), eng = !!(pick.level || pick.sessions);
       if (pick.origin) {
@@ -8394,7 +8401,7 @@
     const kitClassLabel = key => { const [k, day] = String(key || "").split(":"); return day ? `${KIT_MARKET[k] || k} · ${fmtDate(day)}` : ""; };
     function renderKit(el) {
       const r = need("kit", () => getJSON("/api/kit"));
-      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load Kit. Reload the page." : "Loading…"}</p></section>`; return; }
+      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load Kit. Reload the page." : SKEL}</p></section>`; return; }
       const d = r.data, st = kitState();
       clearTimeout(kitPollTimer);
       if (d.syncing) kitPollTimer = setTimeout(() => { if (getRoute().screen === "kit") invalidate("kit", "kitemails", "kitcheck"); }, 15000);
@@ -8454,7 +8461,7 @@
     }
     function kitChatHtml(id, d) {
       const r = need(`kitchat:${id}`, () => getJSON(`/api/kit/chats/${id}`));
-      if (!r.data) return `<div class="wa-note">${r.error ? `Couldn't load this person. ${esc(r.error.message || "")}` : "Loading…"}</div>`;
+      if (!r.data) return `<div class="wa-note">${r.error ? `Couldn't load this person. ${esc(r.error.message || "")}` : SKEL}</div>`;
       const c = r.data, t = c.totals;
       const items = [
         ...(c.since ? [{ at: c.since, kind: "joined" }] : []),
@@ -8574,7 +8581,7 @@
     function kitEmailsHtml() {
       const st = kitState();
       const r = need("kitemails", () => getJSON("/api/kit/emails"));
-      if (!r.data) return `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load the emails." : "Loading…"}</p></section>`;
+      if (!r.data) return `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load the emails." : SKEL}</p></section>`;
       const qq = st.q.toLowerCase();
       const list = r.data.emails.filter(e => !qq || `${e.subject} ${e.audience}`.toLowerCase().includes(qq));
       const shown = list.slice(0, st.limit);
@@ -8616,7 +8623,7 @@
       return `<section id="kit-people" style="width:100%;">
         <div class="pj-bar"><h3>${fmtNum(list.length)} ${st.kind === "clicked" ? "clicked" : "opened"}</h3>
           <span>${list.length ? `<button class="btn btn-sm" onclick="kitExportEmail()">${iconSvg("download", 14)} CSV</button>` : ""}</span></div>
-        ${!r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : "Loading…"}</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Clicked</th></tr></thead><tbody>
+        ${!r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : SKEL}</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Clicked</th></tr></thead><tbody>
           ${list.slice(0, 500).map(p => `<tr><td>${personLink({ email: p.email, name: p.name }, esc(p.name || "–"))}</td><td>${esc(p.email)}</td><td>${p.clicked ? "Yes" : ""}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Nobody.</td></tr>`}
         </tbody></table></div>${list.length > 500 ? `<p class="muted">First 500 shown; the CSV has all ${fmtNum(list.length)}.</p>` : ""}`}
       </section>`;
@@ -8632,7 +8639,7 @@
         <section class="card">
           <div class="gs-chips" role="tablist">${checks.map(x => `<button class="gs-chip ${x.key === cur.key ? "on" : ""}" role="tab" aria-selected="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')">${esc(x.label)} <b>${fmtNum(x.n)}</b></button>`).join("")}</div>
           <div class="gs-listhead"><b>${esc(cur.label)}</b> · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}<p class="gs-note">${esc(cur.help)}</p></div>
-          ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : "Loading…"}</p>` : `
+          ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : SKEL}</p>` : `
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="kitExportCheck()">${iconSvg("download", 14)} CSV (${fmtNum(rows.length)})</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>${cur.key.startsWith("paid") ? "Bought" : cur.key === "kit_paid_not_ours" ? "" : "Last masterclass"}</th><th>Kit tag</th></tr></thead><tbody>
@@ -9277,7 +9284,7 @@
               </div>
             </section>
             <section class="card gs-graph"><h3>People in the room, minute by minute <small>· ${(st.srcF || "all") !== "all" ? "everyone in the room (the Source filter is not applied to this line) · " : ""}${isAdmin() ? "tap the line to see who was there" : "hover for the numbers"}</small></h3>
-              ${r.data ? `<div class="chart-box" style="height:280px"><canvas id="mc-c-room" role="img" aria-label="People in the room each minute"></canvas></div>` : `<p class="muted">${r.error ? esc(r.error.message) : "Loading…"}</p>`}
+              ${r.data ? `<div class="chart-box" style="height:280px"><canvas id="mc-c-room" role="img" aria-label="People in the room each minute"></canvas></div>` : `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>`}
             </section>
             ${at ? mcInRoomHtml(at, st) : ""}
           </div>
@@ -9429,7 +9436,7 @@
     function renderGosurila(el) {
       const key = `gosurila:${state.batchId}:${state.region}`;
       const r = need(key, () => getJSON(`/api/batches/${state.batchId}/gosurila?region=${encodeURIComponent(state.region)}`));
-      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load GoSurila. Reload the page." : "Loading…"}</p></section>`; return; }
+      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load GoSurila. Reload the page." : SKEL}</p></section>`; return; }
       const d = r.data;
       clearTimeout(gsPollTimer);
       if (d.loading) gsPollTimer = setTimeout(() => { if (getRoute().screen === "gosurila") invalidate("gosurila"); }, 15000);
@@ -10206,7 +10213,7 @@
         const u = need(`datacheck:${st.open}`, () => getJSON(`/api/datacheck/${st.open}`));
         const c = d && d.checks.find(x => x.key === st.open);
         list = `<div class="dc-list"><div class="pj-bar"><h3>Not tied: ${esc(c ? c.label : "")}</h3><span>${u.data ? `<button class="btn btn-sm" onclick="dcCsv()">${iconSvg("download", 14)} CSV</button>` : ""} <button class="btn btn-sm" onclick="dcOpen(null)">Close</button></span></div>
-          ${!u.data ? `<p class="muted">Loading…</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>${st.open === "meta" ? "Ad ID in the sheet" : st.open === "sales" ? "Bought" : ""}</th></tr></thead><tbody>
+          ${!u.data ? `<p class="muted">${SKEL}</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>${st.open === "meta" ? "Ad ID in the sheet" : st.open === "sales" ? "Bought" : ""}</th></tr></thead><tbody>
             ${u.data.people.slice(0, 300).map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}</td><td>${esc(p.email)}</td><td>${esc(p.phone)}</td><td>${esc(p.adId || p.day || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody.</td></tr>`}
           </tbody></table></div>${u.data.people.length > 300 ? `<p class="muted">First 300 shown; the CSV has ${fmtNum(u.data.people.length)}.</p>` : ""}`}</div>`;
       }
