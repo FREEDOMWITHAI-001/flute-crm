@@ -1634,6 +1634,12 @@
     .dash-recon { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
     .dash-cols { align-items: stretch; } .dash-cols > .card { margin: 0; } /* both flute cards the same height (Sai 21 Dec "too much gap") */
     .dash-risk .btn { margin-left: auto; }
+    .dash-cols.with-risk { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(190px, 0.3fr); }
+    .dash-cols.with-risk > .dash-risk { margin: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .dash-cols.with-risk > .dash-risk .btn { margin-left: 0; width: 100%; justify-content: center; }
+    .dash-cols.with-risk > .dash-risk .risk-main, .dash-cols.with-risk > .dash-risk .risk-proof { min-width: 0; flex: none; width: 100%; }
+    @media (max-width: 1350px) { .dash-cols.with-risk { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .dash-cols.with-risk > .dash-risk { grid-column: 1 / -1; flex-direction: row; align-items: center; } .dash-cols.with-risk > .dash-risk .btn { width: auto; margin-left: auto; } }
+    @media (max-width: 1120px) { .dash-cols.with-risk { grid-template-columns: minmax(0, 1fr); } .dash-cols.with-risk > .dash-risk { flex-wrap: wrap; } }
     .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .dash-cols .dash-risk { gap: 10px 20px; }
     .dash-cols .dash-risk .btn { margin-left: auto; }
@@ -5742,7 +5748,8 @@
       const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
       // Audit 7 Dec (U1): the At-risk card sits under the Straight card, in the space the taller Side card left empty
       // Sai 21 Dec "too much gap": the At risk card runs under both flutes, not under Straight only (empty space beside it)
-      if (showS && showD) return head + `<div class="grid-2 dash-cols">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>${dashRiskHtml()}`;
+      // Sai 21 Dec "these all in one line": Straight Flute, Side Flute and At risk after week 1 in one row
+      if (showS && showD) { const risk = dashRiskHtml(); return head + `<div class="grid-2 dash-cols ${risk ? "with-risk" : ""}">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}${risk}</div>`; }
       return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>` + (showS ? dashRiskHtml() : "");
     }
 
