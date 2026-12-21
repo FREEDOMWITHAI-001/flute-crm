@@ -3798,8 +3798,8 @@
     @media (max-width: 760px) { .select-control, .btn, .search-input, .wa-search { min-height: 44px; } }
     /* 57: table rows 44 px, 12 px padding both sides */
     .data-table td, .data-table th { padding: 11px 12px; }
-    /* Sai 21 Dec "too much space on the right side": every page uses the full width, the same gap on both sides */
-    .content-area { max-width: none; margin: 0; padding-left: 32px; padding-right: 32px; }
+    /* Sai 21 Dec: "too much space on the right side", then "shrink both sides" - a 1,200 px column, centred, equal space on both sides */
+    .content-area { max-width: 1264px; margin: 0 auto !important; padding-left: 32px; padding-right: 32px; box-sizing: border-box; }
   </style>
 </head>
 <body>
