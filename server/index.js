@@ -723,8 +723,11 @@ export function createApp() {
   // Its own strict rules: no scripts, no forms, images from https only, framed only by this site.
   app.get("/api/kit/emails/:id/preview", requireRole("Admin", "Viewer"), h(async (req, res) => {
     if (!kit.kitConfigured()) throw bad("Kit is not connected", 404);
-    const e = await kit.kitEmailContent(Number(req.params.id));
-    if (!e) throw bad("Email not found in Kit", 404);
+    const e0 = await kit.kitEmailContent(Number(req.params.id));
+    if (!e0) throw bad("Email not found in Kit", 404);
+    // Sai 21 Dec "show correctly": the email as this person got it - their first name where Kit puts it (?name=)
+    const nm = String(req.query.name || "").trim().slice(0, 60).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const e = nm ? { ...e0, html: e0.html.split("(name)").join(nm) } : e0;
     res.set({ "Content-Security-Policy": "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
       "X-Frame-Options": "SAMEORIGIN", "Cache-Control": "private, max-age=3600" });
     // the same rules again inside the page: agent37's public proxy replaces response headers (21 Dec)

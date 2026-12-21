@@ -1529,6 +1529,7 @@
     .mc-came { color: #1f6b45; } .mc-nocome { color: #b42318; }
     .kit-see { display: block; margin-top: 6px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: #0A4434; text-decoration: underline; cursor: pointer; }
     .kit-mail-in { display: block; flex: none !important; width: min(640px, 100%) !important; height: 520px !important; min-height: 520px; margin: 4px 0 10px auto; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; }
+    .ktc-dd { max-width: 380px; margin-bottom: 12px; } .ktc-dd .select-control { width: 100%; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -8554,6 +8555,7 @@
       const r = need(`kitchat:${id}`, () => getJSON(`/api/kit/chats/${id}`));
       if (!r.data) return `<div class="wa-note">${r.error ? `Couldn't load this person. ${esc(r.error.message || "")}` : SKEL}</div>`;
       const c = r.data, t = c.totals;
+      const fn = String(c.firstName || "").trim(), withName = txt => (fn ? String(txt || "").split("(name)").join(fn) : txt); // the subject as they got it
       const items = [
         ...(c.since ? [{ at: c.since, kind: "joined" }] : []),
         ...c.tags.filter(x => x.at).map(x => ({ at: x.at, kind: "tag", text: x.name })),
@@ -8567,7 +8569,7 @@
         const at = esc(waClock(new Date(x.at)));
         if (x.kind === "joined") return sep + `<div class="kit-sys">Joined Kit<small>${at}</small></div>`;
         if (x.kind === "tag") return sep + `<div class="kit-sys">Kit added the tag <b>${esc(x.text)}</b><small>${at}</small></div>`;
-        return sep + `<div class="wa-b out"><span class="wa-b-label">Email</span>${esc(x.text || "(no subject)")}<span class="wa-b-foot">sent ${at} · ${x.opened ? `<span class="wa-st-read">✓✓ Opened</span>` : `<span>✓ Not opened</span>`}${x.clicked ? ` · <span class="kit-clk">Clicked a link</span>` : ""}</span>${x.id ? `<button class="kit-see" onclick="kitMailToggle(${Number(x.id)})" aria-expanded="${state.kitMailOpen === Number(x.id)}">${state.kitMailOpen === Number(x.id) ? "Hide the email" : "See the email"}</button>` : ""}</div>${x.id && state.kitMailOpen === Number(x.id) ? `<iframe class="kit-mail kit-mail-in" src="/api/kit/emails/${Number(x.id)}/preview" title="The email as sent" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>` : ""}`;
+        return sep + `<div class="wa-b out"><span class="wa-b-label">Email</span>${esc(withName(x.text) || "(no subject)")}<span class="wa-b-foot">sent ${at} · ${x.opened ? `<span class="wa-st-read">✓✓ Opened</span>` : `<span>✓ Not opened</span>`}${x.clicked ? ` · <span class="kit-clk">Clicked a link</span>` : ""}</span>${x.id ? `<button class="kit-see" onclick="kitMailToggle(${Number(x.id)})" aria-expanded="${state.kitMailOpen === Number(x.id)}">${state.kitMailOpen === Number(x.id) ? "Hide the email" : "See the email"}</button>` : ""}</div>${x.id && state.kitMailOpen === Number(x.id) ? `<iframe class="kit-mail kit-mail-in" src="/api/kit/emails/${Number(x.id)}/preview${fn ? `?name=${encodeURIComponent(fn)}` : ""}" title="The email as they got it" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>` : ""}`;
       }).join("");
       const stateTxt = c.state === "active" ? "Gets our emails" : c.state === "bounced" ? "Bounced: emails don't reach them" : "Unsubscribed: gets no emails";
       return `<div class="wa-chat-head">
@@ -8729,7 +8731,7 @@
       const qq = st.q.toLowerCase(), rows = list.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq)), shown = rows.slice(0, st.limit);
       return `
         <section class="card">
-          <div class="ktc">${KIT_WRONG.map(([g, color, keys]) => `<div class="ktc-g"><b>${esc(g)}</b>${keys.map(k => checks.find(x => x.key === k)).filter(Boolean).map(x => `<button class="ktc-i ${x.key === cur.key ? "on" : ""}" style="--c:${color}" aria-pressed="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')"><span>${esc(KIT_SHORT[x.key] || x.label)}</span><small>${fmtNum(x.n)}</small></button>`).join("")}</div>`).join("")}</div>
+          <label class="gs-f ktc-dd"><span>Check</span><select class="select-control on" onchange="kitOpenCheck(this.value)">${KIT_WRONG.map(([g, , keys]) => `<optgroup label="${esc(g)}">${keys.map(k => checks.find(x => x.key === k)).filter(Boolean).map(x => `<option value="${x.key}" ${x.key === cur.key ? "selected" : ""}>${esc(KIT_SHORT[x.key] || x.label)} (${fmtNum(x.n)})</option>`).join("")}</optgroup>`).join("")}</select></label>
           <div class="gs-chips" hidden>${checks.map(x => `<button class="gs-chip ${x.key === cur.key ? "on" : ""}" role="tab" aria-selected="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')">${esc(x.label)} <b>${fmtNum(x.n)}</b></button>`).join("")}</div>
           <div class="gs-listhead"><b>${esc(cur.label)}</b> · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}<p class="gs-note">${esc(cur.help)}</p></div>
           ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : SKEL}</p>` : `

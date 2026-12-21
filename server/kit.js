@@ -464,7 +464,7 @@ export async function kitChat(id, opts) {
   if (!p) return null;
   const row = (await chatIndex()).find(r => r.id === Number(id)) || {};
   const k = await kitPerson([p.email], opts);
-  return { id: Number(p.id), name: row.name || p.first_name || "", email: p.email, phone: row.phone || "", state: p.state,
+  return { id: Number(p.id), name: row.name || p.first_name || "", firstName: p.first_name || "", email: p.email, phone: row.phone || "", state: p.state,
     since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], sent: k?.sent || [], totals: k?.totals || null };
 }
 
