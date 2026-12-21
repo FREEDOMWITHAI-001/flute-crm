@@ -7214,7 +7214,7 @@
         ${customersSwitchHtml()}
         <section class="card">
           <div class="cust-tools">
-            <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
+            <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search customers: name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
             <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` <b class="fb-n">${nOn}</b>` : ""}</button>
             <select class="select-control cust-sort" aria-label="Sort" onchange="setCust('sort', this.value)">${[["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]].map(([v, t]) => `<option value="${v}" ${c.sort === v ? "selected" : ""}>Sort: ${esc(t)}</option>`).join("")}</select>
             <span class="cust-acts"><button class="btn btn-sm" onclick="custAll('copy')" title="Copy the phone numbers of every customer these filters give">${iconSvg("copy", 14)} Copy numbers</button>
@@ -8433,8 +8433,8 @@
       return `<div class="wa-grid kit-chat-grid ${st.chat ? "has-chat" : ""}">
         <section class="wa-pane wa-list-pane" aria-label="People in Kit">
           <div class="wa-list-head">
-            <input id="kit-pq" class="wa-search" type="search" placeholder="Search name, email or phone" aria-label="Search people" autocomplete="off" value="${esc(st.pqIn)}" oninput="kitPeopleSearch(this.value)" />
-            <div class="wa-chips" role="group" aria-label="Show">${KIT_PF.map(([k, l]) => `<button class="wa-chip ${st.pf === k ? "on" : ""}" aria-pressed="${st.pf === k}" onclick="kitPeopleFilter('${k}')">${esc(l)}</button>`).join("")}</div>
+            <input id="kit-pq" class="wa-search" type="search" placeholder="Search people in Kit: name, email or phone" aria-label="Search people in Kit" autocomplete="off" value="${esc(st.pqIn)}" oninput="kitPeopleSearch(this.value)" />
+            <div class="wa-chips" role="group" aria-label="Show">${KIT_PF.map(([k, l]) => `<button class="wa-chip ${st.pf === k ? "on" : ""}" aria-pressed="${st.pf === k}" onclick="kitPeopleFilter('${k}')">${esc(l)}${L && L.counts ? ` <b>${fmtNum(L.counts[k] || 0)}</b>` : ""}</button>`).join("")}</div>
           </div>
           <div class="wa-rows">${rows}</div>
         </section>
@@ -8793,7 +8793,9 @@
     // the eye on each tab (Sai 19 Dec "after opening every tab give one eye icon, it specifies about that page")
     const MC_TAB_INFO = {
       overview: ["Every free masterclass (International Saturday, India 11 am and the 8 pm Retarget on Sunday) for the Period, Session and Source you pick.",
-        "Registered, Came, Missed, Stayed 45+ min, Bought Silver: people who had not bought before. Tap a card to see them.",
+        "Registered = filled the sign-up form for that masterclass. Came = in its Zoom room for any time. Came at 8 pm instead = missed 11 am, came to the 8 pm Retarget the same day. Missed = registered and did not come that day. Stayed 45+ min = 45 or more minutes in the room after the class started. Bought Silver = bought within 7 days.",
+        "Came + came at 8 pm instead + missed = registered. People who had already bought before are left out of every box (the line under the cards says how many).",
+        "The filters at the top decide every number on every tab; Lists only adds which group to show.",
         "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
         "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
         "Then each masterclass, month on month, where they came from and week by week. Meta ad money is on the Sources tab.",
@@ -8887,7 +8889,7 @@
           return `<details class="mc-showing"><summary><b>${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}</b> · ${esc(mcDay(span[0]))}${span[0] !== span[span.length - 1] ? ` – ${esc(mcDay(span[span.length - 1]))}` : ""} ·${counts.map(([k, xs]) => `<i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(xs.length)} ${esc(MC_TYPE_SHORT[k])}`).join(" · ")}${(st.srcF || "all") !== "all" ? ` · <b>${esc(srcL)}</b> only` : ""} <span class="mc-dates-l">dates</span></summary>
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
-      if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
+      if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
       try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P) }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
@@ -8937,6 +8939,7 @@
             <p class="mc-foot" style="margin:6px 0 0;">${fmtNum(same)} + ${fmtNum(c8)} + ${fmtNum(later)} + ${fmtNum(never)} = ${fmtNum(T.reg)} registered${walkIn ? ` · ${mcNum(walkIn, "walkIn")} more joined without registering (in Came, not here)` : ""}</p>`;
           })()}
         </section>
+        ${mcCameMissedBySourceHtml(P)}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
         <section class="card">
           <h3 class="mc-h">Of the ${fmtNum(T.came)} who came <small>· % of those who came · ${esc(P.label)} · tap a card to see the people</small></h3>
@@ -8947,7 +8950,6 @@
         </section>
         ${mcEachHtml(P)}
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
-        ${mcCameMissedBySourceHtml(P)}
         ${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), st.period))}`;
     }
     // Pointer 6 (19 Dec): "X of Y buyers matched, Z unmatched" + the unmatched as a worklist. Purchases from the first
@@ -9359,8 +9361,9 @@
       },
       mcCustomDates() {
         const a = document.getElementById("mc-from")?.value, z = document.getElementById("mc-to")?.value;
-        if (!a || !z) return;
-        mcPeriodPick(`custom:${a <= z ? a : z}:${a <= z ? z : a}`);
+        if (!a || !z) return showToast("Pick both dates", "error");
+        if (a > z) return showToast("The 'from' date must be before the 'to' date", "error");
+        mcPeriodPick(`custom:${a}:${z}`);
       },
       mcDim(k) { mcState().dim = k; render(); },
       async mcSheetsSync() {
@@ -10932,7 +10935,7 @@
       let head = pane.querySelector(".wa-list-head");
       if (!head) {
         pane.innerHTML = `<div class="wa-list-head">
-            <input id="wa-q" class="wa-search" type="search" placeholder="Search by name or number" aria-label="Search chats" autocomplete="off" value="${esc(waS.q)}" oninput="waSearch(this.value)" />
+            <input id="wa-q" class="wa-search" type="search" placeholder="Search WhatsApp chats: name or number" aria-label="Search chats" autocomplete="off" value="${esc(waS.q)}" oninput="waSearch(this.value)" />
             <div class="wa-chips" role="group" aria-label="Show"></div>
           </div><div class="wa-rows"></div>`;
         head = pane.querySelector(".wa-list-head");
@@ -11303,7 +11306,7 @@
             ${isAdmin() ? `
               <div class="ab-search" role="search">
                 <svg class="ab-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="gsearch" data-keep type="search" placeholder="Search learners by name, phone or email" aria-label="Search learners" autocomplete="off" value="${esc(gs.q)}" oninput="globalSearch(this.value)" onkeydown="if(event.key==='Escape'){globalSearch('');this.blur();}" />
+                <input id="gsearch" data-keep type="search" placeholder="Search paid learners: name, phone or email" aria-label="Search learners" autocomplete="off" value="${esc(gs.q)}" oninput="globalSearch(this.value)" onkeydown="if(event.key==='Escape'){globalSearch('');this.blur();}" />
                 <kbd aria-hidden="true">/</kbd>
                 ${gs.q.trim().length >= 2 ? `
                   <div class="ab-results" role="listbox">

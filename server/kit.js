@@ -433,8 +433,12 @@ export const CHAT_FILTERS = { all: () => true, clicked: r => r.clicks > 0, opene
 export async function kitChats({ query = "", filter = "all", offset = 0, limit = 60 } = {}) {
   const rows = await chatIndex(), f = CHAT_FILTERS[filter] || CHAT_FILTERS.all;
   const qq = String(query).trim().toLowerCase(), digits = qq.replace(/\D/g, "");
-  const list = rows.filter(r => f(r) && (!qq || r.name.toLowerCase().includes(qq) || r.email.includes(qq) || (digits.length >= 4 && r.phone.replace(/\D/g, "").includes(digits))));
-  return { total: list.length, rows: list.slice(offset, offset + limit) };
+  const hit = r => !qq || r.name.toLowerCase().includes(qq) || r.email.includes(qq) || (digits.length >= 4 && r.phone.replace(/\D/g, "").includes(digits));
+  const list = rows.filter(r => f(r) && hit(r));
+  // review 21 Dec (pointer 31): each filter chip shows how many it holds (for the same search)
+  const counts = Object.fromEntries(Object.keys(CHAT_FILTERS).map(k => [k, 0]));
+  for (const r of rows) if (hit(r)) for (const k in CHAT_FILTERS) if (CHAT_FILTERS[k](r)) counts[k]++;
+  return { total: list.length, counts, rows: list.slice(offset, offset + limit) };
 }
 /** One person's chat: who they are, Kit's tags (dated) and the emails they opened / clicked, oldest first. */
 export async function kitChat(id, opts) {
