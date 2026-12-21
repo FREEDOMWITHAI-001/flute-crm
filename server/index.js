@@ -778,7 +778,8 @@ export function createApp() {
     const kitP = await kit.kitPerson(ems).catch(() => null);
     const kitItems = kitP && kitP.inKit ? [
       ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
-      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` }))
+      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` })),
+      ...(kitP.sent || []).map(o => ({ kind: "mail", at: o.at, title: `Sent the email "${o.subject}"`, detail: "not opened" }))
     ] : [];
     // GoSurila (Data container, 21 Dec): account made, videos watched (one line a day), each evaluation with its score
     const g = await gosurilaNow().catch(() => null);

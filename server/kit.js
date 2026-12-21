@@ -106,6 +106,22 @@ export function audienceOf(filter, tagNames = new Map(), segNames = new Map()) {
   return [everyone ? "Everyone" : "", ...parts].filter(Boolean).join(", ") || "Everyone";
 }
 
+/** Did an email's audience take in this person on that day? links = their [{tag_id, tagged_at}] (tags and segments).
+ *  One condition = any of its ids; "all" = every condition, "any" = one of them, "none" = none of them. A tag counts
+ *  only if it was added before the email went out. We don't keep who is in a segment, so an email sent to a segment
+ *  is null (can't tell), never a guess. */
+export function reachedOn(filter, links, at) {
+  const has = new Set(links.filter(l => !l.tagged_at || new Date(l.tagged_at).getTime() <= at).map(l => Number(l.tag_id)));
+  const hit = c => c.type === "all_subscribers" || (c.type === "tag" && (c.ids || []).some(id => has.has(Number(id))));
+  const blocks = Array.isArray(filter) ? filter : [];
+  if (!blocks.length) return null; // no audience saved: can't tell
+  if (blocks.some(b => Object.values(b || {}).some(cs => Array.isArray(cs) && cs.some(c => c.type === "segment")))) return null;
+  return blocks.some(b => {
+    const all = (b && b.all) || [], any = (b && b.any) || [], none = (b && b.none) || [];
+    return all.every(hit) && (!any.length || any.some(hit)) && !none.some(hit);
+  });
+}
+
 let syncing = null;
 export const kitSyncing = () => syncing && { startedAt: syncing.startedAt, step: syncing.step };
 /**
@@ -448,7 +464,7 @@ export async function kitChat(id, opts) {
   const row = (await chatIndex()).find(r => r.id === Number(id)) || {};
   const k = await kitPerson([p.email], opts);
   return { id: Number(p.id), name: row.name || p.first_name || "", email: p.email, phone: row.phone || "", state: p.state,
-    since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], totals: k?.totals || null };
+    since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], sent: k?.sent || [], totals: k?.totals || null };
 }
 
 /** One person on the person page: Kit state, tags with dates, emails opened / clicked; plus Kit's live totals. */
@@ -463,6 +479,14 @@ export async function kitPerson(emails, { fetchImpl = fetch } = {}) {
     q(`SELECT e.id, e.subject, e.send_at, bool_or(o.clicked) AS clicked FROM kit_opens o JOIN kit_emails e ON e.id = o.email_id
        WHERE o.person_id = ANY($1::bigint[]) GROUP BY e.id, e.subject, e.send_at ORDER BY e.send_at`, [ids])
   ]);
+  // Sai 21 Dec "no email on this page, why": Kit only tells us who OPENED an email, so also list the one-off emails
+  // whose audience (tags / segments) took this person in on the day it went out, since they joined Kit
+  const links = await q(`SELECT pt.tag_id, pt.tagged_at FROM kit_people_tags pt WHERE pt.person_id = ANY($1::bigint[])`, [ids]);
+  const since = people.map(p => p.created_at && new Date(p.created_at).getTime()).filter(Boolean).sort((a, b) => a - b)[0] || 0;
+  const sentRows = await q(`SELECT id, subject, send_at, audience FROM kit_emails WHERE (status IN ('completed', 'sending') OR (status = 'scheduled' AND send_at < now())) AND send_at >= $1 ORDER BY send_at`, [new Date(since).toISOString()]);
+  const opened = new Set(opens.map(o => Number(o.id)));
+  const reach = e => reachedOn(typeof e.audience === "string" ? JSON.parse(e.audience || "[]") : e.audience, links, new Date(e.send_at).getTime());
+  const sent = sentRows.filter(e => !opened.has(Number(e.id)) && reach(e) === true);
   let totals = null;
   if (kitConfigured()) {
     try { totals = (await kitFetch(`/v4/subscribers/${ids[0]}/stats`, { gap: 0, fetchImpl })).subscriber?.stats || null; } catch { totals = null; }
@@ -471,6 +495,7 @@ export async function kitPerson(emails, { fetchImpl = fetch } = {}) {
     inKit: true, people: people.map(p => ({ email: p.email, state: p.state, since: p.created_at })),
     tags: tags.map(t => ({ name: t.name, at: t.tagged_at ? new Date(t.tagged_at).toISOString() : null })),
     opens: opens.map(o => ({ id: Number(o.id), subject: plainSubject(o.subject), at: o.send_at ? new Date(o.send_at).toISOString() : null, clicked: !!o.clicked })),
+    sent: sent.map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), at: new Date(e.send_at).toISOString() })),
     totals
   };
 }

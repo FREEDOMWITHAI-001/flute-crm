@@ -190,3 +190,15 @@ test("subjects are shown without Kit's placeholders", async () => {
   assert.equal(plainSubject("Hi {{ subscriber.first_name }},🎵 Your Flute Masterclass Starts Tomorrow!"), "Hi (name),🎵 Your Flute Masterclass Starts Tomorrow!");
   assert.equal(plainSubject("{{ x }} Join  now"), "… Join now");
 });
+
+test("emails sent to a person: their tags on the day it went out; a segment email is 'can't tell' (Sai 21 Dec)", async () => {
+  const { reachedOn } = await import("../server/kit.js");
+  const links = [{ tag_id: 1, tagged_at: "2026-12-17T10:59:00Z" }, { tag_id: 9, tagged_at: "2026-12-01T00:00:00Z" }];
+  const at = d => new Date(d).getTime();
+  const lead = [{ all: [{ type: "tag", ids: [1, 3] }], none: [{ type: "tag", ids: [4] }] }];
+  assert.equal(reachedOn(lead, links, at("2026-12-19T12:30:00Z")), true, "has one of the tags, not the excluded one");
+  assert.equal(reachedOn(lead, links, at("2026-12-16T12:30:00Z")), false, "the tag came after the email");
+  assert.equal(reachedOn([{ all: [{ type: "tag", ids: [1] }], none: [{ type: "tag", ids: [9] }] }], links, at("2026-12-19T00:00:00Z")), false, "excluded tag");
+  assert.equal(reachedOn([{ all: [{ type: "segment", ids: [5] }] }], links, at("2026-12-19T00:00:00Z")), null);
+  assert.equal(reachedOn([], links, at("2026-12-19T00:00:00Z")), null);
+});

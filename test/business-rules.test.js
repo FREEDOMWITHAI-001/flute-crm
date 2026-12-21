@@ -291,7 +291,7 @@ test("RULE a class box shows how many of its joiners opened GoSurila, matched by
   assert.equal(c.came, 3);
   assert.equal(c.gosurila, 2);
   assert.equal(weeklyHealth(b).straight.cards.learning.gosurila, null, "no GoSurila data = no line");
-  assert.match(html, /\$\{fmtNum\(c\.gosurila\)\} opened GoSurila/);
+  assert.match(html, /\$\{fmtNum\(c\.gosurila\)\} on GoSurila/, "shorter so it fits one line (Sai 21 Dec); the hover still says opened GoSurila");
 });
 
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
