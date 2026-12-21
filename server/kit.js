@@ -136,7 +136,7 @@ export function reachedOn(filter, links, at, subscribedAt = null) {
 export async function reachAudit({ since = KIT_SINCE(), limit = 40 } = {}) {
   return (await q(`SELECT e.id, e.subject, e.send_at, e.recipients, e.sent_at,
       (SELECT count(*) FROM kit_sent s WHERE s.email_id = e.id) AS saved,
-      (SELECT count(*) FROM kit_opens o WHERE o.email_id = e.id AND NOT EXISTS (SELECT 1 FROM kit_sent s WHERE s.email_id = o.email_id AND s.person_id = o.person_id)) AS opened_not_sent,
+      (SELECT count(*) FROM kit_opens o WHERE o.email_id = e.id AND EXISTS (SELECT 1 FROM kit_people p WHERE p.id = o.person_id) AND NOT EXISTS (SELECT 1 FROM kit_sent s WHERE s.email_id = o.email_id AND s.person_id = o.person_id)) AS opened_not_sent,
       (SELECT count(*) FROM kit_sent s WHERE s.email_id = e.id AND NOT EXISTS (SELECT 1 FROM kit_people p WHERE p.id = s.person_id)) AS unknown_people
     FROM kit_emails e WHERE e.status = 'completed' AND e.send_at >= $1 ORDER BY e.send_at DESC LIMIT $2`, [since, limit]))
     .map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), at: new Date(e.send_at).toISOString(), kit: e.recipients, read: !!e.sent_at,
@@ -502,7 +502,7 @@ export async function kitChat(id, opts) {
   const row = (await chatIndex()).find(r => r.id === Number(id)) || {};
   const k = await kitPerson([p.email], opts);
   return { id: Number(p.id), name: row.name || p.first_name || "", firstName: p.first_name || "", email: p.email, phone: row.phone || "", state: p.state,
-    since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], sent: k?.sent || [], totals: k?.totals || null };
+    since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], sent: k?.sent || [], pending: k?.pending || 0, totals: k?.totals || null };
 }
 
 /** One person on the person page: Kit state, tags with dates, emails opened / clicked; plus Kit's live totals. */

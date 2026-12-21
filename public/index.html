@@ -1559,6 +1559,7 @@
     /* Sai 21 Dec "text not started from one line": the call-list names fit on one line (the column was 196 px) */
     @media (min-width: 761px) { .lw { grid-template-columns: 290px minmax(0, 1fr) !important; } .lw.with-pv { grid-template-columns: 290px minmax(0, 1fr) 320px !important; } .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } }
     .lw-views h3, .lw-views .lw-h { white-space: nowrap; }
+    .kit-rest { align-self: center; font-style: italic; } .pj-mailsum { margin: 4px 0 12px; padding: 8px 12px; border-radius: 8px; background: #F3F7FC; font-size: 13px; color: var(--text-secondary, #4b5563); }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -7653,11 +7654,11 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails (Kit)", ["mail", "tag"]], app: ["GoSurila", ["app"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
-      const shownPF = Object.entries(PF).filter(([k, [, kinds]]) => !kinds || all.some(x => kinds.includes(x.kind)));
+      const shownPF = Object.entries(PF).filter(([k, [, kinds]]) => !kinds || all.some(x => kinds.includes(x.kind)) || (k === "kit" && d.kit && d.kit.totals && d.kit.totals.sent)); // Sai 21 Dec: an Emails tab whenever Kit sent them anything
       const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
       const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
@@ -7703,6 +7704,7 @@
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
+          ${pf === "kit" && kt ? `<div class="pj-mailsum"><b>${fmtNum(kt.sent || 0)} sent by Kit</b> · ${fmtNum(shownMails)} listed below${k.pending ? ` · ${fmtNum(k.pending)} still being read` : ""}${Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)) ? ` · ${fmtNum(Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)))} from the automatic series (Kit doesn't say which)` : ""} · <b>${fmtNum(kt.opened || 0)}</b> opened · <b>${fmtNum(kt.clicked || 0)}</b> clicked</div>` : ""}
           ${items.length ? `<ol class="pj-tl2">${items.map(x => {
             const dh = dayHead(x), head = dh !== lastDay ? `<li class="pj-day">${esc(dh)}</li>` : ""; lastDay = dh;
             const open = x.key && x.kind !== "upcoming" ? `<button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">See the class →</button>` : x.learnerId ? `<a class="link-btn" href="#/learner/${Number(x.learnerId)}">Open →</a>` : "";
@@ -8632,8 +8634,10 @@
           ${personLink({ email: c.email, phone: c.phone, name: c.name }, `<span class="btn btn-sm">Full journey →</span>`)}
         </div>
         ${c.tags.length ? `<div class="kit-chat-tags" aria-label="Tags now">${c.tags.map(x => `<span>${esc(x.name)}</span>`).join("")}</div>` : ""}
-        <div class="wa-msgs" id="kit-msgs" data-id="${Number(c.id)}">${body || `<div class="wa-note">No email opened and no dated tags.</div>`}
-          <div class="wa-hint" style="align-self:center;text-align:center;">The one-off emails they opened since ${esc(fmtDate((d && d.since) || "2026-09-19"))}, at the time each was sent (Kit doesn't give the open time). Emails they didn't open aren't listed: Kit doesn't name them.</div></div>`;
+        <div class="wa-msgs" id="kit-msgs" data-id="${Number(c.id)}">${body || `<div class="wa-note">No dated tags or emails yet.</div>`}
+          ${(() => { const listed = c.opens.length + (c.sent || []).length, rest = t ? Math.max(0, (t.sent || 0) - listed - (c.pending || 0)) : 0;
+            return [c.pending ? `${fmtNum(c.pending)} more email${c.pending === 1 ? "" : "s"} still being read from Kit` : "", rest ? `${fmtNum(rest)} email${rest === 1 ? "" : "s"} from Kit's automatic series: Kit doesn't say which or when` : ""]
+              .filter(Boolean).map(x => `<div class="kit-sys kit-rest">${esc(x)}</div>`).join(""); })()}</div>`;
     }
     const kitTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, go]) => `
       <button class="gs-tile" ${go ? `onclick="${go}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`).join("")}</div>`;
