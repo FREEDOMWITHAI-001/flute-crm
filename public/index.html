@@ -1439,6 +1439,17 @@
     .kit-bar { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--bg-surface-subtle, #F1F5F9); vertical-align: middle; margin-right: 6px; overflow: hidden; }
     .kit-bar i { display: block; height: 100%; background: #2457a6; } .kit-bar.no i { background: #94A3B8; }
     .kit-emails tr.on td { background: var(--bg-surface-subtle, #F1F5F9); }
+    /* Email (Kit) Overview (Sai 21 Dec "show like better"): small cards, a graph, the wrong tags as cards */
+    .kit-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 10px 0 12px; }
+    .kit-wrong { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .kit-wrong h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    .kit-wrong .mc-gcards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .kit-eff-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; justify-content: space-between; margin-bottom: 6px; }
+    .kit-eff-head h3 { margin: 0; font-size: 15px; }
+    .kit-eff-sum { font-size: 13px; color: var(--text-secondary); margin: 2px 0 8px; } .kit-eff-sum b { color: var(--text-primary); }
+    .kit-eff-box { position: relative; height: 300px; }
+    @media (max-width: 1100px) { .kit-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kit-wrong { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 560px) { .kit-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kit-eff-box { height: 260px; } }
     /* Email (Kit) People as chats (Sai 21 Dec "like whats app"): the WhatsApp inbox layout */
     .kit-chat-grid { height: calc(100vh - 250px); }
     .kit-sys { align-self: center; max-width: 85%; text-align: center; font-size: 12.5px; color: var(--text-secondary); background: var(--bg-surface); border: 1px dashed var(--border-strong); border-radius: 10px; padding: 4px 10px; }
@@ -3893,7 +3904,6 @@
       if (screen === "kit") return `
         <div class="page-head">
           <h1>Email (Kit)</h1>
-          <p>Every email sent from Kit: who opened it, who clicked, and where Kit's masterclass tags don't match what really happened. Read from Kit; nothing is changed there.</p>
         </div>`;
       if (screen === "whatsapp") return `
         <div class="page-head">
@@ -8255,15 +8265,20 @@
       const err = Object.values(s).find(x => x && x.error);
       const status = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `Read from Kit <b>${esc(relTime(lastAt))}</b> · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
       if (!d.synced) { el.innerHTML = `<section class="card">${status}</section>`; return; }
+      const tabs = KIT_TABS.filter(([id]) => id !== "people" || isAdmin());
+      if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
-      el.innerHTML = `<div class="gs-top">${status}</div>
-        <nav class="hub-tabs gs-tabs" aria-label="Email">${KIT_TABS.filter(([id]) => id !== "people" || isAdmin()).map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}</nav>
+      el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}
+          <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
+        ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
         ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
       // a newly opened chat starts at the newest email, like WhatsApp (once its emails have loaded)
       const rowsEl = el.querySelector(".kit-chat-grid .wa-rows"), msgs = el.querySelector("#kit-msgs");
       if (rowsEl && keep.list) rowsEl.scrollTop = keep.list; // a redraw keeps where the list and the chat were scrolled
       if (msgs && st.chatToEnd && msgs.querySelector(".wa-b, .kit-sys")) { msgs.scrollTop = msgs.scrollHeight; st.chatToEnd = false; }
       else if (msgs && keep.msgs != null && keep.chat === msgs.dataset.id) msgs.scrollTop = keep.msgs;
+      if (st.tab === "overview") kitDrawEffect(d);
     }
     // People as chats (Sai 21 Dec "we need like whats app"): the list on the left (newest email activity first), one
     // person's emails on the right as sent bubbles (opened / clicked) with Kit's tags as small notes between them.
@@ -8330,34 +8345,87 @@
     }
     const kitTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, go]) => `
       <button class="gs-tile" ${go ? `onclick="${go}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`).join("")}</div>`;
+    // What each tab shows, behind the eye (Sai's rule: no sentences on the page)
+    const KIT_INFO = {
+      people: ["Everyone in Kit, newest email activity first. Tap a person for the emails they opened and the tags Kit gave them.", "Kit names who opened its one-off emails only, without the open time; the emails someone didn't open aren't named."],
+      overview: ["The six cards: people in Kit, and the one-off emails sent since 19 Sept with how many were opened and clicked (Kit's numbers).",
+        "The graph: for each masterclass, of the people in Kit, how many came among those who opened any email in the 3 days before the class, and among those who opened none.",
+        "Where Kit's tags are wrong: Kit's masterclass tags (added by Pabbly) checked against Zoom, the sales sheet and TagMango, on each person's last masterclass. Tap a card for the people.",
+        "Replies are not in Kit (they reach connect@daveharsh.com). Opens are counted by Kit; some phones (Apple Mail) mark an email opened by themselves, so clicks are the surer sign."],
+      emails: ["Every one-off email, newest first, with who it went to. Tap an opened or clicked number for the people and a CSV."],
+      check: ["The people behind each wrong tag, with a CSV. Nothing is changed in Kit."]
+    };
+    const KIT_WRONG = [
+      ["Bought", "#B42318", ["paid_missed", "paid_no_tag", "paid_not_in_kit", "kit_paid_not_ours"]],
+      ["Came or missed", "#B54708", ["came_no_attendee", "came_but_missed", "never_came_attendee", "missed_no_tag"]],
+      ["Not in Kit", "#475467", ["signed_up_not_in_kit"]]
+    ];
+    const KIT_SHORT = { paid_missed: "Bought, still tagged Missed", paid_no_tag: "Bought, no Paid tag", paid_not_in_kit: "Bought, not in Kit", kit_paid_not_ours: "Kit says Paid, not in our sales",
+      came_no_attendee: "Came, no Attendee tag", came_but_missed: "Came, tagged Missed", never_came_attendee: "Never came, tagged Attendee", missed_no_tag: "Missed, no Missed tag", signed_up_not_in_kit: "Signed up, not in Kit" };
     function kitOverviewHtml(d) {
-      const c = d.counts || {}, e = d.emails || {}, f = d.footprints || {};
+      const c = d.counts || {}, e = d.emails || {}, f = d.footprints || {}, st = kitState();
+      const card = (label, value, sub, color, go, tip) => `<button class="mc-gcard" style="--c:${color}" ${go ? `onclick="${go}"` : "disabled"} ${tip ? `title="${esc(tip)}"` : ""}><span>${esc(label)}</span><b class="tabular">${value}</b><small>${sub}</small></button>`;
+      const checks = new Map((d.checks || []).map(x => [x.key, x]));
       const eff = (d.effect || []).filter(x => x.inKit);
+      const types = [["india", "India 11 am"], ["repeat", "Retarget 8 pm"], ["intl", "International"]].filter(([k]) => eff.some(x => x.key.startsWith(k + ":")));
+      const type = types.some(([k]) => k === st.effType) ? st.effType : (types[0] || [""])[0];
+      const xs = eff.filter(x => x.key.startsWith(type + ":"));
+      const sum = xs.reduce((a, x) => ({ o: a.o + x.opened, oc: a.oc + x.openedCame, n: a.n + x.notOpened, nc: a.nc + x.notOpenedCame }), { o: 0, oc: 0, n: 0, nc: 0 });
       const bar = (n, of, cls) => `<span class="kit-bar ${cls}" title="${fmtNum(n)} of ${fmtNum(of)} came"><i style="width:${of ? Math.round((n / of) * 100) : 0}%"></i></span><b>${kitPct(n, of)}</b>`;
       return `
-        ${kitTiles([
-          ["People in Kit", fmtNum(c.active || 0), `${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`],
-          ["Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "kitTab('emails')"],
-          ["Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} opens of ${fmtNum(e.recipients || 0)} sent`, "kitTab('emails')"],
-          ["Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "kitTab('emails')"],
-          ["Opened an email, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email, Kit's own count"],
-          ["Cold: no open in 90 days", f.cold90 == null ? "–" : fmtNum(f.cold90), `of ${fmtNum(c.active || 0)} people in Kit`]
-        ])}
+        <div class="kit-cards">
+          ${card("People in Kit", fmtNum(c.active || 0), `${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`, "#1f6b45", isAdmin() ? "kitPeopleGo('all')" : "")}
+          ${card("Emails sent", fmtNum(e.sent || 0), `since ${esc(fmtDate(d.since))}`, "#2457a6", "kitTab('emails')")}
+          ${card("Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} of ${fmtNum(e.recipients || 0)}`, "#2457a6", "kitTab('emails')")}
+          ${card("Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "#2457a6", isAdmin() ? "kitPeopleGo('clicked')" : "kitTab('emails')")}
+          ${card("Opened, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email (Kit's count)", "#6941C6", "", "Kit's own count, including the automatic email series")}
+          ${card("Cold: no open in 90 days", f.cold90 == null ? "–" : fmtNum(f.cold90), `of ${fmtNum(c.active || 0)}`, "#98A2B3", "", "Kit's own count")}
+        </div>
         <section class="card">
-          <h3 class="card-title" style="margin:0 0 4px;">Where Kit's tags are wrong</h3>
-          <p class="gs-say">Kit's masterclass tags (added by Pabbly) checked against Zoom, the sales sheet and TagMango. Tap a line to see the people.</p>
-          <div class="kit-checks">${(d.checks || []).map(x => `<button class="kit-check ${x.n ? "" : "zero"}" onclick="kitOpenCheck('${x.key}')"><b class="tabular">${fmtNum(x.n)}</b><span><span class="kit-ck-l">${esc(x.label)}</span><small>${esc(x.help)}</small></span></button>`).join("")}</div>
-        </section>
-        <section class="card">
-          <h3 class="card-title" style="margin:0 0 4px;">Did opening the emails go with coming to the masterclass?</h3>
-          <p class="gs-say">For each masterclass: people in Kit who opened any email sent in the 3 days before the class, and how many of them came, against those who opened none.</p>
-          ${eff.length ? `<div class="table-wrap"><table class="data-table kit-eff"><thead><tr><th>Masterclass</th><th class="num">In Kit</th><th>Opened an email → came</th><th>Did not open → came</th></tr></thead><tbody>
-            ${eff.map(x => `<tr title="${esc(x.subjects.slice(0, 6).join(" · "))}"><td>${esc(kitClassLabel(x.key))}<small class="gs-sub">${fmtNum(x.emails)} email${x.emails === 1 ? "" : "s"} before it</small></td><td class="num">${fmtNum(x.inKit)}</td>
+          <div class="kit-eff-head"><h3>Did the people who opened the emails come to the masterclass?</h3>
+            ${types.length ? `<label class="mc-f"><span>Masterclass</span><select class="select-control" onchange="kitEffType(this.value)">${types.map(([k, l]) => `<option value="${k}" ${k === type ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}</div>
+          ${xs.length ? `<p class="kit-eff-sum">All ${fmtNum(xs.length)} ${esc(KIT_MARKET[type])} masterclasses: <b>${kitPct(sum.oc, sum.o)}</b> of those who opened an email came, <b>${kitPct(sum.nc, sum.n)}</b> of those who opened none.</p>
+          <div class="kit-eff-box"><canvas id="kit-eff-c" aria-label="Came, opened an email or not, by masterclass"></canvas></div>
+          <button class="gs-link" style="margin-top:8px;" onclick="kitEffTable()">${st.effTable ? "Hide" : "See"} the numbers for each masterclass</button>
+          ${st.effTable ? `<div class="table-wrap" style="margin-top:8px;"><table class="data-table kit-eff"><thead><tr><th>Masterclass</th><th class="num">In Kit</th><th>Opened an email → came</th><th>Did not open → came</th></tr></thead><tbody>
+            ${xs.map(x => `<tr title="${esc(x.subjects.slice(0, 6).join(" · "))}"><td>${esc(kitClassLabel(x.key))}<small class="gs-sub">${fmtNum(x.emails)} email${x.emails === 1 ? "" : "s"} before it</small></td><td class="num">${fmtNum(x.inKit)}</td>
               <td class="kit-cell">${bar(x.openedCame, x.opened, "op")}<small>${fmtNum(x.openedCame)} of ${fmtNum(x.opened)}</small></td>
               <td class="kit-cell">${bar(x.notOpenedCame, x.notOpened, "no")}<small>${fmtNum(x.notOpenedCame)} of ${fmtNum(x.notOpened)}</small></td></tr>`).join("")}
-          </tbody></table></div>` : `<p class="muted">Not enough emails read yet.</p>`}
+          </tbody></table></div>` : ""}` : `<p class="muted">Not enough emails read yet.</p>`}
         </section>
-        <p class="gs-foot">Replies are not in Kit (they reach connect@daveharsh.com). Kit names who opened or clicked each one-off email; for its automatic email series it gives each person's totals only (on their page).</p>`;
+        <section class="card">
+          <h3 class="card-title" style="margin:0 0 10px;font-size:15px;">Where Kit's tags are wrong</h3>
+          <div class="kit-wrong">${KIT_WRONG.map(([g, color, keys]) => `<div><h4>${esc(g)}</h4><div class="mc-gcards">${keys.map(k => checks.get(k)).filter(Boolean).map(x =>
+            card(KIT_SHORT[x.key] || x.label, fmtNum(x.n), esc(x.help), x.n ? color : "#D0D5DD", x.n ? `kitOpenCheck('${x.key}')` : "", x.label)).join("")}</div></div>`).join("")}</div>
+        </section>`;
+    }
+    // The graph: one masterclass type, oldest to newest, two bars each - came among openers / among non-openers
+    function kitDrawEffect(d) {
+      const cv = document.getElementById("kit-eff-c");
+      if (state.charts.kitEff) { try { state.charts.kitEff.destroy(); } catch (_) { /* gone */ } delete state.charts.kitEff; }
+      if (!cv || typeof Chart === "undefined") return;
+      const st = kitState(), eff = (d.effect || []).filter(x => x.inKit);
+      const type = eff.some(x => x.key.startsWith((st.effType || "") + ":")) ? st.effType : (["india", "repeat", "intl"].find(k => eff.some(x => x.key.startsWith(k + ":"))) || "");
+      const xs = eff.filter(x => x.key.startsWith(type + ":")).sort((a, b) => a.day.localeCompare(b.day));
+      const p = (n, of) => (of ? Math.round((n / of) * 1000) / 10 : null);
+      const phone = window.innerWidth < 760;
+      const sets = [["Opened an email", "#2457a6", x => [x.openedCame, x.opened]], ["Opened none", "#98A2B3", x => [x.notOpenedCame, x.notOpened]]];
+      state.charts.kitEff = new Chart(cv, {
+        type: "bar",
+        data: { labels: xs.map(x => mcDay(x.day)), datasets: sets.map(([l, color, f]) => ({ label: l, data: xs.map(x => p(...f(x))), backgroundColor: color, borderWidth: 0, borderRadius: 3, maxBarThickness: 26 })) },
+        options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 12, boxHeight: 12, font: { size: 12 } } },
+            tooltip: { callbacks: { title: i => kitClassLabel(xs[i[0].dataIndex].key), label: i => { const [n, of] = sets[i.datasetIndex][2](xs[i.dataIndex]); return `${sets[i.datasetIndex][0]}: ${kitPct(n, of)} came (${fmtNum(n)} of ${fmtNum(of)})`; },
+              footer: i => `${fmtNum(xs[i[0].dataIndex].emails)} emails in the 3 days before` } } },
+          scales: { y: { beginAtZero: true, max: 100, grid: { color: "rgba(100,116,139,.12)" }, ticks: { callback: v => v + "%" }, title: { display: !phone, text: "came" } },
+            x: { grid: { display: false }, ticks: { font: { size: phone ? 10 : 12 }, maxRotation: phone ? 60 : 0, autoSkip: false } } } },
+        plugins: [{ id: "kitTop", afterDatasetsDraw(ch) {
+          if (phone) return;
+          const { ctx } = ch; ctx.save(); ctx.font = "600 10.5px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#344054";
+          ch.data.datasets.forEach((ds, di) => ch.getDatasetMeta(di).data.forEach((el, i) => { const v = ds.data[i]; if (v != null && el.width > 14) ctx.fillText(`${Math.round(v)}%`, el.x, el.y - 4); }));
+          ctx.restore();
+        } }]
+      });
     }
     function kitEmailsHtml() {
       const st = kitState();
@@ -8423,6 +8491,10 @@
     }
     Object.assign(window, {
       kitTab(id) { Object.assign(kitState(), { tab: id, q: "", limit: 100 }); render(); },
+      kitHelp() { kitState().help = !kitState().help; render(); },
+      kitEffType(k) { kitState().effType = k; render(); },
+      kitEffTable() { kitState().effTable = !kitState().effTable; render(); },
+      kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); render(); },
       kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id }); render(); },
       kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); render(); },
       kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
