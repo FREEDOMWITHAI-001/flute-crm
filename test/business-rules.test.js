@@ -1150,3 +1150,8 @@ test("RULE one Silver-buyer rule everywhere: a Lead Sheet sale above Rs 0, or a 
 test("RULE Bought Silver: the big number is people (each buyer once), the % is sign-ups that bought ÷ sign-ups (like with like, 21 Dec audit)", () => {
   assert.ok(html.includes('tile("paid", "Bought Silver", T.paid, `${mcPct(t.paid, T.reg)} of sign-ups bought`'));
 });
+
+test("RULE Masterclass: no Coming up line, and the Meta ads box is hidden for now (Sai 21 Dec)", () => {
+  assert.ok(!html.includes("        ${mcUpcomingHtml(d)}\n") && html.includes("Sai 21 Dec: the Coming up line is taken off"));
+  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS) return \"\";"));
+});

@@ -9320,7 +9320,7 @@
           ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(t.paid, T.reg)} of sign-ups bought`, mcDelta(rate(t.paid, T.reg), rate(b.paid, B.reg)))}
         </div>
-        ${mcUpcomingHtml(d)}
+        ${""/* Sai 21 Dec: the Coming up line is taken off */}
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
         <div class="mc-split"><section class="card">
           ${(() => {
@@ -9368,7 +9368,9 @@
     // Meta ads (Sai 19 Dec "how much they spent also you can show"): the money straight from Meta for the masterclasses on
     // screen, next to the real people from the sign-up sheets (who signed up from those ads, came, bought). Read only.
     const mcRs = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN");
+    const SHOW_META_ADS = false; // Sai 21 Dec "for now don't show this": the Meta ads box is hidden (set true to bring it back)
     function mcAdsHtml(P) {
+      if (!SHOW_META_ADS) return "";
       const st = mcState();
       if (!["all", "ads", "fb"].includes(st.srcF || "all")) return "";
       const keys = P.cur.map(x => x.key).sort(), key = `masterclass:ads:${keys.join(",")}`;
