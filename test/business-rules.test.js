@@ -1122,3 +1122,15 @@ test("RULE long lists go page by page, not endless scrolling (Sai 21 Dec); By pl
   assert.ok(!html.includes('onclick="mcMore()">Show more') && !html.includes('onclick="gsMore()">Show more') && !html.includes('onclick="kitPeopleMore()">Show more'));
   assert.ok(html.includes('const MC_DIMS = [["source", "Source"]];'));
 });
+
+test("RULE 21 Dec numbers audit: Bought counts each buyer once over a period; arrows say last week; the at-risk label says what it counts", () => {
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  assert.ok(mcSrc.includes('paidWho: people.filter(p => p.paid === "paid").map(p => p.keys[0]).filter(Boolean),'), "who bought is saved per masterclass");
+  assert.ok(html.includes("t.paidPeople = new Set(rows.flatMap(r => r.paidWho)).size;") && html.includes("paid: x.paidPeople ?? x.paid });"), "the tile counts people once");
+  assert.ok(html.includes("= people up or down against last week") && !html.includes("= people up or down against week 1"));
+  assert.ok(html.includes('rk.practiceHeld ? ", skipped Tue and Thu" : ""'));
+});
+
+test("RULE Meta ads: the 8 pm Retarget alone shows a note, not India's spend next to 0 sign-ups (21 Dec audit)", () => {
+  assert.ok(html.includes('if (keys.length && keys.every(k => k.startsWith("repeat:"))) return') && html.includes("The 8 pm Retarget has no ads of its own"));
+});

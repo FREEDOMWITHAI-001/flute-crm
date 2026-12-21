@@ -301,6 +301,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       peak: Math.max(0, ...curve.inRoom),
       segments: seg,
       paid: count(p => p.paid === "paid"),
+      // 21 Dec audit: a buyer is credited to every masterclass in the 7 days before buying, so a period's total must
+      // count people, not masterclasses: who bought here (first email or phone key)
+      paidWho: people.filter(p => p.paid === "paid").map(p => p.keys[0]).filter(Boolean),
       already: count(p => p.paid === "already"),
       bySource, by,
       // Every number again, per source channel, so the page's Source filter (paid ads / organic / Zoom only) changes all of them
@@ -339,7 +342,8 @@ export function countsOf(people) {
     left: c(p => p.clock === "left"), stayed: c(p => p.clock === "stayed"), late: c(p => p.clock === "late"),
     stayedPaid: c(p => p.clock === "stayed" && p.paid === "paid"), paid: c(p => p.paid === "paid"), already: c(p => p.paid === "already"),
     leftBeforePitch: c(p => p.pitch === "before" && p.paid === "none"),
-    minutes: people.filter(p => p.joined).reduce((a, p) => a + p.minutes, 0), segments
+    minutes: people.filter(p => p.joined).reduce((a, p) => a + p.minutes, 0), segments,
+    paidWho: people.filter(p => p.paid === "paid").map(p => p.keys && p.keys[0]).filter(Boolean)
   };
 }
 
