@@ -444,8 +444,9 @@ async function chatIndex() {
   chatMemo = { of: d, rows };
   return rows;
 }
-// Sai 21 Dec "check the numbers": never opened = no open at all, so opened + never opened = everyone in Kit
-export const CHAT_FILTERS = { all: () => true, clicked: r => r.clicks > 0, opened: r => r.opens > 0, none: r => !r.opens, gone: r => r.state !== "active", cancelled: r => r.state === "cancelled", bounced: r => r.state === "bounced" };
+// Sai 21 Dec "check the numbers" and "in opened, why clicked people?": each person is in one of three -
+// clicked, opened without a click, never opened (no open and no click) - so the three add up to everyone in Kit
+export const CHAT_FILTERS = { all: () => true, clicked: r => r.clicks > 0, opened: r => r.opens > 0 && !(r.clicks > 0), none: r => !r.opens && !(r.clicks > 0), gone: r => r.state !== "active", cancelled: r => r.state === "cancelled", bounced: r => r.state === "bounced" };
 /** The People list: search name / email / phone, a filter, a page at a time. */
 export async function kitChats({ query = "", filter = "all", offset = 0, limit = 60 } = {}) {
   const rows = await chatIndex(), f = CHAT_FILTERS[filter] || CHAT_FILTERS.all;

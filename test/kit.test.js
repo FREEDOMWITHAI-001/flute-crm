@@ -172,7 +172,7 @@ test("RULE Kit People chats: newest first, filters, one person's opened emails (
   const ats = all.rows.map(r => r.last?.at || "");
   assert.deepEqual(ats, [...ats].sort().reverse(), "newest activity on top");
   const n = async f => (await kitChats({ filter: f, limit: 500 })).total;
-  assert.equal(await n("opened") + await n("none"), all.total, "opened + never opened = everyone (Sai 21 Dec 'check the numbers')");
+  assert.equal(await n("opened") + await n("clicked") + await n("none"), all.total, "opened (no click) + clicked + never opened = everyone (Sai 21 Dec)");
   assert.ok((await kitChats({ filter: "clicked", limit: 500 })).rows.every(r => r.clicks > 0));
   assert.ok(CHAT_FILTERS.none({ state: "active", opens: 0 }) && CHAT_FILTERS.none({ state: "cancelled", opens: 0 }) && !CHAT_FILTERS.none({ state: "active", opens: 2 }), "never opened = no open, whatever the state");
   const a = (await kitChats({ query: "A@X.COM".toLowerCase() })).rows.find(r => r.email === "a@x.com");
