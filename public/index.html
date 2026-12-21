@@ -1477,6 +1477,12 @@
     @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
     @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
     .tab-n { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+    .drw-wrap { position: fixed; inset: 0; z-index: 900; } .drw-back { position: absolute; inset: 0; background: rgba(30, 24, 16, .28); }
+    .drw { position: absolute; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: #FAF8F4; box-shadow: -12px 0 32px rgba(30, 24, 16, .18); display: flex; flex-direction: column; animation: drwIn .16s ease-out; }
+    @keyframes drwIn { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+    .drw-top { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #E7E2D8; background: #fff; }
+    .drw-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .drw .pj-top, .drw .lp-back { display: none; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -7530,6 +7536,34 @@
       return `<div class="pj-line"><b>Email (Kit)</b><span>${bits.map(esc).join(" · ")}</span>
         ${k.tags.length ? `<div class="kit-tags">${k.tags.map(x => `<span title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
     }
+    // Kundan's review 21 Dec (pointer 21): one learner record, reachable from every row - a name in a table opens the person
+    // in a panel on the right (the page under it stays); "Open full page" goes to the page itself. Ctrl/Cmd-click opens it as before.
+    function paintDrawer(ctx) {
+      let w = document.getElementById("fg-drawer");
+      if (!state.drawer) { if (w) w.remove(); return; }
+      const { kind, param } = state.drawer, full = kind === "person" ? `#/person/${param}` : `#/learner/${Number(param)}`;
+      if (!w) {
+        w = document.createElement("div"); w.id = "fg-drawer"; w.className = "drw-wrap";
+        w.innerHTML = `<div class="drw-back" onclick="closeDrawer()"></div><aside class="drw" role="dialog" aria-modal="true" aria-label="Learner"><div class="drw-top"><a class="btn btn-sm drw-full">Open full page</a><button class="btn btn-sm" onclick="closeDrawer()">Close</button></div><div class="drw-body"></div></aside>`;
+        document.body.appendChild(w);
+      }
+      w.querySelector(".drw-full").setAttribute("href", full);
+      const body = w.querySelector(".drw-body"), top = body.scrollTop;
+      try { (kind === "person" ? renderPerson : renderLearnerProfile)(body, { boot: ctx.boot, param }); } catch (e) { body.innerHTML = `<p class="muted">Couldn't open this person.</p>`; }
+      body.querySelectorAll("button").forEach(b => { if (b.textContent.trim() === "Back") b.style.display = "none"; }); // Close does that here
+      body.scrollTop = top;
+    }
+    window.closeDrawer = () => { state.drawer = null; render(); };
+    document.addEventListener("click", e => {
+      const a = e.target.closest && e.target.closest('a[href^="#/learner/"], a[href^="#/person/"]');
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0 || a.closest(".drw-top") || a.classList.contains("btn")) return;
+      const h = a.getAttribute("href"), m = h.match(/^#\/(learner|person)\/(.+)$/);
+      if (!m || ["learner", "person"].includes(getRoute().screen)) return;
+      e.preventDefault(); e.stopPropagation();
+      state.drawer = { kind: m[1], param: decodeURIComponent(m[2]) }; render();
+    }, true);
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && state.drawer) window.closeDrawer(); });
+    window.addEventListener("hashchange", () => { if (state.drawer) { state.drawer = null; } });
     document.addEventListener("click", e => window.mcCloseMenus && window.mcCloseMenus(e));
     document.addEventListener("keydown", e => window.mcCloseMenus && window.mcCloseMenus(e));
     function renderPerson(el, ctx) {
@@ -11709,6 +11743,7 @@
       else if (screen === "whatsapp") renderWhatsApp(contentEl, ctx);
 
       restoreUi(snap);
+      paintDrawer(ctx);
       // Phones: the people tables under a dashboard number become cards; each cell carries its column name
       document.querySelectorAll("#dash-people table").forEach(t => {
         const heads = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim());
