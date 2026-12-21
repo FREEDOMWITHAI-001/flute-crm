@@ -1592,6 +1592,7 @@
     .em-foot .em-acts { flex-wrap: nowrap; } .em-gap { flex: 1; }
     .pj-bar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
     .em-solo { display: flex; gap: 12px; align-items: center; } .em-solo b { display: block; font-size: 15px; } .em-solo small { color: var(--text-muted); font-size: 12.5px; } .em-solo .pj-av { width: 38px; height: 38px; font-size: 16px; }
+    .kit-pager { padding: 8px 10px; } .kit-pager .pager { flex-wrap: wrap; gap: 6px; justify-content: center; } .mc-sess-list { max-height: none !important; overflow: visible !important; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -3965,6 +3966,14 @@
         <button class="btn btn-sm" ${pg.page >= pg.pages ? "disabled" : ""} onclick="${fn}(${pg.page + 1})">Next ›</button>
       </div>`;
     }
+    // pg(key, rows, size): this list's page (kept per list in state.pg); pager(key, ...): Prev / Next under it
+    function pg(key, rows, size) { state.pg = state.pg || {}; return pageOf(rows, (state.pg[key] || 1) * size, size); }
+    function pager(key, total, page, size) {
+      const f = "pg_" + key.replace(/[^a-z0-9]/gi, "_");
+      window[f] = n => { state.pg = state.pg || {}; state.pg[key] = n; render(); const el = document.getElementById("pg-" + key); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); };
+      return pagerHtml(total, page, size, f);
+    }
+    const pgReset = key => { if (state.pg) delete state.pg[key]; };
     const PARTICIPANT_CAP = 200;
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "person", "lists", "callstats", "review", "sync", "settings"];
 
@@ -8619,7 +8628,8 @@
     const kitLastText = l => !l ? "" : l.kind === "clicked" ? `Clicked: ${l.text}` : l.kind === "opened" ? `Opened: ${l.text}` : l.kind === "tag" ? `Tag added: ${l.text}` : l.text;
     function kitPeopleHtml(d) {
       const st = kitState();
-      const r = need(`kitchats:${st.pf}:${st.pq}:${st.plimit}`, () => getJSON(`/api/kit/chats?${new URLSearchParams({ f: st.pf, q: st.pq, limit: st.plimit })}`));
+      const kpPage = (state.pg && state.pg.kitp) || 1;
+      const r = need(`kitchats:${st.pf}:${st.pq}:${kpPage}`, () => getJSON(`/api/kit/chats?${new URLSearchParams({ f: st.pf, q: st.pq, limit: 60, offset: (kpPage - 1) * 60 })}`));
       const L = r.data;
       kitEmailRows = { total: L ? L.total : 0, rows: L ? L.rows.map(x => ({ id: x.email, name: x.name, email: x.email, sub: x.email })) : [] }; // Send email picks from these
       // review 21 Dec (pointer 30): on a wide screen the first person is open on arrival, not an empty right half
@@ -8635,7 +8645,7 @@
               <span class="wa-prev">${esc(kitLastText(p.last))}</span>
               ${p.clicks || p.state !== "active" ? `<span class="wa-meta">${p.clicks && p.state === "active" ? `<span class="wa-new">clicked</span>` : ""}${p.state !== "active" ? `<span class="wa-tag">${p.state === "bounced" ? "Bounced" : "Unsubscribed"}</span>` : ""}</span>` : ""}
             </span>
-          </a>`).join("") + (L.total > L.rows.length ? `<div class="wa-note"><button class="btn btn-sm" onclick="kitPeopleMore()">Show more</button></div>` : "");
+          </a>`).join("") + (L.total > 60 ? `<div class="kit-pager">${pager("kitp", L.total, { page: kpPage, pages: Math.ceil(L.total / 60), start: (kpPage - 1) * 60 }, 60)}</div>` : "");
       return `<div class="wa-grid kit-chat-grid ${st.chat ? "has-chat" : ""}">
         <section class="wa-pane wa-list-pane" aria-label="People in Kit">
           <div class="wa-list-head">
@@ -9003,7 +9013,7 @@
       if (!cur) return "";
       const r = need(`kitcheck:${cur.key}`, () => getJSON(`/api/kit/check/${cur.key}`));
       const list = r.data ? r.data.people : [];
-      const qq = st.q.toLowerCase(), rows = list.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq)), shown = rows.slice(0, st.limit);
+      const qq = st.q.toLowerCase(), rows = list.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq)), kcPg = pg("kitc", rows, 100), shown = kcPg.rows;
       return `
         <section class="card">
           <label class="gs-f ktc-dd"><span>Check</span><select class="select-control on" onchange="kitOpenCheck(this.value)">${KIT_WRONG.map(([g, , keys]) => `<optgroup label="${esc(g)}">${keys.map(k => checks.find(x => x.key === k)).filter(Boolean).map(x => `<option value="${x.key}" ${x.key === cur.key ? "selected" : ""}>${esc(KIT_SHORT[x.key] || x.label)} (${fmtNum(x.n)})</option>`).join("")}</optgroup>`).join("")}</select></label>
@@ -9018,7 +9028,7 @@
               <td>${p.key ? `${esc(kitClassLabel(p.key))}${p.key && cur.key !== "signed_up_not_in_kit" ? (p.came ? " · came" : " · did not come") : ""}` : p.day ? esc(fmtDate(p.day)) : ""}</td>
               <td>${p.tag ? `${esc(p.tag)}${p.tagAt ? `<small class="gs-sub">added ${esc(fmtStamp(p.tagAt))}</small>` : ""}` : p.tagAt ? `<small>added ${esc(fmtStamp(p.tagAt))}</small>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody here.</td></tr>`}
           </tbody></table></div>
-          ${rows.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="kitMore()">Show more (${fmtNum(rows.length - shown.length)} left)</button>` : ""}`}
+          ${pager("kitc", rows.length, kcPg, 100)}`}
         </section>`;
     }
     Object.assign(window, {
@@ -9026,15 +9036,15 @@
       kitHelp() { const st = kitState(); st.help = !st.help; state.showNotes = st.help; render(); },
       kitEffType(k) { kitState().effType = k; render(); },
       kitEffTable() { kitState().effTable = !kitState().effTable; render(); },
-      kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); render(); },
+      kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); pgReset("kitp"); render(); },
       kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id, chatClosed: id == null }); render(); },
-      kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); render(); },
+      kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); pgReset("kitp"); render(); },
       kitEmailSend() { const st = kitState(), l = (KIT_PF.find(x => x[0] === st.pf) || KIT_PF[0])[1];
         openEmailSend({ label: `Kit · ${l}${st.pq ? ` · "${st.pq}"` : ""}`, idType: "email", rows: kitEmailRows.rows, picked: [], allN: kitEmailRows.total,
           all: { kitFilter: st.pf || "all", kitQuery: st.pq || "" } }); },
-      kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
+      kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; pgReset("kitp"); render(); }, 300); },
       kitPeopleMore() { kitState().plimit += 120; render(); },
-      kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); render(); },
+      kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); pgReset("kitc"); render(); },
       kitEmail(id, kind) { Object.assign(kitState(), { email: id, kind: kind || "email" }); render(); },
       kitSearch(v) { Object.assign(kitState(), { q: v, limit: 100 }); render(); },
       kitMore() { kitState().limit += 200; render(); },
@@ -9589,7 +9599,7 @@
       // Kundan 19 Dec: no Totals in the box (the big numbers still open them). A list opened from a number shows itself
       // here - before, the box fell back to its first choice and said "Missed" above a list of people who came.
       const pickMc = `<label class="gs-f"><span>Masterclass</span><select class="select-control" onchange="mcPickKey(this.value)"><option value="">All ${fmtNum(P.cur.length)} in ${esc(P.label)}</option>${P.cur.map(x => `<option value="${x.key}" ${st.key === x.key ? "selected" : ""}>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}</option>`).join("")}</select></label>`;
-      const sd = st.srcDim || "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
+      const sd = MC_DIMS.some(x => x[0] === st.srcDim) ? st.srcDim : "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
       const sources = Object.keys(mcSum(st.key ? [rowOf(st.key)].filter(Boolean) : P.cur).by[sd]).sort();
       const pickSrc = `<label class="gs-f"><span>${esc(sdL)}</span><select class="select-control" onchange="mcPickSrc(this.value)"><option value="">Any ${esc(sdL.toLowerCase())}</option>${sources.map(s => `<option ${st.src === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>`;
       if (!r.data) return `<section class="card"><div class="gs-filters">${st.key ? pickMc : ""}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
@@ -9598,7 +9608,7 @@
       const SORTS = { name: p => String(p.name || "").toLowerCase(), minutes: p => (p.joined ? p.minutes : p.laterMin ?? -1), came: p => p.firstJoin || "", bought: p => p.paidOn || "" };
       const list0 = mcListOf(people, st), sk = SORTS[st.sortK] ? st.sortK : null;
       const list = sk ? [...list0].sort((a, b) => { const x = SORTS[sk](a), y = SORTS[sk](b); return (x < y ? -1 : x > y ? 1 : 0) * (st.sortDir === "desc" ? -1 : 1); }) : list0;
-      const shown = list.slice(0, st.limit), many = keys.length > 1;
+      const mcSize = Math.min(st.limit || 100, 2000), mcPg = pg("mcl", list, mcSize), shown = mcPg.rows, many = keys.length > 1;
       mcEmailList = { label: MC_GROUPS[st.group][0], people: list }; // what Send email takes (the whole filtered list)
       const th = (k, label, cls = "") => `<th class="${cls} mc-sort ${sk === k ? "on" : ""}" aria-sort="${sk === k ? (st.sortDir === "desc" ? "descending" : "ascending") : "none"}"><button onclick="mcSort('${k}')">${label}${sk === k ? (st.sortDir === "desc" ? " ▼" : " ▲") : ""}</button></th>`;
       return `
@@ -9606,7 +9616,7 @@
           <div class="mc-lbar">${pickGroup()}${st.key ? pickMc : ""}${pickSrc}
             <input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("mc", "mcEmailSend()")}</div>
-          <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
+          <div class="gs-listhead" id="mc-people"><span id="pg-mcl"></span><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("mc")}${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
@@ -9619,8 +9629,8 @@
               <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small>${p.ad ? `<small class="gs-sub mc-ad" title="${esc([p.ad.campaign, p.ad.name, p.ad.body].filter(Boolean).join(" · "))}">${p.ad.kind === "video" ? "Video ad" : "Ad"}: ${esc(p.ad.title || p.ad.name || "")}</small>` : ""}</td>
               <td data-l="Bought">${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
-          <div class="mc-more">${list.length > shown.length ? `<button class="btn btn-sm" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
-            <label class="mc-size">Rows <select class="select-control" onchange="mcState().limit = Number(this.value); render()">${[100, 500, 2000].map(n => `<option value="${n}" ${st.limit === n ? "selected" : ""}>${fmtNum(n)}</option>`).join("")}<option value="100000" ${st.limit >= 100000 ? "selected" : ""}>All ${fmtNum(list.length)}</option></select></label></div>
+          <div class="mc-more">${pager("mcl", list.length, mcPg, mcSize)}
+            <label class="mc-size">Rows a page <select class="select-control" onchange="mcState().limit = Number(this.value); pgReset('mcl'); render()">${[50, 100, 500].map(n => `<option value="${n}" ${mcSize === n ? "selected" : ""}>${fmtNum(n)}</option>`).join("")}</select></label></div>
         </section>`;
     }
     // Under a list: of these people, how many bought Silver, and (for missed people) how many already signed up again
@@ -9644,12 +9654,13 @@
       if (!st.sess || !d.rows.some(x => x.key === st.sess)) st.sess = P.cur[0].key;
       const row = P.cur.find(x => x.key === st.sess) || mcSrcRow(d.rows.find(x => x.key === st.sess)); // numbers follow the Source filter
       const r = need(`masterclass:sess:${st.sess}`, () => getJSON(`/api/masterclass/session?key=${encodeURIComponent(st.sess)}`));
-      const list = [...P.cur].sort((a, b) => b.start.localeCompare(a.start)).map(x => `<button class="mc-sess ${x.key === st.sess ? "on" : ""}" onclick="mcOpenSession('${x.key}')">
+      const sessAll = [...P.cur].sort((a, b) => b.start.localeCompare(a.start)), sessPg = pg("mcsess", sessAll, 8);
+      const list = sessPg.rows.map(x => `<button class="mc-sess ${x.key === st.sess ? "on" : ""}" onclick="mcOpenSession('${x.key}')">
           <i class="mc-dot" style="background:${MC_TYPE_COLOR[x.market]}"></i><b>${esc(mcDay(x.day))}</b><small>${esc(MC_TYPE_SHORT[x.market])} · ${fmtNum(x.joined)} came</small></button>`).join("");
       const at = st.at ? need(`masterclass:sess:${st.sess}:${st.at}`, () => getJSON(`/api/masterclass/session?key=${encodeURIComponent(st.sess)}&at=${encodeURIComponent(st.at)}`)) : null;
       return `
         <div class="mc-sess-wrap">
-          <div class="mc-sess-list" role="list">${list}</div>
+          <div><div class="mc-sess-list" role="list" id="pg-mcsess">${list}</div>${pager("mcsess", sessAll.length, sessPg, 8)}</div>
           <div>
             <section class="card">
               <h3 class="mc-h">${esc(mcDay(row.day))} · ${esc(MC_TYPE_SHORT[row.market])} <small>· doors ${esc(mcTime(row.doors || row.start))}, class ${esc(mcTime(row.start))}, 45-min mark ${esc(mcTime(row.cutoff))}${row.pitch ? `, pitch ${esc(mcTime(row.pitch))}, payments ${esc(mcTime(row.payOpen))}` : ""}</small></h3>
@@ -9669,11 +9680,11 @@
     function mcInRoomHtml(at, st) {
       if (!at.data) return `<section class="card"><p class="muted" style="margin:0;">${at.error ? esc(at.error.message) : "Loading who was in the room…"}</p></section>`;
       const ppl = (at.data.inRoom || []).filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-      return `<section class="card gs-flute" id="mc-people"><div class="gs-listhead"><b>In the room at ${esc(mcTime(st.at))}</b> · ${fmtNum(ppl.length)} people <button class="gs-link" onclick="mcAt(null)">close</button></div>
+      return `<section class="card gs-flute" id="mc-people"><div class="gs-listhead" id="pg-mcroom"><b>In the room at ${esc(mcTime(st.at))}</b> · ${fmtNum(ppl.length)} people <button class="gs-link" onclick="mcAt(null)">close</button></div>
         <div class="table-wrap"><table class="data-table gs-table"><thead><tr><th>Name</th><th>Phone</th><th>In the class</th><th class="num">Minutes</th><th>Source</th><th>Bought Silver</th></tr></thead>
-        <tbody>${ppl.slice(0, st.limit).map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+        <tbody>${pg("mcroom", ppl, 50).rows.map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
           <td>${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}</td><td class="num">${mcMin(p.minutes)}</td><td>${esc(p.source || "–")}</td><td>${p.paidOn ? esc(fmtDate(p.paidOn)) + (p.paid === "already" ? " (before)" : "") : "–"}</td></tr>`).join("")}</tbody></table></div>
-        ${ppl.length > st.limit ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(ppl.length - st.limit)} left)</button>` : ""}</section>`;
+        ${pager("mcroom", ppl.length, pg("mcroom", ppl, 50), 50)}</section>`;
     }
     function mcDrawSession() {
       const st = mcState(), c = document.getElementById("mc-c-room"), s = store.data.get(`masterclass:sess:${st.sess}`);
@@ -9701,7 +9712,7 @@
     }
 
     // ---------- Sources: where the people came from (Lead Sheet), and what they did
-    const MC_DIMS = [["source", "Source"], ["platform", "Platform"], ["placement", "Placement"], ["sheet", "Sheet"]];
+    const MC_DIMS = [["source", "Source"]]; // Sai 21 Dec: By platform / By placement / By sheet taken off
     // Which sheet tabs were read, and when (Admins can read them again when the Google connection is set up)
     function mcSheetsHtml(d) {
       const rows = d.sheets || [];
@@ -9710,11 +9721,11 @@
         <p class="mc-foot">${d.sheetsConnected ? `Read straight from Google every day (read-only).${isAdmin() ? ` <button class="gs-link" onclick="mcSheetsSync()">Read the sheets now</button>` : ""}` : "Not connected to Google yet: these were loaded by hand. Connecting a read-only Google service account makes the CRM read them every day."}</p></details>`;
     }
     function mcSourcesHtml(d, P) {
-      const st = mcState(), dim = st.dim || "source", dimL = MC_DIMS.find(x => x[0] === dim)[1];
+      const st = mcState(), dim = MC_DIMS.some(x => x[0] === st.dim) ? st.dim : "source", dimL = MC_DIMS.find(x => x[0] === dim)[1];
       const t = mcSum(P.cur), src = Object.entries(t.by[dim]).sort((a, b) => b[1].registered - a[1].registered);
       const n = (group, x, s, of) => `${isAdmin() && x ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(x)}</button>` : fmtNum(x)}${of != null ? `<small class="mc-p">${mcPct(x, of)}</small>` : ""}`;
       return `
-        <div class="gs-seg mc-dims" role="group" aria-label="Split by">${MC_DIMS.map(([id, l]) => `<button class="${dim === id ? "on" : ""}" aria-pressed="${dim === id}" onclick="mcDim('${id}')">By ${esc(l.toLowerCase())}</button>`).join("")}</div>
+        <div class="gs-seg mc-dims" role="group" aria-label="Split by" ${MC_DIMS.length < 2 ? "hidden" : ""}>${MC_DIMS.map(([id, l]) => `<button class="${dim === id ? "on" : ""}" aria-pressed="${dim === id}" onclick="mcDim('${id}')">By ${esc(l.toLowerCase())}</button>`).join("")}</div>
         <section class="card gs-graph"><h3>Each ${esc(dimL.toLowerCase())}: registered, came, stayed 45+, bought <small>· tap a bar to see those people</small></h3>
           <div class="chart-box" style="height:${Math.max(200, 60 * src.length + 70)}px"><canvas id="mc-c-src" role="img" aria-label="By source"></canvas></div></section>
         <section class="card"><div class="table-wrap"><table class="data-table mc-table">
@@ -9778,19 +9789,19 @@
       },
       mcShow(k) { mcState().show = k; render(); },
       mcList(group, key = "", src = "") { const st = mcState(); Object.assign(st, { srcDim: src && st.tab === "sources" ? st.dim || "source" : "source", tab: "lists", group, key, src, q: "", limit: 100 }); render(); setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
-      mcGroup(g) { Object.assign(mcState(), { group: g, limit: 100 }); render(); },
+      mcGroup(g) { Object.assign(mcState(), { group: g, limit: 100 }); pgReset("mcl"); render(); },
       mcPickKey(k) { Object.assign(mcState(), { key: k, limit: 100 }); render(); },
-      mcPickSrc(s) { Object.assign(mcState(), { src: s, limit: 100 }); render(); },
+      mcPickSrc(s) { Object.assign(mcState(), { src: s, limit: 100 }); pgReset("mcl"); render(); },
       mcSrcSource(s) { Object.assign(mcState(), { src: s, srcDim: "source", limit: 100 }); render(); },
       mcOpenSession(key) { Object.assign(mcState(), { tab: "sessions", sess: key, at: null, q: "", limit: 100 }); const d = store.data.get("masterclass"), r = d && d.rows.find(x => x.key === key); if (r) { const st = mcState(); if (st.type !== "all" && st.type !== r.market) st.type = r.market; if (!mcPeriod(mcRowsOf(d, st.type), st.period).cur.some(x => x.key === key)) st.period = r.day.slice(0, 7); } render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
-      mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
+      mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); pgReset("mcroom"); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
       kitMailToggle(id) { state.kitMailOpen = state.kitMailOpen === id ? null : id; render(); },
       mcMore() { mcState().limit += 200; render(); },
       mcEmailSend() { const all = mcEmailList.people.filter(p => p.email);
         openEmailSend({ label: `Masterclass · ${mcEmailList.label}`, idType: "email", rows: all.map(p => ({ id: p.email, name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })),
           picked: [...emPick("mc")], all: { people: all.map(p => ({ email: p.email, name: p.name })) }, allN: all.length }); },
       mcSort(k) { const st = mcState(); st.sortDir = st.sortK === k && st.sortDir !== "desc" ? "desc" : "asc"; st.sortK = k; render(); },
-      mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
+      mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; pgReset("mcl"); pgReset("mcroom"); render(); }, 300); },
       async mcSync() {
         try {
           showToast("Getting new masterclasses from Zoom…");
@@ -9905,7 +9916,7 @@
       const chipN = Object.fromEntries(GS_CHIPS.map(id => [id, f.people.filter(gsFilterOf(id, d)[1]).length]));
       const base = f.people.filter(fTest).length;
       const list = gsPeopleList(d, f);
-      const shown = list.slice(0, st.limit), stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
+      const gsPg = pg("gsp", list, 100), shown = gsPg.rows, stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
       gsEmailList = { label: fLabel, ids: list.map(p => Number(p.learnerId)).filter(Number.isFinite), rows: list.map(p => ({ id: Number(p.learnerId), name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })) }; // Send email picks from these
       const pf = st.pf || {}, nOn = GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).length;
       const filters = GS_PF.filter(([k]) => k !== "flute" || both).map(([k, label, opts]) => {
@@ -9916,7 +9927,7 @@
         <section class="card gs-flute">
           <div class="gs-chips" role="tablist">${GS_CHIPS.map(id => `<button class="gs-chip ${st.filter === id ? "on" : ""}" role="tab" aria-selected="${st.filter === id}" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(chipN[id])}</b></button>`).join("")}</div>
           <div class="gs-filters">${filters}${nOn ? `<button class="gs-link" onclick="gsPfClear()">Clear ${nOn === 1 ? "filter" : `${nOn} filters`}</button>` : ""}</div>
-          <div class="gs-listhead" id="gs-list"><b>${esc(fLabel)}</b> · ${nOn || st.q ? `${fmtNum(list.length)} of ${fmtNum(base)}` : fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}${nOn ? ` Filtered by: ${GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).map(([k, l, o]) => `${l} = ${((o || d.stages || []).find(x => x[0] === pf[k]) || [, pf[k]])[1]}`).join(", ")}.` : ""}</p></div>
+          <div class="gs-listhead" id="gs-list"><span id="pg-gsp"></span><b>${esc(fLabel)}</b> · ${nOn || st.q ? `${fmtNum(list.length)} of ${fmtNum(base)}` : fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}${nOn ? ` Filtered by: ${GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).map(([k, l, o]) => `${l} = ${((o || d.stages || []).find(x => x[0] === pf[k]) || [, pf[k]])[1]}`).join(", ")}.` : ""}</p></div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("gs", "gsEmailSend()")}</div>
           <div class="table-wrap"><table class="data-table gs-table">
@@ -9930,7 +9941,7 @@
               <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td><td class="num">${p.bestScore == null ? "–" : fmtNum(p.bestScore)}</td>
               <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="10" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
-          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="gsMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
+          ${pager("gsp", list.length, gsPg, 100)}
         </section>`;
     }
     function gsVideosHtml(d, f) {
@@ -10052,7 +10063,7 @@
       gsOpen(id) {
         const s = gsState();
         if (s.listFlute) { s.flute = s.listFlute; s.listFlute = null; }
-        s.tab = "people"; s.filter = id; s.limit = 50;
+        s.tab = "people"; s.filter = id; s.limit = 50; pgReset("gsp");
         render();
         requestAnimationFrame(() => document.getElementById("gs-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
       },
@@ -10060,7 +10071,7 @@
       gsPf(k, v) { const s = gsState(); s.pf = { ...(s.pf || {}), [k]: v }; s.limit = 50; render(); },
       gsPfClear() { const s = gsState(); s.pf = {}; s.limit = 50; render(); },
       gsSort(v) { gsState().sort = v; gsState().limit = 50; render(); },
-      gsSearch(v) { clearTimeout(window.__gsT); window.__gsT = setTimeout(() => { gsState().q = v.trim(); gsState().limit = 50; render(); }, 300); },
+      gsSearch(v) { clearTimeout(window.__gsT); window.__gsT = setTimeout(() => { gsState().q = v.trim(); gsState().limit = 50; pgReset("gsp"); render(); }, 300); },
       async gsRefresh() {
         try { await getJSON(`/api/batches/${state.batchId}/gosurila?refresh=1`); showToast("Getting a fresh copy from GoSurila…"); }
         catch (e) { showToast(e.message || "Couldn't start the refresh", "error"); }

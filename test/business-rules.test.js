@@ -1116,3 +1116,9 @@ test("RULE send email to one person: no picking step, their name on the buttons;
   assert.ok(html.includes('const toWord = k => (oneName && k === 1 ? esc(oneName) : `${fmtNum(k)} ${k === 1 ? "person" : "people"}`);'));
   assert.ok(html.includes("Yes, send to ${toWord(n)}") && html.includes("`Send to ${toWord(n)}`"));
 });
+
+test("RULE long lists go page by page, not endless scrolling (Sai 21 Dec); By platform / placement / sheet are gone", () => {
+  for (const k of ['pager("mcl"', 'pager("mcroom"', 'pager("mcsess"', 'pager("gsp"', 'pager("kitc"', 'pager("kitp"']) assert.ok(html.includes(k), k);
+  assert.ok(!html.includes('onclick="mcMore()">Show more') && !html.includes('onclick="gsMore()">Show more') && !html.includes('onclick="kitPeopleMore()">Show more'));
+  assert.ok(html.includes('const MC_DIMS = [["source", "Source"]];'));
+});
