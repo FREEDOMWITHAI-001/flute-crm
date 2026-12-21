@@ -1065,7 +1065,7 @@ test("RULE Zoom names waiting more than 24 hours raise a red alert (Data contain
 test("RULE send email: one panel everywhere - write new or start from a Kit email, a test to me, then the list (Sai 21 Dec)", () => {
   assert.ok(html.includes("window.openEmailSend = (o) =>"));
   assert.ok(html.includes('[["write", "Write new"], ["kit", "Start from a Kit email"]]'));
-  assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${fmtNum(n)}"), "the list needs a second Yes click");
+  assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${toWord(n)}"), "the list needs a second Yes click");
   assert.ok(html.includes("everyone: false,") && html.includes("Everyone in this list"), "nobody is picked unless ticked; everyone is a choice (Sai 21 Dec)");
   assert.ok(html.includes('["send", "Send"]'), "Kit has a Send tab");
   assert.ok(html.includes('sandbox="" title="Preview"'), "the preview never runs scripts");
@@ -1109,4 +1109,10 @@ test("RULE the assistant's drafts show as a box with Copy, and 'Use in Send emai
   b.win.chatDraftEmail(0);
   assert.deepEqual([b.state.em.subject, b.state.em.text], ["", "Hi {name}, call me back.\n"]);
   assert.ok(html.includes("chat.drafts = []; // filled by chatFormat"), "the Copy buttons point at this render's drafts");
+});
+
+test("RULE send email to one person: no picking step, their name on the buttons; a number only for more (Sai 21 Dec)", () => {
+  assert.ok(html.includes("const solo = em.rows.length === 1 && !em.all && one;"));
+  assert.ok(html.includes('const toWord = k => (oneName && k === 1 ? esc(oneName) : `${fmtNum(k)} ${k === 1 ? "person" : "people"}`);'));
+  assert.ok(html.includes("Yes, send to ${toWord(n)}") && html.includes("`Send to ${toWord(n)}`"));
 });

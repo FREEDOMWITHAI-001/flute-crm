@@ -1591,6 +1591,7 @@
     .em-foot { padding: 12px 16px; background: #fff; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; }
     .em-foot .em-acts { flex-wrap: nowrap; } .em-gap { flex: 1; }
     .pj-bar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .em-solo { display: flex; gap: 12px; align-items: center; } .em-solo b { display: block; font-size: 15px; } .em-solo small { color: var(--text-muted); font-size: 12.5px; } .em-solo .pj-av { width: 38px; height: 38px; font-size: 16px; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -8761,22 +8762,26 @@
       const keep = { rows: w.querySelector("#em-rows")?.scrollTop, body: w.querySelector(".em-body")?.scrollTop, focus: document.activeElement && document.activeElement.id };
       const c = em.counts, s = em.send, live = !!(c && c.live), n = c ? c.total - (c.cantSend || 0) : 0, chosen = em.everyone ? (em.allN != null ? em.allN : (c ? c.total : 0)) : em.picked.size;
       const sending = s && !["sent", "failed"].includes(s.status);
-      const status = !s ? "" : s.status === "sent" ? `<div class="em-ok">${s.test ? "Test sent to you" : `Sent to ${fmtNum(s.tagged || s.total)} people`} · Kit is delivering it.</div>`
+      const one = !em.everyone && em.picked.size === 1 ? em.rows.find(r => em.picked.has(String(r.id))) : null, oneName = one ? (one.name || one.email) : "";
+      const solo = em.rows.length === 1 && !em.all && one; // opened for one person: no picking, just who it goes to
+      const toWord = k => (oneName && k === 1 ? esc(oneName) : `${fmtNum(k)} ${k === 1 ? "person" : "people"}`);
+      const status = !s ? "" : s.status === "sent" ? `<div class="em-ok">${s.test ? "Test sent to you" : `Sent to ${toWord(s.tagged || s.total)}`} · Kit is delivering it.</div>`
         : s.status === "failed" ? `<div class="em-bad">Couldn't send: ${esc(s.error || "")}${s.tagged ? ` (stopped after ${fmtNum(s.tagged)})` : ""}</div>`
         : `<div class="em-note">Sending… ${s.added ? `added ${fmtNum(s.added)} to Kit · ` : ""}${fmtNum(s.tagged || 0)} of ${fmtNum(s.total || 0)} ready</div>`;
       const facts = !chosen ? "" : !c ? "Checking…" : [c.notInKit ? `${fmtNum(c.notInKit)} not in Kit yet, they'll be added` : "", c.cantSend ? `${fmtNum(c.cantSend)} unsubscribed or bounced, Kit won't send to them` : ""].filter(Boolean).join(" · ");
       w.innerHTML = `<div class="drw-back" onclick="emClose()"></div><aside class="drw em" role="dialog" aria-modal="true" aria-label="Send email">
         <div class="em-head"><div><span class="em-kicker">Send email</span><b>${esc(em.label)}</b></div><button class="btn btn-sm" onclick="emClose()" aria-label="Close">${iconSvg("x", 14)}</button></div>
         <div class="em-body">
-          <section class="em-step"><h4><i>1</i>Who gets it <span class="em-pill ${chosen ? "on" : ""}">${fmtNum(chosen)} picked</span></h4>
+          <section class="em-step"><h4><i>1</i>${solo ? "To" : "Who gets it"}${solo ? "" : ` <span class="em-pill ${chosen ? "on" : ""}">${oneName ? esc(oneName) : `${fmtNum(chosen)} picked`}</span>`}</h4>
+            ${solo ? `<div class="em-solo"><span class="pj-av" aria-hidden="true">${esc(String(oneName).trim().charAt(0).toUpperCase())}</span><div><b>${esc(one.name || one.email)}</b><small>${esc(one.email || "")}</small></div></div>` : `${""}
             ${em.rows.length > 1 || em.all ? `<div class="em-who-tools">
               <input id="em-q" class="search-input" type="search" placeholder="Find a name or email" value="${esc(em.q)}" oninput="emFind(this.value)" ${em.everyone ? "disabled" : ""}>
               ${em.picked.size && !em.everyone ? `<button class="gs-link" onclick="emClearPicks()">Clear</button>` : ""}
             </div>` : ""}
-            <div class="em-add"><input id="em-add" class="search-input" placeholder="Add email addresses (comma between them)" onkeydown="if(event.key==='Enter'){emAddEmails(this.value); this.value='';}"><button class="btn btn-sm" onclick="const i=document.getElementById('em-add'); emAddEmails(i.value); i.value='';">Add</button></div>
+            ${""}<div class="em-add"><input id="em-add" class="search-input" placeholder="Add email addresses (comma between them)" onkeydown="if(event.key==='Enter'){emAddEmails(this.value); this.value='';}"><button class="btn btn-sm" onclick="const i=document.getElementById('em-add'); emAddEmails(i.value); i.value='';">Add</button></div>
             ${em.rows.length > 1 || em.all ? `${""}
             ${em.all && (em.allN == null || em.allN > 1) ? `<label class="em-all"><input type="checkbox" ${em.everyone ? "checked" : ""} onchange="emEveryone(this.checked)"> Everyone in this list${em.allN != null ? ` <b>${fmtNum(em.allN)}</b>` : ""}</label>` : ""}
-            <div class="em-rows ${em.everyone ? "dim" : ""}" id="em-rows">${emRowsHtml()}</div>` : ""}
+            <div class="em-rows ${em.everyone ? "dim" : ""}" id="em-rows">${emRowsHtml()}</div>` : ""}`}
             ${facts ? `<div class="em-facts">${esc(facts)}</div>` : ""}
           </section>
           <section class="em-step"><h4><i>2</i>The email</h4>
@@ -8794,8 +8799,8 @@
             <button class="btn" onclick="emSendTest()" ${em.busy || sending ? "disabled" : ""}>Send a test to me</button>
             <span class="em-gap"></span>
             ${c && !live ? `<span class="em-note">Sending to people is switched off on this server.</span>`
-              : em.confirm ? `<button class="btn" onclick="state.em.confirm=false; emPaint()">Cancel</button><button class="btn btn-primary em-yes" onclick="emSendList()" ${em.busy || sending ? "disabled" : ""}>Yes, send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}</button>`
-              : `<button class="btn btn-primary" onclick="emSendList()" ${!c || !n || em.busy || sending ? "disabled" : ""}>${!chosen ? "Pick who gets it" : `Send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}`}</button>`}
+              : em.confirm ? `<button class="btn" onclick="state.em.confirm=false; emPaint()">Cancel</button><button class="btn btn-primary em-yes" onclick="emSendList()" ${em.busy || sending ? "disabled" : ""}>Yes, send to ${toWord(n)}</button>`
+              : `<button class="btn btn-primary" onclick="emSendList()" ${!c || !n || em.busy || sending ? "disabled" : ""}>${!chosen ? "Pick who gets it" : `Send to ${toWord(n)}`}</button>`}
           </div>
         </footer></aside>`;
       if (keep.rows) { const r = w.querySelector("#em-rows"); if (r) r.scrollTop = keep.rows; }
