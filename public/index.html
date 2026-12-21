@@ -1241,7 +1241,7 @@
 
     /* Calendar Session Grid */
     /* 14-week journey */
-    .jr-funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .jr-funnel { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
     .jr-step { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px; background: var(--bg-surface); }
     .jr-step .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .jr-step .l { font-size: 12.5px; color: var(--text-muted); }
@@ -1463,11 +1463,13 @@
     .kit-mail-people { display: block; } .kit-mail-people .table-wrap { background: var(--bg-surface); }
     .dc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; } .dc-list { margin-top: 14px; } .dc-y { color: #1f6b45; }
     @media (max-width: 1100px) { .dc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pj-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); font-size: 13.5px; }
+    .pj-line > b { min-width: 92px; } .pj-line .kit-tags { flex-basis: 100%; margin: 2px 0 0; }
     .pj-ad { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-subtle, #F8FAFC); max-width: 560px; }
     .pj-ad img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
     .pj-ad b { display: block; font-size: 13px; } .pj-ad small { display: block; font-size: 11.5px; }
     .pj-ad p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .pj-kit .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-kit .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
+    .pj-line .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-line .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
     .gs-funnel.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1776,7 +1778,7 @@
     /* Review Queue Cards */
     .review-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr));
       gap: var(--sp-4);
     }
     .review-card > * { min-width: 0; }
@@ -3139,6 +3141,8 @@
     .note-eye.on { color: var(--accent); border-color: var(--accent); }
     body:not(.notes-on) .page-head > p, body:not(.notes-on) .card-subtitle, body:not(.notes-on) .dash-recon, body:not(.notes-on) .bc-note,
     body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
+    /* Sai 21 Dec "clear unwanted text" (UI audit): every page's explanation lines, sums and footnotes behind Notes / the eye */
+    body:not(.notes-on) :is(.gs-say, .gs-foot, .mc-foot, .mc-pitchline small, .ret-sum, .ret-comb > .muted, .field-help, .kit-chat-grid .wa-hint, .jr-foot-note, .mc-h small, .gs-graph h3 small, .mc-buyers small) { display: none !important; }
     @media (max-width: 760px) {
       #dash-people .table-wrap { overflow: visible; border: 0; box-shadow: none; background: transparent; }
       #dash-people .swipe-hint, #dash-people .scroll-hint { display: none; }
@@ -3546,6 +3550,7 @@
     [hidden] { display: none !important; } /* folded parts stay folded whatever their own display style */
     /* ---------- WhatsApp inbox (Sai, 15 Dec; Sales Arena handover): list + chat, two panes on a laptop, one on a phone ---------- */
     .wa-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: stretch; height: calc(100vh - 210px); min-height: 520px; }
+    .wa-grid.wa-empty { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; } .wa-grid.wa-empty .wa-chat-pane { display: none; }
     .wa-pane { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 18px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
     .wa-list-head { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border-subtle); }
     .wa-list-head .wa-search { box-sizing: border-box; width: 100%; border-radius: 8px; color: var(--text-primary); height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); background: var(--bg-surface); font: inherit; font-size: 14px; }
@@ -3948,16 +3953,14 @@
       // Badge = Today's calls (call lists 1–5), the same number as the Overview headline. Lists load in the background.
       const canLists = allowed.includes("lists");
       const lsRes = canLists ? need("lists:" + state.batchId, () => getJSON(`/api/batches/${state.batchId}/lists`)) : null;
-      const toCall = lsRes && lsRes.data ? todayCallsOf(lsRes.data).filter(matchesPhaseRegion).length : 0;
-      const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
       const setup = cur && cur.id === "setup";
       return `
         <nav class="hub-tabs" aria-label="Hackathon">
-          ${tabs.map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}${t.id === "calls" && toCall ? ` <span class="hub-n">${fmtNum(toCall)}</span>` : ""}${t.id === "setup" && unmatched ? ` <span class="hub-n amber">${fmtNum(unmatched)}</span>` : ""}</button>`).join("")}
+          ${tabs.map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}</button>`).join("")}
         </nav>
         ${setup ? `
           <div class="setup-nav" role="group" aria-label="Setup">
-            ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="chip" aria-pressed="${screen === sp.screen}" onclick="navigate('${sp.hash}')">${esc(sp.label)}${sp.screen === "review" && unmatched ? ` · ${fmtNum(unmatched)}` : ""}</button>`).join("")}
+            ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="chip" aria-pressed="${screen === sp.screen}" onclick="navigate('${sp.hash}')">${esc(sp.label)}</button>`).join("")}
             ${allowed.includes("settings") ? `<button class="chip" aria-pressed="false" onclick="openWhatsAppSetup()" title="WhatsApp messages: one approved template per call list">Messages</button>` : ""}
           </div>` : ""}`;
     }
@@ -4950,7 +4953,7 @@
         if (alerts.length) {
           html += `
             <section class="card">
-              <div class="card-header"><div><h2 class="card-title">Needs Attention</h2></div><span class="badge badge-amber">${openAlerts(alerts).length} open</span></div>
+              <div class="card-header"><div><h2 class="card-title">Needs attention</h2></div><span class="badge badge-amber">${openAlerts(alerts).length} open</span></div>
               ${renderAlertsList(alerts)}
             </section>`;
         }
@@ -5312,7 +5315,7 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Needs Attention</h2>
+                <h2 class="card-title">Needs attention</h2>
                 <p class="card-subtitle">Automated health checks across sync, attendance &amp; matching</p>
               </div>
               <span class="badge ${openAlerts(alerts).length ? "badge-amber" : "badge-green"}">${openAlerts(alerts).length} open</span>
@@ -5462,8 +5465,6 @@
       const rk = (need(`week1risk:${state.batchId}:${state.region}`, () => getJSON(`/api/batches/${state.batchId}/week1-risk?region=${encodeURIComponent(state.region)}`)).data || {}).risk || null;
       const lists = (ov && ov.simple && ov.simple.callLists) || {};
       const n = k => (lists[k] || []).filter(matchesPhaseRegion).length;
-      const ps = (ov && ov.batch && ov.batch.phaseSummary && (ov.batch.phaseSummary[state.region] || ov.batch.phaseSummary.All)) || {};
-      const wk = [ps.p1 && ps.p1.anyWeek && state.phase !== "Phase 2" ? `Straight week ${ps.p1.anyWeek} of 7` : "", ps.p2 && ps.p2.anyWeek && state.phase !== "Phase 1" ? `Side week ${ps.p2.anyWeek + 7} of 14` : ""].filter(Boolean).join(" · ");
       const today = (boot.meta && boot.meta.today) || "";
       const canLists = canAccessHash("#/lists");
       const own = dh && dh.reviewOwner;
@@ -5481,7 +5482,7 @@
       ].join("");
       return `
         <section class="card td" aria-label="Today">
-          <div class="td-h">${viewToggle ? `<div class="td-vt">${viewToggle}</div>` : ""}<h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2><span>${esc(wk)}</span></div>
+          <div class="td-h">${viewToggle ? `<div class="td-vt">${viewToggle}</div>` : ""}<h2>Today${today ? `, ${esc(new Date(today + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}` : ""}</h2></div>
           <div class="td-ts">${tiles}</div>
           <div class="td-b">${canLists ? `<button class="btn btn-primary" onclick="openListTab(null); openCallQueue()">${iconSvg("phone", 15)} Start calling</button>` : ""}${isAdmin() ? `<button class="btn" onclick="navigate('#/review')">Open Setup</button>` : ""}</div>
         </section>`;
@@ -6338,7 +6339,7 @@
         <section class="card"><h2 class="card-title">Side Flute</h2>
           <p class="card-subtitle">Nobody in Side Flute in this batch could be matched to the previous batch's Straight Flute group.</p></section>${sideUnmatchedHtml(p.J.r.data)}`
         : retentionSection(p, boot, detail) + (p.fl === "side" ? sideUnmatchedHtml(p.J.r.data) : "")).join("") + (state.phase === "All" ? `
-        <p class="muted" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
+        <p class="muted jr-foot-note" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
     }
 
     /** People at the Side sessions who weren't in the previous batch's Straight group: shown, never counted in a flute. */
@@ -6511,7 +6512,8 @@
       const dates = (j.weekDates || []).slice(0, n);
       const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
       const heldW = i => weeks[i] && weeks[i].held;
-      const step = (label, v, held, note) => `<div class="jr-step"><div class="l">${label}</div><div class="n">${held ? fmtNum(v) : "–"}</div><div class="p" style="${held ? "" : "color:var(--text-muted);"}">${held ? note : "not reached yet"}</div></div>`;
+      // a week not held yet shows no empty "– not reached yet" box (UI audit, 21 Dec)
+      const step = (label, v, held, note) => (held ? `<div class="jr-step"><div class="l">${label}</div><div class="n">${fmtNum(v)}</div><div class="p">${note}</div></div>` : "");
       const paidN = f.learners; // review 2 Dec: the paid group is 100%
       const fl = p.fl;
       (state.retCombineLearners ||= {})[fl] = j.learners;
@@ -6754,7 +6756,7 @@
             const warn = s.view === "Awaiting data" || s.view === "Sync failed";
             const note = s.view === "No session" ? "Nothing in Zoom on this date"
               : s.view === "Upcoming" ? upcomingRegNote(s)
-              : s.view === "Sync failed" ? "Retry from Sync & Alerts" : "Report not pulled yet";
+              : s.view === "Sync failed" ? "Retry from Sync & Alerts" : "Zoom numbers not read yet";
             return `
               <td class="sess-cell ${dim} ${s.view === "Upcoming" && s.regLow && s.nextOfType ? "reg-low" : ""}" title="${esc(s.type)} · ${esc(when)}">
                 <div class="sess-state ${warn ? "warn" : ""}"><span class="sess-dot" style="background:${SESS_STATE_DOT[s.view]}"></span>${esc(s.view)}</div>
@@ -6767,7 +6769,7 @@
             <td class="sess-cell open ${dim}" role="link" tabindex="0" data-hash="${esc(openHash(s))}" onclick="navigate(this.dataset.hash)" onkeydown="if(event.key==='Enter')navigate(this.dataset.hash)" title="${esc(s.type)} · ${esc(when)} · ${esc(s.host)}">
               <div class="sess-num">${fmtNum(s.joined)} <span>joined</span></div>
               <div class="sess-paid">${fmtNum(paidN)} paid${pct != null ? ` · ${pct}%` : ""}</div>
-              <div class="sess-sub" title="${fmtNum(s.joined)} joined = ${fmtNum(paidN)} paid learners of this flute${s.unmatchedAttended ? ` + ${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` + ${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}">${esc(when)}${s.unmatchedAttended || s.otherPhaseAttended ? ` · +${fmtNum((s.unmatchedAttended || 0) + (s.otherPhaseAttended || 0))} others` : ""}</div>
+              <div class="sess-sub" title="${fmtNum(s.joined)} joined = ${fmtNum(paidN)} paid learners of this flute${s.unmatchedAttended ? ` + ${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` + ${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}">${s.unmatchedAttended || s.otherPhaseAttended ? `+${fmtNum((s.unmatchedAttended || 0) + (s.otherPhaseAttended || 0))} others` : ""}</div>
               <div class="sess-bar"><i style="width:${Math.min(100, pct ?? 0)}%"></i></div>
             </td>`;
         };
@@ -6786,7 +6788,7 @@
                   </h2>
                   <p class="card-subtitle">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · joined = 1+ min in the class · paid = this flute's paid learners among them (% of paid)</p>
                 </div>
-                <span class="sess-host">${iconSvg("video", 13)} ${esc([...new Set(ps.map(s => s.host))].join(", "))}</span>
+
               </div>
               <div class="sess-scroll">
                 <table class="sess-grid">
@@ -6962,7 +6964,7 @@
         <section class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Attendance Over Time (Minute-by-Minute)</h3>
+              <h3 class="card-title">People in the room, minute by minute</h3>
               <p class="card-subtitle">Concurrent people present across the ${fmtNum(s.durationMin)}-minute session window</p>
             </div>
           </div>
@@ -6972,7 +6974,7 @@
         <section class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Participants &amp; Present/Absent Timeline</h3>
+              <h3 class="card-title">Who was there, and when</h3>
               <p class="card-subtitle">${fmtNum(participantsAll.length)} people · click a row to see exact join/leave segments across ${esc(s.startTime)}–${esc(endTimeStr)}</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -7398,11 +7400,10 @@
     }
     // Data container (21 Dec): the Meta ad behind a sign-up - what they saw (picture, headline = theme, text) and its campaign
     function pjAdHtml(a) {
-      if (a.unknown) return `<div class="pj-ad"><small class="muted">Ad ID ${esc(a.id)} ${/^\d{12}$/.test(a.id) ? "· a Google Ads ad (Google Ads is not connected yet)" : "· not in the Meta ads we read (from Sep 2026, 4 ad accounts)"}</small></div>`;
+      if (a.unknown) return ""; // an ad we can't show (older than our Meta reads, or Google Ads): nothing, not a grey note
       return `<div class="pj-ad" title="${esc([a.account, a.campaign, a.adset, a.name].filter(Boolean).join(" › "))}">
         ${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
         <div><b>${a.kind === "video" ? "Video ad" : "Ad"}: ${esc(a.title || a.name || a.id)}</b>
-          <small class="muted">${esc([a.campaign, a.name].filter(Boolean).join(" · "))}</small>
           ${a.body ? `<p>${esc(a.body)}</p>` : ""}</div></div>`;
     }
     // GoSurila on the person page (Data container, 21 Dec): their app use at a glance; each video and evaluation is on the journey
@@ -7410,21 +7411,19 @@
       if (!g) return "";
       const bits = [g.activated ? "Signed in" : "Not signed in yet", `${fmtNum(g.videos)} video${g.videos === 1 ? "" : "s"} watched`, `${fmtNum(g.evals)} evaluation${g.evals === 1 ? "" : "s"}${g.bestScore != null ? ` (best ${g.bestScore})` : ""}`,
         g.activeDays ? `active on ${fmtNum(g.activeDays)} day${g.activeDays === 1 ? "" : "s"}` : "", g.lastVideoAt ? `last video ${relTime(g.lastVideoAt)}` : ""].filter(Boolean);
-      return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">GoSurila</h3><p class="muted" style="margin:0;">${bits.map(esc).join(" · ")}</p></section>`;
+      return `<div class="pj-line"><b>GoSurila</b><span>${bits.map(esc).join(" · ")}</span></div>`;
     }
     // Kit on the person page (Sai 19 Dec): in Kit or not, tags with the date each was added, emails opened / clicked,
     // and Kit's own totals (they include the automatic series, which Kit doesn't name per email)
+    // UI audit 21 Dec: Kit and GoSurila are one line each inside the person's top card (they were one-line cards)
     function kitPersonHtml(k) {
       if (!k) return "";
-      if (!k.inKit) return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">Email (Kit)</h3><p class="muted" style="margin:0;">Not in Kit with this email, so no emails from Kit reach them.</p></section>`;
+      if (!k.inKit) return `<div class="pj-line"><b>Email (Kit)</b><span class="muted">Not in Kit with this email: no Kit emails reach them</span></div>`;
       const p = k.people[0] || {}, t = k.totals;
-      const clicked = k.opens.filter(o => o.clicked).length;
-      return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">Email (Kit)</h3>
-        <p style="margin:0;">${esc(p.state === "active" ? "Gets our emails" : p.state === "cancelled" ? "Unsubscribed" : p.state || "")}${p.since ? ` · in Kit since ${esc(fmtDate(String(p.since).slice(0, 10)))}` : ""}
-          · opened <b>${fmtNum(k.opens.length)}</b> one-off email${k.opens.length === 1 ? "" : "s"}${clicked ? `, clicked <b>${fmtNum(clicked)}</b>` : ""}
-          ${t ? ` · all emails (Kit's count): ${fmtNum(t.sent)} sent, ${fmtNum(t.opened)} opened, ${fmtNum(t.clicked)} clicked${t.last_opened ? `, last opened ${esc(fmtStamp(t.last_opened))}` : ""}` : ""}</p>
-        ${k.tags.length ? `<div class="kit-tags">${k.tags.map(x => `<span title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}${x.at ? ` · ${esc(fmtDate(x.at.slice(0, 10)))}` : ""}</span>`).join("")}</div>` : `<p class="muted" style="margin:6px 0 0;">No tags in Kit.</p>`}
-      </section>`;
+      const bits = [p.state === "active" ? "Gets our emails" : p.state === "cancelled" ? "Unsubscribed" : p.state || "", p.since ? `in Kit since ${fmtDate(String(p.since).slice(0, 10))}` : "",
+        t ? `${fmtNum(t.sent)} sent · ${fmtNum(t.opened)} opened · ${fmtNum(t.clicked)} clicked` : "", t && t.last_opened ? `last opened ${fmtStamp(t.last_opened)}` : ""].filter(Boolean);
+      return `<div class="pj-line"><b>Email (Kit)</b><span>${bits.map(esc).join(" · ")}</span>
+        ${k.tags.length ? `<div class="kit-tags">${k.tags.map(x => `<span title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
     }
     function renderPerson(el, ctx) {
       const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
@@ -7459,9 +7458,8 @@
           <h2>${esc(d.name || "Unnamed")}</h2>
           <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p>
           <p class="pj-story">${story}</p>
+          ${kitPersonHtml(d.kit)}${gsPersonHtml(d.gosurila)}
         </section>
-        ${kitPersonHtml(d.kit)}
-        ${gsPersonHtml(d.gosurila)}
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
@@ -7536,7 +7534,7 @@
               ${l.phase === "Phase 1" || l.phase === "Phase 2" ? `
               <div class="lp-journey">
                 <span class="badge ${l.phase === "Phase 2" ? "badge-blue" : "badge-teal"}">${esc(fluteLabel(l.phase))}</span>
-                ${l.heldWeeks ? `<b>Week ${fmtNum(l.heldWeeks + (l.phase === "Phase 2" ? 7 : 0))} of 14</b>` : ""}
+                ${l.heldWeeks ? `<b>Week ${fmtNum(l.heldWeeks + (l.phase === "Phase 2" ? 7 : 0))} of ${l.phase === "Phase 2" ? 14 : 7}</b>` : ""}
                 <span>${l.phase === "Phase 2" ? "Started one batch earlier" : shownBatch ? `Started ${esc(fmtDate(shownBatch.startDate))}` : ""}</span>
                 ${l.type === "Repeat" ? againTag(l.repeatOf) : l.phase === "Phase 1" ? `<span class="tag-soft">New</span>` : ""}
                 ${l.callGroup ? `<span class="tag-soft" title="${esc(l.callWhy || "")}">On call list ${esc(callListMeta(l.callGroup).n)}: ${esc(callListMeta(l.callGroup).short)}</span>` : ""}
@@ -7573,7 +7571,7 @@
         <section class="card lp-grid">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Week-by-Week Attendance Grid (Minutes)</h3>
+              <h3 class="card-title">Week by week (minutes)</h3>
               <p class="card-subtitle">Sunday Learning · Tuesday Practice · Thursday Q&amp;A${l.phase && l.phase !== "—" ? ` · ${esc(fluteLabel(l.phase))}` : ""}</p>
             </div>
           </div>
@@ -7591,7 +7589,7 @@
                     <tr>
                       <td><strong>${SESSION_TYPES[idx]}</strong></td>
                       ${weeks.map((w, i) => {
-                        if (w.status === "upcoming") return `<td class="num ${upLater(i) ? "wk-later" : ""}" style="color:var(--text-muted);">Upcoming</td>`;
+                        if (w.status === "upcoming") return `<td class="num ${upLater(i) ? "wk-later" : ""}" style="color:var(--text-muted);" title="Not held yet">–</td>`;
                         if (k === "sun" && w.status === "nosunday") return `<td class="num" style="color:var(--text-muted);">No Sunday session</td>`;
                         const min = w[k];
                         if (min == null) return `<td class="num" style="color:var(--text-muted);" title="This class has not run in this week yet">Not held</td>`;
@@ -8171,7 +8169,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))} · last came ${esc(String(l.lastAttended || "never").replace(/^Week \d+ · /, ""))}<span class="nc-reg"> · regularity ${fmtNum(l.regularityScore)}</span>`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))}`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -8391,9 +8389,10 @@
       check: ["The people behind each wrong tag, with a CSV. Nothing is changed in Kit."]
     };
     const KIT_WRONG = [
-      ["Bought", "#B42318", ["paid_missed", "paid_no_tag", "paid_not_in_kit", "kit_paid_not_ours"]],
-      ["Came or missed", "#B54708", ["came_no_attendee", "came_but_missed", "never_came_attendee", "missed_no_tag"]],
-      ["Not in Kit", "#475467", ["signed_up_not_in_kit"]]
+      // three columns of three (UI audit 21 Dec: a 4 / 4 / 1 split left the last column empty)
+      ["Bought", "#B42318", ["paid_missed", "paid_no_tag", "paid_not_in_kit"]],
+      ["Came", "#B54708", ["came_no_attendee", "came_but_missed", "never_came_attendee"]],
+      ["Missed or not in Kit", "#475467", ["missed_no_tag", "signed_up_not_in_kit", "kit_paid_not_ours"]]
     ];
     const KIT_SHORT = { paid_missed: "Bought, still tagged Missed", paid_no_tag: "Bought, no Paid tag", paid_not_in_kit: "Bought, not in Kit", kit_paid_not_ours: "Kit says Paid, not in our sales",
       came_no_attendee: "Came, no Attendee tag", came_but_missed: "Came, tagged Missed", never_came_attendee: "Never came, tagged Attendee", missed_no_tag: "Missed, no Missed tag", signed_up_not_in_kit: "Signed up, not in Kit" };
@@ -8499,7 +8498,7 @@
             <div class="wa-sub"><span>${esc(e.sendAt ? fmtStamp(e.sendAt) : e.status || "")}</span><span title="${esc(to.not)}">to ${esc(to.inc)}</span></div>
             <div class="wa-sub"><span><b>${e.recipients == null ? "–" : fmtNum(e.recipients)}</b> got it</span><span><b>${fmtNum(e.opened || 0)}</b> opened${e.openRate == null ? "" : ` (${Math.round(Number(e.openRate))}%)`}</span><span><b>${fmtNum(e.clicks || 0)}</b> clicked</span><span><b>${fmtNum(e.unsubscribes || 0)}</b> unsubscribed</span></div></div>
         </div>
-        <div class="kit-chat-tags">${tab("email", "The email")}${can ? tab("opened", `Who opened`) + tab("clicked", `Who clicked`) : ""}</div>
+        ${can ? `<div class="kit-chat-tags">${tab("email", "The email")}${tab("opened", "Who opened")}${tab("clicked", "Who clicked")}</div>` : ""}
         ${st.kind === "email" || !can ? `<iframe class="kit-mail" src="/api/kit/emails/${Number(e.id)}/preview" title="The email as sent" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe>`
           : `<div class="wa-msgs kit-mail-people">${kitEmailPeopleHtml(e)}</div>`}`;
     }
@@ -8540,7 +8539,7 @@
     }
     Object.assign(window, {
       kitTab(id) { Object.assign(kitState(), { tab: id, q: "", limit: 100 }); render(); },
-      kitHelp() { kitState().help = !kitState().help; render(); },
+      kitHelp() { const st = kitState(); st.help = !st.help; state.showNotes = st.help; render(); },
       kitEffType(k) { kitState().effType = k; render(); },
       kitEffTable() { kitState().effTable = !kitState().effTable; render(); },
       kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); render(); },
@@ -8946,7 +8945,7 @@
       if (!months.length) return "";
       return `<section class="card gs-graph"><div class="mc-each-top"><h3>Month on month</h3><span class="mc-legend">${[["Registered", "#c9d3df"], ["Came", "#9fb3c8"], ["Missed", "#e3a76f"], ["Attended 45+ min", "#4f86c6"], ["Bought Silver", "#1f6b45"]].map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</span></div>
         <div class="chart-box" style="height:240px"><canvas id="mc-c-months" role="img" aria-label="Registered, came, attended 45+ and bought, each month"></canvas></div>
-        <p class="mc-foot" style="margin:6px 0 0;">Every masterclass of the type and source picked above · tap a bar for the people · the table is in the Months tab</p></section>`;
+        <p class="mc-foot" style="margin:6px 0 0;">Every masterclass of the type and source picked above · tap a bar for the people</p></section>`;
     }
     // Where they came from, as a graph: each source, registered and the share who bought
     function mcSourceGraphHtml(P) {
@@ -9062,14 +9061,14 @@
       const sd = st.srcDim || "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
       const sources = Object.keys(mcSum(st.key ? [rowOf(st.key)].filter(Boolean) : P.cur).by[sd]).sort();
       const pickSrc = `<label class="gs-f"><span>${esc(sdL)}</span><select class="select-control" onchange="mcPickSrc(this.value)"><option value="">Any ${esc(sdL.toLowerCase())}</option>${sources.map(s => `<option ${st.src === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>`;
-      if (!r.data) return `<section class="card"><div class="gs-filters">${pickMc}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
+      if (!r.data) return `<section class="card"><div class="gs-filters">${st.key ? pickMc : ""}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
       const people = r.data.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
       const inSrc = people.filter(p => !st.src || p[sd] === st.src).filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); });
       const list = mcListOf(people, st), shown = list.slice(0, st.limit), many = keys.length > 1;
       return `
         <section class="card gs-flute">
           
-          <div class="gs-filters">${pickGroup()}${pickMc}${pickSrc}</div>
+          <div class="gs-filters">${pickGroup()}${st.key ? pickMc : ""}${pickSrc}</div>
           <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
@@ -9207,7 +9206,7 @@
 
     Object.assign(window, {
       mcTab(t) { Object.assign(mcState(), { tab: t, q: "", limit: 100, at: null }); render(); },
-      mcHelp() { const st = mcState(); st.help = !st.help; render(); },
+      mcHelp() { const st = mcState(); st.help = !st.help; state.showNotes = st.help; render(); },
       mcBuyersToggle(key) { const st = mcState(); st.buyersOpen = st.buyersOpen === key ? null : key; render(); },
       mcBuyersExport(key) { const r = store.data.get(key); if (!r) return; exportCSV(`masterclass-buyers-not-tied-${key.split(":").slice(2).join("-")}.csv`, ["Name", "Email", "Phone", "Bought", "Sheet", "Amount", "Currency", "Note"], r.unmatched.map(x => [x.name, x.email, x.phone, x.day, x.sheet, x.amount, x.currency, x.inLaterOnly ? "in a masterclass only after buying" : "in no masterclass we have"])); },
       mcType(k) { Object.assign(mcState(), { type: k, one: "", key: "", src: "", sess: null, at: null, limit: 100 }); if (k !== "india" && k !== "all" && mcState().group === "cameLater") mcState().group = "missed"; render(); },
@@ -9805,7 +9804,7 @@
                       <span class="rv-k">Zoom</span><span>${esc(item.zoomName)}</span><span class="rv-e">${esc(item.zoomEmail || "no email")}</span>
                       <span class="rv-k">Learner</span><span><b>${esc(sg.name)}</b></span><span class="rv-e">${esc([sg.email, sg.phone].filter(Boolean).join(" · ") || "no email or phone")}</span>
                     </div>
-                    <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? esc(sg.reason) : `${fmtNum(sg.confidence)}% confidence · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}`}</div>
+                    <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? esc(sg.reason) : `${fmtNum(sg.confidence)}% alike · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}`}</div>
                     ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
                   </div>
                   <button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>
@@ -9930,7 +9929,7 @@
                     <div style="display:flex;gap:6px;align-items:center;">
                       <code class="code-box" title="${esc(tm.webhookUrl)}">${esc(tm.webhookUrl)}</code>
                       <button class="btn btn-sm" onclick="copyWebhookUrl()" aria-label="Copy webhook URL">${iconSvg("copy", 13)}</button>
-                    </div>` : (tm ? `<div>Webhook URL not configured on the server (PUBLIC_URL / webhook secret).</div>` : "")}
+                    </div>` : (tm ? `<div>Instant updates from TagMango are off; it is still read on every sync.</div>` : "")}
                 </div>
                 ${imp ? `
                   <div class="import-result ${imp.error ? "is-error" : ""}" role="status">
@@ -9962,14 +9961,14 @@
       };
 
       const html = `
-        <section class="grid-3">
+        <section class="grid-3" style="${sources.length && sources.length < 3 ? `grid-template-columns:repeat(${sources.length}, minmax(0, 1fr));` : ""}">
           ${sources.length ? sources.map(card).join("") : `<div class="card" style="color:var(--text-muted);font-size:13px;">No sync sources are configured on the server.</div>`}
         </section>
 
         <section class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Active Alerts</h3>
+              <h3 class="card-title">Alerts</h3>
               <p class="card-subtitle">Zoom connectors, attendance drops &amp; unmatched queues</p>
             </div>
             <span class="badge ${openAlerts(alerts).length ? "badge-amber" : "badge-green"}">${openAlerts(alerts).length} open</span>
@@ -9980,7 +9979,7 @@
         <section class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Sync History Log</h3>
+              <h3 class="card-title">Sync history</h3>
               <p class="card-subtitle">Recent automatic and manual runs · times in IST</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -10006,7 +10005,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${logs.map(lg => `
+                  ${logs.slice(0, state.syncLogAll ? logs.length : 10).map(lg => `
                     <tr>
                       <td class="tabular" style="white-space:nowrap;">${esc(fmtIstDateTime(lg.time))}</td>
                       <td><strong>${esc(sourceName(lg.source))}</strong></td>
@@ -10021,7 +10020,7 @@
                   `).join("")}
                 </tbody>
               </table>
-            </div>` : `<div style="font-size:13px;color:var(--text-muted);">No sync has run yet.</div>`}
+            </div>${logs.length > 10 ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="state.syncLogAll = !state.syncLogAll; render()">${state.syncLogAll ? "Show the last 10" : `Show all ${fmtNum(logs.length)}`}</button>` : ""}` : `<div style="font-size:13px;color:var(--text-muted);">No sync has run yet.</div>`}
         </section>
       `;
 
@@ -10036,7 +10035,7 @@
       if (!isAdmin()) return "";
       const st = dcState(), r = need("datacheck", () => getJSON("/api/datacheck"));
       const d = r.data;
-      const cards = d ? d.checks.map(c => {
+      const cards = d ? d.checks.filter(c => c.people).map(c => {
         const good = c.pct != null && c.pct >= 95, miss = c.people - c.tied;
         return `<button class="mc-gcard" style="--c:${c.pct == null ? "#D0D5DD" : good ? "#1f6b45" : "#B54708"}" ${miss ? `onclick="dcOpen('${c.key}')"` : "disabled"} title="${esc(c.label)}">
           <span>${esc(c.label)}</span><b class="tabular">${c.pct == null ? "–" : c.pct + "%"}</b><small>${c.people ? `${fmtNum(c.tied)} of ${fmtNum(c.people)}${miss ? ` · ${fmtNum(miss)} not tied` : ""}` : "no data here"}</small></button>`;
@@ -10213,7 +10212,7 @@
         <section class="card" id="rules">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Attendance &amp; Retention Rules</h3>
+              <h3 class="card-title">Attendance rules</h3>
               <p class="card-subtitle">Saving recalculates attendance badges, regular streaks, alerts and every exportable list</p>
             </div>
             <div style="display:flex;gap:8px;">
@@ -10264,7 +10263,7 @@
         <section class="card" id="batches">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Batch &amp; Zoom Meeting Calendar</h3>
+              <h3 class="card-title">Batches and Zoom links</h3>
               <p class="card-subtitle">Each 7-week batch starts on a Sunday and uses 4 Zoom meetings (Tuesday &amp; Thursday share one meeting per phase)</p>
             </div>
           </div>
@@ -10367,7 +10366,7 @@
         <section class="card" id="team">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Team &amp; Role Permissions</h3>
+              <h3 class="card-title">Team and access</h3>
               <p class="card-subtitle">Admin = everything · Team member = call lists only (can log calls) · Viewer = Overview only</p>
             </div>
           </div>
@@ -10780,6 +10779,8 @@
         grid = root.querySelector(".wa-grid");
       }
       grid.classList.toggle("has-chat", wantChat && !!getRoute().param);
+      // no chats at all: one card, not an empty right half (UI audit 21 Dec)
+      grid.classList.toggle("wa-empty", !!(waS.list && !waS.list.counts.all));
       waPaintList(grid.querySelector(".wa-list-pane"), id);
       waPaintChat(grid.querySelector(".wa-chat-pane"), id);
       const sr = document.getElementById("wa-stats-root");

@@ -200,7 +200,8 @@ test("ui: call list table fits laptops (Kundan's alignment screenshot): columns 
 });
 
 test("ui: Setup › Check names cards fit a phone; 'Not a learner' is away from Skip (phone test MAJOR 3)", () => {
-  assert.match(html, /grid-template-columns: repeat\(auto-fill, minmax\(min\(380px, 100%\), 1fr\)\);/);
+  // 21 Dec UI audit: two wider cards a row on a laptop (names and emails no longer cut); one on a phone
+  assert.match(html, /grid-template-columns: repeat\(auto-fill, minmax\(min\(560px, 100%\), 1fr\)\);/);
   assert.match(script, /justify-content:space-between;align-items:center;flex-wrap:wrap;">\s*<button class="btn btn-sm" \$\{busy \? "disabled" : ""\} onclick="resolveReview\(\$\{idx\}, 'not_learner'\)">/);
   assert.match(script, /item\.sessionsSeen === 1 \? "session" : "sessions"/);
 });

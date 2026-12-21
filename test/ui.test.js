@@ -90,8 +90,8 @@ test("ui: Today's calls = call lists 1–5 in order (the headline, badge and tab
   } });
   assert.deepEqual(out.map(r => [r.id, r.leadGroup]), [[1, "just_slipped"], [2, "slipping"], [5, "never_started"]]);
   assert.deepEqual(todayCallsOf({}), []);
-  // The menu badge, the Call list tab and the Overview headline all count the same thing
-  assert.match(script, /const toCall = lsRes && lsRes\.data \? todayCallsOf\(lsRes\.data\)/);
+  // The menu badge and the Overview headline count the same thing; the Call list tab has no count (Sai: no counts on tabs, 21 Dec)
+  assert.doesNotMatch(script, /<span class="hub-n">\$\{fmtNum\(toCall\)\}/);
   assert.match(script, /const toCallMenu = lsCache \? todayCallsOf\(lsCache\)/);
   assert.match(script, /const toCallN = TODAY_CALL_KEYS\.reduce/);
 });
@@ -108,7 +108,7 @@ test("ui: the learner page drops the join/leave timelines, batch history and Zoo
   assert.doesNotMatch(script, /Session Join\/Leave Timelines/);
   assert.doesNotMatch(script, /<h3 class="card-title">Batch History<\/h3>/);
   assert.doesNotMatch(script, /<h3 class="card-title">Zoom Matching Info<\/h3>/);
-  assert.match(script, /Week-by-Week Attendance Grid \(Minutes\)/);
+  assert.match(script, /Week by week \(minutes\)/);
 });
 
 test("ui: lead journey and batch journey never share a cache key (learner 1 is not batch 1)", () => {
@@ -273,7 +273,7 @@ test("ui (review 2 Dec): Review shows similar-email links with an undo", () => {
 
 test("ui: the learner page shows the minutes grid first, then the lead journey", () => {
   const prof = script.slice(script.indexOf("function renderLearnerProfile("), script.indexOf("SCREEN: LISTS"));
-  const grid = prof.indexOf("Week-by-Week Attendance Grid (Minutes)");
+  const grid = prof.indexOf("Week by week (minutes)");
   const journey = prof.indexOf('<h3 class="card-title">Lead journey</h3>');
   assert.ok(grid > 0 && journey > 0 && grid < journey, "grid comes before the journey");
 });
