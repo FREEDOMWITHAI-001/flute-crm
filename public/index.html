@@ -5546,8 +5546,8 @@
       const own = dh && dh.reviewOwner;
       const tile = (v, label, sub, go) => `<button class="td-t" ${go ? `onclick="${go}"` : "disabled"}><b>${v == null ? "–" : fmtNum(v)}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
       const tiles = [
-        state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left before ${DASH_RISK_MIN} min`, "Call first", canDashPeople() ? "pickDashRisk()" : "") : "",
-        tile(n("never_started") + n("came_before"), "paid, not seen yet", `${fmtNum(n("never_started"))} never came · ${fmtNum(n("came_before"))} came before`, canLists ? "openListTab('never_started')" : ""),
+        state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left Sunday class before ${DASH_RISK_MIN} min`, "Straight Flute, week 1 · call first", canDashPeople() ? "pickDashRisk()" : "") : "",
+        tile(n("never_started") + n("came_before"), "paid, not in a class yet", `${fmtNum(n("never_started"))} never came · ${fmtNum(n("came_before"))} came before`, canLists ? "openListTab('never_started')" : ""),
         dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : "",
         // 11 Dec (Sai): WhatsApp can be checked from the Dashboard too: scheduled sends waiting, sent for this Sunday
         canLists ? (() => {
@@ -8123,7 +8123,7 @@
           ${allMode ? `<div class="lw-main"><div id="lw-learners" class="lw-learners"></div></div></div>` : `
           <div class="lw-main">
             <div class="lw-head">
-              <div class="lw-title"><h2>${esc(activeTab.label)}</h2><span class="lw-count">${fmtNum(tabCount(activeTab))} ${activeTab.zoomRows ? "Zoom names" : tabCount(activeTab) === 1 ? "learner" : "learners"}</span></div>
+              <div class="lw-title"><h2>${esc(activeTab.label)}</h2><span class="lw-count">${fmtNum(tabCount(activeTab))} ${activeTab.zoomRows ? "Zoom names" : tabCount(activeTab) === 1 ? "learner" : "learners"}</span><span class="pop" title="A learner can be on more than one list; the number to call today counts each person once">· a person can be on two lists</span></div>
               <button class="link-btn lw-help-btn" onclick="toggleListHelp()" aria-expanded="${state.listHelpOpen}">${iconSvg("info", 14)} ${state.listHelpOpen ? "Hide" : "How this list works"} <span class="chev ${state.listHelpOpen ? "up" : ""}">${iconSvg("chevronRight", 12)}</span></button>
               <div class="lw-explain" ${state.listHelpOpen ? "" : "hidden"}>
                 <div><h4>How this list is built</h4><ul>${(activeTab.how || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
