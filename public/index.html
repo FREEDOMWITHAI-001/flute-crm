@@ -1409,7 +1409,8 @@
     .gs-tile b { font-size: 26px; font-weight: 600; line-height: 1.15; }
     .gs-tile small { font-size: 12px; color: var(--text-secondary); }
     .gs-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .gs-grid2 > .gs-graph { margin: 0; }
+    .gs-grid2 > .gs-graph, .mc-two > .gs-graph { margin: 0; display: flex; flex-direction: column; }
+    .gs-grid2 > .gs-graph > .chart-box, .mc-two > .gs-graph > .chart-box { flex: 1 1 auto; }
     .gs-foot { margin: 4px 2px 0; font-size: 12.5px; color: var(--text-muted); }
     .gs-sub { display: block; font-size: 11.5px; color: var(--text-muted); }
     .gs-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-subtle, #F6F7F9); }
@@ -1522,6 +1523,8 @@
     .dash-sec .card-subtitle { font-size: 12.5px; }
     .dash-bar .sess-chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
     .dash-two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+    .dash-two.top { align-items: start; }
+    .dash-pair { align-items: stretch; } .dash-pair > .card { margin: 0; display: flex; flex-direction: column; } .dash-pair .chart-box { flex: 1 1 auto; min-height: 220px; }
     .dash-table td small { display: block; font-size: 11.5px; color: var(--text-muted); }
     .dash-table tr.dash-mine td { background: var(--accent-soft); font-weight: 600; }
     .dash-cell { font: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: right; color: inherit; }
@@ -1629,7 +1632,8 @@
     }
     @media (min-width: 761px) { .sess-filter-btn { display: none !important; } }
     .dash-recon { margin: 10px 2px 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
-    .dash-cols { align-items: start; }
+    .dash-cols { align-items: stretch; } .dash-cols > .card { margin: 0; } /* both flute cards the same height (Sai 21 Dec "too much gap") */
+    .dash-risk .btn { margin-left: auto; }
     .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .dash-cols .dash-risk { gap: 10px 20px; }
     .dash-cols .dash-risk .btn { margin-left: auto; }
@@ -2454,7 +2458,7 @@
     .rv-how { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); } .rv-how summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
     .rv-how p { margin: 6px 0 0; line-height: 1.55; } .rv-prog { font-weight: 600; }
     .rv-own { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .rv-own .input-control { width: auto; min-width: 140px; padding: 4px 8px; }
-    .dash-cols { align-items: start; } .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
+    .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .dash-col > .card { margin: 0; }
     /* Audit 7 Dec (U4): the Assistant bubble sat on Log call at the right edge of the list; keep room for it */
     @media (min-width: 861px) { .lw-main, .nu-log { padding-bottom: 84px; } .lists-table td:last-child { padding-right: 72px; } }
     .simple-ss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
@@ -3099,7 +3103,6 @@
     }
     .nav-pages { display: none; }
     .lw-pick, .lbl-s { display: none; }
-    .note-eye { display: none; }
     .pp-list { display: none; }
     /* Phones: the Side week list as cards (Sai, 7 Dec: name + minutes, where they came from + Straight weeks, contact) */
     @media (max-width: 760px) {
@@ -3117,13 +3120,11 @@
       .pp-contact { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pp-contact a { color: inherit; }
     }
-    /* Phones (Sai, 7 Dec): explanation text stays hidden; the eye next to "Hackathon" shows it */
-    @media (max-width: 760px) {
-      .note-eye { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-      .note-eye.on { color: var(--accent); border-color: var(--accent); }
-      body:not(.notes-on) .card-subtitle, body:not(.notes-on) .dash-recon, body:not(.notes-on) .bc-note,
-      body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
-    }
+    /* Explanation text stays hidden; the eye next to the page title shows it (phones: Sai 7 Dec; every screen: Sai 21 Dec "too much unwanted") */
+    .note-eye { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .note-eye.on { color: var(--accent); border-color: var(--accent); }
+    body:not(.notes-on) .page-head > p, body:not(.notes-on) .card-subtitle, body:not(.notes-on) .dash-recon, body:not(.notes-on) .bc-note,
+    body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
     @media (max-width: 760px) {
       #dash-people .table-wrap { overflow: visible; border: 0; box-shadow: none; background: transparent; }
       #dash-people .swipe-hint, #dash-people .scroll-hint { display: none; }
@@ -5543,11 +5544,11 @@
       // Both still waiting for week 2: one row, not two half-empty cards
       html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
       html += dashConcHtml(boot);
-      html += dashRegionHtml(off);
       // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
       if (state.phase !== "Phase 1") html += dashOriginHtml();
-      // Harsh, 9 Dec: minutes each now sit under the counts at the top; the week-by-week chart moves to the bottom
-      html += dashSection("dash-minutes", "Average minutes per person, week by week", "How long each person who joined stayed in the class, on average. One line per hackathon.", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`);
+      // Harsh, 9 Dec: minutes each now sit under the counts at the top; the week-by-week chart moves to the bottom.
+      // Sai 21 Dec "too much gap": India vs Overseas (two number columns) and the minutes chart share one row
+      html += `<div class="grid-2 dash-pair">${dashRegionHtml(off)}` + dashSection("dash-minutes", "Average minutes per person, week by week", "How long each person who joined stayed in the class, on average. One line per hackathon.", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`) + `</div>`;
       return html;
     }
 
@@ -5740,7 +5741,8 @@
       // The flute chosen in the menu scopes the cards (audit 7 Dec); Both flutes shows both side by side
       const showS = state.phase !== "Phase 2", showD = state.phase !== "Phase 1";
       // Audit 7 Dec (U1): the At-risk card sits under the Straight card, in the space the taller Side card left empty
-      if (showS && showD) return head + `<div class="grid-2 dash-cols"><div class="dash-col">${flute("straight", "Straight Flute")}${dashRiskHtml()}</div>${flute("side", "Side Flute")}</div>`;
+      // Sai 21 Dec "too much gap": the At risk card runs under both flutes, not under Straight only (empty space beside it)
+      if (showS && showD) return head + `<div class="grid-2 dash-cols">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>${dashRiskHtml()}`;
       return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>` + (showS ? dashRiskHtml() : "");
     }
 
@@ -5786,7 +5788,7 @@
           ${hl("Most new", newMost, newMost ? fmtNum(newMost.firstTime) : "", "first time", "firstTime")}
           ${hl("Most came back", backMost, backMost ? fmtNum(backMost.returning) : "", "came back", "returning", "good")}
         </div>
-        <div class="dash-two">
+        <div class="dash-two top">
           <div class="chart-box"><canvas id="dash-move" role="img" aria-label="Weekly movement"></canvas></div>
           <div class="table-wrap"><table class="data-table dash-table">
             <thead><tr><th>Week</th><th class="num">Joined</th><th class="num">Stayed</th><th class="num">New</th><th class="num">Back</th><th class="num">Lost</th><th class="num">Kept</th><th class="num">Change</th></tr></thead>
