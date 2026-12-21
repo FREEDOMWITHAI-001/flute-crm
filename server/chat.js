@@ -47,7 +47,9 @@ export const ROLE_TOOLS = {
     "masterclass_list", "masterclass_detail", "email_summary", "email_list", "gosurila_summary", "app_help"],
   "Team member": ["list_counts", "find_learner", "learner_details", "call_stats", "email_person", "whatsapp_inbox", "whatsapp_chat", "app_help"]
 };
-export const toolsForRole = role => ROLE_TOOLS[role] || ["app_help"];
+// Sai 21 Dec "make everything live apart from WhatsApp": the assistant reads WhatsApp only where CHAT_WHATSAPP=1 is set
+const WA_TOOLS = ["whatsapp_inbox", "whatsapp_chat", "whatsapp_stats"];
+export const toolsForRole = role => (ROLE_TOOLS[role] || ["app_help"]).filter(t => process.env.CHAT_WHATSAPP === "1" || !WA_TOOLS.includes(t));
 
 const PII_KEYS = new Set(["names", "email", "phone", "people", "matches", "learnerIds", "zoomName", "zoomEmail", "callerName", "by", "note", "lastEvents", "batchHistory"]);
 /** Deep copy without personal fields (Viewer results). A "name" goes too when it sits next to an email or phone (a person, not a batch). */

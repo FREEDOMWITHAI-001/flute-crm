@@ -350,7 +350,8 @@ test("chat: Team member gets call-list tools only; analytics blocked", async () 
   const r = await ask("find asha", team);
   assert.equal(r.status, 200, r.text);
   // 21 Dec: also the call numbers, a learner's Kit emails and the WhatsApp inbox (their pages)
-  assert.deepEqual(reqs[0].body.tools.map(t => t.function.name).sort(), ["app_help", "call_stats", "email_person", "find_learner", "learner_details", "list_counts", "whatsapp_chat", "whatsapp_inbox"]);
+  // (the WhatsApp tools only where CHAT_WHATSAPP=1 - Sai 21 Dec "live apart from WhatsApp")
+  assert.deepEqual(reqs[0].body.tools.map(t => t.function.name).sort(), ["app_help", "call_stats", "email_person", "find_learner", "learner_details", "list_counts"]);
   const [wq, ret, ov, find, counts] = toolMsgs(reqs[1]);
   assert.deepEqual(wq, { error: "not allowed for your role" });
   assert.deepEqual(ret, { error: "not allowed for your role" });

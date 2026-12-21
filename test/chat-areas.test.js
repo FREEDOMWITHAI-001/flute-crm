@@ -172,7 +172,14 @@ test("person_journey: one person's whole journey (Admin only): learner, Kit, Wha
   assert.deepEqual(await runTool("person_journey", { email: "asha@example.com" }, VIEWER), NOT_ALLOWED);
 });
 
-test("WhatsApp: inbox and one chat for Admin and Team member (read only), replies per team member for Admin; Viewer blocked", async () => {
+test("WhatsApp tools are off unless CHAT_WHATSAPP=1 (Sai 21 Dec: live apart from WhatsApp)", async () => {
+  delete process.env.CHAT_WHATSAPP;
+  assert.deepEqual(await runTool("whatsapp_inbox", {}, TEAM), NOT_ALLOWED);
+  assert.deepEqual(await runTool("whatsapp_inbox", {}, ADMIN), NOT_ALLOWED);
+});
+
+test("WhatsApp: inbox and one chat for Admin and Team member (read only), replies per team member for Admin; Viewer blocked", async (t) => {
+  process.env.CHAT_WHATSAPP = "1"; t.after(() => { delete process.env.CHAT_WHATSAPP; });
   const inbox = await runTool("whatsapp_inbox", { filter: "waiting" }, TEAM);
   assert.deepEqual(inbox.chats, { all: 1, waiting: 1, unread: 1 });
   assert.deepEqual([inbox.firstTen[0].chatId, inbox.firstTen[0].name, inbox.firstTen[0].lastMessage, inbox.firstTen[0].from], [ids.thread, "Asha Rao", "When is the class?", "them"]);
