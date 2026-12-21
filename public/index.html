@@ -1439,6 +1439,14 @@
     .kit-bar { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: var(--bg-surface-subtle, #F1F5F9); vertical-align: middle; margin-right: 6px; overflow: hidden; }
     .kit-bar i { display: block; height: 100%; background: #2457a6; } .kit-bar.no i { background: #94A3B8; }
     .kit-emails tr.on td { background: var(--bg-surface-subtle, #F1F5F9); }
+    /* Email (Kit) People as chats (Sai 21 Dec "like whats app"): the WhatsApp inbox layout */
+    .kit-chat-grid { height: calc(100vh - 250px); }
+    .kit-sys { align-self: center; max-width: 85%; text-align: center; font-size: 12.5px; color: var(--text-secondary); background: var(--bg-surface); border: 1px dashed var(--border-strong); border-radius: 10px; padding: 4px 10px; }
+    .kit-sys small { display: block; color: var(--text-muted); font-size: 11.5px; }
+    .wa-b .kit-clk { color: var(--accent); font-weight: 600; }
+    .kit-chat-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); max-height: 74px; overflow-y: auto; }
+    .kit-chat-tags span { font-size: 11.5px; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 1px 8px; color: var(--text-secondary); }
+    .wa-row.gone .wa-name { color: var(--text-muted); }
     .pj-kit .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-kit .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -8230,8 +8238,8 @@
     // Meeting 17 Dec (Harsh): "did they open my mail in Kit?" and the right tags in Kit "so that the right emails are fired".
     // Overview (numbers, did opening the reminder go with coming, where Kit's tags are wrong), Emails (each email: who
     // opened, who clicked), Tag check (the people behind each wrong tag). Nothing is changed in Kit.
-    const KIT_TABS = [["overview", "Overview"], ["emails", "Emails"], ["check", "Tag check"]];
-    const kitState = () => (state.kit ||= { tab: "overview", email: null, kind: "opened", check: null, q: "", limit: 100 });
+    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["emails", "Emails"], ["check", "Tag check"]];
+    const kitState = () => (state.kit ||= { tab: isAdmin() ? "people" : "overview", email: null, kind: "opened", check: null, q: "", limit: 100, chat: null, pf: "all", pq: "", pqIn: "", plimit: 60 });
     let kitPollTimer = null;
     const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
     const KIT_MARKET = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
@@ -8247,9 +8255,78 @@
       const err = Object.values(s).find(x => x && x.error);
       const status = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `Read from Kit <b>${esc(relTime(lastAt))}</b> · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
       if (!d.synced) { el.innerHTML = `<section class="card">${status}</section>`; return; }
+      const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
       el.innerHTML = `<div class="gs-top">${status}</div>
-        <nav class="hub-tabs gs-tabs" aria-label="Email">${KIT_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}</nav>
-        ${({ overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${KIT_TABS.filter(([id]) => id !== "people" || isAdmin()).map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}</nav>
+        ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
+      // a newly opened chat starts at the newest email, like WhatsApp (once its emails have loaded)
+      const rowsEl = el.querySelector(".kit-chat-grid .wa-rows"), msgs = el.querySelector("#kit-msgs");
+      if (rowsEl && keep.list) rowsEl.scrollTop = keep.list; // a redraw keeps where the list and the chat were scrolled
+      if (msgs && st.chatToEnd && msgs.querySelector(".wa-b, .kit-sys")) { msgs.scrollTop = msgs.scrollHeight; st.chatToEnd = false; }
+      else if (msgs && keep.msgs != null && keep.chat === msgs.dataset.id) msgs.scrollTop = keep.msgs;
+    }
+    // People as chats (Sai 21 Dec "we need like whats app"): the list on the left (newest email activity first), one
+    // person's emails on the right as sent bubbles (opened / clicked) with Kit's tags as small notes between them.
+    // Kit names who opened its one-off emails only, without the time: a bubble sits at the email's send time.
+    const KIT_PF = [["all", "All"], ["opened", "Opened"], ["clicked", "Clicked"], ["none", "Never opened"], ["gone", "Unsubscribed / bounced"]];
+    const kitLastText = l => !l ? "" : l.kind === "clicked" ? `Clicked: ${l.text}` : l.kind === "opened" ? `Opened: ${l.text}` : l.kind === "tag" ? `Tag added: ${l.text}` : l.text;
+    function kitPeopleHtml(d) {
+      const st = kitState();
+      const r = need(`kitchats:${st.pf}:${st.pq}:${st.plimit}`, () => getJSON(`/api/kit/chats?${new URLSearchParams({ f: st.pf, q: st.pq, limit: st.plimit })}`));
+      const L = r.data;
+      const rows = !L ? (r.error ? `<div class="wa-note">The people could not load. ${esc(r.error.message || "")}</div>`
+          : Array.from({ length: 6 }, () => `<div class="wa-row"><div class="wa-av skeleton"></div><div class="wa-row-main"><div class="skeleton" style="height:14px;width:55%;"></div><div class="skeleton" style="height:12px;width:85%;"></div></div></div>`).join(""))
+        : !L.rows.length ? `<div class="wa-note">Nobody here${st.pq ? " with this search" : ""}.</div>`
+        : L.rows.map(p => `
+          <a class="wa-row ${p.id === st.chat ? "on" : ""} ${p.state !== "active" ? "gone" : ""}" href="javascript:void 0" onclick="kitChatOpen(${Number(p.id)})" ${p.id === st.chat ? 'aria-current="true"' : ""}>
+            <span class="wa-av" aria-hidden="true">${waInitial(p.name || p.email)}</span>
+            <span class="wa-row-main">
+              <span class="wa-row-top"><span class="wa-name">${esc(p.name || p.email)}</span><span class="wa-time">${esc(p.last ? waWhen(p.last.at) : "")}</span></span>
+              <span class="wa-prev">${esc(kitLastText(p.last))}</span>
+              ${p.clicks || p.state !== "active" ? `<span class="wa-meta">${p.clicks ? `<span class="wa-new">clicked</span>` : ""}${p.state !== "active" ? `<span class="wa-tag">${p.state === "bounced" ? "Bounced" : "Unsubscribed"}</span>` : ""}</span>` : ""}
+            </span>
+          </a>`).join("") + (L.total > L.rows.length ? `<div class="wa-note"><button class="btn btn-sm" onclick="kitPeopleMore()">Show more</button></div>` : "");
+      return `<div class="wa-grid kit-chat-grid ${st.chat ? "has-chat" : ""}">
+        <section class="wa-pane wa-list-pane" aria-label="People in Kit">
+          <div class="wa-list-head">
+            <input id="kit-pq" class="wa-search" type="search" placeholder="Search name, email or phone" aria-label="Search people" autocomplete="off" value="${esc(st.pqIn)}" oninput="kitPeopleSearch(this.value)" />
+            <div class="wa-chips" role="group" aria-label="Show">${KIT_PF.map(([k, l]) => `<button class="wa-chip ${st.pf === k ? "on" : ""}" aria-pressed="${st.pf === k}" onclick="kitPeopleFilter('${k}')">${esc(l)}</button>`).join("")}</div>
+          </div>
+          <div class="wa-rows">${rows}</div>
+        </section>
+        <section class="wa-pane wa-chat-pane" aria-label="Emails">${st.chat ? kitChatHtml(st.chat, d) : `<div class="wa-note" style="margin:auto;">Pick a person to see the emails they opened and the tags Kit gave them.</div>`}</section>
+      </div>`;
+    }
+    function kitChatHtml(id, d) {
+      const r = need(`kitchat:${id}`, () => getJSON(`/api/kit/chats/${id}`));
+      if (!r.data) return `<div class="wa-note">${r.error ? `Couldn't load this person. ${esc(r.error.message || "")}` : "Loading…"}</div>`;
+      const c = r.data, t = c.totals;
+      const items = [
+        ...(c.since ? [{ at: c.since, kind: "joined" }] : []),
+        ...c.tags.filter(x => x.at).map(x => ({ at: x.at, kind: "tag", text: x.name })),
+        ...c.opens.filter(x => x.at).map(x => ({ at: x.at, kind: "mail", text: x.subject, clicked: x.clicked }))
+      ].sort((a, b) => String(a.at).localeCompare(String(b.at)) || (a.kind === "mail") - (b.kind === "mail"));
+      let day = "";
+      const body = items.map(x => {
+        const k = waDayKey(x.at), sep = k !== day ? `<div class="wa-day">${esc(new Date(x.at).toLocaleDateString("en-IN", { ...waIst, weekday: "short", day: "numeric", month: "short", year: "numeric" }))}</div>` : "";
+        day = k;
+        const at = esc(waClock(new Date(x.at)));
+        if (x.kind === "joined") return sep + `<div class="kit-sys">Joined Kit<small>${at}</small></div>`;
+        if (x.kind === "tag") return sep + `<div class="kit-sys">Kit added the tag <b>${esc(x.text)}</b><small>${at}</small></div>`;
+        return sep + `<div class="wa-b out"><span class="wa-b-label">Email</span>${esc(x.text || "(no subject)")}<span class="wa-b-foot">sent ${at} · <span class="wa-st-read">✓✓ Opened</span>${x.clicked ? ` · <span class="kit-clk">Clicked a link</span>` : ""}</span></div>`;
+      }).join("");
+      const stateTxt = c.state === "active" ? "Gets our emails" : c.state === "bounced" ? "Bounced: emails don't reach them" : "Unsubscribed: gets no emails";
+      return `<div class="wa-chat-head">
+          <button class="btn btn-sm wa-back" onclick="kitChatOpen(null)" aria-label="Back to people">${iconSvg("chevronLeft", 16)}</button>
+          <span class="wa-av" aria-hidden="true">${waInitial(c.name || c.email)}</span>
+          <div style="min-width:0;flex:1;"><h2>${esc(c.name || c.email)}</h2>
+            <div class="wa-sub"><span>${esc(c.email)}</span>${c.phone ? `<span>${esc(c.phone)}</span>` : ""}<span>${esc(stateTxt)}</span>
+              ${t ? `<span title="Kit's own count, including the automatic email series">All emails: ${fmtNum(t.sent || 0)} sent · ${fmtNum(t.opened || 0)} opened · ${fmtNum(t.clicked || 0)} clicked</span>` : ""}</div></div>
+          ${personLink({ email: c.email, phone: c.phone, name: c.name }, `<span class="btn btn-sm">Full journey →</span>`)}
+        </div>
+        ${c.tags.length ? `<div class="kit-chat-tags" aria-label="Tags now">${c.tags.map(x => `<span>${esc(x.name)}</span>`).join("")}</div>` : ""}
+        <div class="wa-msgs" id="kit-msgs" data-id="${Number(c.id)}">${body || `<div class="wa-note">No email opened and no dated tags.</div>`}
+          <div class="wa-hint" style="align-self:center;text-align:center;">The one-off emails they opened since ${esc(fmtDate((d && d.since) || "2026-09-19"))}, at the time each was sent (Kit doesn't give the open time). Emails they didn't open aren't listed: Kit doesn't name them.</div></div>`;
     }
     const kitTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, go]) => `
       <button class="gs-tile" ${go ? `onclick="${go}"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`).join("")}</div>`;
@@ -8346,6 +8423,10 @@
     }
     Object.assign(window, {
       kitTab(id) { Object.assign(kitState(), { tab: id, q: "", limit: 100 }); render(); },
+      kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id }); render(); },
+      kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); render(); },
+      kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
+      kitPeopleMore() { kitState().plimit += 120; render(); },
       kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); render(); },
       kitEmail(id, kind) { Object.assign(kitState(), { email: id, kind: kind || "opened" }); render(); if (id) setTimeout(() => document.getElementById("kit-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); },
       kitSearch(v) { Object.assign(kitState(), { q: v, limit: 100 }); render(); },
@@ -8353,7 +8434,7 @@
       async kitSync() {
         try { const r = await apiFetch("POST", "/api/kit/sync"); showToast(r && r.configured === false ? "Kit is not connected" : "Reading Kit… (only reads; a first read takes a few minutes)"); }
         catch (e) { showToast(e.message || "Couldn't start reading Kit", "error"); }
-        invalidate("kit", "kitemails", "kitcheck", "kitpeople");
+        invalidate("kit", "kitemails", "kitcheck", "kitpeople", "kitchats", "kitchat");
       },
       kitExportEmail() {
         const st = kitState(), e = (store.data.get("kitemails")?.emails || []).find(x => x.id === st.email), r = store.data.get(`kitpeople:${st.email}:${st.kind}`);

@@ -214,7 +214,7 @@ export const invalidateKit = () => { memo = null; };
 async function loadAll() {
   if (memo && Date.now() - memo.at < 10 * 60_000) return memo.data;
   const [people, tags, links, emails, mcs, sales, learners] = await Promise.all([
-    q(`SELECT id, email, first_name, state, created_at FROM kit_people`),
+    q(`SELECT id, email, first_name, state, created_at, phone FROM kit_people`),
     q(`SELECT id, name, kind FROM kit_tags`),
     q(`SELECT person_id, tag_id, tagged_at FROM kit_people_tags`),
     q(`SELECT id, subject, send_at, status, audience, recipients, opened, clicks, unsubscribes, open_rate, click_rate, people_at FROM kit_emails`),
@@ -382,6 +382,54 @@ export async function kitEmailPeople(id, kind = "opened") {
   const rows = await q(`SELECT p.email, p.first_name AS name, o.clicked FROM kit_opens o JOIN kit_people p ON p.id = o.person_id
     WHERE o.email_id = $1 ${kind === "clicked" ? "AND o.clicked" : ""} ORDER BY p.email`, [id]);
   return rows.map(r => ({ email: r.email, name: r.name || "", clicked: !!r.clicked }));
+}
+
+// People as chats (Sai 21 Dec "we need like whats app"): one row per person in Kit, the newest activity on top - the last
+// email they opened / clicked (one-off emails since KIT_SINCE) or the last tag Kit added. Kit gives no open time, so an
+// open is placed at the email's send time. Built once until the next Kit read, like loadAll.
+let chatMemo = null;
+async function chatIndex() {
+  const d = await loadAll();
+  if (chatMemo && chatMemo.of === d) return chatMemo.rows;
+  const opens = await q(`SELECT o.person_id, o.clicked, e.subject, e.send_at FROM kit_opens o JOIN kit_emails e ON e.id = o.email_id`);
+  const per = new Map();
+  for (const o of opens) {
+    const id = Number(o.person_id), at = o.send_at ? new Date(o.send_at).toISOString() : null;
+    const x = per.get(id) || per.set(id, { opens: 0, clicks: 0, last: null }).get(id);
+    x.opens++; if (o.clicked) x.clicks++;
+    if (at && (!x.last || at > x.last.at)) x.last = { at, kind: o.clicked ? "clicked" : "opened", text: plainSubject(o.subject) };
+  }
+  const names = new Map();
+  for (const m of d.mcs) { const e = normEmail(m.email); if (e && m.name && !names.has(e)) names.set(e, { name: m.name, phone: m.phone || "" }); }
+  const rows = [];
+  for (const p of d.byId.values()) {
+    const x = per.get(p.id) || { opens: 0, clicks: 0, last: null };
+    let last = x.last;
+    for (const t of p.tags.values()) if (t.at && (!last || t.at > last.at)) last = { at: t.at, kind: "tag", text: t.name };
+    if (!last && p.created_at) last = { at: new Date(p.created_at).toISOString(), kind: "joined", text: "Joined Kit" };
+    const ours = names.get(p.email) || {};
+    rows.push({ id: p.id, name: p.first_name || ours.name || "", email: p.email || "", phone: p.phone || ours.phone || "", state: p.state, opens: x.opens, clicks: x.clicks, last });
+  }
+  rows.sort((a, b) => String(b.last?.at || "").localeCompare(String(a.last?.at || "")) || a.id - b.id);
+  chatMemo = { of: d, rows };
+  return rows;
+}
+export const CHAT_FILTERS = { all: () => true, clicked: r => r.clicks > 0, opened: r => r.opens > 0, none: r => r.state === "active" && !r.opens, gone: r => r.state !== "active" };
+/** The People list: search name / email / phone, a filter, a page at a time. */
+export async function kitChats({ query = "", filter = "all", offset = 0, limit = 60 } = {}) {
+  const rows = await chatIndex(), f = CHAT_FILTERS[filter] || CHAT_FILTERS.all;
+  const qq = String(query).trim().toLowerCase(), digits = qq.replace(/\D/g, "");
+  const list = rows.filter(r => f(r) && (!qq || r.name.toLowerCase().includes(qq) || r.email.includes(qq) || (digits.length >= 4 && r.phone.replace(/\D/g, "").includes(digits))));
+  return { total: list.length, rows: list.slice(offset, offset + limit) };
+}
+/** One person's chat: who they are, Kit's tags (dated) and the emails they opened / clicked, oldest first. */
+export async function kitChat(id, opts) {
+  const p = (await q(`SELECT id, email, first_name, state, created_at FROM kit_people WHERE id = $1`, [id]))[0];
+  if (!p) return null;
+  const row = (await chatIndex()).find(r => r.id === Number(id)) || {};
+  const k = await kitPerson([p.email], opts);
+  return { id: Number(p.id), name: row.name || p.first_name || "", email: p.email, phone: row.phone || "", state: p.state,
+    since: p.created_at ? new Date(p.created_at).toISOString() : null, tags: k?.tags || [], opens: k?.opens || [], totals: k?.totals || null };
 }
 
 /** One person on the person page: Kit state, tags with dates, emails opened / clicked; plus Kit's live totals. */

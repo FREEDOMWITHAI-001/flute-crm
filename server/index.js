@@ -699,6 +699,15 @@ export function createApp() {
   app.get("/api/kit/emails/:id/people", ADMIN, h(async (req, res) => {
     res.json({ people: await kit.kitEmailPeople(Number(req.params.id), req.query.kind === "clicked" ? "clicked" : "opened") });
   }));
+  // People as chats (Sai 21 Dec "like whats app"): the list, and one person's emails + tags
+  app.get("/api/kit/chats", ADMIN, h(async (req, res) => {
+    res.json(await kit.kitChats({ query: String(req.query.q || ""), filter: String(req.query.f || "all"), offset: Math.max(0, Number(req.query.offset) || 0), limit: Math.min(200, Number(req.query.limit) || 60) }));
+  }));
+  app.get("/api/kit/chats/:id", ADMIN, h(async (req, res) => {
+    const chat = await kit.kitChat(Number(req.params.id));
+    if (!chat) throw bad("Not in Kit", 404);
+    res.json(chat);
+  }));
   app.get("/api/kit/check/:key", ADMIN, h(async (req, res) => {
     const people = await kit.kitCheckPeople(String(req.params.key));
     if (!people) throw bad("Unknown check", 404);

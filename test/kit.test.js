@@ -164,6 +164,27 @@ test("Kit page numbers, the email list, who opened, the tag check and the person
   assert.deepEqual((await kitPerson(["nobody@x.com"], { fetchImpl: fakeKit() })), { inKit: false });
 });
 
+// Sai 21 Dec "we need like whats app": People as chats - newest activity first, filters add up, one person's emails
+test("RULE Kit People chats: newest first, filters, one person's opened emails (Sai 21 Dec)", async () => {
+  const { kitChats, kitChat, CHAT_FILTERS } = await import("../server/kit.js");
+  const all = await kitChats({ limit: 500 });
+  assert.ok(all.total > 0 && all.rows.length === all.total);
+  const ats = all.rows.map(r => r.last?.at || "");
+  assert.deepEqual(ats, [...ats].sort().reverse(), "newest activity on top");
+  const n = async f => (await kitChats({ filter: f, limit: 500 })).total;
+  assert.equal(await n("opened") + await n("none") + await n("gone") - (await kitChats({ limit: 500 })).rows.filter(r => r.state !== "active" && r.opens).length, all.total, "opened + never opened + gone = everyone");
+  assert.ok((await kitChats({ filter: "clicked", limit: 500 })).rows.every(r => r.clicks > 0));
+  assert.ok(CHAT_FILTERS.none({ state: "active", opens: 0 }) && !CHAT_FILTERS.none({ state: "cancelled", opens: 0 }));
+  const a = (await kitChats({ query: "A@X.COM".toLowerCase() })).rows.find(r => r.email === "a@x.com");
+  assert.ok(a && a.clicks >= 1, "search by email");
+  const c = await kitChat(a.id, { fetchImpl: fakeKit() });
+  assert.equal(c.email, "a@x.com");
+  assert.ok(c.opens.length >= 1 && c.opens.some(o => o.clicked), "their opened / clicked emails");
+  assert.equal(await kitChat(987654321, { fetchImpl: fakeKit() }), null);
+  const html = (await import("node:fs")).readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('const KIT_TABS = [["people", "People"]') && html.includes('<div class="wa-grid kit-chat-grid'), "the WhatsApp layout, People first");
+});
+
 test("subjects are shown without Kit's placeholders", async () => {
   const { plainSubject } = await import("../server/kit.js");
   assert.equal(plainSubject("Hi {{ subscriber.first_name }},🎵 Your Flute Masterclass Starts Tomorrow!"), "Hi (name),🎵 Your Flute Masterclass Starts Tomorrow!");
