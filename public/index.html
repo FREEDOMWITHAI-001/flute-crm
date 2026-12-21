@@ -1461,6 +1461,12 @@
     .wa-row.gone .wa-name { color: var(--text-muted); }
     .kit-mail { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
     .kit-mail-people { display: block; } .kit-mail-people .table-wrap { background: var(--bg-surface); }
+    .dc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; } .dc-list { margin-top: 14px; } .dc-y { color: #1f6b45; }
+    @media (max-width: 1100px) { .dc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pj-ad { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-subtle, #F8FAFC); max-width: 560px; }
+    .pj-ad img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
+    .pj-ad b { display: block; font-size: 13px; } .pj-ad small { display: block; font-size: 11.5px; }
+    .pj-ad p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pj-kit .kit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; } .pj-kit .kit-tags span { font-size: 12px; border: 1px solid var(--border, #E5E7EB); border-radius: 999px; padding: 2px 8px; }
     .gs-flute { display: flex; flex-direction: column; gap: 12px; }
     .gs-funnel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -7390,6 +7396,22 @@
       const h = isAdmin() ? personHash(p.email, p.phone) : "";
       return h ? `<a class="nm" href="${h}" onclick="event.stopPropagation()" title="See ${esc(p.name || "this person")}'s journey">${text}</a>` : text;
     }
+    // Data container (21 Dec): the Meta ad behind a sign-up - what they saw (picture, headline = theme, text) and its campaign
+    function pjAdHtml(a) {
+      if (a.unknown) return `<div class="pj-ad"><small class="muted">Ad ID ${esc(a.id)} ${/^\d{12}$/.test(a.id) ? "· a Google Ads ad (Google Ads is not connected yet)" : "· not in the Meta ads we read (from Sep 2026, 4 ad accounts)"}</small></div>`;
+      return `<div class="pj-ad" title="${esc([a.account, a.campaign, a.adset, a.name].filter(Boolean).join(" › "))}">
+        ${a.thumb ? `<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
+        <div><b>${a.kind === "video" ? "Video ad" : "Ad"}: ${esc(a.title || a.name || a.id)}</b>
+          <small class="muted">${esc([a.campaign, a.name].filter(Boolean).join(" · "))}</small>
+          ${a.body ? `<p>${esc(a.body)}</p>` : ""}</div></div>`;
+    }
+    // GoSurila on the person page (Data container, 21 Dec): their app use at a glance; each video and evaluation is on the journey
+    function gsPersonHtml(g) {
+      if (!g) return "";
+      const bits = [g.activated ? "Signed in" : "Not signed in yet", `${fmtNum(g.videos)} video${g.videos === 1 ? "" : "s"} watched`, `${fmtNum(g.evals)} evaluation${g.evals === 1 ? "" : "s"}${g.bestScore != null ? ` (best ${g.bestScore})` : ""}`,
+        g.activeDays ? `active on ${fmtNum(g.activeDays)} day${g.activeDays === 1 ? "" : "s"}` : "", g.lastVideoAt ? `last video ${relTime(g.lastVideoAt)}` : ""].filter(Boolean);
+      return `<section class="card pj-kit"><h3 style="margin:0 0 4px;">GoSurila</h3><p class="muted" style="margin:0;">${bits.map(esc).join(" · ")}</p></section>`;
+    }
     // Kit on the person page (Sai 19 Dec): in Kit or not, tags with the date each was added, emails opened / clicked,
     // and Kit's own totals (they include the automatic series, which Kit doesn't name per email)
     function kitPersonHtml(k) {
@@ -7411,7 +7433,7 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails (Kit)", ["mail", "tag"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails (Kit)", ["mail", "tag"]], app: ["GoSurila", ["app"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
@@ -7419,7 +7441,7 @@
       const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
       const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
-      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
+      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", app: "GoSurila", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
       const day = x => fmtStamp(x.at).split(",")[0], time = x => x.dateOnly ? "" : (fmtStamp(x.at).split(",")[1] || "").trim();
       const first = all.find(x => x.kind === "signup"), buys = all.filter(x => x.kind === "paid");
       const srcOf = x => ((x.detail || "").match(/^From ([^·]+)/) || [])[1];
@@ -7439,6 +7461,7 @@
           <p class="pj-story">${story}</p>
         </section>
         ${kitPersonHtml(d.kit)}
+        ${gsPersonHtml(d.gosurila)}
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
@@ -7450,6 +7473,7 @@
               <div class="pj-what"><span class="pj-tag">${esc(x.tag || TAG[x.kind] || "")}</span>
                 <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(x.title)}</b>
                 ${x.detail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
+                ${x.ad ? pjAdHtml(x.ad) : ""}
                 ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
                 ${x.by || open ? `<div class="pj-foot">${x.by ? `<small class="muted">by ${esc(x.by)}</small>` : ""}${open}</div>` : ""}</div></li>`;
           }).join("")}</ol>` : `<p class="muted">Nothing of this kind.</p>`}
@@ -9058,7 +9082,7 @@
               <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : p.cameAfter ? `Did not come · came ${esc(mcDay(p.cameAfter.day))}` : "Did not come"}</td>
               <td class="num" data-l="Minutes">${p.joined ? mcMin(p.minutes) : p.cameLater && p.laterMin != null ? `${mcMin(p.laterMin)} <small class="gs-sub">at 8 pm</small>` : p.cameAfter && p.cameAfter.minutes != null ? `${mcMin(p.cameAfter.minutes)} <small class="gs-sub">${esc(mcDay(p.cameAfter.day))}</small>` : "–"}</td>
               <td data-l="Next">${p.nextReg ? `<span class="mc-next">Signed up · ${esc(mcDay(p.nextReg.day))}</span><small class="gs-sub">${esc(MC_TYPE_SHORT[p.nextReg.kind] || "")}</small>` : `<span class="muted">Not yet</span>`}</td>
-              <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small></td>
+              <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small>${p.ad ? `<small class="gs-sub mc-ad" title="${esc([p.ad.campaign, p.ad.name, p.ad.body].filter(Boolean).join(" · "))}">${p.ad.kind === "video" ? "Video ad" : "Ad"}: ${esc(p.ad.title || p.ad.name || "")}</small>` : ""}</td>
               <td data-l="Bought">${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
           ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
@@ -10001,8 +10025,52 @@
         </section>
       `;
 
-      el.innerHTML = html;
+      el.innerHTML = dcHtml() + html;
     }
+
+    // Data container check (build plan project 1, 21 Dec): is every person one record across the tools? Each tool's people
+    // tied to the rest (goal 95%, tap for the ones not tied) and 20 people at random with the tools that have them.
+    const dcState = () => (state.dc ||= { open: null, n: 0 });
+    const DC_TOOLS = [["signup", "Sign-up"], ["metaAd", "Meta ad"], ["zoom", "Masterclass (Zoom)"], ["sale", "Sales sheet"], ["tagmango", "TagMango"], ["kit", "Kit"], ["gosurila", "GoSurila"], ["whatsapp", "WhatsApp"]];
+    function dcHtml() {
+      if (!isAdmin()) return "";
+      const st = dcState(), r = need("datacheck", () => getJSON("/api/datacheck"));
+      const d = r.data;
+      const cards = d ? d.checks.map(c => {
+        const good = c.pct != null && c.pct >= 95, miss = c.people - c.tied;
+        return `<button class="mc-gcard" style="--c:${c.pct == null ? "#D0D5DD" : good ? "#1f6b45" : "#B54708"}" ${miss ? `onclick="dcOpen('${c.key}')"` : "disabled"} title="${esc(c.label)}">
+          <span>${esc(c.label)}</span><b class="tabular">${c.pct == null ? "–" : c.pct + "%"}</b><small>${c.people ? `${fmtNum(c.tied)} of ${fmtNum(c.people)}${miss ? ` · ${fmtNum(miss)} not tied` : ""}` : "no data here"}</small></button>`;
+      }).join("") : `<p class="muted" style="margin:0;">${r.error ? "Couldn't run the check." : "Checking every tool…"}</p>`;
+      let list = "";
+      if (st.open) {
+        const u = need(`datacheck:${st.open}`, () => getJSON(`/api/datacheck/${st.open}`));
+        const c = d && d.checks.find(x => x.key === st.open);
+        list = `<div class="dc-list"><div class="pj-bar"><h3>Not tied: ${esc(c ? c.label : "")}</h3><span>${u.data ? `<button class="btn btn-sm" onclick="dcCsv()">${iconSvg("download", 14)} CSV</button>` : ""} <button class="btn btn-sm" onclick="dcOpen(null)">Close</button></span></div>
+          ${!u.data ? `<p class="muted">Loading…</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>${st.open === "meta" ? "Ad ID in the sheet" : st.open === "sales" ? "Bought" : ""}</th></tr></thead><tbody>
+            ${u.data.people.slice(0, 300).map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}</td><td>${esc(p.email)}</td><td>${esc(p.phone)}</td><td>${esc(p.adId || p.day || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody.</td></tr>`}
+          </tbody></table></div>${u.data.people.length > 300 ? `<p class="muted">First 300 shown; the CSV has ${fmtNum(u.data.people.length)}.</p>` : ""}`}</div>`;
+      }
+      let rnd = "";
+      if (st.n) {
+        const rr = need(`datacheckrnd:${st.n}`, () => getJSON("/api/datacheck/random"));
+        rnd = `<div class="dc-list"><div class="pj-bar"><h3>20 people at random</h3><span><button class="btn btn-sm" onclick="dcRandom()">Pick 20 others</button></span></div>
+          ${!rr.data ? `<p class="muted">Picking…</p>` : `<div class="table-wrap"><table class="data-table dc-rnd"><thead><tr><th>Person</th>${DC_TOOLS.map(([, l]) => `<th class="num">${esc(l)}</th>`).join("")}</tr></thead><tbody>
+            ${rr.data.people.map(p => `<tr><td>${personLink(p, esc(p.name || p.email))}<small class="gs-sub">${esc(p.email)}</small></td>${DC_TOOLS.map(([k]) => `<td class="num">${p.tools[k] ? `<b class="dc-y">✓</b>` : `<span class="muted">–</span>`}</td>`).join("")}</tr>`).join("")}
+          </tbody></table></div><p class="gs-foot">Open each person and compare their journey with the tool itself: every ✓ should be on their page, every – should really be missing in that tool.</p>`}</div>`;
+      }
+      return `<section class="card dc-card">
+        <div class="pj-bar"><h3 class="card-title" style="margin:0;">Is every person one record?</h3>
+          <span>${d ? `<small class="muted">checked ${esc(relTime(d.at))}</small> ` : ""}<button class="btn btn-sm" onclick="invalidate('datacheck'); render()">Check again</button> <button class="btn btn-sm" onclick="dcRandom()">20 people at random</button></span></div>
+        <div class="mc-gcards dc-cards">${cards}</div>${list}${rnd}</section>`;
+    }
+    Object.assign(window, {
+      dcOpen(k) { dcState().open = k; render(); },
+      dcRandom() { const st = dcState(); st.n++; invalidate("datacheckrnd"); render(); },
+      dcCsv() {
+        const st = dcState(), r = store.data.get(`datacheck:${st.open}`);
+        if (r) exportCSV(`not-tied-${st.open}.csv`, ["Name", "Email", "Phone", "Ad ID / bought"], r.people.map(p => [p.name, p.email, p.phone, p.adId || p.day || ""]));
+      }
+    });
 
     function summarizeSyncResults(results, boot) {
       if (!results) return { text: "Sync finished", error: false };

@@ -813,7 +813,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
   const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
-  assert.ok(server.includes("...hack, ...kitItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first (Kit email lines too, 19 Dec)");
+  assert.ok(server.includes("...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
@@ -1027,4 +1027,35 @@ test("RULE Kit email preview: locked page in a sandboxed frame (Sai 21 Dec)", ()
 test("RULE Kit email preview carries its no-scripts rule inside the page too (agent37 proxy replaces headers)", () => {
   const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
   assert.ok(idx.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none';`));
+});
+
+// Data container (build plan project 1, 21 Dec): the Meta ad's creative is read whichever way the ad was built
+test("RULE Meta creative: headline / text / picture from a plain, video or dynamic ad (Data container 21 Dec)", async () => {
+  const { creativeOf } = await import("../server/meta.js");
+  assert.deepEqual(creativeOf({ creative: { object_type: "VIDEO", object_story_spec: { video_data: { title: "Learn Bansuri", message: "13 weeks", image_url: "https://x.fbcdn.net/a.jpg" } } } }),
+    { kind: "video", title: "Learn Bansuri", body: "13 weeks", thumbnail_url: "https://x.fbcdn.net/a.jpg", link_url: null });
+  const dyn = creativeOf({ creative: { object_type: "SHARE", thumbnail_url: "https://t", asset_feed_spec: { titles: [{ text: "Free Webinar" }], bodies: [{ text: "Play flute" }], link_urls: [{ website_url: "https://daveharsh.com" }] } } });
+  assert.deepEqual([dyn.title, dyn.body, dyn.link_url], ["Free Webinar", "Play flute", "https://daveharsh.com"]);
+  assert.equal(creativeOf({}).title, null);
+});
+
+// Data container: each tool's people tied to the rest; a Meta ad ID is 14+ digits (12-digit IDs are Google Ads)
+test("RULE data check: tied by email or phone; Meta check counts only Meta-length ad IDs (Data container 21 Dec)", async () => {
+  const { _test } = await import("../server/datacheck.js");
+  const keys = r => [r.e ? "e:" + r.e : null, r.p ? "p:" + r.p : null].filter(Boolean);
+  const S = { keys, meta: [{ ad_id: "120240381247450095" }],
+    leads: [{ e: "a@x.in", ad_id: "120240381247450100", recent: true }, { e: "b@x.in", ad_id: "828097284139", recent: true }, { e: "c@x.in", ad_id: "999999999999999999", recent: true }],
+    sales: [{ e: "a@x.in" }, { p: "9876500001" }], learners: [], kit: [], mcPeople: [], wa: [{ p: "9876500002", learner_id: null }], gosurilaByEmail: null,
+    sets: { signup: new Set(["e:a@x.in"]), zoomMc: new Set(), sale: new Set(), tagmango: new Set(), kit: new Set(), whatsapp: new Set(), gosurila: new Set() } };
+  const c = Object.fromEntries(_test.checks(S).map(([k, , rows, ok]) => [k, rows.map(ok)]));
+  assert.deepEqual(c.meta, [true, false], "the 15-digit match counts, the Google 12-digit ID is left out, an unknown Meta ID is not tied");
+  assert.deepEqual(c.sales, [true, false], "a buyer seen in a sign-up is tied; a phone nobody else has is not");
+  assert.deepEqual(c.whatsapp, [false]);
+  assert.deepEqual(c.gosurila, [], "no GoSurila copy: nothing counted");
+});
+
+// Data container: an unmatched Zoom name should be fixed within 24 hours of the class
+test("RULE Zoom names waiting more than 24 hours raise a red alert (Data container 21 Dec)", () => {
+  const src = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
+  assert.ok(src.includes('reviewVisible(m, c).filter(u => u.lastSeen && u.lastSeen < addDays(c.today, -1))') && src.includes('id: "unmatched-24h", severity: "red"'));
 });

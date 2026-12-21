@@ -14,6 +14,7 @@ import { ZoomClient, loadZoomAccounts } from "./zoom.js";
 import { normEmail, fixEmailTypos, phoneKey, normName } from "./match.js";
 import { parseCsv } from "./tagmango.js";
 import { istDate, istInstant, addDays } from "./time.js";
+import { adsFor } from "./meta.js";
 
 export const CUTOFF_MIN = 45;
 // The class timeline (Harsh, 17 Dec: "10:45 doors open, 11:00 my webinar starts, 11 to 12 I deliver, 12:05 I start
@@ -551,7 +552,7 @@ async function personJourneyOnce(ems, phs) {
   const [mcs, leads, sales, upcoming] = await Promise.all([
     q(`SELECT r.key, r.row->>'day' AS day, p.v AS person FROM mc_report r, jsonb_array_elements(r.people) AS p(v)
        WHERE r.key <> '_meta' AND (${match("p.v->>'email'", "p.v->>'phone'")} OR jsonb_exists_any(coalesce(p.v->'ids', '[]'::jsonb), $3::text[]))`, args),
-    q(`SELECT sheet, signed_up_at, signed_up_day::text AS day, webinar_day::text AS webinar, name, email, phone, lead_source, platform, placement, landing_page
+    q(`SELECT sheet, signed_up_at, signed_up_day::text AS day, webinar_day::text AS webinar, name, email, phone, lead_source, platform, placement, landing_page, ad_id
        FROM mc_leads WHERE ${match("email", "phone")}`, args.slice(0, 2)),
     q(`SELECT sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency, product, coupon FROM mc_sales WHERE ${match("email", "phone")}`, args.slice(0, 2)),
     q(`SELECT u.kind, u.start_time, r.name, r.email, r.phone, r.create_time FROM mc_registrants r JOIN mc_upcoming u ON u.webinar_id = r.webinar_id
@@ -568,12 +569,18 @@ async function personJourneyOnce(ems, phs) {
     if (f) { if (!f.sheets.includes(l.sheet)) f.sheets.push(l.sheet); continue; }
     forms.set(k, { l, sheets: [l.sheet] });
   }
+  // The Meta ad behind each sign-up (Data container, 21 Dec): campaign, ad and what it showed (headline = the theme)
+  const ads = await adsFor(leads.map(l => l.ad_id)).catch(() => new Map());
   for (const { l, sheets } of forms.values()) {
     const src = sourceGroup(l), how = plain(l.placement || l.platform);
+    // the same form in two sheets: whichever row carries a known ad ID
+    const ad = leads.filter(x => x.day === l.day && x.webinar === l.webinar).map(x => ads.get(String(x.ad_id || "").trim())).find(Boolean);
     items.push({ kind: "signup", tag: "Signed up", at: `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: true,
       title: l.webinar ? `Filled the sign-up form for the ${dayLabel(l.webinar)} masterclass` : "Filled the sign-up form",
       detail: [src === "Not given" ? "" : `From ${src}`, how && how.toLowerCase() !== src.toLowerCase() ? how : ""].filter(Boolean).join(" · "),
-      where: `Sign-up sheet: ${sheets.join(", ")}${l.lead_source ? ` · source written as "${l.lead_source}"` : ""}` });
+      where: `Sign-up sheet: ${sheets.join(", ")}${l.lead_source ? ` · source written as "${l.lead_source}"` : ""}`,
+      ad: ad ? { id: ad.adId, name: ad.ad_name || "", campaign: ad.campaign || "", adset: ad.adset || "", account: ad.account || "", kind: ad.kind || "", title: ad.title || "", body: ad.body || "", thumb: ad.thumbnail_url || "" }
+        : l.ad_id ? { id: String(l.ad_id), unknown: true } : null });
   }
   const PITCH = { heard: "heard the pitch", before: "left before the pitch", after: "joined after the pitch" };
   for (const m of mcs) {

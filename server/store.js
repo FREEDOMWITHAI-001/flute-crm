@@ -865,6 +865,9 @@ export async function alerts(batchId) {
         }
       }
       const unmatched = await reviewCount(batchId);
+      // Data container (21 Dec): an unmatched Zoom name should be fixed within 24 hours of the class it was seen in
+      const overdue = reviewVisible(m, c).filter(u => u.lastSeen && u.lastSeen < addDays(c.today, -1)).length;
+      if (overdue) out.push({ id: "unmatched-24h", severity: "red", title: `${overdue} Zoom name${overdue > 1 ? "s" : ""} waiting more than 24 hours to be matched`, detail: "Seen in a class before yesterday and still not linked to a learner. Fix them in Check names.", actionLabel: "Open Check names", actionHash: "#/review" });
       if (unmatched && unmatched >= c.rules.alertUnmatchedMin) out.push({ id: "unmatched", severity: "amber", title: `${unmatched} Zoom participant${unmatched > 1 ? "s" : ""} not matched to a paid learner`, detail: "Confirm matches by hand in the review queue; confirmed matches are remembered.", actionLabel: "Review Queue", actionHash: "#/review" });
     }
   }

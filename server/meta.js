@@ -21,6 +21,10 @@ export function ensureMetaTables() {
     await q(`CREATE INDEX IF NOT EXISTS mc_meta_daily_account ON mc_meta_daily(account_id, day)`);
     await q(`CREATE TABLE IF NOT EXISTS mc_meta_accounts (
       account_id TEXT PRIMARY KEY, name TEXT, currency TEXT, timezone TEXT, market TEXT, synced_at TIMESTAMPTZ, synced_to DATE, error TEXT)`);
+    // Each ad's creative (Data container, 21 Dec): what the person saw - video or picture, headline, text, picture link
+    await q(`CREATE TABLE IF NOT EXISTS mc_meta_ads (
+      ad_id TEXT PRIMARY KEY, ad_name TEXT, kind TEXT, title TEXT, body TEXT, thumbnail_url TEXT, link_url TEXT, error TEXT, synced_at TIMESTAMPTZ)`);
+    await q(`ALTER TABLE mc_meta_ads ENABLE ROW LEVEL SECURITY`).catch(() => {});
     await q(`ALTER TABLE mc_meta_daily ENABLE ROW LEVEL SECURITY`).catch(() => {});
     await q(`ALTER TABLE mc_meta_accounts ENABLE ROW LEVEL SECURITY`).catch(() => {});
   })().catch(e => { ready = null; throw e; });
@@ -89,6 +93,58 @@ export async function syncMeta({ env = process.env, fetchImpl = fetch, since = n
     }
   }
   return { configured: true, accounts: out };
+}
+
+/** What one ad showed, from Meta's creative: plain headline / text, whichever way the ad was built. */
+export function creativeOf(ad) {
+  const c = (ad && ad.creative) || {}, oss = c.object_story_spec || {}, ld = oss.link_data || {}, vd = oss.video_data || {}, af = c.asset_feed_spec || {};
+  const first = list => ((list || []).find(x => x && x.text) || {}).text || "";
+  const link = ld.link || (vd.call_to_action && vd.call_to_action.value && vd.call_to_action.value.link) || first((af.link_urls || []).map(x => ({ text: x.website_url })));
+  return { kind: String(c.object_type || "").toLowerCase() || null, title: c.title || ld.name || vd.title || first(af.titles) || null,
+    body: c.body || ld.message || vd.message || first(af.bodies) || null, thumbnail_url: c.thumbnail_url || c.image_url || vd.image_url || null, link_url: link || null };
+}
+
+/**
+ * Read the creative of every ad we have spend for and have not read yet (one GET per ad; a creative does not change).
+ * deadline: stop in time (Vercel / the daily job); the rest is read next time.
+ */
+export async function syncMetaCreatives({ env = process.env, fetchImpl = fetch, deadline = null, log = () => {} } = {}) {
+  if (!metaConfigured(env)) return { configured: false };
+  await ensureMetaTables();
+  const todo = await q(`SELECT d.ad_id, max(d.ad_name) AS ad_name FROM mc_meta_daily d LEFT JOIN mc_meta_ads a ON a.ad_id = d.ad_id
+    WHERE a.ad_id IS NULL OR (a.error IS NOT NULL AND a.synced_at < now() - interval '1 day') GROUP BY d.ad_id ORDER BY max(d.day) DESC`);
+  let read = 0, failed = 0;
+  for (const t of todo) {
+    if (deadline && Date.now() > deadline) break;
+    try {
+      const ad = await graph(t.ad_id, { fields: "name,creative{object_type,title,body,thumbnail_url,image_url,object_story_spec,asset_feed_spec}" }, env, fetchImpl);
+      const c = creativeOf(ad);
+      await q(`INSERT INTO mc_meta_ads (ad_id, ad_name, kind, title, body, thumbnail_url, link_url, error, synced_at) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,now())
+        ON CONFLICT (ad_id) DO UPDATE SET ad_name = $2, kind = $3, title = $4, body = $5, thumbnail_url = $6, link_url = $7, error = NULL, synced_at = now()`,
+        [t.ad_id, ad.name || t.ad_name || "", c.kind, c.title, c.body, c.thumbnail_url, c.link_url]);
+      read++;
+    } catch (e) {
+      failed++;
+      await q(`INSERT INTO mc_meta_ads (ad_id, ad_name, error, synced_at) VALUES ($1,$2,$3,now()) ON CONFLICT (ad_id) DO UPDATE SET error = $3, synced_at = now()`, [t.ad_id, t.ad_name || "", e.message.slice(0, 200)]);
+    }
+  }
+  log(`Meta creatives: ${read} read, ${failed} failed, ${Math.max(0, todo.length - read - failed)} left`);
+  return { read, failed, left: Math.max(0, todo.length - read - failed) };
+}
+
+/** The ad behind each sheet ad ID (exact or the 15-digit match), with its campaign and creative. */
+export async function adsFor(rawIds) {
+  const raws = [...new Set(rawIds.map(x => String(x || "").trim()).filter(Boolean))];
+  if (!raws.length) return new Map();
+  await ensureMetaTables();
+  const all = await q(`SELECT d.ad_id, max(d.ad_name) AS ad_name, max(d.adset_name) AS adset, max(d.campaign_name) AS campaign, max(m.name) AS account
+    FROM mc_meta_daily d LEFT JOIN mc_meta_accounts m ON m.account_id = d.account_id GROUP BY d.ad_id`);
+  const match = adMatcher(all.map(a => a.ad_id)), info = new Map(all.map(a => [a.ad_id, a]));
+  const ids = [...new Set(raws.map(match).filter(Boolean))];
+  const cre = new Map((ids.length ? await q(`SELECT ad_id, kind, title, body, thumbnail_url, link_url FROM mc_meta_ads WHERE ad_id = ANY($1::text[])`, [ids]) : []).map(c => [c.ad_id, c]));
+  const out = new Map();
+  for (const r of raws) { const id = match(r); if (id) out.set(r, { adId: id, ...info.get(id), ...(cre.get(id) || {}) }); }
+  return out;
 }
 
 /**

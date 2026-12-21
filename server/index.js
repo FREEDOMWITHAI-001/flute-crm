@@ -19,6 +19,7 @@ import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
 import * as meta from "./meta.js";
 import * as kit from "./kit.js";
+import * as dc from "./datacheck.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -26,7 +27,7 @@ const WA_TEAM = requireRole("Admin", "Team member");
 
 // Content-Security-Policy: scripts only from here and the pinned Chart.js on jsDelivr; fonts from Google Fonts.
 // 'unsafe-inline' stays until the inline onclick handlers are moved out of public/index.html.
-export const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+export const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.fbcdn.net; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 // ---------- Call log choices: fixed lists, so answers can be counted ----------
 export const CALL_OUTCOMES = ["Reached – will rejoin", "Reached – call back later", "Reached – not continuing", "No answer", "Wrong or invalid number", "Asked not to be called"];
@@ -188,9 +189,11 @@ export function createApp() {
     const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
     const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
     const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
+    // each ad's creative (what the person saw), new ads only; stops in time and carries on the next day
+    const creatives = meta.metaConfigured() ? await meta.syncMetaCreatives({ deadline: started + 230_000 }).catch(e => ({ error: e.message })) : null;
     // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
     const email = kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
-    res.json({ zoom, leadSheets, numbers, ads, kit: email });
+    res.json({ zoom, leadSheets, numbers, ads, creatives, kit: email });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -319,7 +322,10 @@ export function createApp() {
     const keys = String(req.query.keys || "").split(",").filter(Boolean).slice(0, 60);
     const days = await mc.reportPeople(keys);
     if (!days.length) return res.status(404).json({ error: "Masterclass not found" });
-    res.json({ days: days.map(x => ({ key: x.key, day: x.day, people: x.people.map(mc.publicPerson) })) });
+    // the Meta ad each lead signed up from: its headline (the theme) and campaign (Data container, 21 Dec)
+    const ads = await meta.adsFor(days.flatMap(x => x.people.map(p => p.adId))).catch(() => new Map());
+    const adOf = id => { const a = ads.get(String(id || "").trim()); return a ? { title: a.title || "", name: a.ad_name || "", campaign: a.campaign || "", kind: a.kind || "", body: (a.body || "").slice(0, 200) } : undefined; };
+    res.json({ days: days.map(x => ({ key: x.key, day: x.day, people: x.people.map(p => ({ ...mc.publicPerson(p), ad: adOf(p.adId) })) })) });
   }));
   // Pointer 6 (19 Dec): buyers tied to a masterclass, and the ones we can't tie (a worklist), Admins
   app.get("/api/masterclass/buyers", ADMIN, h(async (req, res) => {
@@ -760,8 +766,34 @@ export function createApp() {
       ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
       ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` }))
     ] : [];
-    const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
-    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP });
+    // GoSurila (Data container, 21 Dec): account made, videos watched (one line a day), each evaluation with its score
+    const g = await gosurilaNow().catch(() => null);
+    const gsP = g && g.data && g.data.byEmail ? ems.map(e => g.data.byEmail.get(e)).find(Boolean) : null;
+    const gsItems = [];
+    let gosurila = null;
+    if (gsP) {
+      const cat = g.data.catalog || { steps: [], exercises: [] }, iso = m => new Date(m * 60000).toISOString();
+      gosurila = { activated: !!gsP.activated, videos: gsP.videos || 0, evals: gsP.evals || 0, bestScore: gsP.bestScore ?? null,
+        firstVideoAt: gsP.firstVideoAt || null, lastVideoAt: gsP.lastVideoAt || null, lastEvalAt: gsP.lastEvalAt || null, since: gsP.createdAt || null,
+        activeDays: (gsP.a || []).length };
+      if (gsP.createdAt) gsItems.push({ kind: "app", at: new Date(gsP.createdAt).toISOString(), title: "Made a GoSurila account" });
+      const days = new Map();
+      for (const [si, m] of gsP.v || []) { const at = iso(m), d = istDay(at); (days.get(d) || days.set(d, []).get(d)).push({ at, name: (cat.steps[si] || {}).name || "a video" }); }
+      for (const vs of days.values()) {
+        const names = [...new Set(vs.map(v => v.name))];
+        gsItems.push({ kind: "app", at: vs[0].at, title: names.length === 1 ? `Watched "${names[0]}" on GoSurila` : `Watched ${names.length} GoSurila videos`, detail: names.length > 1 ? names.slice(0, 6).join(" · ") + (names.length > 6 ? " …" : "") : "" });
+      }
+      for (const [ei, sc, m] of gsP.e || []) gsItems.push({ kind: "app", at: iso(m), title: `GoSurila evaluation: ${(cat.exercises[ei] || {}).name || "an exercise"}`, detail: sc != null ? `score ${sc}` : "" });
+    }
+    // WhatsApp (Data container, 21 Dec): every message with this number, ours with sent / delivered / read (from AiSensy)
+    const wa = phs.length ? await q(`SELECT m.dir, m.kind, m.body, m.template_name AS template, m.status, m.fail_reason AS fail, m.sent_by_name AS "byName", m.created_at AS at
+      FROM wa_messages m JOIN wa_threads t ON t.id = m.thread_id WHERE right(regexp_replace(t.phone, '\\D', '', 'g'), 10) = ANY($1::text[]) ORDER BY m.created_at`, [phs]).catch(() => []) : [];
+    const WA_ST = { sent: "sent", delivered: "delivered", read: "read", failed: "failed" };
+    const waItems = wa.map(m => ({ kind: "whatsapp", at: new Date(m.at).toISOString(),
+      title: m.dir === "in" ? `WhatsApp from them: ${String(m.body || "").slice(0, 90)}` : `WhatsApp ${WA_ST[m.status] || "sent"}: ${String(m.template || m.body || "").slice(0, 90)}`,
+      detail: [m.dir === "out" && m.byName ? `by ${m.byName}` : "", m.status === "failed" && m.fail ? m.fail : ""].filter(Boolean).join(" · ") }));
+    const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
+    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila });
   }));
   async function learnerJourney(id) {
     const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
@@ -808,6 +840,15 @@ export function createApp() {
     if (value) await q(`INSERT INTO settings (key, value) VALUES ('review_owner', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)]);
     else await q(`DELETE FROM settings WHERE key = 'review_owner'`);
     res.json({ ok: true, owner: value });
+  }));
+  // Data container check (build plan project 1, 21 Dec): how many of each tool's people are one record; 20 at random
+  const gsByEmail = async () => { const g = await gosurilaNow().catch(() => null); return g && g.data ? g.data.byEmail : null; };
+  app.get("/api/datacheck", ADMIN, h(async (req, res) => { res.json(await dc.dataCheck({ gosurilaByEmail: await gsByEmail() })); }));
+  app.get("/api/datacheck/random", ADMIN, h(async (req, res) => { res.json({ people: await dc.randomPeople(20, { gosurilaByEmail: await gsByEmail() }) }); }));
+  app.get("/api/datacheck/:key", ADMIN, h(async (req, res) => {
+    const people = await dc.unmatchedOf(String(req.params.key), { gosurilaByEmail: await gsByEmail() });
+    if (!people) throw bad("Unknown check", 404);
+    res.json({ people });
   }));
   app.get("/api/sync", ADMIN, h(async (req, res) => {
     res.json({ sources: await store.syncSources(), alerts: await store.alerts(await store.defaultBatchId()), logs: await store.syncLogs() });
