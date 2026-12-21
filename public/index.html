@@ -1553,6 +1553,12 @@
     .pj-body .pj-ad { margin-top: 6px; max-width: 560px; } .pj-body .pj-ad p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pj-mail { margin: 8px 0 0 !important; }
     @media (max-width: 640px) { .pj-row { grid-template-columns: 48px 12px minmax(0, 1fr); gap: 0 8px; } .pj-row::before { left: 61px; } .pj-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* Sai 21 Dec "text not started from one line": labels in a row of boxes stay on one line, so the boxes line up */
+    .dash-cols .dash-conv { align-items: center !important; } .dash-cols .dash-conv span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dash-cols .dash-conv .k-wk { display: inline; margin-left: 4px; }
+    /* Sai 21 Dec "text not started from one line": the call-list names fit on one line (the column was 196 px) */
+    @media (min-width: 761px) { .lw { grid-template-columns: 290px minmax(0, 1fr) !important; } .lw.with-pv { grid-template-columns: 290px minmax(0, 1fr) 320px !important; } .lw.no-rail { grid-template-columns: minmax(0, 1fr) !important; } }
+    .lw-views h3, .lw-views .lw-h { white-space: nowrap; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -5146,12 +5152,11 @@
         : (goal != null && retentionPct >= goal ? "badge-green" : "badge-amber");
       const canLists = canAccessHash("#/lists");
 
+      if (!state.overviewBrief && !state.overviewDash) state.overviewDash = true; // Sai 21 Dec: By session / Big numbers removed
       const viewToggle = `
           <div class="view-toggle" role="group" aria-label="Overview detail">
             <button aria-pressed="${!!state.overviewBrief}" onclick="setOverviewBrief()" title="One page: 3 numbers, 3 things to do, 1 chart">One page</button>
             <button aria-pressed="${state.overviewDash && !state.overviewBrief}" onclick="setOverviewDash()" title="Today, each flute and the charts">Summary</button>
-            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && !state.overviewSimple}" onclick="setOverviewSimple(false)" title="Every number by class and week">By session</button>
-            <button aria-pressed="${!state.overviewBrief && !state.overviewDash && state.overviewSimple}" onclick="setOverviewSimple(true)" title="The main numbers only, big">Big numbers</button>
           </div>`;
       // On the Dashboard the switch sits in the Today card; the other views keep it on its own row
       if (!state.overviewDash || state.overviewBrief) html += `<div style="display:flex;justify-content:flex-end;">${viewToggle}</div>`;
@@ -9094,7 +9099,7 @@
           })()}
         </section>
         <section class="card">
-          <h3 class="mc-h">Of the ${fmtNum(T.came)} who came ${t.leftBeforePitch ? `<button class="mc-pitch-chip" ${isAdmin() ? `onclick="${mcGo("leftPitch")}"` : "disabled"} title="Came but not in the room at class start + 65 min (e.g. 12:05 for 11 am) and did not buy: they never heard the offer - the retarget list">${fmtNum(t.leftBeforePitch)} left before the pitch ›</button>` : ""}</h3>
+          <h3 class="mc-h">Of the ${fmtNum(T.came)} who came</h3>
           <div class="mc-gcards mc-six">${MC_SIX.filter(k => k !== "missed").map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}">
             <span class="mc-gl">${esc(SIX_L[k][0])}<small>${esc(SIX_L[k][1])}</small></span><span class="mc-gv"><b class="tabular">${fmtNum(t.segments[k] || 0)}</b><small>${mcPct(t.segments[k] || 0, T.came)}</small></span></button>`).join("")}</div>
         </section></div>
@@ -11471,19 +11476,6 @@
               <img class="ab-mark" src="/brand/logo-light.png" alt="" aria-hidden="true" />
               <span class="ab-name">Flute Gandharvas</span>
             </a>
-            ${isAdmin() ? `
-              <div class="ab-search" role="search">
-                <svg class="ab-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="gsearch" data-keep type="search" placeholder="Search everyone: learners, sign-ups, Kit" aria-label="Search everyone" autocomplete="off" value="${esc(gs.q)}" oninput="globalSearch(this.value)" onkeydown="if(event.key==='Escape'){globalSearch('');this.blur();}" />
-                <kbd aria-hidden="true">/</kbd>
-                ${gs.q.trim().length >= 2 ? `
-                  <div class="ab-results" role="listbox">
-                    ${gs.loading ? `<div class="ab-r-note">Searching…</div>`
-                      : !gs.results.length ? `<div class="ab-r-note">Nobody matches "${esc(gs.q)}" in learners, masterclass sign-ups or Kit. Try a shorter search.</div>`
-                      : [["Paid learners", (gs.groups || {}).learners || gs.results, r => `#/learner/${Number(r.id)}`], ["Masterclass sign-ups", (gs.groups || {}).signups || [], r => personHash(r.email, r.phone)], ["People in Kit", (gs.groups || {}).kit || [], r => personHash(r.email, "")]]
-                        .filter(([, xs]) => xs.length).map(([g, xs, href]) => `<div class="ab-r-g">${esc(g)}</div>` + xs.map(r => `<a class="ab-r" role="option" href="${href(r)}" onclick="globalSearch('')"><b>${esc(r.name || r.email || "Unnamed")}</b><span>${esc([r.phone, r.email, r.day ? "signed up " + fmtDate(r.day) : "", r.state && r.state !== "active" ? r.state : ""].filter(Boolean).join(" · "))}</span></a>`).join("")).join("")}
-                  </div>` : ""}
-              </div>` : ""}
             <div class="ab-end">
               ${canSync
                 ? `<button class="sync-chip" onclick="navigate('#/sync')" title="${esc(lastIso ? fmtIstDateTime(lastIso) + (isStale ? " · older than usual, numbers may be out of date" : "") : "No successful sync yet")} · View Sync & Alerts">`
