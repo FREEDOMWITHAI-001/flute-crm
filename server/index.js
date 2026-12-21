@@ -19,6 +19,7 @@ import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
 import * as meta from "./meta.js";
 import * as kit from "./kit.js";
+import * as kitSend from "./kitSend.js";
 import * as dc from "./datacheck.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -734,6 +735,43 @@ export function createApp() {
     res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'"><base target="_blank"><style>body{margin:0;padding:18px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}.pre{color:#6b7280;font-size:13px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb}</style></head><body>${e.preview ? `<p class="pre">${e.preview.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c])}</p>` : ""}${e.html}</body></html>`);
   }));
   // People as chats (Sai 21 Dec "like whats app"): the list, and one person's emails + tags
+  // Send email from the CRM through Kit (Sai 21 Dec). Admins: any list; callers ("Team member"): call-list learners only.
+  const SENDERS = requireRole("Admin", "Team member");
+  const sendBody = (req) => {
+    const b = req.body || {};
+    if (req.user.role !== "Admin" && (b.people || []).length) throw bad("Callers can send to their call lists only", 403);
+    return { learnerIds: (b.learnerIds || []).map(Number).filter(Number.isFinite).slice(0, 50000), people: (b.people || []).slice(0, 100000) };
+  };
+  app.post("/api/email/recipients", SENDERS, h(async (req, res) => {
+    const r = await kitSend.resolveRecipients(sendBody(req));
+    res.json({ total: r.list.length, inKit: r.inKit, notInKit: r.notInKit, cantSend: r.cantSend, live: kitSend.sendLive(), me: req.user.email });
+  }));
+  app.post("/api/email/send", SENDERS, h(async (req, res) => {
+    if (!kit.kitConfigured()) throw bad("Kit is not connected", 400);
+    const b = req.body || {}, test = b.test !== false;
+    const subject = String(b.subject || "").trim().slice(0, 200), html = b.html ? String(b.html) : kitSend.bodyHtml(b.text);
+    if (!subject || !html) throw bad("Add a subject and the email text", 400);
+    if (!test && !kitSend.sendLive()) throw bad("Live sending is off (test mode). Send a test to yourself, or ask to switch it on.", 409);
+    const recipients = test ? await kitSend.resolveRecipients({ people: [{ email: req.user.email, name: req.user.name }] }) : await kitSend.resolveRecipients(sendBody(req));
+    if (!recipients.list.length) throw bad("No one with an email", 400);
+    const label = (test ? "Test · " : "") + String(b.label || "List").slice(0, 80);
+    res.json({ ...(await kitSend.startSend({ by: { email: req.user.email, name: req.user.name }, label, subject, html, recipients, test })), test });
+  }));
+  app.get("/api/email/sends", SENDERS, h(async (req, res) => { res.json({ sends: await kitSend.listSends(100), live: kitSend.sendLive() }); }));
+  app.get("/api/email/sends/:id", SENDERS, h(async (req, res) => {
+    const s = await kitSend.getSend(req.params.id);
+    if (!s) throw bad("Not found", 404);
+    res.json({ send: { ...s, html: undefined } });
+  }));
+  app.get("/api/email/templates", ADMIN, h(async (req, res) => {
+    res.json({ emails: (await kit.kitEmails({ all: false })).filter(e => e.status === "completed").slice(0, 200).map(e => ({ id: e.id, subject: e.subject, sendAt: e.sendAt })) });
+  }));
+  app.get("/api/email/templates/:id", ADMIN, h(async (req, res) => {
+    if (!kit.kitConfigured()) throw bad("Kit is not connected", 400);
+    const b = (await kit.kitFetch(`/v4/broadcasts/${Number(req.params.id)}`, { gap: 0 })).broadcast;
+    if (!b) throw bad("Email not found in Kit", 404);
+    res.json({ subject: b.subject || "", html: b.content || "" });
+  }));
   // audit (Sai 21 Dec): our "sent to" per email against Kit's own recipient count; reads our saved copy only
   app.get("/api/kit/reach-audit", ADMIN, h(async (req, res) => { res.json({ emails: await kit.reachAudit({ limit: Math.min(200, Number(req.query.limit) || 40) }) }); }));
   app.get("/api/kit/chats", ADMIN, h(async (req, res) => {

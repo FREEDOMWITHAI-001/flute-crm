@@ -55,3 +55,12 @@ test("Kit fails halfway: the send is 'failed' with the error and no email is mad
   const s = await getSend(id);
   assert.equal(s.status, "failed"); assert.match(s.error, /500/); assert.equal(s.broadcast_id, null);
 });
+
+test("RULE routes: callers send only by learner ids; a list send needs KIT_SEND_LIVE=1, a test goes only to the sender", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
+  assert.ok(src.includes('const SENDERS = requireRole("Admin", "Team member");'));
+  assert.ok(src.includes('if (req.user.role !== "Admin" && (b.people || []).length) throw bad("Callers can send to their call lists only", 403);'));
+  assert.ok(src.includes("const recipients = test ? await kitSend.resolveRecipients({ people: [{ email: req.user.email, name: req.user.name }] })"));
+  assert.ok(src.includes('if (!test && !kitSend.sendLive()) throw bad("Live sending is off (test mode). Send a test to yourself, or ask to switch it on.", 409);'));
+});
