@@ -325,7 +325,7 @@ test("ui: Side origin card = two bar lists in one hue; % per Straight-weeks grou
   assert.match(script, /<b>\$\{dashPct\(o\.bands\[b\], o\.groupBands\[b\]\) \?\? 0\}%<\/b> · \$\{fmtNum\(o\.bands\[b\]\)\} of \$\{fmtNum\(o\.groupBands\[b\]\)\}/);
   assert.match(html, /grid-template-columns: minmax\(120px, 36%\) minmax\(40px, 1fr\) 132px;/, "fixed value column: every bar track is the same length");
   assert.match(script, /\.sort\(\(a, b\) => o\.origins\[b\] - o\.origins\[a\]\)/, "largest group first");
-  assert.match(script, /\+ \(showS \? dashRiskHtml\(\) : ""\);/, "the top is back: flute cards, then the at-risk card");
+  assert.ok(!script.includes('dashRiskHtml() : ""') && !script.includes("const risk = dashRiskHtml()"), "Sai 21 Dec: the at-risk card is gone (the Today box opens who to call)");
   const top = script.slice(script.indexOf("function dashHealthHtml("), script.indexOf("function dashMovementHtml("));
   assert.doesNotMatch(top, /dashOriginHtml\(\)/, "the Side origin section is not at the top any more");
 });

@@ -897,10 +897,10 @@ test("RULE masterclass Session filter: one masterclass, compared with the one be
 // Sai 19 Dec "if I change percent and people why bars changing, just numbers right": Each masterclass bars are always
 // the share of each group; % / People only changes the numbers written inside
 test("RULE masterclass Each masterclass: % and People draw the same bars, only the labels change (Sai 19 Dec)", () => {
-  // Sai 21 Dec: columns side by side; the column height is people in both views, only the number on top changes
-  const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcColTop"'));
-  assert.ok(src.includes("const val = (x, g) => n(x, g);"), "column height does not depend on % / People");
-  assert.ok(!/max: pct/.test(src) && !src.includes('pct ? v + "%"'), "the axis is the same in both views");
+  // Sai 21 Dec "change to normal but make it better": one bar per masterclass; the bar is the share in both views
+  const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcInside"'));
+  assert.ok(src.includes("const val = (x, g) => Math.round(((seg1(x)[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views");
+  assert.ok(!/max: pct/.test(src), "the axis is 0-100% in both views");
 });
 
 // Sai 19 Dec "came but minutes not showing": a person who missed 11 am and came at 8 pm carries their 8 pm minutes

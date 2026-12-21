@@ -5897,8 +5897,9 @@
       // Sai 21 Dec "these all in one line": Straight Flute, Side Flute and At risk after week 1 in one row
       // review 21 Dec (pointers 13, 59): one key for the colours - the % is against week 1 of the same class; arrows are the change in people
       const key = `<p class="pop dash-key">% = this week against week 1 of the same class: <b class="text-green">green</b> at or above the ${goal != null ? esc(goal) + "%" : ""} goal · <b class="text-amber">amber</b> 40% to the goal · <b class="text-red">red</b> below 40% · ▲▼ = people up or down against week 1</p>`;
-      if (showS && showD) { const risk = dashRiskHtml(); return head + `<div class="grid-2 dash-cols ${risk ? "with-risk" : ""}">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}${risk}</div>${key}`; }
-      return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>` + (showS ? dashRiskHtml() : "");
+      // Sai 21 Dec "delete this": no At risk card (the Today box "left Sunday class before 45 min" still opens who to call)
+      if (showS && showD) { return head + `<div class="grid-2 dash-cols">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>${key}`; }
+      return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`;
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -9163,10 +9164,10 @@
       const st = mcState(), show = st.show || "pct";
       return `<section class="card gs-graph mc-each"><div class="mc-each-top"><h3 title="What happened to everyone who registered. Tap a colour to see those people, a date to open that masterclass.">Each masterclass</h3>
           <span class="mc-seg-mini" role="group" aria-label="Show as">${[["pct", "%"], ["n", "People"]].map(([id, l]) => `<button class="${show === id ? "on" : ""}" aria-pressed="${show === id}" onclick="mcShow('${id}')">${l}</button>`).join("")}</span>
-        <div class="mc-legend">${EACH_COLS.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div></div>
-        ${mcEachTypes(P).map(k => `<div class="mc-each-type"><div class="mc-each-h"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</div>
-          <div class="chart-box" style="height:${window.innerWidth < 760 ? 220 : 260}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: registered, came, missed and bought, each masterclass"></canvas></div></div>`).join("")}
-        <p class="mc-foot" style="margin:6px 0 0;">People who had already bought before are not counted · bought = Silver within 7 days · tap a column for the people.</p></section>`;
+        <div class="mc-legend">${EACH1.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div></div>
+        ${mcEachTypes(P).map(k => { const n = P.cur.filter(x => x.market === k).length; return `<div class="mc-each-type"><div class="mc-each-h"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</div>
+          <div class="chart-box" style="height:${(window.innerWidth < 760 ? 44 : 36) * n + 34}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass, missed, came and bought"></canvas></div></div>`; }).join("")}
+      </section>`;
     }
     // Month on month, as a graph (Sai 18 Dec: Overview in graphs); the same people as the big numbers; tap = the people
     function mcMonthsGraphHtml(all) {
@@ -9226,11 +9227,12 @@
     const seg2 = x => { const g = x.segments || {}, came = ["left_unpaid", "left_paid", "late_unpaid", "late_paid", "stayed_unpaid", "stayed_paid"].reduce((a, k) => a + (g[k] || 0), 0),
       paid = (g.left_paid || 0) + (g.late_paid || 0) + (g.stayed_paid || 0), tot = MC_FLOW.reduce((a, [k]) => a + (g[k] || 0), 0);
       return { missed: g.missed || 0, came8pm: g.came8pm || 0, came, paid, nopay: Math.max(0, tot - paid) }; };
-    // Sai 21 Dec "show this graph in a different style" → columns side by side for each masterclass: registered, came,
-    // came at 8 pm instead (only when anyone did), missed, bought. The columns are people in both views (Sai 19 Dec:
-    // % / People change only the numbers written on top: % of registered, or the count).
-    // [key, label, colour, group to open]
-    const EACH_COLS = [["reg", "Registered", "#c9d3df", "reg6"], ["came", "Came", "#4f86c6", "came6"], ["came8pm", "Came at 8 pm instead", "#a78bda", "came8pm"], ["missed", "Missed", "#e3a76f", "missed"], ["paid", "Bought Silver", "#1f6b45", "paid"]];
+    // Sai 21 Dec "change to normal but make it better": back to bars, now ONE bar per masterclass - missed, came at 8 pm,
+    // came and did not buy, came and bought - adding up to everyone who registered (not yet customers). The bar is the
+    // share in both views (Sai 19 Dec: % / People change only the numbers written inside). [key, label, colour, text, group]
+    const EACH1 = [["missed", "Missed", "#d3dae3", "#4b5563", "missed"], ["came8pm", "Came at 8 pm instead", "#f3c98f", "#5a3510", "came8pm"],
+      ["nopay", "Came, did not buy", "#4f86c6", "#ffffff", "came6"], ["paid", "Came and bought Silver", "#1f6b45", "#ffffff", "paid"]];
+    const seg1 = x => { const t = seg2(x); return { missed: t.missed, came8pm: t.came8pm, nopay: Math.max(0, t.came - t.paid), paid: t.paid }; };
     function mcDrawOverview(d, P, all) {
       mcDrawOverviewGraphs(d, P, all);
       if (typeof Chart === "undefined") return;
@@ -9238,35 +9240,42 @@
       for (const k of mcEachTypes(P)) {
         const c = document.getElementById(`mc-c-each-${k}`);
         if (!c) continue;
-        const xs = P.cur.filter(x => x.market === k).sort((a, b) => a.day.localeCompare(b.day));
-        const tot = x => MC_FLOW.reduce((a, [g]) => a + (x.segments[g] || 0), 0);
-        const n = (x, g) => (g === "reg" ? tot(x) : seg2(x)[g] || 0);
-        const cols = EACH_COLS.filter(([g]) => g !== "came8pm" || xs.some(x => n(x, g)));
-        const val = (x, g) => n(x, g);
+        const xs = P.cur.filter(x => x.market === k).sort((a, b) => b.day.localeCompare(a.day));
+        const tot = x => MC_FLOW.reduce((a, [g]) => a + (x.segments[g] || 0), 0) || 1;
+        const val = (x, g) => Math.round(((seg1(x)[g] || 0) / tot(x)) * 1000) / 10;
         state.charts[`mcEach_${k}`] = new Chart(c, {
           type: "bar",
-          data: { labels: xs.map(x => mcDay(x.day)), datasets: cols.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.9, categoryPercentage: 0.78 })) },
-          options: { maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
-            layout: { padding: { top: 18 } },
+          data: { labels: xs.map(x => mcDay(x.day)), datasets: EACH1.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.78, categoryPercentage: 0.92 })) },
+          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false },
+            layout: { padding: { right: phone ? 4 : 120 } },
             plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: {
               title: items => `${mcDay(xs[items[0].dataIndex].day)} · ${MC_TYPE_SHORT[k]}`,
-              label: i => { const x = xs[i.dataIndex], g = cols[i.datasetIndex][0], v = n(x, g); return `${cols[i.datasetIndex][1]}: ${fmtNum(v)}${g === "reg" ? "" : ` (${mcPct(v, tot(x))} of registered)`}`; } } } },
-            scales: { y: { beginAtZero: true, grid: { color: "rgba(100,116,139,.12)" }, ticks: { callback: v => fmtNum(v) } },
-              x: { grid: { display: false }, ticks: { font: { size: phone ? 10.5 : 12, weight: "600" }, color: "#1f2937" } } },
+              label: i => { const x = xs[i.dataIndex], n = seg1(x)[EACH1[i.datasetIndex][0]] || 0; return `${EACH1[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
+              footer: items => { const x = xs[items[0].dataIndex]; return `Registered ${fmtNum(tot(x))} · came ${fmtNum(seg2(x).came)} · bought ${fmtNum(x.paid || 0)} in all`; } } } },
+            scales: { x: { stacked: true, beginAtZero: true, max: 100, display: false },
+              y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { font: { size: phone ? 10.5 : 12.5, weight: "600" }, color: "#1f2937" } } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
             onClick: (e, els, ch) => {
-              if (els.length && isAdmin()) return mcList(cols[els[0].datasetIndex][3], xs[els[0].index].key, "");
-              const i = ch.scales.x.getValueForPixel(e.x); // a tap on the date opens that masterclass
-              if (e.y > ch.chartArea.bottom && xs[i]) mcOpenSession(xs[i].key);
+              if (els.length && isAdmin()) return mcList(EACH1[els[0].datasetIndex][4], xs[els[0].index].key, "");
+              const i = ch.scales.y.getValueForPixel(e.y); // a tap on the date opens that masterclass
+              if (e.x < ch.chartArea.left && xs[i]) mcOpenSession(xs[i].key);
             } },
-          plugins: [{ id: "mcColTop", afterDatasetsDraw(ch) {
-            // the number on top of each column, when there is room
+          plugins: [{ id: "mcInside", afterDatasetsDraw(ch) {
+            // the % (or the count) inside each colour when it fits, and "N bought · X%" after the bar
             const { ctx } = ch;
-            ctx.save(); ctx.font = `600 ${phone ? 9.5 : 11}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillStyle = "#374151";
+            ctx.save(); ctx.font = "600 11.5px Inter, sans-serif"; ctx.textBaseline = "middle";
             ch.data.datasets.forEach((ds, di) => ch.getDatasetMeta(di).data.forEach((el, i) => {
-              const x = xs[i], g = cols[di][0], txt = pct ? (g === "reg" ? fmtNum(n(x, g)) : mcPct(n(x, g), tot(x))) : fmtNum(n(x, g));
-              if (el.width >= ctx.measureText(txt).width - 2) ctx.fillText(txt, el.x, el.y - 2);
+              const x = xs[i], n = seg1(x)[EACH1[di][0]] || 0, w = Math.abs(el.x - el.base);
+              const txt = pct ? mcPct(n, tot(x)) : fmtNum(n);
+              if (n && w > ctx.measureText(txt).width + 10) { ctx.fillStyle = EACH1[di][3]; ctx.textAlign = "center"; ctx.fillText(txt, (el.x + el.base) / 2, el.y); }
             }));
+            if (!phone) {
+              const last = ch.getDatasetMeta(ch.data.datasets.length - 1).data;
+              ctx.textAlign = "left";
+              last.forEach((el, i) => { const p = xs[i].paid || 0; // everyone who bought (as the Bought Silver box), the green part = those who came
+                ctx.font = "700 12.5px Inter, sans-serif"; ctx.fillStyle = "#1f6b45"; const a = `${fmtNum(p)} bought`, aw = ctx.measureText(a).width; ctx.fillText(a, ch.chartArea.right + 10, el.y);
+                ctx.font = "500 11.5px Inter, sans-serif"; ctx.fillStyle = "#6b7280"; ctx.fillText(` · ${mcPct(p, tot(xs[i]))}`, ch.chartArea.right + 10 + aw + 2, el.y); });
+            }
             ctx.restore();
           } }]
         });
