@@ -182,6 +182,9 @@ export const GS_STAGES = [
 export function stageOf(s) {
   if (!s) return "no_account";
   if (!s.activated) return "not_activated";
+  // Kundan's review 21 Dec (pointer 28): someone who did an evaluation is "Did an evaluation" even with no video watched,
+  // so the four groups add up to the paid learners (29 people were in "no video yet" and in "did an evaluation")
+  if (s.evals) return "done";
   if (!s.videos) return "no_video";
   if (!s.evals) return "no_eval";
   return "done";

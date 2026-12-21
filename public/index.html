@@ -1463,6 +1463,11 @@
     .kit-mail-people { display: block; } .kit-mail-people .table-wrap { background: var(--bg-surface); }
     .dc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; } .dc-list { margin-top: 14px; } .dc-y { color: #1f6b45; }
     @media (max-width: 1100px) { .dc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
+    .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
+    /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
+    .mc-n, .gs-tile:not([disabled]), .mc-gcard:not([disabled]), .dash-cell { cursor: pointer; }
+    .mc-n:hover, .dash-cell:hover { text-decoration: underline dotted; text-underline-offset: 3px; background: #F4F6F8; border-radius: 4px; }
     .pj-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); font-size: 13.5px; }
     .pj-line > b { min-width: 92px; } .pj-line .kit-tags { flex-basis: 100%; margin: 2px 0 0; }
     .pj-ad { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-subtle, #F8FAFC); max-width: 560px; }
@@ -3745,7 +3750,7 @@
     const P2_WEEK_OFFSET_FALLBACK = 7;
     const LEARNER_PAGE = 50;
     const LIST_PAGE = 50;
-    const REVIEW_PAGE = 10;
+    const REVIEW_PAGE = 24; // review 21 Dec (pointer 20): 25-ish a page, two cards a row
     const PART_PAGE = 50; // session participants per page
 
     // Page n of rows, where limit = n * size (state keeps the end index so filter resets still work)
@@ -5471,7 +5476,7 @@
       const tile = (v, label, sub, go) => `<button class="td-t" ${go ? `onclick="${go}"` : "disabled"}><b>${v == null ? "–" : fmtNum(v)}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
       const tiles = [
         state.phase !== "Phase 2" && rk ? tile(rk.flagged, `left before ${DASH_RISK_MIN} min`, "Call first", canDashPeople() ? "pickDashRisk()" : "") : "",
-        tile(n("never_started") + n("came_before"), "paid, not seen yet", `3a ${fmtNum(n("never_started"))} · 3b ${fmtNum(n("came_before"))}`, canLists ? "openListTab('never_started')" : ""),
+        tile(n("never_started") + n("came_before"), "paid, not seen yet", `${fmtNum(n("never_started"))} never came · ${fmtNum(n("came_before"))} came before`, canLists ? "openListTab('never_started')" : ""),
         dh ? tile(dh.unmatched, "names to check", own && own.name ? `Owner: ${esc(own.name)}${own.due ? `, by ${esc(fmtDate(own.due))}` : ""}` : "No owner yet", isAdmin() ? "navigate('#/review')" : "") : "",
         // 11 Dec (Sai): WhatsApp can be checked from the Dashboard too: scheduled sends waiting, sent for this Sunday
         canLists ? (() => {
@@ -5501,7 +5506,7 @@
       const nums = [
         s1 && latest(s1) != null ? num(`${dashPct(latest(s1), s1.paid)}%`, `Straight Flute came, week ${s1.anyWeek}`, `${fmtNum(latest(s1))} of ${fmtNum(s1.paid)} paid`) : "",
         s2 && latest(s2) != null ? num(`${dashPct(latest(s2), s2.paid)}%`, `Side Flute came, week ${s2.anyWeek + 7}`, `${fmtNum(latest(s2))} of ${fmtNum(s2.paid)} paid`) : "",
-        num(fmtNum(n("never_started") + n("came_before")), "paid, not seen yet", `3a ${fmtNum(n("never_started"))} new · 3b ${fmtNum(n("came_before"))} came before`)
+        num(fmtNum(n("never_started") + n("came_before")), "paid, not seen yet", `${fmtNum(n("never_started"))} never came · ${fmtNum(n("came_before"))} came before`)
       ].join("");
       const acts = [
         rk && rk.flagged ? `Call the <b>${fmtNum(rk.flagged)}</b> who left before ${DASH_RISK_MIN} min on Sunday (8 in 10 like them leave in week 2).` : "",
@@ -5732,7 +5737,7 @@
           const open = c.came == null ? "disabled" : canDashPeople() ? `onclick="openDashCard('${key}','${type}',${Number(c.week)})"` : `onclick="openDash('${key}','${type}')"`;
           return `<button class="dash-kpi" ${open} title="${c.came == null ? "Not held yet" : canDashPeople() ? `See the ${fmtNum(c.came)} who joined` : `See ${esc(label)} ${esc(DASH_TYPE_SHORT[type])} week by week`}">
             <span class="k-l">${esc(DASH_TYPE_SHORT[type])}${c.week != null && c.week !== h.week ? ` <i class="k-wk" title="Week ${h.week + off} has not run yet, so this is the latest week that did">W${c.week + off}</i>` : ""}</span>
-            <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}">${p}%</em>` : ""}</span>
+            <span class="k-v">${c.came == null ? "–" : fmtNum(c.came)}${p != null ? `<em class="${tone}" title="${fmtNum(c.came)} this week against ${fmtNum(c.base)} in week ${c.firstWeek + off} of the same class">${p}%<small class="k-of"> of W${c.firstWeek + off}</small></em>` : ""}</span>
             ${c.came != null && c.avgMinutes != null ? `<span class="k-m" title="On average each of the ${fmtNum(c.came)} people stayed ${fmtNum(c.avgMinutes)} minutes in this class (rejoins added together)">avg ${fmtNum(c.avgMinutes)} min each</span>` : ""}
             ${c.came != null && c.gosurila != null ? (isAdmin()
               ? `<span class="k-m k-gs" role="link" tabindex="0" onclick="event.stopPropagation(); gsFromDash('${key}')" onkeydown="if(event.key==='Enter'){event.stopPropagation(); gsFromDash('${key}')}" title="Of the ${fmtNum(c.came)} who joined this class, ${fmtNum(c.gosurila)} have opened GoSurila (signed in at least once). Tap for the GoSurila list of paid learners who came to a class this batch but have not opened it yet.">${fmtNum(c.gosurila)} opened GoSurila</span>`
@@ -6768,7 +6773,7 @@
           return `
             <td class="sess-cell open ${dim}" role="link" tabindex="0" data-hash="${esc(openHash(s))}" onclick="navigate(this.dataset.hash)" onkeydown="if(event.key==='Enter')navigate(this.dataset.hash)" title="${esc(s.type)} · ${esc(when)} · ${esc(s.host)}">
               <div class="sess-num">${fmtNum(s.joined)} <span>joined</span></div>
-              <div class="sess-paid">${fmtNum(paidN)} paid${pct != null ? ` · ${pct}%` : ""}</div>
+              <div class="sess-paid">${fmtNum(paidN)} paid${pct != null ? ` · ${pct}% of all paid` : ""}</div>
               <div class="sess-sub" title="${fmtNum(s.joined)} joined = ${fmtNum(paidN)} paid learners of this flute${s.unmatchedAttended ? ` + ${fmtNum(s.unmatchedAttended)} not matched to a paid learner` : ""}${s.otherPhaseAttended ? ` + ${fmtNum(s.otherPhaseAttended)} from the other flute` : ""}">${s.unmatchedAttended || s.otherPhaseAttended ? `+${fmtNum((s.unmatchedAttended || 0) + (s.otherPhaseAttended || 0))} others` : ""}</div>
               <div class="sess-bar"><i style="width:${Math.min(100, pct ?? 0)}%"></i></div>
             </td>`;
@@ -8022,7 +8027,7 @@
                 <h3>${esc(g.label)}</h3>
                 ${g.ids.map(id => tabs.find(t => t.id === id)).filter(Boolean).map(t => `
                   <button class="lw-v ${!allMode && t.id === activeTab.id ? "on" : ""} ${t.id === "just_slipped" && tabCount(t) ? "urgent" : ""}" ${!allMode && t.id === activeTab.id ? 'aria-current="true"' : ""} onclick="setListsTab('${t.id}')" ${LIST_TITLES[t.id] ? `title="${esc(LIST_TITLES[t.id])}"` : ""}>
-                    <span>${esc(shortLabel[t.id] || t.label)}${fillsLater(t) ? `<small class="lw-later">fills in from week ${fillsLater(t)}</small>` : ""}</span><b>${fmtNum(tabCount(t))}</b>
+                    <span>${esc(shortLabel[t.id] || t.label)}${fillsLater(t) ? `<small class="lw-later">starts week ${fillsLater(t)}</small>` : ""}</span>${fillsLater(t) && !tabCount(t) ? `<b class="muted">–</b>` : `<b>${fmtNum(tabCount(t))}</b>`}
                   </button>`).join("")}
               </div>`).join("")}
           </nav>
@@ -8123,7 +8128,7 @@
         html += `
           ${activeTab.onTrack ? `<div class="dia-note"><b>Nobody has ${need} Sundays in a row yet.</b> These ${fmtNum(activeTab.totalBeforeLimit)} came every Sunday so far with ${esc(rules.regularMinMinutes)}+ min: they qualify if they keep it up${showcaseFirstDate(boot) ? ` (first possible: ${esc(fmtDate(showcaseFirstDate(boot)))})` : ""}.</div>` : ""}
           <div class="dia-bar"><span>${fmtNum(sel.size)} picked to invite</span>
-            <button class="btn btn-sm" onclick="diamondPickAll(true)">Pick all shown</button>
+            <button class="btn btn-sm" onclick="diamondPickAll(true)">Pick the ${fmtNum(((window.__currentListData || {}).rows || []).length)} on this page</button>
             <button class="btn btn-sm" ${sel.size ? "" : "disabled"} onclick="diamondPickAll(false)">Clear</button>
             ${isAdmin() ? `<button class="btn btn-sm btn-primary" ${sel.size ? "" : "disabled"} onclick="copyDiamondPicked()">${iconSvg("copy", 14)} Copy their numbers</button>` : ""}</div>
           <div class="table-wrap lists-table">
@@ -8316,12 +8321,14 @@
     // People as chats (Sai 21 Dec "we need like whats app"): the list on the left (newest email activity first), one
     // person's emails on the right as sent bubbles (opened / clicked) with Kit's tags as small notes between them.
     // Kit names who opened its one-off emails only, without the time: a bubble sits at the email's send time.
-    const KIT_PF = [["all", "All"], ["opened", "Opened"], ["clicked", "Clicked"], ["none", "Never opened"], ["gone", "Unsubscribed / bounced"]];
+    const KIT_PF = [["all", "All"], ["opened", "Opened"], ["clicked", "Clicked"], ["none", "Never opened"], ["cancelled", "Unsubscribed"], ["bounced", "Bounced"]];
     const kitLastText = l => !l ? "" : l.kind === "clicked" ? `Clicked: ${l.text}` : l.kind === "opened" ? `Opened: ${l.text}` : l.kind === "tag" ? `Tag added: ${l.text}` : l.text;
     function kitPeopleHtml(d) {
       const st = kitState();
       const r = need(`kitchats:${st.pf}:${st.pq}:${st.plimit}`, () => getJSON(`/api/kit/chats?${new URLSearchParams({ f: st.pf, q: st.pq, limit: st.plimit })}`));
       const L = r.data;
+      // review 21 Dec (pointer 30): on a wide screen the first person is open on arrival, not an empty right half
+      if (L && L.rows.length && st.chat == null && !st.chatClosed && window.innerWidth >= 1100) Object.assign(st, { chat: L.rows[0].id, chatToEnd: true });
       const rows = !L ? (r.error ? `<div class="wa-note">The people could not load. ${esc(r.error.message || "")}</div>`
           : Array.from({ length: 6 }, () => `<div class="wa-row"><div class="wa-av skeleton"></div><div class="wa-row-main"><div class="skeleton" style="height:14px;width:55%;"></div><div class="skeleton" style="height:12px;width:85%;"></div></div></div>`).join(""))
         : !L.rows.length ? `<div class="wa-note">Nobody here${st.pq ? " with this search" : ""}.</div>`
@@ -8543,7 +8550,7 @@
       kitEffType(k) { kitState().effType = k; render(); },
       kitEffTable() { kitState().effTable = !kitState().effTable; render(); },
       kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); render(); },
-      kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id }); render(); },
+      kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id, chatClosed: id == null }); render(); },
       kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); render(); },
       kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
       kitPeopleMore() { kitState().plimit += 120; render(); },
@@ -8666,7 +8673,7 @@
         for (const k of MC_SUM_KEYS) t[k] += r[k] || 0;
         t.minutes += (r.avgMin || 0) * (r.joined || 0);
         for (const [k, v] of Object.entries(r.segments || {})) t.segments[k] = (t.segments[k] || 0) + v;
-        for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, missed: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
+        for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, missed: 0, came8pm: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
       }
       t.bySource = t.by.source;
       t.avgMin = t.joined ? Math.round(t.minutes / t.joined) : 0;
@@ -8675,8 +8682,8 @@
     function mcDelta(now, before, up = true) {
       if (now == null || before == null || !Number.isFinite(now) || !Number.isFinite(before)) return "";
       const d = Math.round(now - before);
-      if (!d) return `<small class="mc-d">same as before</small>`;
-      return `<small class="mc-d ${(d > 0) === up ? "good" : "bad"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pts</small>`;
+      if (!d) return `<small class="mc-d" title="Against the same length of time just before">same as the period before</small>`;
+      return `<small class="mc-d ${(d > 0) === up ? "good" : "bad"}" title="Percentage points against the same length of time just before">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pt${Math.abs(d) === 1 ? "" : "s"} vs period before</small>`;
     }
     // Open a group of people: on the Lists tab (keys = "" → every masterclass in the period)
     // one lead on a phone (Sai 18 Dec 'show leads better'): status on the right, one line of class + source, then contact; empty parts left out
@@ -8778,6 +8785,8 @@
       // people who had already bought before are left out and shown once, under the numbers
       const nc = x => ({ reg: x.ncRegistered ?? x.registered, came: x.ncJoined ?? x.joined, missed: x.segments.missed || 0, stayed: (x.segments.stayed_unpaid || 0) + (x.segments.stayed_paid || 0), paid: x.paid });
       const T = nc(t), B = nc(b), A = nc(mcSum(all));
+      // review 21 Dec (pointer 39): a filter that matches nobody says so, not a page of zeros
+      if (!T.reg && !T.came) return `<section class="card mc-empty"><b>Nobody here with these filters</b><p class="muted">No one in ${esc(P.label)} matches ${(st.srcF || "all") !== "all" ? "this source" : "these filters"}.</p><button class="btn btn-sm" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Clear the filters</button></section>`;
       // Sai 19 Dec "give me old cards only but better": the five big cards in one row (Missed says who came later),
       // All time on one line, the groups as three cards (when they left) with did not pay / paid inside; no number twice
       const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="event.stopPropagation(); ${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
@@ -8882,9 +8891,9 @@
       if (!src.length) return "";
       const cell = (n, of, group, s, cls = "") => `<td class="num ${cls}">${isAdmin() && n ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(n)}</button>` : fmtNum(n)}${of != null ? `<small>${mcPct(n, of)}</small>` : ""}</td>`;
       return `<section class="card"><h3 class="mc-h">Came and missed, by source <small>· ${esc(P.label)} · people who had not bought before · tap a number for the people</small></h3>
-        <div class="table-wrap"><table class="data-table mc-cms"><thead><tr><th>Source</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th></tr></thead><tbody>
-        ${src.map(([s, v]) => { const miss = v.missed ?? Math.max(0, v.registered - v.joined); return `<tr><td>${esc(s)}</td>${cell(v.registered, null, "reg6", s)}${cell(v.registered - miss, v.registered, "came6", s)}${cell(miss, v.registered, "missed", s)}${cell(v.stayed, v.joined, "stayed6", s)}${cell(v.paid, v.registered, "paid", s)}</tr>`; }).join("")}
-        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">Came + missed = registered (a few who joined without registering are only in 45+ min and the lists); 45+ min is % of those who came. Change the Period at the top for 7 days, a month, or your own dates.</p></section>`;
+        <div class="table-wrap"><table class="data-table mc-cms"><thead><tr><th>Source</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Came at 8 pm instead</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th></tr></thead><tbody>
+        ${src.map(([s, v]) => { const miss = v.missed ?? Math.max(0, v.registered - v.joined), c8 = v.came8pm ?? Math.max(0, v.registered - miss - v.joined); return `<tr><td>${esc(s)}</td>${cell(v.registered, null, "reg6", s)}${cell(v.joined, v.registered, "came6", s)}${cell(c8, v.registered, "came8pm", s)}${cell(miss, v.registered, "missed", s)}${cell(v.stayed, v.joined, "stayed6", s)}${cell(v.paid, v.registered, "paid", s)}</tr>`; }).join("")}
+        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">Came + came at 8 pm instead + missed = registered (+ the few who joined without registering, in Came); Came adds up to the Came box above; 45+ min is % of those who came. Change the Period at the top for 7 days, a month, or your own dates.</p></section>`;
     }
     // The next masterclasses (not held yet) and how many have registered on Zoom so far
     function mcUpcomingHtml(d) {
@@ -8980,9 +8989,10 @@
         state.charts.mcSrcMini = new Chart(cs, {
           type: "bar",
           data: { labels: src.map(([k]) => phone ? k.replace("Facebook / Instagram ads", "FB / Insta ads").replace("YouTube / Google ads", "YouTube / Google").replace(" (no sign-up form)", "") : k), datasets: [{ label: "Bought Silver", data: src.map(([, v]) => v.registered ? Math.round((v.paid / v.registered) * 1000) / 10 : 0), backgroundColor: "#1f6b45" }] },
-          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false }, layout: { padding: { right: 140 } },
+          options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false },
             plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: { label: i => { const v = src[i.dataIndex][1]; return `Bought Silver: ${fmtNum(v.paid)} of ${fmtNum(v.registered)} registered (${mcPct(v.paid, v.registered)})`; } } } },
-            scales: { x: { beginAtZero: true, ticks: { callback: v => v + "%" } }, y: { ticks: { font: { size: phone ? 10.5 : 12 } } } },
+            scales: { x: { beginAtZero: true, ticks: { callback: v => v + "%" } }, y: { afterFit: ax => { ax.width = Math.max(ax.width, phone ? 110 : 190); }, ticks: { font: { size: phone ? 10.5 : 12 } } } },
+            layout: { padding: { right: 140, left: 4 } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
             onClick: (_e, els) => { if (els.length && isAdmin()) mcList("paid", "", src[els[0].index][0]); } },
           plugins: [{ id: "mcSrcLbl", afterDatasetsDraw(ch) { const { ctx } = ch; ctx.save(); ctx.font = "600 11.5px Inter, sans-serif"; ctx.fillStyle = "#1f2937"; ctx.textBaseline = "middle"; ch.getDatasetMeta(0).data.forEach((el, i) => { const v = src[i][1]; ctx.fillText(`${mcPct(v.paid, v.registered)} · ${fmtNum(v.paid)} of ${fmtNum(v.registered)}`, el.x + 6, el.y); }); ctx.restore(); } }]
@@ -9073,7 +9083,7 @@
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
-            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num">Minutes</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num" title="Minutes in the class from its start (waiting before the start is not counted)">Minutes from start</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
               <td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
@@ -9273,7 +9283,7 @@
       clearTimeout(gsPollTimer);
       if (d.loading) gsPollTimer = setTimeout(() => { if (getRoute().screen === "gosurila") invalidate("gosurila"); }, 15000);
       if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">GoSurila is not connected</h2><p class="muted" style="margin:0;">Add the read-only key as GOSURILA_API_KEY in the server settings (.env) and restart.</p></section>`; return; }
-      const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? " · getting a fresh copy…" : ` · refreshes every ${fmtNum(d.refreshMinutes)} min`}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && !d.loading ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
+      const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000 ? ` · <span class="bad">a fresh copy is taking long</span>` : ` · <span class="spinner" aria-hidden="true"></span> getting a fresh copy`) : ""}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && (!d.loading || (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000)) ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
       if (!d.flutes) { el.innerHTML = `<section class="card">${status}</section>`; return; }
       const st = gsState();
       const f = gsFluteData(d, st.flute);
@@ -11270,13 +11280,12 @@
                 </div>
                 ${allowed.includes("soon") ? `
                   <div class="soon-groups">
-                    <div class="nav-section-title">Coming soon</div>
-                    ${OFFICE_GROUPS.filter(g => g.id !== "customers").map(g => `
+                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!state.soonOpen}">Coming soon <span aria-hidden="true">${state.soonOpen ? "▾" : "▸"}</span></button>
+                    ${state.soonOpen ? OFFICE_GROUPS.filter(g => g.id !== "customers").map(g => `
                       <span class="nav-item soon-item" aria-disabled="true" title="${esc(g.label)}: coming soon">
                         <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
                         <span class="nav-label">${esc(g.label)}</span>
-                        <span class="soon-tag">Coming soon</span>
-                      </span>`).join("")}
+                      </span>`).join("") : ""}
                   </div>` : ""}
               </div>
               <div class="rail-foot">

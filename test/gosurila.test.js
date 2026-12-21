@@ -62,6 +62,7 @@ test("GoSurila: where a person is = the first step not done yet", () => {
   assert.equal(stageOf(null), "no_account");
   assert.equal(stageOf({ activated: false, videos: 3, evals: 1 }), "not_activated");
   assert.equal(stageOf({ activated: true, videos: 0, evals: 0 }), "no_video");
+  assert.equal(stageOf({ activated: true, videos: 0, evals: 2 }), "done", "an evaluation without a video: one group, the groups add up (review 21 Dec)");
   assert.equal(stageOf({ activated: true, videos: 2, evals: 0 }), "no_eval");
   assert.equal(stageOf({ activated: true, videos: 2, evals: 1 }), "done");
 });
@@ -203,10 +204,10 @@ test("GoSurila edge: videos and evaluations of deleted accounts (not in users) a
   assert.equal(appFunnel(students).watched, 0);
 });
 
-test("GoSurila edge: an evaluation without a video still counts as evaluated (stage = no video yet)", () => {
+test("GoSurila edge: an evaluation without a video still counts as evaluated (stage = did an evaluation, review 21 Dec)", () => {
   const { byEmail } = summarize({ users: [U("a", "a@x.in", { is_active: true })], watched: [], evals: [{ key: "e", student_id: "a", created_at: "2026-12-01T00:00:00Z", score: 0 }] });
   const r = learnersInGosurila([{ id: 1, email: "a@x.in", weeksAttended: 1 }], byEmail);
-  assert.equal(r.people[0].stage, "no_video");
+  assert.equal(r.people[0].stage, "done", "one group per person, so the groups add up to the paid learners (pointer 28)");
   assert.equal(r.counts.evaluated, 1, "a score of 0 is still a scored recording");
   assert.equal(r.counts.noEval, 0);
 });

@@ -187,7 +187,7 @@ test("ui: phones reach every page (tab strip + More menu) and the header no long
 test("ui: Call list tab opens the first list with people; a named list opens as asked (phone test MAJOR 2)", () => {
   assert.match(script, /openListTab\(id\) \{ state\.listsTabChosen = !!id; state\.listsTab = id \|\| "just_slipped";/);
   assert.match(script, /const firstFull = callTabs\.find\(t => t\.rows\.length\);/);
-  assert.match(script, /fills in from week \$\{fillsLater\(t\)\}/);
+  assert.match(script, /starts week \$\{fillsLater\(t\)\}/, "review 21 Dec: a list not measured yet says when it starts, with no 0");
   assert.match(script, /go: "openListTab\('diamond'\)"/, "Showcase invites still opens its own list");
 });
 

@@ -270,8 +270,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
   const by = { source: {}, platform: {}, placement: {}, sheet: {} };
   // the same people as the big numbers and the groups: people who had already bought are left out (Sai 18 Dec)
   for (const p of people.filter(x => x.paid !== "already")) for (const dim of Object.keys(by)) {
-    const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, missed: 0, stayed: 0, paid: 0 });
+    const b = (by[dim][p[dim]] ||= { registered: 0, joined: 0, missed: 0, came8pm: 0, stayed: 0, paid: 0 });
     if (p.registered) b.registered++;
+    if (p.segment === "came8pm") b.came8pm++; // review 21 Dec (pointer 35): its own column, so "Came" equals the Came tile
     if (p.registered && !p.joined && p.segment !== "came8pm") b.missed++; // Kundan 19 Dec: of those who missed, where did they come from (came at 8 pm = not missed, Sai 19 Dec)
     if (p.joined) b.joined++;
     if (p.clock === "stayed") b.stayed++;
