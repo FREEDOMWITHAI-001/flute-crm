@@ -1483,6 +1483,7 @@
     .drw-top { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #E7E2D8; background: #fff; }
     .drw-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
     .drw .pj-top, .drw .lp-back { display: none; }
+    .ab-r-g { padding: 8px 12px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -11375,13 +11376,14 @@
             ${isAdmin() ? `
               <div class="ab-search" role="search">
                 <svg class="ab-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="gsearch" data-keep type="search" placeholder="Search paid learners: name, phone or email" aria-label="Search learners" autocomplete="off" value="${esc(gs.q)}" oninput="globalSearch(this.value)" onkeydown="if(event.key==='Escape'){globalSearch('');this.blur();}" />
+                <input id="gsearch" data-keep type="search" placeholder="Search everyone: learners, sign-ups, Kit" aria-label="Search everyone" autocomplete="off" value="${esc(gs.q)}" oninput="globalSearch(this.value)" onkeydown="if(event.key==='Escape'){globalSearch('');this.blur();}" />
                 <kbd aria-hidden="true">/</kbd>
                 ${gs.q.trim().length >= 2 ? `
                   <div class="ab-results" role="listbox">
                     ${gs.loading ? `<div class="ab-r-note">Searching…</div>`
-                      : !gs.results.length ? `<div class="ab-r-note">No learner matches "${esc(gs.q)}". Try a shorter search.</div>`
-                      : gs.results.map(r => `<a class="ab-r" role="option" href="#/learner/${Number(r.id)}" onclick="globalSearch('')"><b>${esc(r.name || "Unnamed")}</b><span>${esc([r.phone, r.email].filter(Boolean).join(" · "))}</span></a>`).join("")}
+                      : !gs.results.length ? `<div class="ab-r-note">Nobody matches "${esc(gs.q)}" in learners, masterclass sign-ups or Kit. Try a shorter search.</div>`
+                      : [["Paid learners", (gs.groups || {}).learners || gs.results, r => `#/learner/${Number(r.id)}`], ["Masterclass sign-ups", (gs.groups || {}).signups || [], r => personHash(r.email, r.phone)], ["People in Kit", (gs.groups || {}).kit || [], r => personHash(r.email, "")]]
+                        .filter(([, xs]) => xs.length).map(([g, xs, href]) => `<div class="ab-r-g">${esc(g)}</div>` + xs.map(r => `<a class="ab-r" role="option" href="${href(r)}" onclick="globalSearch('')"><b>${esc(r.name || r.email || "Unnamed")}</b><span>${esc([r.phone, r.email, r.day ? "signed up " + fmtDate(r.day) : "", r.state && r.state !== "active" ? r.state : ""].filter(Boolean).join(" · "))}</span></a>`).join("")).join("")}
                   </div>` : ""}
               </div>` : ""}
             <div class="ab-end">
@@ -12587,9 +12589,9 @@
         const seq = ++g.seq;
         g.timer = setTimeout(async () => {
           try {
-            const r = await getJSON(`/api/learners/search?q=${encodeURIComponent(q.trim())}`);
+            const r = await getJSON(`/api/search?q=${encodeURIComponent(q.trim())}`);
             if (seq !== g.seq) return;
-            g.results = r.results || [];
+            g.groups = r; g.results = [...(r.learners || []), ...(r.signups || []), ...(r.kit || [])];
           } catch (_) { if (seq === g.seq) g.results = []; }
           if (seq === g.seq) { g.loading = false; render(); }
         }, 250);

@@ -445,6 +445,20 @@ export function createApp() {
         WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 ORDER BY name LIMIT 20`, [term]);
     res.json({ results });
   }));
+  // Kundan's review 21 Dec (pointer 33): one search - paid learners, masterclass sign-ups and people in Kit, grouped
+  app.get("/api/search", ADMIN, h(async (req, res) => {
+    const raw = String(req.query.q || "").trim();
+    const term = `%${raw.replace(/[\%_]/g, c => "\\" + c)}%`, digits = raw.replace(/\D/g, "");
+    if (raw.length < 2) return res.json({ learners: [], signups: [], kit: [] });
+    const ph = digits.length >= 5 ? `%${digits}%` : null;
+    const [learners, signups, kitPeople] = await Promise.all([
+      q(`SELECT id, name, email, phone FROM learners WHERE name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1 ${ph ? "OR regexp_replace(coalesce(phone, ''), '\\D', '', 'g') LIKE $2" : ""} ORDER BY name LIMIT 8`, ph ? [term, ph] : [term]),
+      // first matches only, de-duplicated by email below (466k rows: no sort, no per-row phone clean-up)
+      q(`SELECT name, lower(email) AS email, phone, coalesce(signed_up_day, webinar_day)::text AS day FROM mc_leads WHERE name ILIKE $1 OR email ILIKE $1 ${ph ? "OR phone LIKE $2" : ""} LIMIT 40`, ph ? [term, ph] : [term]).then(rs => { const seen = new Set(); return rs.filter(r => r.email && !seen.has(r.email) && seen.add(r.email)).slice(0, 8); }).catch(() => []),
+      q(`SELECT first_name AS name, email, state FROM kit_people WHERE email ILIKE $1 OR first_name ILIKE $1 LIMIT 6`, [term]).catch(() => [])
+    ]);
+    res.json({ learners, signups, kit: kitPeople });
+  }));
   const REGION_SQL = REGION_SQL_EXPR;
   // Customers: every paid (or refunded) TagMango learner, searchable, filterable and paged. With `batchId`,
   // each row says which flute they're in for that batch (Straight = Phase 1, Side = Phase 2), or none.
