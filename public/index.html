@@ -3749,6 +3749,10 @@
     .fb-opt:hover { background: #F4F6F8; } .fb-opt.on { background: #E6F1EC; color: #0A4434; font-weight: 600; } .fb-opt small { margin-left: auto; color: var(--text-muted); font-weight: 400; }
     .fb-dot { width: 8px; height: 8px; border-radius: 50%; background: #2457a6; } .fb-dot.india { background: #1f6b45; } .fb-dot.repeat { background: #D97706; }
     .fb-foot { margin-top: auto; border-top: 1px solid #EEE8DD; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+    .cust-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .cust-sort { width: auto; } .cust-acts { margin-left: auto; display: inline-flex; gap: 8px; }
+    .cv-l { font-size: 12px; color: var(--text-muted); margin-left: 8px; } .fb-chip.cv { background: #F1EDE4; color: var(--text-primary); } .cv-go { border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+    .cust-name { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 180px; }
+    @media (max-width: 1439px) { .cust-email { display: none; } }
     .fb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 6px; }
     .fb-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #E6F1EC; color: #0A4434; font-size: 12px; font-weight: 600; }
     .fb-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #0A4434; padding: 0 4px; }
@@ -7179,9 +7183,10 @@
           <button role="tab" aria-selected="${on === "batch"}" class="seg-btn ${on === "batch" ? "active" : ""}" onclick="setCustScope('batch')">In this batch</button>
         </div>`;
     }
+    const custViews = () => { try { return JSON.parse(safeGet("fg_cust_views") || "{}") || {}; } catch (_) { return {}; } };
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
-      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: "50", batchId: String(state.batchId || "") });
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: String(c.size || 50), batchId: String(state.batchId || "") });
       const key = "customers:" + params.toString();
       const res = need(key, () => getJSON(`/api/customers?${params}`));
       const bInfo = batchById(ctx.boot, state.batchId) || {};
@@ -7207,21 +7212,36 @@
         <section class="card">
           <div class="cust-tools">
             <input id="cust-q" data-keep type="search" class="input-control" placeholder="Search name, phone or email" value="${esc(c.q)}" oninput="custSearch(this.value)" aria-label="Search customers" />
-            <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` · ${nOn}` : ""}</button>
+            <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` <b class="fb-n">${nOn}</b>` : ""}</button>
+            <select class="select-control cust-sort" aria-label="Sort" onchange="setCust('sort', this.value)">${[["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]].map(([v, t]) => `<option value="${v}" ${c.sort === v ? "selected" : ""}>Sort: ${esc(t)}</option>`).join("")}</select>
+            <span class="cust-acts"><button class="btn btn-sm" onclick="custAll('copy')" title="Copy the phone numbers of every customer these filters give">${iconSvg("copy", 14)} Copy numbers</button>
+              <button class="btn btn-sm" onclick="custAll('csv')" title="Every customer these filters give, as a CSV">${iconSvg("download", 14)} CSV</button></span>
           </div>
           <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
-            ${sel("sort", "Sort", [["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]])}
-            ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
-            ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
-            ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
-            ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
-            ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
-            ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
-            ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
-            <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
-            <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
-            ${nOn ? `<button class="link-btn" onclick="clearCust()">Clear filters (${nOn})</button>` : ""}
-          </div>`;
+              ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
+              ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
+              ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
+              ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
+              ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
+              <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
+              <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
+              ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
+              ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
+          </div>
+          ${(() => {
+            // review 21 Dec (pointer 22): what is on, as chips you can remove one by one
+            const L = { status: { paid: "Paid", refunded: "Refunded" }, region: { India: "India", Overseas: "Overseas", Unknown: "Region not known" }, called: { yes: "Called", no: "Never called" }, type: { New: "New", Repeat: "Doing again" }, staff: { only: "Only staff and test", all: "Staff and test shown" } };
+            const chips = [
+              c.inBatch === "yes" ? ["In this batch", "setCustInBatch('any')"] : c.inBatch === "no" ? ["Not in this batch", "setCustInBatch('any')"] : ["Phase 1", "Phase 2"].includes(c.inBatch) ? [fluteLabel(c.inBatch), "setCustInBatch('any')"] : null,
+              ...["type", "region", "status", "called", "staff"].map(k => (L[k] || {})[c[k]] ? [L[k][c[k]], `setCust('${k}', '${k === "staff" ? "hide" : "all"}')`] : null),
+              c.paidFrom ? [`Paid from ${fmtDate(c.paidFrom)}`, "setCust('paidFrom', '')"] : null,
+              c.paidTo ? [`Paid to ${fmtDate(c.paidTo)}`, "setCust('paidTo', '')"] : null
+            ].filter(Boolean);
+            const views = Object.keys(custViews());
+            return chips.length || views.length ? `<div class="fb-chips">${chips.map(([l, go]) => `<span class="fb-chip">${esc(l)}<button aria-label="Remove ${esc(l)}" onclick="${go}">×</button></span>`).join("")}
+              ${chips.length ? `<button class="gs-link" onclick="clearCust()">Clear all</button><button class="gs-link" onclick="custSaveView()">Save this view</button>` : ""}
+              ${views.length ? `<span class="cv-l">Saved:</span>${views.map(v => `<span class="fb-chip cv"><button class="cv-go" onclick="custLoadView('${esc(v).replace(/'/g, "\\'")}')">${esc(v)}</button><button aria-label="Delete ${esc(v)}" onclick="custDropView('${esc(v).replace(/'/g, "\\'")}')">×</button></span>`).join("")}` : ""}</div>` : "";
+          })()}`;
       if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
       if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
       const d = res.data;
@@ -7231,13 +7251,13 @@
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
+              <thead><tr><th class="cust-name">Name</th><th>Phone</th><th class="cust-email">Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
                   <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
-                    <td><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
+                    <td class="cust-name"><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
-                    <td><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
+                    <td class="cust-email"><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
                     <td>${esc(r.region || "–")}</td>
                     <td class="tabular">${r.paymentDate ? esc(fmtDate(r.paymentDate)) : "–"}</td>
                     <td>${r.staff ? '<span class="badge badge-slate" title="Team email or test buyer: not counted anywhere">Staff or test</span>' : r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
@@ -7259,7 +7279,7 @@
                 ${tel ? `<a class="btn btn-primary cc-call" href="tel:${esc(tel)}" onclick="event.stopPropagation()" aria-label="Call ${esc(r.name || "")}">${iconSvg("phone", 16)} Call</a>` : ""}
               </div>`; }).join("")}
           </div>
-          <div class="cust-pager">
+          <div class="cust-pager"><select class="select-control" aria-label="Rows a page" onchange="custSize(this.value)">${[50, 100, 200].map(n => `<option value="${n}" ${(c.size || 50) === n ? "selected" : ""}>${n} a page</option>`).join("")}</select>
             <button class="btn btn-sm" ${d.offset ? "" : "disabled"} onclick="custPage(-1)">${iconSvg("chevronLeft", 14)} Previous</button>
             <button class="btn btn-sm" ${to < d.total ? "" : "disabled"} onclick="custPage(1)">Next ${iconSvg("chevronRight", 14)}</button>
           </div>` : ""}
@@ -11768,7 +11788,33 @@
       setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
       toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
       clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", offset: 0 }); render(); },
-      custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * 50); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
+      custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * (state.cust.size || 50)); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
+      custSize(n) { Object.assign(state.cust, { size: Number(n) || 50, offset: 0 }); render(); },
+      // review 21 Dec (pointer 25): the same verbs as the call lists - every customer the filters give, not just this page
+      async custAll(kind) {
+        const c = state.cust, rows = [];
+        const base = { q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, batchId: String(state.batchId || ""), limit: "200" };
+        showToast("Getting every customer these filters give…");
+        for (let off = 0; off < 50000; off += 200) {
+          const d = await getJSON(`/api/customers?${new URLSearchParams({ ...base, offset: String(off) })}`);
+          rows.push(...d.rows);
+          if (rows.length >= d.total || !d.rows.length) break;
+        }
+        if (kind === "csv") return exportCSV(`customers-${new Date().toISOString().slice(0, 10)}.csv`, ["Name", "Phone", "Email", "Region", "Paid on", "Status", "This batch", "Type", "Calls"],
+          rows.map(r => [r.name, r.phone, r.email, r.region, r.paymentDate, r.status, r.batchPhase ? fluteLabel(r.batchPhase) : "", r.batchType || "", r.callCount || 0]));
+        const nums = [...new Set(rows.map(r => String(r.phone || "").trim()).filter(Boolean))];
+        try { await navigator.clipboard.writeText(nums.join("\n")); showToast(`Copied ${fmtNum(nums.length)} numbers`); } catch (_) { showToast("Couldn't copy (the browser blocked it)", "error"); }
+      },
+      // a saved view: the filters kept under a name on this device, back in one click (review 21 Dec, "the saved segment that is missing")
+      custSaveView() {
+        const name = (prompt("Name this view (e.g. Straight, never called)") || "").trim();
+        if (!name) return;
+        const views = custViews(), { q, status, inBatch, type, region, called, staff, paidFrom, paidTo, sort } = state.cust;
+        views[name] = { q, status, inBatch, type, region, called, staff, paidFrom, paidTo, sort };
+        safeSet("fg_cust_views", JSON.stringify(views)); render();
+      },
+      custLoadView(name) { const v = custViews()[name]; if (v) { Object.assign(state.cust, v, { offset: 0 }); render(); } },
+      custDropView(name) { const views = custViews(); delete views[name]; safeSet("fg_cust_views", JSON.stringify(views)); render(); },
       custSearch(v) {
         clearTimeout(window.__custT);
         window.__custT = setTimeout(() => { state.cust.q = v.trim(); state.cust.offset = 0; render(); }, 300);
