@@ -1296,7 +1296,9 @@
     .mc-table th.num { white-space: normal; min-width: 72px; font-size: 12px; }
     .mc-tile .mc-d { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
     .mc-d.good { color: #2f6f4f; } .mc-d.bad { color: #b3412e; }
-    .mc-tiles { gap: 12px; } .mc-tiles .gs-tile { padding: 10px 13px; } .mc-tiles .gs-tile b { font-size: 23px; } /* Sai 19 Dec: a few pixels smaller */
+    .mc-tiles { gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); } .mc-tiles .gs-tile { padding: 10px 13px; } .mc-tiles .gs-tile b { font-size: 20px; } /* Sai 19 Dec: a few pixels smaller */
+    .mc-tiles .gs-tile:nth-child(-n+2) b { font-size: 28px; } /* review 21 Dec (pointer 58): Registered and Came lead by size, not colour */
+    @media (max-width: 1250px) { .mc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .mc-six .mc-gcard { grid-template-rows: 1fr auto; min-height: 72px; align-content: space-between; padding: 7px 9px; }
     .mc-six .mc-gl { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); line-height: 1.25; } .mc-six .mc-gl small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
     .mc-six .mc-gv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .mc-six .mc-gv b { font-size: 18px; } .mc-six .mc-gv small { font-size: 12px; color: var(--text-muted); }
@@ -1463,6 +1465,9 @@
     .kit-mail-people { display: block; } .kit-mail-people .table-wrap { background: var(--bg-surface); }
     .dc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; } .dc-list { margin-top: 14px; } .dc-y { color: #1f6b45; }
     @media (max-width: 1100px) { .dc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pc-l { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); align-self: center; margin-right: -2px; }
+    /* review 21 Dec (pointer 1): the population line - who a number counts - always visible, small and grey */
+    .pop { font-size: 11.5px; font-weight: 400; color: var(--text-muted); margin: 4px 0 0; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -5615,7 +5620,7 @@
       const srcs = (boot.sync && boot.sync.sources) || [];
       const dot = st => (st === "Sync failed" ? "red" : st === "Partial" || st === "Never synced" || st === "Not connected" ? "amber" : "green");
       const short = n => (/zoom/i.test(n) ? "Zoom" : /tagmango/i.test(n) ? "TagMango" : n);
-      const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) : esc(String(s.status || "").toLowerCase())}</span>`);
+      const items = srcs.map(s => `<span class="trust-i" title="${esc(s.name)}${s.lastSyncIso ? ` · synced ${esc(fmtStamp(s.lastSyncIso))}` : ""}"><span class="status-dot ${dot(s.status)}"></span>${esc(short(s.name))} ${s.lastSyncIso ? esc(fmtStamp(s.lastSyncIso).replace(/^.*, /, "")) + " IST" : esc(String(s.status || "").toLowerCase())}</span>`);
       if (dh) {
         items.push(dh.unmatched ? `<button class="trust-i warn" ${isAdmin() ? `onclick="navigate('#/review')"` : "disabled"}><span class="status-dot amber"></span>${fmtNum(dh.unmatched)} names to check</button>` : `<span class="trust-i"><span class="status-dot green"></span>All names matched</span>`);
         if (dh.typoEmails) items.push(`<button class="trust-i warn" ${canDashPeople() ? `onclick="pickDashTypo()"` : "disabled"} title="Paid learners whose email in TagMango has a typo (name@gmial.com, name@gmai.lcom …). In this batch. Tap to see who. Correct them in TagMango so Zoom names match."><span class="status-dot amber"></span>${fmtNum(dh.typoEmails)} email typos</button>`);
@@ -6468,7 +6473,7 @@
           ${sel.length > 1 ? ` · at least one of them: <button class="ret-n" onclick="retPick('${fl}','any',${at},null,[${sel.join(",")}])">${fmtNum(any)}</button>` : ""}
           · <button class="link-btn" onclick="retCombineClear('${fl}')">Clear</button></span>`;
       }
-      return `<div class="ret-comb" role="group" aria-label="Combine weeks"><b style="margin-right:4px;">Combine weeks</b><span class="muted" style="margin-right:4px;">pick any weeks (W1 + W3, W2 + W4…):</span>${chips}${out}</div>`;
+      return `<div class="ret-comb" role="group" aria-label="Compare weeks"><b style="margin-right:4px;">Compare weeks</b><span class="muted" style="margin-right:4px;">tick two or more:</span>${chips}${out}</div>`;
     }
     function retPeopleHtml(pick, weeks, learners, n, dates, paidN) {
       const rows = retPeopleOf(pick, weeks, learners);
@@ -8798,6 +8803,7 @@
         <div class="gs-tiles mc-tiles">
           ${tile("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "")}
           ${tile("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)))}
+          ${tile("came8pm", "Came at 8 pm instead", t.segments.came8pm || 0, `${mcPct(t.segments.came8pm || 0, T.reg)} of registered · missed 11 am`, "")}
           ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false))}
           ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
@@ -8825,7 +8831,7 @@
           <div class="mc-gcards mc-six">${MC_SIX.filter(k => k !== "missed").map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}">
             <span class="mc-gl">${esc(SIX_L[k][0])}<small>${esc(SIX_L[k][1])}</small></span><span class="mc-gv"><b class="tabular">${fmtNum(t.segments[k] || 0)}</b><small>${mcPct(t.segments[k] || 0, T.came)}</small></span></button>`).join("")}</div>
           <div class="mc-pitchline">${isAdmin() && t.leftBeforePitch ? `<button class="mc-n" onclick="${mcGo("leftPitch")}">${fmtNum(t.leftBeforePitch)}</button>` : fmtNum(t.leftBeforePitch || 0)} came but <b>left before the pitch</b> and did not buy <small>(not in the room at class start + 65 min, e.g. 12:05 for 11 am · they never heard the offer: the retarget list)</small></div>
-          <p class="mc-foot">These numbers leave out ${mcNum(t.already, "already")} people who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
+          <p class="pop">Not counted: ${mcNum(t.already, "already")} who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
         </section>
         ${mcEachHtml(P)}
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
@@ -8901,7 +8907,7 @@
       const st = mcState(), up = ["intl", "india", "repeat"].filter(k => st.type === "all" || k === st.type)
         .map(k => (d.upcoming || []).filter(u => u.kind === k).sort((a, b) => a.start.localeCompare(b.start))[0]).filter(Boolean);
       if (!up.length) return "";
-      return `<div class="mc-upcoming" title="Registrations on Zoom when the masterclasses were last read from Zoom; the 8 pm Retarget usually fills on the day"><span>Next${d.syncedAt ? ` <small class="muted">(Zoom, ${esc(relTime(d.syncedAt))})</small>` : ""}:</span>${up.map(u => `<span class="mc-up"><i class="mc-dot" style="background:${MC_TYPE_COLOR[u.kind]}"></i><b>${esc(mcDay(u.day))}</b> ${esc(MC_TYPE_SHORT[u.kind] || "")} · ${fmtNum(u.registered)} registered so far</span>`).join("")}</div>`;
+      return `<div class="mc-upcoming" title="Registrations on Zoom when the masterclasses were last read from Zoom; the 8 pm Retarget usually fills on the day"><span>Coming up${d.syncedAt ? ` <small class="muted">· registered on Zoom, read ${esc(relTime(d.syncedAt))}</small>` : ""}:</span>${up.map(u => `<span class="mc-up"><i class="mc-dot" style="background:${MC_TYPE_COLOR[u.kind]}"></i><b>${esc(mcDay(u.day))}</b> ${esc(MC_TYPE_SHORT[u.kind] || "")} · ${fmtNum(u.registered)} registered</span>`).join("")}</div>`;
     }
     // Week by week: Saturday International, Sunday India 11 am, Sunday Retarget 8 pm (they are weekly, not daily)
     function mcWeeksHtml(d, P) {
@@ -8912,7 +8918,7 @@
       const weeks = [...new Set(rows.map(r => weekOf(r.day)))].sort().reverse();
       const cell = r => r ? `<button class="mc-cell" onclick="mcOpenSession('${r.key}')" title="Open this masterclass minute by minute">
           <b>${fmtNum(r.ncJoined ?? r.joined)}</b> came <small>of ${fmtNum(r.ncRegistered ?? r.registered)} · ${mcPct(r.ncJoined ?? r.joined, r.ncRegistered ?? r.registered)}</small><br><span class="mc-cell-b">${fmtNum(r.paid)} bought · ${mcPct(r.paid, r.ncRegistered ?? r.registered)}</span></button>` : `<span class="muted">–</span>`;
-      return `<section class="card"><h3 class="mc-h">Week by week <small>· one International every Saturday, India 11 am and Retarget 8 pm every Sunday</small></h3>
+      return `<section class="card"><h3 class="mc-h">Week by week <span class="pop">· not yet customers (people who had bought before are left out)</span></h3>
         <div class="table-wrap"><table class="data-table mc-table mc-weeks"><thead><tr><th>Weekend</th>${types.map(k => `<th><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</th>`).join("")}</tr></thead>
         <tbody>${weeks.map(w => `<tr><td><b>${esc(mcDay(w))}</b><small class="gs-sub">+ ${esc(mcDay(new Date(Date.parse(w + "T00:00:00Z") + 864e5).toISOString().slice(0, 10)))}</small></td>
           ${types.map(k => `<td>${cell(rows.find(r => r.market === k && weekOf(r.day) === w))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
@@ -9319,11 +9325,11 @@
           ["Signed in", fmtNum(c.activated), `${gsPct(c.activated, c.paid)} of paid`, "activated"],
           ["Watched a video", fmtNum(c.watched), `${gsPct(c.watched, c.paid)} of paid`, "watched"],
           ["Did an evaluation", fmtNum(c.evaluated), `${gsPct(c.evaluated, c.paid)} of paid`, "evaluated"],
-          ["Active last 7 days", fmtNum(a.active7), `${fmtNum(a.activeToday)} today`, "active7"]
+          ["Active last 7 days", fmtNum(a.active7), `of them ${fmtNum(a.activeToday)} active today`, "active7"]
         ])}
         <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.byStage?.no_video], ["no_eval", c.byStage?.no_eval]].map(([id, n]) => `<button class="gs-chip" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
         <div class="gs-grid2">
-          ${gsCard("How far have they got?", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
+          ${gsCard(gsBoth() ? "How far have they got? · % of each flute's paid learners" : "How far have they got? · % of paid learners", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
           ${gsCard("Does coming to class help?", lines, "gs-c-came")}
         </div>
         ${d.app ? `<p class="gs-foot">Whole GoSurila app, for context: ${fmtNum(d.app.students)} accounts, ${fmtNum(d.app.activated)} signed in, ${fmtNum(d.app.watched)} watched a video, ${fmtNum(d.app.evaluated)} did an evaluation (all batches and free trials).</p>` : ""}`;
@@ -11224,7 +11230,7 @@
                       <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Hackathon</span>
-                        ${toCallMenu ? `<span class="nav-badge">${fmtNum(toCallMenu)}</span>` : ""}
+                        ${toCallMenu ? `<span class="nav-badge" title="${fmtNum(toCallMenu)} people to call today (call lists 1 to 5; a person is counted once)">${fmtNum(toCallMenu)}</span>` : ""}
                       </a>
                       <button class="nav-fold" onclick="toggleHackMenu()" aria-expanded="${state.hackMenuOpen}" aria-label="${state.hackMenuOpen ? "Close" : "Open"} Hackathon groups" title="${state.hackMenuOpen ? "Close" : "Open"}">${iconSvg("chevronRight", 14)}</button>
                     </div>
@@ -11301,7 +11307,7 @@
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
                   ${screen === "whatsapp" || screen === "masterclass" || screen === "person" || screen === "kit" ? "" : `<div class="page-controls">
-                    <select class="select-control" aria-label="Select batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
+                    <span class="pc-l">Batch</span><select class="select-control" aria-label="Batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
                         : `<option>No batches yet</option>`}
