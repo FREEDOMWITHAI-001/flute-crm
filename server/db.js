@@ -533,7 +533,17 @@ const MIGRATIONS = [
    );
    CREATE INDEX IF NOT EXISTS kit_sent_person ON kit_sent(person_id);
    ALTER TABLE kit_sent ENABLE ROW LEVEL SECURITY;
-   ALTER TABLE kit_emails ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ`
+   ALTER TABLE kit_emails ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ`,
+  // Sai 21 Dec: emails sent from the CRM through Kit - who, when, which list, how far it got, Kit's ids
+  `CREATE TABLE IF NOT EXISTS crm_email_sends (
+     id SERIAL PRIMARY KEY,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     by_email TEXT, by_name TEXT, label TEXT, subject TEXT, html TEXT,
+     test BOOLEAN NOT NULL DEFAULT true,
+     total INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0, tagged INTEGER NOT NULL DEFAULT 0,
+     tag_id BIGINT, broadcast_id BIGINT, status TEXT NOT NULL DEFAULT 'queued', error TEXT, done_at TIMESTAMPTZ
+   );
+   ALTER TABLE crm_email_sends ENABLE ROW LEVEL SECURITY`
 ];
 
 async function migrate() {

@@ -26,7 +26,7 @@ export const tagKey = name => String(name || "").trim().replace(/\s+/g, " ").toL
 // ---------------------------------------------------------------- reading Kit
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let lastCall = 0;
-async function kitFetch(path, { method = "GET", body = null, fetchImpl = fetch, deadline = null, gap = GAP_MS } = {}) {
+export async function kitFetch(path, { method = "GET", body = null, fetchImpl = fetch, deadline = null, gap = GAP_MS } = {}) {
   let last = null;
   for (let i = 0; i < 6; i++) {
     if (deadline && Date.now() > deadline) throw Object.assign(new Error("Kit read ran out of time; it carries on next time"), { timeUp: true });
