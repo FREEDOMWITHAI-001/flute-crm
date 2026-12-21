@@ -707,7 +707,8 @@ export function createApp() {
     if (!e) throw bad("Email not found in Kit", 404);
     res.set({ "Content-Security-Policy": "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
       "X-Frame-Options": "SAMEORIGIN", "Cache-Control": "private, max-age=3600" });
-    res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:18px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}.pre{color:#6b7280;font-size:13px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb}</style></head><body>${e.preview ? `<p class="pre">${e.preview.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c])}</p>` : ""}${e.html}</body></html>`);
+    // the same rules again inside the page: agent37's public proxy replaces response headers (21 Dec)
+    res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'"><base target="_blank"><style>body{margin:0;padding:18px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}.pre{color:#6b7280;font-size:13px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb}</style></head><body>${e.preview ? `<p class="pre">${e.preview.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c])}</p>` : ""}${e.html}</body></html>`);
   }));
   // People as chats (Sai 21 Dec "like whats app"): the list, and one person's emails + tags
   app.get("/api/kit/chats", ADMIN, h(async (req, res) => {

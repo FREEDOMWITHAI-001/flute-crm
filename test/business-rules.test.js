@@ -1024,3 +1024,7 @@ test("RULE Kit email preview: locked page in a sandboxed frame (Sai 21 Dec)", ()
   assert.ok(!/script-src/.test(route), "no scripts in the email page");
   assert.ok(html.includes('sandbox="allow-popups allow-popups-to-escape-sandbox"'), "the frame can't run scripts or reach the CRM");
 });
+test("RULE Kit email preview carries its no-scripts rule inside the page too (agent37 proxy replaces headers)", () => {
+  const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.ok(idx.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none';`));
+});
