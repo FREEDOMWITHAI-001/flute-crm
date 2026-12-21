@@ -1505,6 +1505,24 @@
     .mc-lbar .gs-f { flex: 0 1 260px; min-width: 200px; max-width: 280px; } .mc-lbar .gs-f .select-control { width: 100%; min-width: 0; } .mc-lbar .search-input { flex: 1 1 220px; height: 36px; } .mc-lbar .btn { height: 36px; }
     body:not(.notes-on) .gs-listhead .gs-note { display: none; }
     .mc-sumline { margin: 8px 0 0; font-size: 12.5px; color: var(--text-secondary, #4b5563); }
+    /* Sai 21 Dec "too much gap": the Side '+N more came' sits next to its paid number, so both flute cards are the same height */
+    .dash-flute-h .dash-paid:has(+ .dash-also) { margin-right: 0; }
+    .dash-flute-h .dash-also { margin: 0 auto 0 6px !important; padding: 2px 10px !important; border-radius: 999px !important; font-size: 12px !important; font-weight: 600; width: auto !important; white-space: nowrap; }
+    .td-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .mc-split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 14px; align-items: stretch; }
+    .mc-split > .card { margin: 0; padding: 16px 18px; } .mc-split .mc-h { font-size: 16px; margin-bottom: 10px; }
+    .mc-split .mc-gcards, .mc-split .mc-gcards.mc-when { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; }
+    .mc-split .mc-gcard { padding: 7px 8px; min-height: 0; } .mc-split .mc-gcard span, .mc-split .mc-gl { font-size: 11.5px; line-height: 1.25; }
+    .mc-split .mc-gcard b, .mc-split .mc-gv b { font-size: 17px; } .mc-split .mc-gcard small { font-size: 11px; }
+    .mc-split .mc-six .mc-gcard { min-height: 0; } .mc-split .mc-six .mc-gv { flex-wrap: wrap; gap: 0 6px; }
+    .mc-split .mc-pitchline { margin-top: 8px; padding: 6px 10px; font-size: 12.5px; } .mc-split .pop { font-size: 11.5px; margin: 6px 0 0; }
+    @media (max-width: 1100px) { .mc-split { grid-template-columns: minmax(0, 1fr); } .mc-split .mc-gcards { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+    /* Sai 21 Dec "too much gap": the At risk card no taller than the flute cards (it set the row height) */
+    .dash-cols.with-risk > .dash-risk { padding: 16px 18px !important; gap: 8px !important; }
+    .dash-cols.with-risk > .dash-risk .risk-main { display: flex; flex-direction: column; gap: 2px; }
+    .dash-cols.with-risk > .dash-risk .risk-v { font-size: 28px !important; line-height: 1.15; } .dash-cols.with-risk > .dash-risk .risk-s { font-size: 12.5px; line-height: 1.35; }
+    .dash-cols.with-risk > .dash-risk .risk-proof { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+    .dash-cols.with-risk > .dash-risk .risk-proof b { font-size: 22px !important; } .dash-cols.with-risk > .dash-risk .risk-proof span, .dash-cols.with-risk > .dash-risk .risk-proof small { font-size: 12.5px; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -5753,8 +5771,9 @@
       if (!o || !o.origins) return "";
       const older = Number(o.origins.older) || 0, other = Number(o.origins.otherPaid) || 0;
       if (!older && !other) return "";
-      return `<button class="dash-also" onclick="document.getElementById('dash-origin')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" title="Paid learners in this Side class who are not in the ${esc(o.prevLabel || "previous")} group, so not in the paid number above">
-        <b>+${fmtNum(older + other)} more paid learners</b> also came in week ${esc(o.weekLabel)}: ${fmtNum(older)} from older batches${Object.keys(o.olderGroups || {}).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g)}: ${fmtNum(n)}`).join(", ")})` : ""}, ${fmtNum(other)} paid but in no batch <span>See who they are ›</span>
+      // Sai 21 Dec "too much gap": one line (it made the Side card taller than Straight); the split is on hover
+      return `<button class="dash-also" onclick="document.getElementById('dash-origin')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" title="Not in the ${esc(o.prevLabel || "previous")} group, so not in the paid number above: ${fmtNum(older)} from older batches${Object.keys(o.olderGroups || {}).length ? ` (${Object.entries(o.olderGroups).map(([g, n]) => `${esc(g)}: ${fmtNum(n)}`).join(", ")})` : ""}, ${fmtNum(other)} paid but in no batch">
+        +${fmtNum(older + other)} more came ›
       </button>`;
     }
     function dashOriginHtml() {
@@ -5859,13 +5878,12 @@
         const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
         return `
           <section class="card dash-flute">
-            <div class="dash-flute-h"><h3>${label}</h3>${paidTotal != null ? `<b class="dash-paid" title="Everyone who paid for ${esc(label)} in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}">${fmtNum(paidTotal)} paid</b>` : ""}<span>Week ${h.week + off} of ${7 + off}</span></div>
+            <div class="dash-flute-h"><h3>${label}</h3>${paidTotal != null ? `<b class="dash-paid" title="Everyone who paid for ${esc(label)} in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}">${fmtNum(paidTotal)} paid</b>` : ""}${key === "side" ? sideAlsoHtml() : ""}<span>Week ${h.week + off} of ${7 + off}</span></div>
             ${h.cards.practice.came == null && h.cards.qa.came == null
               ? `<div class="dash-kpis two">${card("learning")}<div class="dash-nh"><span class="k-l">Practice · Q&amp;A</span><b>Not held yet</b><small>Tue and Thu of week ${h.week + off}</small></div></div>`
               : `<div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>`}
 
             ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
-            ${key === "side" ? sideAlsoHtml() : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
@@ -8992,7 +9010,8 @@
       const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="event.stopPropagation(); ${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
       const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${extra}</div>`;
       // the six groups as six small cards in one row (Sai 19 Dec), the same height, % of those who came on each
-      const SIX_L = { left_unpaid: ["Left before 45 min", "did not pay"], left_paid: ["Left before 45 min", "paid"], stayed_unpaid: ["Stayed 45+ min", "did not pay"], stayed_paid: ["Stayed 45+ min", "paid"], late_unpaid: ["Joined after 45 min", "did not pay"], late_paid: ["Joined after 45 min", "paid"] };
+      // Sai 21 Dec (one line): short names, the full meaning is on hover
+      const SIX_L = { left_unpaid: ["Left early", "did not pay"], left_paid: ["Left early", "paid"], stayed_unpaid: ["Stayed 45+ min", "did not pay"], stayed_paid: ["Stayed 45+ min", "paid"], late_unpaid: ["Joined late", "did not pay"], late_paid: ["Joined late", "paid"] };
       return `
         ${mcUpcomingHtml(d)}
         <div class="gs-tiles mc-tiles">
@@ -9004,7 +9023,7 @@
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
         </div>
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
-        <section class="card">
+        <div class="mc-split"><section class="card">
           ${(() => {
             // Sai 19 Dec "how many registered, how many joined the same session, the next session and the retarget": the
             // registered split four ways that add up exactly (people who had not bought before, like the cards)
@@ -9012,21 +9031,21 @@
             const box = (group, n, label, sub, c) => `<button class="mc-gcard" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"} style="--c:${c}"><span>${label}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small></button>`;
             return `<h3 class="mc-h">Of the ${fmtNum(T.reg)} who registered <small>· when they joined · tap one to see the people</small></h3>
             <div class="mc-gcards mc-when">
-              ${box("regCame", same, "Joined the same session", `${mcPct(same, T.reg)} of registered`, "#2f6f4f")}
-              ${st.type === "all" || st.type === "india" ? box("came8pm", c8, "Joined the 8 pm Retarget instead", `${mcPct(c8, T.reg)} · same day, missed 11 am`, "#b8641f") : ""}
-              ${box("cameAfter", later, "Joined a later session", `${mcPct(later, T.reg)} · a later week`, "#2457a6")}
-              ${box("neverCame", never, "Did not join any", `${mcPct(never, T.reg)} of registered`, "#c9d3df")}
+              ${box("regCame", same, "Same session", mcPct(same, T.reg), "#2f6f4f")}
+              ${st.type === "all" || st.type === "india" ? box("came8pm", c8, "8 pm instead", mcPct(c8, T.reg), "#b8641f") : ""}
+              ${box("cameAfter", later, "A later week", mcPct(later, T.reg), "#2457a6")}
+              ${box("neverCame", never, "Did not join", mcPct(never, T.reg), "#c9d3df")}
             </div>
-            ${walkIn ? `<p class="mc-sumline">Came ${fmtNum(T.came)} = ${fmtNum(same)} who joined the same session + ${mcNum(walkIn, "walkIn")} who joined without registering</p>` : ""}`;
+            ${walkIn ? `<p class="mc-sumline">Came ${fmtNum(T.came)} = ${fmtNum(same)} same session + ${mcNum(walkIn, "walkIn")} joined without registering</p>` : ""}`;
           })()}
+          <p class="pop">Not counted: ${mcNum(t.already, "already")} who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
         </section>
         <section class="card">
           <h3 class="mc-h">Of the ${fmtNum(T.came)} who came <small>· % of those who came · ${esc(P.label)} · tap a card to see the people</small></h3>
           <div class="mc-gcards mc-six">${MC_SIX.filter(k => k !== "missed").map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}">
             <span class="mc-gl">${esc(SIX_L[k][0])}<small>${esc(SIX_L[k][1])}</small></span><span class="mc-gv"><b class="tabular">${fmtNum(t.segments[k] || 0)}</b><small>${mcPct(t.segments[k] || 0, T.came)}</small></span></button>`).join("")}</div>
           <div class="mc-pitchline">${isAdmin() && t.leftBeforePitch ? `<button class="mc-n" onclick="${mcGo("leftPitch")}">${fmtNum(t.leftBeforePitch)}</button>` : fmtNum(t.leftBeforePitch || 0)} came but <b>left before the pitch</b> and did not buy <small>(not in the room at class start + 65 min, e.g. 12:05 for 11 am · they never heard the offer: the retarget list)</small></div>
-          <p class="pop">Not counted: ${mcNum(t.already, "already")} who had already bought before${t.missedNextReg ? ` · ${mcNum(t.missedNextReg, "missedNext")} who missed have signed up again` : ""}.</p>
-        </section>
+        </section></div>
         ${mcEachHtml(P)}
         ${mcCameMissedBySourceHtml(P)}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
