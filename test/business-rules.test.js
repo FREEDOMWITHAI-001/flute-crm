@@ -452,7 +452,7 @@ test("RULE the email-typo count is this batch's paid learners (and region), and 
   const store = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
   assert.match(store, /function typoLearners\(m, region\) \{\s*return m\.learners\.filter\(/);
   assert.match(store, /const typoEmails = typoLearners\(m, region\)\.length;/);
-  assert.match(html, /onclick="pickDashTypo\(\)"/);
+  assert.ok(html.includes('dh.typoEmails && canDashPeople() ? "pickDashTypo()"')); // Sai 21 Dec: the separate typo button is gone; the need-attention box opens them
 });
 
 test("RULE 'Paid, never came' says it right for someone doing it again: they came in their earlier batch (Sai, 7 Dec)", () => {
@@ -897,9 +897,10 @@ test("RULE masterclass Session filter: one masterclass, compared with the one be
 // Sai 19 Dec "if I change percent and people why bars changing, just numbers right": Each masterclass bars are always
 // the share of each group; % / People only changes the numbers written inside
 test("RULE masterclass Each masterclass: % and People draw the same bars, only the labels change (Sai 19 Dec)", () => {
-  const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcInside"'));
-  assert.ok(src.includes("const val = (x, g) => Math.round(((seg2(x)[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views (two bars per date since the 21 Dec review)");
-  assert.ok(!/pct \? \{ max: 100/.test(src), "the axis is 0-100% in both views");
+  // Sai 21 Dec: columns side by side; the column height is people in both views, only the number on top changes
+  const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcColTop"'));
+  assert.ok(src.includes("const val = (x, g) => n(x, g);"), "column height does not depend on % / People");
+  assert.ok(!/max: pct/.test(src) && !src.includes('pct ? v + "%"'), "the axis is the same in both views");
 });
 
 // Sai 19 Dec "came but minutes not showing": a person who missed 11 am and came at 8 pm carries their 8 pm minutes
