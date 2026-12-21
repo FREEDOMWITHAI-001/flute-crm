@@ -511,7 +511,7 @@ test("RULE Check names shows Zoom and learner side by side, and 'Confirm all 90%
 
 test("RULE WhatsApp by list: every call list has its own Send, nothing automatic (audit 7 Dec)", () => {
   assert.match(html, /const NUDGE_LIST_KEYS = \["just_slipped", "slipping", "never_started", "came_before", "dropped_class", "early_drop", "paid_after_start", "steady"\];/);
-  assert.match(html, /WhatsApp this list<\/button>/);
+  assert.match(html, /WhatsApp \$\{fmtNum\(tabCount\(activeTab\)\)\} · \$\{esc\(activeTab\.label\)\}<\/button>/, "review 21 Dec: the button says how many and which list");
 });
 
 test("RULE screen text follows the sync interval, never a fixed 'hourly' (8 Dec: agent37 syncs every 30 min)", () => {

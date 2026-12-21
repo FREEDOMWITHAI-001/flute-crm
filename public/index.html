@@ -1468,6 +1468,9 @@
     .pc-l { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); align-self: center; margin-right: -2px; }
     /* review 21 Dec (pointer 1): the population line - who a number counts - always visible, small and grey */
     .pop { font-size: 11.5px; font-weight: 400; color: var(--text-muted); margin: 4px 0 0; }
+    .mc-sort button { border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; padding: 0; } .mc-sort.on button { color: #0A4434; }
+    thead th { position: sticky; top: 0; z-index: 2; }
+    .mc-more { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 10px; } .mc-size { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--text-muted); } .mc-size .select-control { width: auto; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -2602,7 +2605,7 @@
     .with-pv .data-table .pv-hide, .with-pv .data-table .col-mid, .with-pv .data-table .col-lo { display: none; }
     .data-table tbody tr.cur td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
     .data-table tbody tr.cur td { background: var(--accent-soft); }
-    .data-table a.nm { color: var(--text-primary); font-weight: 600; text-decoration: none; }
+    .data-table a.nm { color: #0A4434; font-weight: 600; text-decoration: none; } /* review 21 Dec: a name that opens the person looks like a link */
     @media (hover: hover) { .data-table a.nm:hover { color: var(--accent-soft-text); text-decoration: underline; } }
     .pv { border-left: 1px solid var(--border-subtle); position: sticky; top: 0; align-self: start; max-height: calc(100dvh - 72px); overflow-y: auto; }
     @media (prefers-reduced-motion: no-preference) { .pv { animation: pv-in .16s cubic-bezier(.2, .7, .2, 1); } }
@@ -8136,7 +8139,7 @@
               ${activeTab.id === "diamond" ? `
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
               ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("list", 14)} Filters${nFilters ? ` · ${nFilters}` : ""}</button>` : ""}
-              ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Check who gets this list's WhatsApp and the message, then send">${iconSvg("message", 14)} WhatsApp this list</button>` : ""}
+              ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Opens a check first: who gets it and the message, then Send">${iconSvg("message", 14)} WhatsApp ${fmtNum(tabCount(activeTab))} · ${esc(activeTab.label)}</button>` : ""}
               ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
               <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>` : ""}
             </div>
@@ -8885,9 +8888,10 @@
             <div class="mc-dates">${counts.map(([k, xs]) => `<div><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}: ${[...xs].sort((x, y) => x.day.localeCompare(y.day)).map(x => `<button class="mc-n" onclick="mcOpenSession('${x.key}')">${esc(mcDay(x.day))}</button>`).join(" ")}</div>`).join("")}</div></details>`;
         })() : ""}`;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card"><p class="muted" style="margin:0;">No masterclass in ${esc(P.label)}.</p></section>`; return; }
-      html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P) }[st.tab] || mcOverviewHtml)(d, P, all);
+      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P) }[st.tab] || mcOverviewHtml)(d, P, all); }
+      catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
-      ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all);
+      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
     }
 
     // ---------- Overview: the numbers, the groups, each masterclass, week by week, month on month
@@ -9188,7 +9192,11 @@
       if (!r.data) return `<section class="card"><div class="gs-filters">${st.key ? pickMc : ""}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
       const people = r.data.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
       const inSrc = people.filter(p => !st.src || p[sd] === st.src).filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); });
-      const list = mcListOf(people, st), shown = list.slice(0, st.limit), many = keys.length > 1;
+      const SORTS = { name: p => String(p.name || "").toLowerCase(), minutes: p => (p.joined ? p.minutes : p.laterMin ?? -1), came: p => p.firstJoin || "", bought: p => p.paidOn || "" };
+      const list0 = mcListOf(people, st), sk = SORTS[st.sortK] ? st.sortK : null;
+      const list = sk ? [...list0].sort((a, b) => { const x = SORTS[sk](a), y = SORTS[sk](b); return (x < y ? -1 : x > y ? 1 : 0) * (st.sortDir === "desc" ? -1 : 1); }) : list0;
+      const shown = list.slice(0, st.limit), many = keys.length > 1;
+      const th = (k, label, cls = "") => `<th class="${cls} mc-sort ${sk === k ? "on" : ""}" aria-sort="${sk === k ? (st.sortDir === "desc" ? "descending" : "ascending") : "none"}"><button onclick="mcSort('${k}')">${label}${sk === k ? (st.sortDir === "desc" ? " ▼" : " ▲") : ""}</button></th>`;
       return `
         <section class="card gs-flute">
           
@@ -9197,7 +9205,7 @@
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
           <div class="table-wrap"><table class="data-table gs-table">
-            <thead><tr><th>Name</th><th>Phone</th>${many ? "<th>Masterclass</th>" : ""}<th>In the class</th><th class="num" title="Minutes in the class from its start (waiting before the start is not counted)">Minutes from start</th><th>Next masterclass</th><th>Source</th><th>Bought Silver</th></tr></thead>
+            <thead><tr>${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
               <td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
@@ -9208,7 +9216,8 @@
               <td data-l="Source"><button class="mc-n" onclick="mcSrcSource('${esc(p.source).replace(/'/g, "\\'")}')" title="Show only this source">${esc(p.source || "–")}</button><small class="gs-sub" title="${esc(p.sourceDetail || "")}">${esc([p.placement !== p.source && p.placement !== "Not given" ? p.placement : "", p.sheet && p.sheet !== "In no sheet" ? "in " + p.sheet : ""].filter(Boolean).join(" · "))}</small>${p.ad ? `<small class="gs-sub mc-ad" title="${esc([p.ad.campaign, p.ad.name, p.ad.body].filter(Boolean).join(" · "))}">${p.ad.kind === "video" ? "Video ad" : "Ad"}: ${esc(p.ad.title || p.ad.name || "")}</small>` : ""}</td>
               <td data-l="Bought">${p.paidOn ? `${esc(fmtDate(p.paidOn))}${p.paid === "already" ? " (before)" : ""}` : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
-          ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
+          <div class="mc-more">${list.length > shown.length ? `<button class="btn btn-sm" onclick="mcMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
+            <label class="mc-size">Rows <select class="select-control" onchange="mcState().limit = Number(this.value); render()">${[100, 500, 2000].map(n => `<option value="${n}" ${st.limit === n ? "selected" : ""}>${fmtNum(n)}</option>`).join("")}<option value="100000" ${st.limit >= 100000 ? "selected" : ""}>All ${fmtNum(list.length)}</option></select></label></div>
         </section>`;
     }
     // Under a list: of these people, how many bought Silver, and (for missed people) how many already signed up again
@@ -9368,6 +9377,7 @@
       mcOpenSession(key) { Object.assign(mcState(), { tab: "sessions", sess: key, at: null, q: "", limit: 100 }); const d = store.data.get("masterclass"), r = d && d.rows.find(x => x.key === key); if (r) { const st = mcState(); if (st.type !== "all" && st.type !== r.market) st.type = r.market; if (!mcPeriod(mcRowsOf(d, st.type), st.period).cur.some(x => x.key === key)) st.period = r.day.slice(0, 7); } render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
       mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
       mcMore() { mcState().limit += 200; render(); },
+      mcSort(k) { const st = mcState(); st.sortDir = st.sortK === k && st.sortDir !== "desc" ? "desc" : "asc"; st.sortK = k; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
       async mcSync() {
         try {
