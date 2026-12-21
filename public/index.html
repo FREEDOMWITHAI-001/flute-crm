@@ -1476,6 +1476,7 @@
     .skel i:nth-child(2) { width: 85%; } .skel i:nth-child(3) { width: 60%; }
     @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
     @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
+    .tab-n { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -4032,10 +4033,14 @@
       // Badge = Today's calls (call lists 1–5), the same number as the Overview headline. Lists load in the background.
       const canLists = allowed.includes("lists");
       const lsRes = canLists ? need("lists:" + state.batchId, () => getJSON(`/api/batches/${state.batchId}/lists`)) : null;
+      // review 21 Dec (pointer 9, Sai "fix everything"): a small grey count beside a tab - people to call, names to check
+      const toCall = lsRes && lsRes.data ? todayCallsOf(lsRes.data).filter(matchesPhaseRegion).length : 0;
+      const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
+      const tabN = t => (t.id === "calls" && toCall ? `<span class="tab-n" title="People to call today">${fmtNum(toCall)}</span>` : t.id === "setup" && unmatched ? `<span class="tab-n" title="Names to check">${fmtNum(unmatched)}</span>` : "");
       const setup = cur && cur.id === "setup";
       return `
         <nav class="hub-tabs" aria-label="Hackathon">
-          ${tabs.map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}</button>`).join("")}
+          ${tabs.map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}${tabN(t)}</button>`).join("")}
         </nav>
         ${setup ? `
           <div class="setup-nav" role="group" aria-label="Setup">
@@ -8414,7 +8419,8 @@
       if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
       el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
-        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => { const n = id === "people" ? (d.counts || {}).people : id === "emails" ? (d.emails || {}).sent : id === "check" ? (d.checks || []).reduce((a, x) => a + (x.n || 0), 0) : null;
+          return `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}${n ? `<span class="tab-n">${fmtNum(n)}</span>` : ""}</button>`; }).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
         ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
         ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml }[st.tab] || kitOverviewHtml)(d)}`;
