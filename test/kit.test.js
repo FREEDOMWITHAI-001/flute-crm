@@ -220,3 +220,13 @@ test("'joined Kit before a date' in an email audience is read from the person's 
   assert.equal(reachedOn(f, links, at, "2026-12-20T04:00:00Z"), false, "joined after the date");
   assert.equal(reachedOn([{ all: [{ type: "tag", ids: [1] }] }, { any: [{ type: "date", comparison: "between" }] }], links, at, "2026-12-17T10:00:00Z"), null, "a kind we don't read");
 });
+
+test("RULE emails sent to a person come from Kit's own 'sent' search, saved per email by the Kit read - never a guess from tags (Sai 21 Dec)", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../server/kit.js", import.meta.url), "utf8");
+  assert.ok(src.includes('s.step = "sent";') && src.includes('kitSearchIds([{ type: "sent", any: [{ type: "broadcasts", ids: [Number(e.id)] }] }], opts)'), "the Kit read has a 'sent' step");
+  assert.ok(src.includes("AND sent_at IS NULL ORDER BY send_at DESC") && src.includes("UPDATE kit_emails SET sent_at = now() WHERE id = $1"), "each email read once and marked, so a stopped read carries on");
+  const kp = src.slice(src.indexOf("export async function kitPerson"));
+  assert.ok(kp.includes("FROM kit_sent s JOIN kit_emails e") && !kp.includes("reachedOn("), "the person page reads the saved lists, not the tag guess");
+  assert.ok(kp.includes("sent_at IS NULL") && kp.includes("pending,"), "emails not read yet are counted, not called 'automatic series'");
+});

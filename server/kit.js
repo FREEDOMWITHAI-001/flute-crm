@@ -521,6 +521,9 @@ export async function kitPerson(emails, { fetchImpl = fetch } = {}) {
   const opened = new Set(opens.map(o => Number(o.id)));
   const sent = (await q(`SELECT DISTINCT e.id, e.subject, e.send_at FROM kit_sent s JOIN kit_emails e ON e.id = s.email_id
     WHERE s.person_id = ANY($1::bigint[]) ORDER BY e.send_at`, [ids])).filter(e => !opened.has(Number(e.id)));
+  // one-off emails sent since they joined Kit whose "sent to" list we haven't read yet (the next Kit read fills them)
+  const joined = people.map(p => p.created_at).filter(Boolean).map(d => new Date(d).toISOString()).sort()[0] || null;
+  const pending = joined ? Number((await q1(`SELECT count(*) AS n FROM kit_emails WHERE status = 'completed' AND send_at >= $1 AND send_at >= $2 AND sent_at IS NULL`, [joined, KIT_SINCE()]))?.n || 0) : 0;
   let totals = null;
   if (kitConfigured()) {
     try { totals = (await kitFetch(`/v4/subscribers/${ids[0]}/stats`, { gap: 0, fetchImpl })).subscriber?.stats || null; } catch { totals = null; }
@@ -529,6 +532,7 @@ export async function kitPerson(emails, { fetchImpl = fetch } = {}) {
     inKit: true, people: people.map(p => ({ email: p.email, state: p.state, since: p.created_at, firstName: p.first_name || "" })),
     tags: tags.map(t => ({ name: t.name, at: t.tagged_at ? new Date(t.tagged_at).toISOString() : null })),
     opens: opens.map(o => ({ id: Number(o.id), subject: plainSubject(o.subject), at: o.send_at ? new Date(o.send_at).toISOString() : null, clicked: !!o.clicked })),
+    pending,
     sent: sent.map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), at: new Date(e.send_at).toISOString() })),
     totals
   };
