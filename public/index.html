@@ -5976,7 +5976,7 @@
       const key = `<p class="pop dash-key">% = this week against week 1 of the same class: <b class="text-green">green</b> at or above the ${goal != null ? esc(goal) + "%" : ""} goal · <b class="text-amber">amber</b> 40% to the goal · <b class="text-red">red</b> below 40% · ▲▼ = people up or down against week 1</p>`;
       // Sai 21 Dec "delete this": no At risk card (the Today box "left Sunday class before 45 min" still opens who to call)
       if (showS && showD) { return head + `<div class="grid-2 dash-cols">${flute("straight", "Straight Flute")}${flute("side", "Side Flute")}</div>${key}`; }
-      return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>`;
+      return head + `<div>${showS ? flute("straight", "Straight Flute") : ""}${showD ? flute("side", "Side Flute") : ""}</div>${key}`; // the colour key with one flute too (review pointer 11)
     }
 
     /** Week by week: who stayed, who left. Headline cards, bars (tap a bar) and the table (tap a number). */
@@ -9195,7 +9195,7 @@
     const MC_TAB_INFO = {
       overview: ["Every free masterclass (International Saturday, India 11 am and the 8 pm Retarget on Sunday) for the Period, Session and Source you pick.",
         "Registered = filled the sign-up form for that masterclass. Came = in its Zoom room for any time. Came at 8 pm instead = missed 11 am, came to the 8 pm Retarget the same day. Missed = registered and did not come that day. Stayed 45+ min = 45 or more minutes in the room after the class started. Bought Silver = bought within 7 days.",
-        "Came + came at 8 pm instead + missed = registered. People who had already bought before are left out of every box (the line under the cards says how many).",
+        "Came + came at 8 pm instead + missed = registered. People who had already bought before are left out of every box.",
         "The filters at the top decide every number on every tab; Lists only adds which group to show.",
         "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
         "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
