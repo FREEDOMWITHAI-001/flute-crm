@@ -1484,6 +1484,14 @@
     .drw-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
     .drw .pj-top, .drw .lp-back { display: none; }
     .ab-r-g { padding: 8px 12px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .kpf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .kpf button { display: flex; justify-content: space-between; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid #E0DACE; border-radius: 8px; background: #fff; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+    .kpf button small { color: var(--text-muted); font-size: 11.5px; } .kpf button.on { background: #0A4434; border-color: #0A4434; color: #fff; } .kpf button.on small { color: #D7EBE2; }
+    .ktc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .ktc-g { display: flex; flex-direction: column; gap: 6px; } .ktc-g > b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .ktc-i { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #E7E2D8; border-left: 4px solid var(--c); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+    .ktc-i small { font-weight: 600; font-size: 13px; } .ktc-i.on { background: #FBF6EC; border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+    @media (max-width: 900px) { .ktc { grid-template-columns: minmax(0, 1fr); } }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -3785,6 +3793,10 @@
     .app-body .sidebar { background-image: none !important; background-color: #F4EFE6 !important; }
     .appbar { background-image: none !important; background-color: #3A2A1F !important; }
     .card, .gs-tile, .mc-gcard, .jr-step, .wa-pane { border: 1px solid #E7E2D8; box-shadow: none; }
+    /* Sai 21 Dec "add some shadows to every number card": each number box stands out from the card it sits in */
+    .gs-tile, .mc-gcard, .td-t, .dash-kpi, .jr-step, .kpi-card, .ktc-i, .dc-cards .mc-gcard, .mc-tile, .kpf button, .dash-hl, .dash-hls > *, .cs-i, .dash-level, .conc-k, .dash-conv, .sess-cell, .bf-n, .ret-n, .lp-score, .dash-risk, .fb-chip {
+      box-shadow: 0 1px 2px rgba(40, 30, 20, .06), 0 3px 10px rgba(40, 30, 20, .07) !important; border-color: #E2DCD0 !important; }
+    .card { box-shadow: 0 1px 2px rgba(40, 30, 20, .04) !important; }
     /* 55: four text sizes - 28 title / KPI numbers, 20 section headings, 14 body, 11 labels */
     .page-head h1 { font-size: 28px !important; }
     .card-title, .mc-h, .gs-graph h3, .pj-bar h3, .kit-eff-head h3, .dash-sec .card-title { font-size: 18px !important; font-weight: 600; }
@@ -3799,7 +3811,7 @@
     /* 57: table rows 44 px, 12 px padding both sides */
     .data-table td, .data-table th { padding: 11px 12px; }
     /* Sai 21 Dec: "too much space on the right side", then "shrink both sides" - a 1,200 px column, centred, equal space on both sides */
-    .content-area { max-width: 1264px; margin: 0 auto !important; padding-left: 32px; padding-right: 32px; box-sizing: border-box; }
+    .content-area { max-width: 1384px; margin: 0 auto !important; padding-left: 32px; padding-right: 32px; box-sizing: border-box; }
   </style>
 </head>
 <body>
@@ -8433,7 +8445,7 @@
     // Meeting 17 Dec (Harsh): "did they open my mail in Kit?" and the right tags in Kit "so that the right emails are fired".
     // Overview (numbers, did opening the reminder go with coming, where Kit's tags are wrong), Emails (each email: who
     // opened, who clicked), Tag check (the people behind each wrong tag). Nothing is changed in Kit.
-    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["emails", "Emails"], ["check", "Tag check"]];
+    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["check", "Tag check"]]; // Emails tab taken off (Sai 21 Dec)
     const kitState = () => (state.kit ||= { tab: isAdmin() ? "people" : "overview", email: null, kind: "opened", check: null, q: "", limit: 100, chat: null, pf: "all", pq: "", pqIn: "", plimit: 60 });
     let kitPollTimer = null;
     const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
@@ -8454,7 +8466,7 @@
       if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
       el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
-        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => { const n = id === "people" ? (d.counts || {}).people : id === "emails" ? (d.emails || {}).sent : id === "check" ? (d.checks || []).reduce((a, x) => a + (x.n || 0), 0) : null;
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => { const n = id === "people" ? (d.counts || {}).people : null;
           return `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}${n ? `<span class="tab-n">${fmtNum(n)}</span>` : ""}</button>`; }).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
         ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
@@ -8493,7 +8505,7 @@
         <section class="wa-pane wa-list-pane" aria-label="People in Kit">
           <div class="wa-list-head">
             <input id="kit-pq" class="wa-search" type="search" placeholder="Search people in Kit: name, email or phone" aria-label="Search people in Kit" autocomplete="off" value="${esc(st.pqIn)}" oninput="kitPeopleSearch(this.value)" />
-            <div class="wa-chips" role="group" aria-label="Show">${KIT_PF.map(([k, l]) => `<button class="wa-chip ${st.pf === k ? "on" : ""}" aria-pressed="${st.pf === k}" onclick="kitPeopleFilter('${k}')">${esc(l)}${L && L.counts ? ` <b>${fmtNum(L.counts[k] || 0)}</b>` : ""}</button>`).join("")}</div>
+            <div class="kpf" role="radiogroup" aria-label="Show">${KIT_PF.map(([k, l]) => `<button role="radio" aria-checked="${st.pf === k}" class="${st.pf === k ? "on" : ""}" onclick="kitPeopleFilter('${k}')"><span>${esc(l)}</span>${L && L.counts ? `<small>${fmtNum(L.counts[k] || 0)}</small>` : ""}</button>`).join("")}</div>
           </div>
           <div class="wa-rows">${rows}</div>
         </section>
@@ -8563,10 +8575,10 @@
       const bar = (n, of, cls) => `<span class="kit-bar ${cls}" title="${fmtNum(n)} of ${fmtNum(of)} came"><i style="width:${of ? Math.round((n / of) * 100) : 0}%"></i></span><b>${kitPct(n, of)}</b>`;
       return `
         <div class="kit-cards">
-          ${card("People in Kit", fmtNum(c.active || 0), `${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`, "#1f6b45", isAdmin() ? "kitPeopleGo('all')" : "")}
-          ${card("Emails sent", fmtNum(e.sent || 0), `since ${esc(fmtDate(d.since))}`, "#2457a6", "kitTab('emails')")}
-          ${card("Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} of ${fmtNum(e.recipients || 0)}`, "#2457a6", "kitTab('emails')")}
-          ${card("Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "#2457a6", isAdmin() ? "kitPeopleGo('clicked')" : "kitTab('emails')")}
+          ${card("People in Kit", fmtNum(c.people || 0), `${fmtNum(c.active || 0)} get our emails · ${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`, "#1f6b45", isAdmin() ? "kitPeopleGo('all')" : "")}
+          ${card("Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "#2457a6", "")}
+          ${card("Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} opens of ${fmtNum(e.recipients || 0)} sent`, "#2457a6", isAdmin() ? "kitPeopleGo('opened')" : "")}
+          ${card("Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "#2457a6", isAdmin() ? "kitPeopleGo('clicked')" : "")}
           ${card("Opened, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email (Kit's count)", "#6941C6", "", "Kit's own count, including the automatic email series")}
           ${card("Cold: no open in 90 days", f.cold90 == null ? "–" : fmtNum(f.cold90), `of ${fmtNum(c.active || 0)}`, "#98A2B3", "", "Kit's own count")}
         </div>
@@ -8678,7 +8690,8 @@
       const qq = st.q.toLowerCase(), rows = list.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq)), shown = rows.slice(0, st.limit);
       return `
         <section class="card">
-          <div class="gs-chips" role="tablist">${checks.map(x => `<button class="gs-chip ${x.key === cur.key ? "on" : ""}" role="tab" aria-selected="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')">${esc(x.label)} <b>${fmtNum(x.n)}</b></button>`).join("")}</div>
+          <div class="ktc">${KIT_WRONG.map(([g, color, keys]) => `<div class="ktc-g"><b>${esc(g)}</b>${keys.map(k => checks.find(x => x.key === k)).filter(Boolean).map(x => `<button class="ktc-i ${x.key === cur.key ? "on" : ""}" style="--c:${color}" aria-pressed="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')"><span>${esc(KIT_SHORT[x.key] || x.label)}</span><small>${fmtNum(x.n)}</small></button>`).join("")}</div>`).join("")}</div>
+          <div class="gs-chips" hidden>${checks.map(x => `<button class="gs-chip ${x.key === cur.key ? "on" : ""}" role="tab" aria-selected="${x.key === cur.key}" onclick="kitOpenCheck('${x.key}')">${esc(x.label)} <b>${fmtNum(x.n)}</b></button>`).join("")}</div>
           <div class="gs-listhead"><b>${esc(cur.label)}</b> · ${fmtNum(rows.length)} ${rows.length === 1 ? "person" : "people"}<p class="gs-note">${esc(cur.help)}</p></div>
           ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : SKEL}</p>` : `
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" />
