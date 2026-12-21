@@ -9063,9 +9063,9 @@
       const st = mcState(), show = st.show || "pct";
       return `<section class="card gs-graph mc-each"><div class="mc-each-top"><h3 title="What happened to everyone who registered. Tap a colour to see those people, a date to open that masterclass.">Each masterclass</h3>
           <span class="mc-seg-mini" role="group" aria-label="Show as">${[["pct", "%"], ["n", "People"]].map(([id, l]) => `<button class="${show === id ? "on" : ""}" aria-pressed="${show === id}" onclick="mcShow('${id}')">${l}</button>`).join("")}</span>
-        <div class="mc-legend">${MC_FLOW.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l.replace("Attended 45+ min, ", "45+ min, ").replace("Joined late, ", "Late, "))}</span>`).join("")}</div></div>
+        <div class="mc-legend">${FLOW2.map(([, l, c]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}<span class="muted">· top bar: who came · bottom bar: who bought</span></div></div>
         ${mcEachTypes(P).map(k => { const n = P.cur.filter(x => x.market === k).length; return `<div class="mc-each-type"><div class="mc-each-h"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</div>
-          <div class="chart-box" style="height:${(window.innerWidth < 760 ? 38 : 36) * n + 30}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass split into the six groups"></canvas></div></div>`; }).join("")}
+          <div class="chart-box" style="height:${(window.innerWidth < 760 ? 56 : 52) * n + 30}px"><canvas id="mc-c-each-${k}" role="img" aria-label="${esc(MC_TYPE_SHORT[k])}: each masterclass split into the six groups"></canvas></div></div>`; }).join("")}
         <p class="mc-foot" style="margin:6px 0 0;">People who had already bought before are not in the bars · bought = Silver within 7 days.</p></section>`;
     }
     // Month on month, as a graph (Sai 18 Dec: Overview in graphs); the same people as the big numbers; tap = the people
@@ -9119,6 +9119,13 @@
         });
       }
     }
+    // Kundan's review 21 Dec (pointers 52, 62): each masterclass as two bars - attendance (missed / came at 8 pm / came) and
+    // outcome (did not buy / bought) - five colours instead of eight in one stack. [key, label, colour, text colour, stack, group to open]
+    const FLOW2 = [["missed", "Missed", "#d3dae3", "#4b5563", "a", "missed"], ["came8pm", "Came at 8 pm instead", "#f3c98f", "#5a3510", "a", "came8pm"], ["came", "Came", "#4f86c6", "#ffffff", "a", "came6"],
+      ["nopay", "Did not buy", "#e8e3d8", "#4b5563", "b", null], ["paid", "Bought Silver", "#1f6b45", "#ffffff", "b", "paid"]];
+    const seg2 = x => { const g = x.segments || {}, came = ["left_unpaid", "left_paid", "late_unpaid", "late_paid", "stayed_unpaid", "stayed_paid"].reduce((a, k) => a + (g[k] || 0), 0),
+      paid = (g.left_paid || 0) + (g.late_paid || 0) + (g.stayed_paid || 0), tot = MC_FLOW.reduce((a, [k]) => a + (g[k] || 0), 0);
+      return { missed: g.missed || 0, came8pm: g.came8pm || 0, came, paid, nopay: Math.max(0, tot - paid) }; };
     function mcDrawOverview(d, P, all) {
       mcDrawOverviewGraphs(d, P, all);
       if (typeof Chart === "undefined") return;
@@ -9131,22 +9138,22 @@
         const tot = x => MC_FLOW.reduce((a, [g]) => a + (x.segments[g] || 0), 0) || 1;
         // Sai 19 Dec "if I change percent and people, why do the bars change? just the numbers": the bars are always the
         // share of each group; % or People only changes the numbers written inside them
-        const val = (x, g) => Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10;
+        const val = (x, g) => Math.round(((seg2(x)[g] || 0) / tot(x)) * 1000) / 10;
         state.charts[`mcEach_${k}`] = new Chart(c, {
           type: "bar",
-          data: { labels: xs.map(x => phone ? [mcDay(x.day), `${fmtNum(x.paid)} bought`] : mcDay(x.day)), datasets: MC_FLOW.map(([g, l, color]) => ({ label: l, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
+          data: { labels: xs.map(x => phone ? [mcDay(x.day), `${fmtNum(x.paid)} bought`] : mcDay(x.day)), datasets: FLOW2.map(([g, l, color, , stack]) => ({ label: l, stack, data: xs.map(x => val(x, g)), backgroundColor: color, borderWidth: 0, barPercentage: 0.82, categoryPercentage: 0.9 })) },
           // hover = every group of that masterclass (like before), the card next to the mouse (Sai 18 Dec)
           options: { indexAxis: "y", maintainAspectRatio: false, animation: false, interaction: { mode: "index", axis: "y", intersect: false },
             layout: { padding: { right: phone ? 4 : 88 } },
             plugins: { legend: { display: false }, tooltip: { position: "nearest", callbacks: {
               title: items => `${mcDay(xs[items[0].dataIndex].day)} · ${MC_TYPE_SHORT[k]}`,
-              label: i => { const x = xs[i.dataIndex], n = x.segments[MC_FLOW[i.datasetIndex][0]] || 0; return `${MC_FLOW[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
+              label: i => { const x = xs[i.dataIndex], n = seg2(x)[FLOW2[i.datasetIndex][0]] || 0; return `${FLOW2[i.datasetIndex][1]}: ${fmtNum(n)} (${mcPct(n, tot(x))})`; },
               footer: items => { const x = xs[items[0].dataIndex]; return `Registered ${fmtNum(x.registered)} · came ${fmtNum(x.joined)} · bought ${fmtNum(x.paid)}`; } } } },
             scales: { x: { stacked: true, beginAtZero: true, grid: { color: "rgba(100,116,139,.12)" }, max: 100, ticks: { callback: v => v + "%" } },
               y: { stacked: true, grid: { display: false }, ticks: { font: { size: window.innerWidth < 760 ? 10.5 : 12, weight: "600" }, color: "#1f2937" } } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && isAdmin() ? "pointer" : "default"; },
             onClick: (e, els, ch) => {
-              if (els.length && isAdmin()) return mcList(MC_FLOW[els[0].datasetIndex][0], xs[els[0].index].key, "");
+              if (els.length && isAdmin()) return (FLOW2[els[0].datasetIndex][5] ? mcList(FLOW2[els[0].datasetIndex][5], xs[els[0].index].key, "") : null);
               const y = ch.scales.y, i = y.getValueForPixel(e.y); // a tap on the date opens that masterclass
               if (e.x < ch.chartArea.left && xs[i]) mcOpenSession(xs[i].key);
             } },
@@ -9155,9 +9162,9 @@
             const { ctx } = ch;
             ctx.save(); ctx.font = "600 11px Inter, sans-serif"; ctx.textBaseline = "middle";
             ch.data.datasets.forEach((ds, di) => ch.getDatasetMeta(di).data.forEach((el, i) => {
-              const x = xs[i], n = x.segments[MC_FLOW[di][0]] || 0, w = Math.abs(el.x - el.base);
+              const x = xs[i], n = seg2(x)[FLOW2[di][0]] || 0, w = Math.abs(el.x - el.base);
               const txt = pct ? mcPct(n, tot(x)) : fmtNum(n); // People = counts inside the colours (Kundan 19 Dec: it still showed %)
-              if (n && w > ctx.measureText(txt).width + 8) { ctx.fillStyle = MC_FLOW[di][3]; ctx.textAlign = "center"; ctx.fillText(txt, (el.x + el.base) / 2, el.y); }
+              if (n && w > ctx.measureText(txt).width + 8) { ctx.fillStyle = FLOW2[di][3]; ctx.textAlign = "center"; ctx.fillText(txt, (el.x + el.base) / 2, el.y); }
             }));
             if (phone) { ctx.restore(); return; } // on phones "N bought" is under the date
             const last = ch.getDatasetMeta(ch.data.datasets.length - 1).data;

@@ -898,7 +898,7 @@ test("RULE masterclass Session filter: one masterclass, compared with the one be
 // the share of each group; % / People only changes the numbers written inside
 test("RULE masterclass Each masterclass: % and People draw the same bars, only the labels change (Sai 19 Dec)", () => {
   const src = html.slice(html.indexOf("function mcDrawOverview(d, P, all)"), html.indexOf('plugins: [{ id: "mcInside"'));
-  assert.ok(src.includes("const val = (x, g) => Math.round(((x.segments[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views");
+  assert.ok(src.includes("const val = (x, g) => Math.round(((seg2(x)[g] || 0) / tot(x)) * 1000) / 10;"), "bar length = share, in both views (two bars per date since the 21 Dec review)");
   assert.ok(!/pct \? \{ max: 100/.test(src), "the axis is 0-100% in both views");
 });
 
