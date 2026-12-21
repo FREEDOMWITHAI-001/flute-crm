@@ -326,7 +326,8 @@ test("chat: Viewer gets only aggregate tools, PII tools blocked even if the mode
   const r = await ask("Who is Asha?", viewer);
   assert.equal(r.status, 200, r.text);
   const offered = reqs[0].body.tools.map(t => t.function.name).sort();
-  assert.deepEqual(offered, ["app_help", "batch_overview", "list_batches", "list_counts", "retention_detail", "session_summary", "week_query"]);
+  // 21 Dec: also the Masterclass, Kit and GoSurila numbers (the pages a Viewer can open), never people
+  assert.deepEqual(offered, ["app_help", "batch_overview", "email_list", "email_summary", "gosurila_summary", "list_batches", "list_counts", "masterclass_detail", "masterclass_list", "retention_detail", "session_summary", "week_query"]);
   const [find, details, wq, made] = toolMsgs(reqs[1]);
   assert.deepEqual(find, { error: "not allowed for your role" });
   assert.deepEqual(details, { error: "not allowed for your role" });
@@ -348,7 +349,8 @@ test("chat: Team member gets call-list tools only; analytics blocked", async () 
   ), text("Found Asha."));
   const r = await ask("find asha", team);
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(reqs[0].body.tools.map(t => t.function.name).sort(), ["app_help", "find_learner", "learner_details", "list_counts"]);
+  // 21 Dec: also the call numbers, a learner's Kit emails and the WhatsApp inbox (their pages)
+  assert.deepEqual(reqs[0].body.tools.map(t => t.function.name).sort(), ["app_help", "call_stats", "email_person", "find_learner", "learner_details", "list_counts", "whatsapp_chat", "whatsapp_inbox"]);
   const [wq, ret, ov, find, counts] = toolMsgs(reqs[1]);
   assert.deepEqual(wq, { error: "not allowed for your role" });
   assert.deepEqual(ret, { error: "not allowed for your role" });

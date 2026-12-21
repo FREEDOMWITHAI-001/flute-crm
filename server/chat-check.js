@@ -58,6 +58,40 @@ export function checkNumbers(reply, sources) {
   return { ok: unknown.length === 0, unknown };
 }
 
+// Drafts (Sai 21 Dec "if they ask to reply draft it will also give so they can copy"): a reply, email, WhatsApp or call
+// script the user asked for, between ```draft and ```. A draft goes to a customer, so it is stricter than the answer:
+// a number in it must be in the data looked up, in what the user typed, or in an earlier answer of this chat (already
+// checked). No sums, no percentages worked out, no free week numbers; anything else should be a [date] / [link] gap.
+const DRAFT_RE = /```draft[^\n]*\n?([\s\S]*?)(?:```|$)/g;
+
+/** Split an answer into the text outside ```draft blocks and the drafts themselves (an unclosed block runs to the end). */
+export function splitDrafts(text) {
+  const s = String(text ?? "");
+  const drafts = [];
+  const outside = s.replace(DRAFT_RE, (_, body) => { drafts.push(body); return " "; });
+  return { outside, drafts };
+}
+
+/** Numbers in a draft that are not in sources = { tools: [text], user: [text], earlier: [text] }. */
+export function checkDraftNumbers(draft, sources) {
+  const allText = [...(sources.tools || []), ...(sources.user || []), ...(sources.earlier || [])].join("\n");
+  const known = new Set(numbersIn(allText).map(n => n.value));
+  const unknown = numbersIn(stripNonClaims(draft, allText.replace(/\D/g, ""))).filter(n => !known.has(n.value)).map(n => n.raw.trim());
+  return { ok: unknown.length === 0, unknown };
+}
+
+/**
+ * The whole answer: the usual check on the text outside drafts (sources.other = the question, rules, earlier answers),
+ * and the strict draft check inside each ```draft block.
+ */
+export function checkReply(reply, sources) {
+  const { outside, drafts } = splitDrafts(reply);
+  const main = checkNumbers(outside, { tools: sources.tools, other: [...(sources.other || []), ...(sources.user || []), ...(sources.earlier || [])] });
+  const inDrafts = drafts.flatMap(d => checkDraftNumbers(d, sources).unknown);
+  const unknown = [...main.unknown, ...inDrafts];
+  return { ok: unknown.length === 0, unknown };
+}
+
 const words = k => String(k).replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 
 /** A plain, short summary of tool results: their top-level numbers and short texts (max 8 lines). */

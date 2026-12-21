@@ -21,6 +21,8 @@ import * as meta from "./meta.js";
 import * as kit from "./kit.js";
 import * as kitSend from "./kitSend.js";
 import * as dc from "./datacheck.js";
+import { learnerJourney, personTimeline } from "./journey.js";
+import { listCustomers, REGION_SQL_EXPR } from "./customers.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -47,16 +49,7 @@ const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const idOf = v => (/^\d{1,15}$/.test(String(v ?? "").trim()) && Number(v) > 0 ? Number(v) : null);
 const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
 
-// Region in SQL (alias "l" = learners), the same rule as match.js regionFor: a valid phone decides
-// (+91 and 10 digits = India), otherwise the country; no phone and no country = unknown (NULL)
-export const REGION_SQL_EXPR = `(SELECT CASE
-      WHEN length(p3) >= 8 THEN CASE WHEN p3 LIKE '91%' AND length(p3) = 12 THEN 'India' ELSE 'Overseas' END
-      WHEN coalesce(trim(l.country), '') <> '' THEN CASE WHEN l.country ~* '^\\s*(in|ind|india|bharat)\\s*$' THEN 'India' ELSE 'Overseas' END
-      ELSE NULL END
-    FROM (SELECT CASE WHEN length(p2) = 10 AND p2 ~ '^[6-9]' THEN '91' || p2 ELSE p2 END AS p3
-      FROM (SELECT CASE WHEN length(p1) = 11 AND p1 LIKE '0%' THEN substr(p1, 2) ELSE p1 END AS p2
-        FROM (SELECT CASE WHEN p0 LIKE '00%' THEN substr(p0, 3) ELSE p0 END AS p1
-          FROM (SELECT regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g') AS p0) a) b) c) d)`;
+export { REGION_SQL_EXPR };
 
 export function webhookUrl() {
   const base = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -460,54 +453,8 @@ export function createApp() {
     ]);
     res.json({ learners, signups, kit: kitPeople });
   }));
-  const REGION_SQL = REGION_SQL_EXPR;
-  // Customers: every paid (or refunded) TagMango learner, searchable, filterable and paged. With `batchId`,
-  // each row says which flute they're in for that batch (Straight = Phase 1, Side = Phase 2), or none.
-  app.get("/api/customers", ADMIN, h(async (req, res) => {
-    const qs = req.query || {};
-    const limit = Math.min(Math.max(idOf(qs.limit) || 50, 1), 200);
-    const offset = Math.max(Number.parseInt(qs.offset, 10) || 0, 0);
-    const status = ["paid", "refunded"].includes(qs.status) ? qs.status : "all";
-    const where = [], params = [];
-    const add = (sql, v) => { params.push(v); where.push(sql.replace(/\?/g, `$${params.length}`)); };
-    const text = String(qs.q || "").trim().slice(0, 100);
-    if (text) add(`(l.name ILIKE ? OR l.email ILIKE ? OR l.phone ILIKE ?)`, `%${text.replace(/[\\%_]/g, c => "\\" + c)}%`);
-    if (status !== "all") add(`l.status = ?`, status);
-    if (["India", "Overseas"].includes(qs.region)) add(`${REGION_SQL} = ?`, qs.region);
-    if (qs.region === "Unknown") where.push(`${REGION_SQL} IS NULL`);
-    if (realDate(String(qs.paidFrom || ""))) add(`l.payment_date >= ?::date`, qs.paidFrom);
-    if (realDate(String(qs.paidTo || ""))) add(`l.payment_date <= ?::date`, qs.paidTo);
-    // Staff and test buyers (audit 7 Dec): hidden by default, like every other count; "only" lists them, "all" shows everyone
-    const staffMode = ["only", "all"].includes(qs.staff) ? qs.staff : "hide";
-    const staffIds = (await store.staffPeople()).map(x => x.id);
-    if (staffMode !== "all") add(`${staffMode === "hide" ? "NOT " : ""}(l.id = ANY(?::int[]))`, staffIds);
-    if (qs.called === "yes") where.push(`EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
-    if (qs.called === "no") where.push(`NOT EXISTS (SELECT 1 FROM call_logs c WHERE c.learner_id = l.id)`);
-    // In / not in the chosen batch (from its roster). Filtering needs the batch built; just showing the
-    // column uses it only if it's ready, so the list itself never waits for the heavy batch model.
-    const bid = idOf(qs.batchId);
-    const inBatch = ["yes", "no", "Phase 1", "Phase 2"].includes(qs.inBatch) ? qs.inBatch : "any";
-    // New or repeat (in the chosen batch's Straight Flute): Repeat = came to an earlier batch's Straight before
-    const type = ["New", "Repeat"].includes(qs.type) ? qs.type : "all";
-    const model = !bid ? null : inBatch !== "any" || type !== "all" ? await store.getBatchModel(bid) : store.readyBatchModel(bid);
-    const phaseOf = new Map((model ? model.learners : []).map(l => [l.id, l.phase]));
-    const typeOf = new Map((model ? model.learners.filter(l => l.phase === "Phase 1") : []).map(l => [l.id, l.type]));
-    if (inBatch !== "any" && model) {
-      const ids = [...phaseOf].filter(([, ph]) => inBatch === "yes" || inBatch === "no" || ph === inBatch).map(([id]) => id);
-      add(`${inBatch === "no" ? "NOT " : ""}(l.id = ANY(?::int[]))`, ids);
-    }
-    if (type !== "all" && model) add(`l.id = ANY(?::int[])`, [...typeOf].filter(([, t]) => t === type).map(([id]) => id));
-    const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
-    const order = { oldest: "l.payment_date ASC NULLS LAST, l.id ASC", name: "lower(l.name) ASC NULLS LAST, l.id ASC" }[qs.sort] || "l.payment_date DESC NULLS LAST, l.id DESC";
-    const total = (await q1(`SELECT count(*)::int AS n FROM learners l ${w}`, params)).n;
-    const rows = await q(
-      `SELECT l.id, l.name, l.email, l.phone, l.country, to_char(l.payment_date, 'YYYY-MM-DD') AS "paymentDate", l.status, l.platform,
-              ${REGION_SQL} AS region,
-              (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
-         FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
-    const staffSet = new Set(staffIds);
-    res.json({ total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) });
-  }));
+  // Customers: every paid (or refunded) TagMango learner, searchable, filterable and paged (customers.js)
+  app.get("/api/customers", ADMIN, h(async (req, res) => { res.json(await listCustomers(req.query)); }));
   // Mark / unmark a learner as staff or test (true / false), or back to the automatic rule (null). Admin only.
   app.post("/api/learners/:id/staff", ADMIN, h(async (req, res) => {
     const id = idOf(req.params.id);
@@ -800,89 +747,12 @@ export function createApp() {
 
   // One person from start to end, oldest first (Sai 18 Dec): masterclass sign-ups, masterclasses, purchases, and the
   // Hackathon journey when the same email/phone is a learner. Opened from any name (#/person/<email or phone>).
+  // Built in journey.js (the assistant reads the same thing).
   app.get("/api/person", requireRole("Admin", "Team member"), h(async (req, res) => {
-    const email = String(req.query.email || "").trim(), phone = String(req.query.phone || "").trim();
-    const person = await mc.personJourney({ email, phone });
-    if (!person) throw bad("Give an email or a phone");
-    const ids = [...new Set([...person.ids, normEmail(email) && "e:" + normEmail(email), phoneKey(phone) && "p:" + phoneKey(phone)].filter(Boolean))];
-    const ems = ids.filter(k => k.startsWith("e:")).map(k => k.slice(2)), phs = ids.filter(k => k.startsWith("p:")).map(k => k.slice(2));
-    const learners = await q(`SELECT id, name FROM learners
-      WHERE lower(trim(coalesce(email, ''))) = ANY($1::text[]) OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ANY($2::text[]) ORDER BY id`, [ems.length ? ems : ["-"], phs.length ? phs : ["-"]]);
-    const hack = [];
-    for (const l of learners) hack.push(...(await learnerJourney(l.id)).items.map(x => ({ ...x, learnerId: l.id })));
-    // One purchase, one line: the sales sheet row and the TagMango payment of the same day are the same purchase
-    const istDay = at => new Date(new Date(at).getTime() + 330 * 60_000).toISOString().slice(0, 10);
-    const sales = person.items.filter(x => x.sale);
-    for (const x of hack.filter(x => x.kind === "paid")) {
-      const same = sales.find(s => istDay(s.at) === istDay(x.at));
-      if (same) { x.detail = [x.detail, same.detail].filter(Boolean).join(" · "); same.merged = true; }
-    }
-    // a purchase sorts after that day's masterclass (dates only, no time)
-    const sortAt = x => (x.kind === "paid" && (x.dateOnly || /T00:00:00/.test(x.at)) ? istDay(x.at) + "T23:59" : x.at);
-    // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
-    const kitP = await kit.kitPerson(ems).catch(() => null);
-    const kitItems = kitP && kitP.inKit ? [
-      ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
-      // Sai 21 Dec "all journeys must be better": the email's id (to open it as sent), subject and what they did with it
-      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: o.clicked ? "clicked" : "opened", title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` })),
-      ...(kitP.sent || []).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: "sent", title: `Sent the email "${o.subject}"`, detail: "not opened" }))
-    ] : [];
-    // GoSurila (Data container, 21 Dec): account made, videos watched (one line a day), each evaluation with its score
-    const g = await gosurilaNow().catch(() => null);
-    const gsP = g && g.data && g.data.byEmail ? ems.map(e => g.data.byEmail.get(e)).find(Boolean) : null;
-    const gsItems = [];
-    let gosurila = null;
-    if (gsP) {
-      const cat = g.data.catalog || { steps: [], exercises: [] }, iso = m => new Date(m * 60000).toISOString();
-      gosurila = { activated: !!gsP.activated, videos: gsP.videos || 0, evals: gsP.evals || 0, bestScore: gsP.bestScore ?? null,
-        firstVideoAt: gsP.firstVideoAt || null, lastVideoAt: gsP.lastVideoAt || null, lastEvalAt: gsP.lastEvalAt || null, since: gsP.createdAt || null,
-        activeDays: (gsP.a || []).length };
-      if (gsP.createdAt) gsItems.push({ kind: "app", at: new Date(gsP.createdAt).toISOString(), title: "Made a GoSurila account" });
-      const days = new Map();
-      for (const [si, m] of gsP.v || []) { const at = iso(m), d = istDay(at); (days.get(d) || days.set(d, []).get(d)).push({ at, name: (cat.steps[si] || {}).name || "a video" }); }
-      for (const vs of days.values()) {
-        const names = [...new Set(vs.map(v => v.name))];
-        gsItems.push({ kind: "app", at: vs[0].at, title: names.length === 1 ? `Watched "${names[0]}" on GoSurila` : `Watched ${names.length} GoSurila videos`, detail: names.length > 1 ? names.slice(0, 6).join(" · ") + (names.length > 6 ? " …" : "") : "" });
-      }
-      for (const [ei, sc, m] of gsP.e || []) gsItems.push({ kind: "app", at: iso(m), title: `GoSurila evaluation: ${(cat.exercises[ei] || {}).name || "an exercise"}`, detail: sc != null ? `score ${sc}` : "" });
-    }
-    // WhatsApp (Data container, 21 Dec): every message with this number, ours with sent / delivered / read (from AiSensy)
-    const wa = phs.length ? await q(`SELECT m.dir, m.kind, m.body, m.template_name AS template, m.status, m.fail_reason AS fail, m.sent_by_name AS "byName", m.created_at AS at
-      FROM wa_messages m JOIN wa_threads t ON t.id = m.thread_id WHERE right(regexp_replace(t.phone, '\\D', '', 'g'), 10) = ANY($1::text[]) ORDER BY m.created_at`, [phs]).catch(() => []) : [];
-    const WA_ST = { sent: "sent", delivered: "delivered", read: "read", failed: "failed" };
-    const waItems = wa.map(m => ({ kind: "whatsapp", at: new Date(m.at).toISOString(),
-      title: m.dir === "in" ? `WhatsApp from them: ${String(m.body || "").slice(0, 90)}` : `WhatsApp ${WA_ST[m.status] || "sent"}: ${String(m.template || m.body || "").slice(0, 90)}`,
-      detail: [m.dir === "out" && m.byName ? `by ${m.byName}` : "", m.status === "failed" && m.fail ? m.fail : ""].filter(Boolean).join(" · ") }));
-    const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
-    res.json({ name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila });
+    const out = await personTimeline({ email: req.query.email, phone: req.query.phone });
+    if (!out) throw bad("Give an email or a phone");
+    res.json(out);
   }));
-  async function learnerJourney(id) {
-    const calls = await q(`SELECT id, outcome, reason, follow_up::text AS "followUp", note, caller_name AS "by", called_at AS "at" FROM call_logs WHERE learner_id = $1`, [id]);
-    const acts = await q(`SELECT id, channel, action, note, by_name AS "by", created_at AS "at" FROM activity_logs WHERE learner_id = $1`, [id]);
-    const nudges = await q(`SELECT status, error, link, call_list AS "callList", for_sunday::text AS "forSunday", by_name AS "by", coalesce(sent_at, created_at) AS "at" FROM nudges WHERE learner_id = $1 AND status <> 'sending'`, [id]);
-    // Which list's message it was (8 Dec: every call list can send its own template)
-    const nudgeTitle = x => (!x.callList || x.callList === "just_slipped" ? "WhatsApp: nudge sent (missed Sunday)" : `WhatsApp sent (${CALL_LISTS.find(l => l.key === x.callList)?.label || x.callList})`);
-    const sessions = await store.learnerSessions(id);
-    const life = await store.learnerLifeEvents(id);
-    const cnt = (ch, a) => acts.filter(x => x.channel === ch && (!a || x.action === a)).length;
-    const counts = {
-      calls: calls.length,
-      whatsapp: cnt("whatsapp") + nudges.filter(n => n.status === "sent").length,
-      emailsSent: cnt("email", "Sent an email"), emailsOpened: cnt("email", "They opened it"), emailsClicked: cnt("email", "They clicked a link"), emailsReplied: cnt("email", "They replied"),
-      meetings: cnt("meeting"), notes: cnt("note"),
-      sessions: sessions.filter(s => s.came).length,
-      missedSundays: life.filter(x => x.kind === "missed").length,
-      registrations: life.filter(x => x.kind === "registered").length
-    };
-    const items = [
-      ...calls.map(x => ({ kind: "call", at: new Date(x.at).toISOString(), title: `Call: ${x.outcome}`, detail: [x.reason, x.followUp ? `follow up ${x.followUp}` : null].filter(Boolean).join(" · "), note: x.note, by: x.by })),
-      ...acts.map(x => ({ kind: x.channel, at: new Date(x.at).toISOString(), title: x.channel === "note" ? "Note" : `${{ whatsapp: "WhatsApp", email: "Email", meeting: "Meeting" }[x.channel]}: ${x.action}`, note: x.note, by: x.by })),
-      ...nudges.map(x => ({ kind: "whatsapp", at: new Date(x.at).toISOString(), title: x.status === "sent" ? nudgeTitle(x) : "WhatsApp: nudge failed", detail: x.status === "sent" ? `for Sunday ${x.forSunday} · ${x.link}` : x.error, by: x.by })),
-      ...life,
-      ...sessions.map(s => ({ kind: "session", at: new Date(`${s.date}T${/^\d{1,2}:\d{2}$/.test(s.startTime || "") ? s.startTime.padStart(5, "0") : "00:00"}:00+05:30`).toISOString(), title: `${s.came ? "Came to" : "Joined"} ${s.type}, week ${s.week}`, detail: `${s.minutes} min · ${s.batch} batch`, came: s.came }))
-    ].sort((a, b) => b.at.localeCompare(a.at));
-    return { counts, items };
-  }
 
   app.get("/api/batches/:id/review", ADMIN, h(async (req, res) => {
     const items = await store.reviewItems(Number(req.params.id));

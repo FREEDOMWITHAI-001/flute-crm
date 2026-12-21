@@ -812,7 +812,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(/"Admin": \[[^\]]*"person"/.test(html), "Admin can open it");
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
-  const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  const server = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8"); // the /api/person build lives in journey.js since 21 Dec
   assert.ok(server.includes("...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
@@ -1068,4 +1068,37 @@ test("RULE send email: one panel everywhere - write new or start from a Kit emai
   assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${fmtNum(n)} people"), "the list needs a second 'Yes' click");
   assert.ok(html.includes('["send", "Send"]'), "Kit has a Send tab");
   assert.ok(html.includes('sandbox="" title="Preview"'), "the preview never runs scripts");
+});
+
+// Sai 21 Dec: "if they ask to reply draft it will also give so they can copy"
+test("RULE the assistant's drafts show as a box with Copy, and 'Use in Send email' for Admins and Team members (Sai 21 Dec)", () => {
+  const src = html.slice(html.indexOf("    function chatFormat(t) {"), html.indexOf("    const SpeechRec =")) +
+    html.slice(html.indexOf("    // Copy the draft; if the browser"), html.indexOf("    async function chatAskServer() {"));
+  const escSrc = html.slice(html.indexOf("    function esc(str) {"), html.indexOf("}", html.indexOf('.replace(/"/g, "&quot;")')) + 1);
+  const run = (role, text) => {
+    const chat = { drafts: [] }, win = {}, toasts = [];
+    const state = { user: { role } };
+    win.openEmailSend = o => { state.em = { label: o.label, people: o.people, subject: "", text: "Hi {name},\n\n" }; };
+    win.emPaint = () => { state.painted = true; };
+    const f = new Function("chat", "state", "window", "showToast", "navigator", `${escSrc}\n${src}\nreturn chatFormat;`);
+    const chatFormat = f(chat, state, win, t => toasts.push(t), {});
+    return { out: chatFormat(text), chat, win, state };
+  };
+  const text = "Here is the email:\n```draft\nSubject: Your class link\n\nHi {name}, <b>see you</b> on Sunday.\n```\nShall I shorten it?";
+  const a = run("Admin", text);
+  assert.match(a.out, /<div class="chat-draft"><pre id="chat-draft-0">Subject: Your class link\n\nHi \{name\}, &lt;b&gt;see you&lt;\/b&gt; on Sunday\.<\/pre>/, "the draft is escaped, line breaks kept");
+  assert.match(a.out, /onclick="chatDraftCopy\(0\)">Copy<\/button>/);
+  assert.match(a.out, /onclick="chatDraftEmail\(0\)">Use in Send email<\/button>/);
+  assert.match(a.out, /<p>Here is the email:<\/p>.*<p>Shall I shorten it\?<\/p>/s);
+  a.win.chatDraftEmail(0);
+  assert.deepEqual([a.state.em.label, a.state.em.people, a.state.em.subject, a.state.em.text, a.state.painted], ["From the assistant", [], "Your class link", "Hi {name}, <b>see you</b> on Sunday.\n", true]);
+  assert.match(run("Team member", text).out, /Use in Send email/);
+  const v = run("Viewer", text).out;
+  assert.match(v, /Copy<\/button>/);
+  assert.doesNotMatch(v, /Use in Send email/, "Viewers can't send email");
+  // no subject line: the whole draft is the email
+  const b = run("Admin", "```draft\nHi {name}, call me back.\n```");
+  b.win.chatDraftEmail(0);
+  assert.deepEqual([b.state.em.subject, b.state.em.text], ["", "Hi {name}, call me back.\n"]);
+  assert.ok(html.includes("chat.drafts = []; // filled by chatFormat"), "the Copy buttons point at this render's drafts");
 });
