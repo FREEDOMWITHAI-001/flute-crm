@@ -7700,7 +7700,7 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund", "free"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
@@ -7708,7 +7708,7 @@
       const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
       const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
-      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", app: "GoSurila", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
+      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", free: "Free", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", app: "GoSurila", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
       const day = x => fmtStamp(x.at).split(",")[0], time = x => x.dateOnly ? "" : (fmtStamp(x.at).split(",")[1] || "").trim();
       const first = all.find(x => x.kind === "signup"), buys = all.filter(x => x.kind === "paid");
       const srcOf = x => ((x.detail || "").match(/^From ([^·]+)/) || [])[1];
@@ -7732,7 +7732,7 @@
         d.kit ? stat("Emails (Kit)", kt ? `${fmtNum(kt.sent || 0)} sent` : k ? "In Kit" : "Not in Kit", kt ? `${fmtNum(kt.opened || 0)} opened · ${fmtNum(kt.clicked || 0)} clicked${kp.state && kp.state !== "active" ? " · " + (kp.state === "cancelled" ? "unsubscribed" : kp.state) : ""}` : k ? "" : "no Kit emails reach them", kt && kt.opened ? "good" : "",
           k && k.pending ? `${shownMails} one-off emails are in the journey; ${k.pending} more sent since they joined are still being read from Kit` : autoMails ? `${shownMails} one-off emails are in the journey; the other ${autoMails} came from Kit's automatic series (Kit doesn't say which)` : "") : ""
       ].join("");
-      const KIND_C = { signup: "#2457a6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
+      const KIND_C = { signup: "#2457a6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", free: "#94a3b8", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
       const MAIL_B = { clicked: ["Clicked", "ok"], opened: ["Opened", "ok"], sent: ["Not opened", "no"] };
       const dayHead = x => new Date(x.at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
       let lastDay = "";
@@ -9318,7 +9318,7 @@
           ${tile("came8pm", "Came at 8 pm instead", t.segments.came8pm || 0, `${mcPct(t.segments.came8pm || 0, T.reg)} of registered`, "")}
           ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false))}
           ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
-          ${tile("paid", "Bought Silver", T.paid, `${mcPct(T.paid, T.reg)} of registered`, mcDelta(rate(T.paid, T.reg), rate(B.paid, B.reg)))}
+          ${tile("paid", "Bought Silver", T.paid, `${mcPct(t.paid, T.reg)} of sign-ups bought`, mcDelta(rate(t.paid, T.reg), rate(b.paid, B.reg)))}
         </div>
         ${mcUpcomingHtml(d)}
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}

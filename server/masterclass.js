@@ -117,12 +117,16 @@ export function paidState(dates, classDay) {
   return inWindow.length ? { state: "paid", on: inWindow[0] } : { state: "none", on: null };
 }
 
+/** Silver on TagMango: "Flute Foundation - Silver", "… Silver 0211", "… International (Silver)". Flutes, Diamond and the
+ *  free masterclass sign-up that TagMango also lists are not Silver (21 Dec audit). */
+export const isSilverProduct = product => /silver/i.test(String(product || ""));
 /** Buyers index: email and phone → purchase dates. learners = CRM customers; sales = imported Lead Sheet sales. */
 export function buildBuyerIndex(learners, sales = []) {
   const byEmail = new Map(), byPhone = new Map();
   const add = (map, k, d) => { if (k && d) { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(d); } };
   for (const l of learners) {
     if (l.status === "refunded") continue;
+    if (l.product && !isSilverProduct(l.product)) continue; // a flute, Diamond or a free sign-up is not a Silver purchase (no product name: kept)
     const d = l.paymentDate || l.payment_date;
     add(byEmail, fixEmailTypos(l.email), d);
     add(byPhone, phoneKey(l.phone), d);
@@ -375,7 +379,7 @@ async function loadAll() {
   const webinars = await q(`SELECT uuid, webinar_id, zoom_account, host_email, topic, kind, start_time, end_time, error FROM mc_webinars ORDER BY start_time DESC`);
   const regs = await q(`SELECT webinar_id, name, email, phone FROM mc_registrants`);
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
-  const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status FROM learners`);
+  const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status, product FROM learners`);
   const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount FROM mc_sales`);
   const leads = await q(LEADS_SQL);
   const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
@@ -516,6 +520,10 @@ export function matchBuyers(sales, mcPeople) {
 export async function buyersMatch({ from = null, to = null } = {}) {
   const sales = await q(`SELECT source_key, sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency FROM mc_sales
     WHERE coalesce(amount, 0) > 0 AND ($1::date IS NULL OR paid_on >= $1::date) AND ($2::date IS NULL OR paid_on <= $2::date)`, [from, to]);
+  const tm = (await q(`SELECT source_key, name, email, phone, to_char(payment_date, 'YYYY-MM-DD') AS day, product FROM learners
+    WHERE status = 'paid' AND ($1::date IS NULL OR payment_date >= $1::date) AND ($2::date IS NULL OR payment_date <= $2::date)`, [from, to]))
+    .filter(l => !l.product || isSilverProduct(l.product)).map(l => ({ source_key: l.source_key, sheet: "TagMango", order_id: null, name: l.name, email: l.email, phone: l.phone, day: l.day, amount: null, currency: "" }));
+  sales.push(...tm); // one row per buyer is kept by matchBuyers (earliest purchase)
   const people = await q(`SELECT r.row->>'day' AS day, p.v->>'email' AS email, p.v->>'phone' AS phone, p.v->'ids' AS ids
     FROM mc_report r, jsonb_array_elements(r.people) AS p(v) WHERE r.key <> '_meta'`);
   const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
@@ -600,9 +608,10 @@ async function personJourneyOnce(ems, phs) {
   // Sai 21 Dec: a "next" masterclass that has already started is not next any more (its came / did not come line says it)
   for (const u of upcoming.filter(u => Date.parse(u.start_time) > Date.now() - 3 * 3600_000)) items.push({ kind: "upcoming", tag: "Next", at: new Date(u.start_time).toISOString(),
     title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`.replace("  ", " "), detail: "not held yet" });
-  for (const b of sales) items.push({ kind: "paid", tag: "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: true,
-    title: `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
-    where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") });
+  for (const b of sales) { const free = b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
+    items.push({ kind: free ? "free" : "paid", tag: free ? "Free" : "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: !free,
+    title: free ? `Got ${b.product || "Silver"} free (coupon)` : `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
+    where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") }); }
   const all = [...mcs.map(m => parse(m.person)), ...leads, ...sales, ...upcoming];
   const pick = f => all.map(f).find(v => v && String(v).trim()) || "";
   const ids = new Set(mcs.flatMap(m => parse(m.person).ids || []));

@@ -980,7 +980,7 @@ test("RULE person journey: story line, one tag per step, plain titles, same form
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(pj.includes("const forms = new Map();") && pj.includes("if (!f.sheets.includes(l.sheet)) f.sheets.push(l.sheet); continue;"), "one line per form + masterclass");
-  assert.ok(pj.includes('tag: "Signed up"') && pj.includes('tag: x.joined ? "Came" : "Did not come"') && pj.includes('tag: "Bought"'));
+  assert.ok(pj.includes('tag: "Signed up"') && pj.includes('tag: x.joined ? "Came" : "Did not come"') && pj.includes('tag: free ? "Free" : "Bought"'));
   assert.ok(pj.includes("came to the 8 pm Retarget the same day instead"), "missed 11 am but came at 8 pm says so");
   assert.ok(pj.includes("counts: { signups: forms.size"), "sign-ups counted once per form");
   // Sai 21 Dec "all journeys must be better": the one-line story became four number boxes (signed up, came, bought, emails)
@@ -1133,4 +1133,20 @@ test("RULE 21 Dec numbers audit: Bought counts each buyer once over a period; ar
 
 test("RULE Meta ads: the 8 pm Retarget alone shows a note, not India's spend next to 0 sign-ups (21 Dec audit)", () => {
   assert.ok(html.includes('if (keys.length && keys.every(k => k.startsWith("repeat:"))) return') && html.includes("The 8 pm Retarget has no ads of its own"));
+});
+
+test("RULE one Silver-buyer rule everywhere: a Lead Sheet sale above Rs 0, or a TagMango Silver purchase; flutes, Diamond, free sign-ups and Rs 0 coupons are not (21 Dec audit)", async () => {
+  const { isSilverProduct, buildBuyerIndex } = await import("../server/masterclass.js");
+  for (const p of ["Flute Foundation - Silver 0211", "Upto FFC · Flute Foundation - International (Silver)", "December Hackathon · Flute Foundation - Silver"]) assert.ok(isSilverProduct(p), p);
+  for (const p of ["Straight Flute A Scale Premium Bamboo Flute", "Family Member Diamond Lifetime Free Access", "Learn to Play Flute - Free 90 Minutes Masterclass Now", ""]) assert.ok(!isSilverProduct(p), p);
+  const ix = buildBuyerIndex([{ email: "flute@x.com", paymentDate: "2026-12-10", status: "paid", product: "Straight Flute A Scale Premium Bamboo Flute" },
+    { email: "silver@x.com", paymentDate: "2026-12-10", status: "paid", product: "Flute Foundation - Silver 0211" }], [{ email: "free@x.com", paid_on: "2026-12-10", amount: 0 }]);
+  assert.ok(ix.byEmail.has("silver@x.com") && !ix.byEmail.has("flute@x.com") && !ix.byEmail.has("free@x.com"));
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  assert.ok(mcSrc.includes(".filter(l => !l.product || isSilverProduct(l.product)).map(l => ({ source_key: l.source_key, sheet: \"TagMango\""), "the buyers line uses the same buyers");
+  assert.ok(mcSrc.includes('items.push({ kind: free ? "free" : "paid"'), "a Rs 0 coupon shows as free on the journey, not Bought");
+});
+
+test("RULE Bought Silver: the big number is people (each buyer once), the % is sign-ups that bought ÷ sign-ups (like with like, 21 Dec audit)", () => {
+  assert.ok(html.includes('tile("paid", "Bought Silver", T.paid, `${mcPct(t.paid, T.reg)} of sign-ups bought`'));
 });
