@@ -1570,6 +1570,27 @@
     .em-ok { padding: 8px 12px; border-radius: 8px; background: #E3F0EA; color: #1f6b45; font-size: 13px; } .em-bad { padding: 8px 12px; border-radius: 8px; background: #FDECEC; color: #b42318; font-size: 13px; }
     .em-yes { background: #b42318 !important; border-color: #b42318 !important; } .em-live { color: #b42318; } .em-test { color: #6b7280; } .em-code summary { cursor: pointer; font-size: 12.5px; color: #0A4434; }
     .em-mode { align-self: flex-start; }
+    .em-c { width: 30px; padding-left: 10px !important; padding-right: 0 !important; } .em-c input { width: 16px; height: 16px; cursor: pointer; }
+    .kit-sendrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .kit-sendrow small { color: var(--text-muted); font-size: 12px; }
+    /* Send email panel v2 (Sai 21 Dec "that sending UI also we can improve"): three steps, the send bar always in view */
+    .drw.em { display: flex; flex-direction: column; padding: 0; background: #FAF8F4; }
+    .em-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: #fff; border-bottom: 1px solid var(--border-subtle); }
+    .em-head b { display: block; font-size: 17px; } .em-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #0A4434; }
+    .em .em-body { flex: 1; overflow-y: auto; padding: 14px 16px; gap: 14px; }
+    .em-step { background: #fff; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(40,30,20,.05); }
+    .em-step h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+    .em-step h4 i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: #0A4434; color: #fff; display: grid; place-items: center; font-size: 12px; }
+    .em-pill { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #F3F4F6; color: #6b7280; } .em-pill.on { background: #E3F0EA; color: #1f6b45; }
+    .em-who-tools, .em-add { display: flex; gap: 8px; align-items: center; } .em-who-tools .search-input, .em-add .search-input { flex: 1; height: 36px !important; }
+    .em-all { display: flex; gap: 8px; align-items: center; font-size: 13.5px; padding: 8px 10px; border-radius: 8px; background: #F6F4EF; cursor: pointer; }
+    .em-rows { max-height: 240px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 8px; } .em-rows.dim { opacity: .5; }
+    .em-row { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid #F0ECE4; cursor: pointer; } .em-row:last-child { border-bottom: 0; } .em-row.on { background: #F2F8F5; }
+    .em-row span { display: flex; flex-direction: column; min-width: 0; } .em-row b { font-size: 13.5px; font-weight: 600; } .em-row small { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .em-row input, .em-all input { width: 16px; height: 16px; flex: none; }
+    .em-more { padding: 8px 10px; font-size: 12px; color: var(--text-muted); } .em-facts { font-size: 12.5px; color: var(--text-muted); }
+    .em-foot { padding: 12px 16px; background: #fff; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; }
+    .em-foot .em-acts { flex-wrap: nowrap; } .em-gap { flex: 1; }
+    .pj-bar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -7326,7 +7347,7 @@
             <button class="btn btn-sm cust-fbtn ${open ? "on" : ""}" onclick="toggleCustFilters()" aria-expanded="${open}">${iconSvg("filter", 14)} Filters${nOn ? ` <b class="fb-n">${nOn}</b>` : ""}</button>
             <select class="select-control cust-sort" aria-label="Sort" onchange="setCust('sort', this.value)">${[["newest", "Newest payment"], ["oldest", "Oldest payment"], ["name", "Name A–Z"]].map(([v, t]) => `<option value="${v}" ${c.sort === v ? "selected" : ""}>Sort: ${esc(t)}</option>`).join("")}</select>
             <span class="cust-acts"><button class="btn btn-sm" onclick="custAll('copy')" title="Copy the phone numbers of every customer these filters give">${iconSvg("copy", 14)} Copy numbers</button>
-              <button class="btn btn-sm" onclick="custAll('csv')" title="Every customer these filters give, as a CSV">${iconSvg("download", 14)} CSV</button></span>
+              <button class="btn btn-sm" onclick="custAll('csv')" title="Every customer these filters give, as a CSV">${iconSvg("download", 14)} CSV</button>${emSendBtn("cust", "custEmailSend()")}</span>
           </div>
           <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
               ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
@@ -7356,17 +7377,18 @@
       if (res.loading && !res.data) { el.innerHTML = head + `<div class="muted" style="padding:12px 0;">Loading customers…</div></section>`; return; }
       if (res.error) { el.innerHTML = head + `<div class="muted">Couldn't load customers. <button class="link-btn" onclick="retryKey('${key}')">Try again</button></div></section>`; return; }
       const d = res.data;
+      custEmailRows = { total: d.total, rows: d.rows.map(r => ({ id: Number(r.id), name: r.name, email: r.email, sub: [r.email, r.phone].filter(Boolean).join(" · ") })) }; // Send email picks from this page
       const from = d.total ? d.offset + 1 : 0, to = d.offset + d.rows.length;
       el.innerHTML = head + `
           <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}${(c.staff || "hide") === "hide" && d.staffCount ? ` · <button class="link-btn" onclick="setCust('staff','only')" title="Team emails and test buyers, left out of every count and call list">${fmtNum(d.staffCount)} staff or test hidden</button>` : ""}</div>
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th class="cust-name">Name</th><th>Phone</th><th class="cust-email">Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
+              <thead><tr>${emTickTh("cust")}<th class="cust-name">Name</th><th>Phone</th><th class="cust-email">Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
                   <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
-                    <td class="cust-name"><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
+                    ${emTickTd("cust", r.id)}<td class="cust-name"><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
                     <td class="cust-email"><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
                     <td>${esc(r.region || "–")}</td>
@@ -7657,6 +7679,7 @@
     window.addEventListener("hashchange", () => { if (state.drawer) { state.drawer = null; } });
     document.addEventListener("click", e => window.mcCloseMenus && window.mcCloseMenus(e));
     document.addEventListener("keydown", e => window.mcCloseMenus && window.mcCloseMenus(e));
+    window.pjEmailSend = b => openEmailSend({ label: b.dataset.n, idType: "email", rows: [{ id: b.dataset.e, name: b.dataset.n, email: b.dataset.e }], picked: [b.dataset.e] });
     function renderPerson(el, ctx) {
       const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
       if (!val || !["e:", "p:"].includes(kind)) { el.innerHTML = renderErrorCard(new ApiError(404, "That link isn't valid."), "", { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" }); return; }
@@ -7713,7 +7736,7 @@
         </section>
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
-            ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
+            <div class="pj-bar-r">${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}${d.email ? `<button class="btn btn-sm pj-send" onclick="pjEmailSend(this)" data-e="${esc(d.email)}" data-n="${esc(d.name || d.email)}">${iconSvg("message", 14)} Send email</button>` : ""}</div></div>
           ${pf === "kit" && kt ? `<div class="pj-mailsum"><b>${fmtNum(kt.sent || 0)} sent by Kit</b> · ${fmtNum(shownMails)} listed below${k.pending ? ` · ${fmtNum(k.pending)} still being read` : ""}${Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)) ? ` · ${fmtNum(Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)))} from the automatic series (Kit doesn't say which)` : ""} · <b>${fmtNum(kt.opened || 0)}</b> opened · <b>${fmtNum(kt.clicked || 0)}</b> clicked</div>` : ""}
           ${items.length ? `<ol class="pj-tl2">${items.map(x => {
             const dh = dayHead(x), head = dh !== lastDay ? `<li class="pj-day">${esc(dh)}</li>` : ""; lastDay = dh;
@@ -7800,6 +7823,7 @@
                 <span style="overflow-wrap:anywhere;">${esc(l.email || "No email")}</span>
                 <span>${esc(l.country || "–")} (${esc(l.region || "Unknown")})</span>
               </div>
+              ${l.email ? `<button class="btn" onclick="openEmailSend({ label: this.dataset.n, idType: 'learner', rows: [{ id: ${Number(l.id)}, name: this.dataset.n, email: this.dataset.e }], picked: ['${Number(l.id)}'] })" data-n="${esc(l.name || l.email)}" data-e="${esc(l.email)}">${iconSvg("message", 16)} Send email</button>` : ""}
               ${String(l.phone || "").replace(/[^\d+]/g, "") ? `<a class="btn btn-primary lp-call" href="tel:${esc(String(l.phone).replace(/[^\d+]/g, ""))}">${iconSvg("phone", 16)} Call</a>` : ""}
               <div class="lp-paid">
                 ${l.paymentDate ? `Paid ${esc(fmtDate(l.paymentDate))}` : "Payment date unknown"} via ${esc(l.paymentPlatform || "–")}
@@ -8225,6 +8249,8 @@
         const phone = String(r.phone || "").toLowerCase();
         return name.includes(q) || email.includes(q) || phone.includes(q);
       });
+      listEmailRows = { key: "cl-" + activeTab.id, label: activeTab.label, ids: activeTab.zoomRows ? [] : visibleRows.map(r => Number(r.id)).filter(Number.isFinite),
+        rows: activeTab.zoomRows ? [] : visibleRows.map(r => ({ id: Number(r.id), name: r.name, email: r.email, sub: [r.email, r.phone].filter(Boolean).join(" · ") })) }; // Send email picks from these
       // review 21 Dec (pointer 19): Showcase invites sort by any number column (click again to reverse)
       const DIA_SORT = { reg: r => r.regularityScore || 0, run: r => r.regularRunNow || r.bestRegularRun || 0, min: r => r.totalMinutes || 0, qa: r => r.qaWeeks || 0, name: r => String(r.name || "").toLowerCase() };
       if (activeTab.id === "diamond" && DIA_SORT[state.diaSort]) { const f = DIA_SORT[state.diaSort], dir = state.diaDir === "asc" ? 1 : -1; visibleRows.sort((a, b) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0) * dir); }
@@ -8305,6 +8331,7 @@
                 <label class="lw-limit" for="diamond-limit">Invite <input id="diamond-limit" type="number" min="1" max="5000" class="input-control" value="${state.diamondInviteLimit}" onchange="setDiamondLimit(this.value)" /> of ${fmtNum(activeTab.totalBeforeLimit)}</label>` : ""}
               ${filterable ? `<button class="btn btn-sm ${state.listsFiltersOpen || nFilters ? "on" : ""}" onclick="toggleListsFilters()" aria-expanded="${state.listsFiltersOpen}">${iconSvg("filter", 14)} Filters${nFilters ? ` <b class="fb-n">${nFilters}</b>` : ""}</button>` : ""}
               ${NUDGE_LIST_KEYS.includes(activeTab.id) ? `<button class="btn btn-sm btn-primary" onclick="openNudgeDialog('${activeTab.id}')" title="Opens a check first: who gets it and the message, then Send">${iconSvg("message", 14)} WhatsApp ${fmtNum(tabCount(activeTab))} · ${esc(activeTab.label)}</button>` : ""}
+              ${!activeTab.zoomRows ? emSendBtn("cl-" + activeTab.id, "listEmailSend()") : ""}
               ${isAdmin() ? `<button class="btn btn-sm" onclick="copyCurrentListNumbers()" title="Admin only · logged">${iconSvg("copy", 14)} <span class="lbl-l">Copy numbers</span><span class="lbl-s">Copy</span></button>
               <button class="btn btn-sm" onclick="exportCurrentListCSV()" title="Admin only · logged">${iconSvg("download", 14)} <span class="lbl-l">Export CSV</span><span class="lbl-s">CSV</span></button>` : ""}
             </div>
@@ -8414,6 +8441,7 @@
             <table class="data-table">
               <thead>
                 <tr>
+                  ${emTickTh("cl-" + activeTab.id)}
                   <th>Learner</th>
                   <th class="pv-hide-sm">Phone</th>
                   <th class="col-mid">Email</th>
@@ -8435,7 +8463,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      <td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))}`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      ${emTickTd("cl-" + activeTab.id, l.id)}<td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))}`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -8589,6 +8617,7 @@
       const st = kitState();
       const r = need(`kitchats:${st.pf}:${st.pq}:${st.plimit}`, () => getJSON(`/api/kit/chats?${new URLSearchParams({ f: st.pf, q: st.pq, limit: st.plimit })}`));
       const L = r.data;
+      kitEmailRows = { total: L ? L.total : 0, rows: L ? L.rows.map(x => ({ id: x.email, name: x.name, email: x.email, sub: x.email })) : [] }; // Send email picks from these
       // review 21 Dec (pointer 30): on a wide screen the first person is open on arrival, not an empty right half
       if (L && L.rows.length && st.chat == null && !st.chatClosed && window.innerWidth >= 1100) Object.assign(st, { chat: L.rows[0].id, chatToEnd: true });
       const rows = !L ? (r.error ? `<div class="wa-note">The people could not load. ${esc(r.error.message || "")}</div>`
@@ -8608,25 +8637,65 @@
           <div class="wa-list-head">
             <input id="kit-pq" class="wa-search" type="search" placeholder="Search people in Kit: name, email or phone" aria-label="Search people in Kit" autocomplete="off" value="${esc(st.pqIn)}" oninput="kitPeopleSearch(this.value)" />
             <div class="kpf" role="radiogroup" aria-label="Show">${KIT_PF.map(([k, l]) => `<button role="radio" aria-checked="${st.pf === k}" class="${st.pf === k ? "on" : ""}" onclick="kitPeopleFilter('${k}')"><span>${esc(l)}</span>${L && L.counts ? `<small>${fmtNum(L.counts[k] || 0)}</small>` : ""}</button>`).join("")}</div>
+            <div class="kit-sendrow">${emSendBtn("kit", "kitEmailSend()")}<small>${L ? `to the ${fmtNum(L.total)} shown` : ""}</small></div>
           </div>
           <div class="wa-rows">${rows}</div>
         </section>
         <section class="wa-pane wa-chat-pane" aria-label="Emails">${st.chat ? kitChatHtml(st.chat, d) : `<div class="wa-note" style="margin:auto;">Pick a person to see the emails they opened and the tags Kit gave them.</div>`}</section>
       </div>`;
     }
+    // Ticks for Send email (Sai 21 Dec "select a bunch or a single person"): one set per list, kept across redraws.
+    // Nothing ticked = the whole list as filtered on screen.
+    const emPicks = {};
+    const emPick = k => (emPicks[k] = emPicks[k] || new Set());
+    const emTickLabel = k => (emPick(k).size ? ` (${fmtNum(emPick(k).size)} ticked)` : "");
+    function emBarPaint(k) { document.querySelectorAll(`.em-sendbtn[data-k="${k}"] .em-n`).forEach(x => { x.textContent = emTickLabel(k); }); }
+    window.emTick = (k, id, on) => { const set = emPick(k); if (on) set.add(String(id)); else set.delete(String(id)); emBarPaint(k); };
+    window.emTickAll = (k, on) => { document.querySelectorAll(`.em-tick[data-k="${k}"]`).forEach(x => { x.checked = on; window.emTick(k, x.dataset.id, on); }); };
+    const emTickTd = (k, id) => id ? `<td class="em-c" onclick="event.stopPropagation()"><input type="checkbox" class="em-tick" data-k="${k}" data-id="${esc(String(id))}" ${emPick(k).has(String(id)) ? "checked" : ""} onchange="emTick('${k}', this.dataset.id, this.checked)" aria-label="Pick"></td>` : `<td class="em-c"></td>`;
+    const emTickTh = k => `<th class="em-c"><input type="checkbox" onclick="emTickAll('${k}', this.checked)" aria-label="Pick everyone shown"></th>`;
+    const emSendBtn = (k, go) => `<button class="btn btn-sm em-sendbtn" data-k="${k}" onclick="${go}">${iconSvg("message", 14)} Send email<span class="em-n">${emTickLabel(k)}</span></button>`;
     // ---------- Send email (Sai 21 Dec "send emails from our CRM, anywhere"): one panel opened from every list and person.
     // Write new or start from a Kit email -> a test to me -> the list (a second "Yes" click). Kit delivers it.
     // The panel paints itself (not the whole page), so typing never loses focus.
+    // Sai 21 Dec "it is automatically selected to that many - instead they can select": nobody is picked unless ticked on
+    // the list or in the panel; "Everyone in this list" is a choice, never the default.
+    // o = { label, rows: [{ id, name, email, sub }], picked: [ids], idType: "learner" | "email", all: payload | async () => payload, allN }
     window.openEmailSend = (o) => {
-      state.em = { label: o.label || "List", learnerIds: o.learnerIds || [], people: o.people || [], kitFilter: o.kitFilter || null, kitQuery: o.kitQuery || "",
+      const rows = (o.rows || []).filter(r => r && r.id != null);
+      state.em = { label: o.label || "List", rows, idType: o.idType || "email", picked: new Set((o.picked || []).map(String)), everyone: false,
+        all: o.all || null, allN: o.allN != null ? o.allN : rows.length, q: "",
         mode: "write", subject: "", text: "Hi {name},\n\n", html: "", tplId: "", counts: null, confirm: false, busy: false, sendId: null, send: null, msg: "" };
-      emPaint();
-      const em = state.em;
-      apiFetch("POST", "/api/email/recipients", emWho(em)).then(c => { if (state.em === em) { em.counts = c; emPaint(); } })
-        .catch(e => { if (state.em === em) { em.msg = e.message || "Couldn't count the people"; emPaint(); } });
+      emPaint(); emRecount();
     };
-    const emWho = em => ({ learnerIds: em.learnerIds, people: em.people, kitFilter: em.kitFilter, kitQuery: em.kitQuery });
+    // what the server gets: the ticked people, or everyone in the list when that is chosen
+    async function emWho(em) {
+      if (em.everyone && em.all) return typeof em.all === "function" ? em.all() : em.all;
+      const picked = em.rows.filter(r => em.picked.has(String(r.id)));
+      if (em.idType === "email") return { people: picked.map(r => ({ email: r.email, name: r.name })) };
+      return { learnerIds: picked.filter(r => Number.isFinite(Number(r.id))).map(r => Number(r.id)), people: picked.filter(r => !Number.isFinite(Number(r.id))).map(r => ({ email: r.email, name: r.name })) };
+    }
+    let emCountT = null;
+    function emRecount() {
+      const em = state.em; if (!em) return;
+      em.counts = null; em.confirm = false; clearTimeout(emCountT);
+      if (!em.everyone && !em.picked.size) { em.counts = { total: 0, inKit: 0, notInKit: 0, cantSend: 0, live: em.live }; emPaint(); return; }
+      emCountT = setTimeout(async () => {
+        try { const c = await apiFetch("POST", "/api/email/recipients", await emWho(em)); if (state.em === em) { em.counts = c; em.live = c.live; emPaint(); } }
+        catch (e) { if (state.em === em) { em.msg = e.message || "Couldn't count the people"; emPaint(); } }
+      }, 350);
+    }
     window.emClose = () => { state.em = null; clearTimeout(emPollT); emPaint(); };
+    window.emPickRow = (id, on) => { const em = state.em; if (on) em.picked.add(String(id)); else em.picked.delete(String(id)); em.everyone = false; emRecount(); emPaint(); };
+    window.emEveryone = on => { const em = state.em; em.everyone = !!on; emRecount(); emPaint(); };
+    window.emAddEmails = v => { const em = state.em;
+      for (const e of String(v || "").split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) {
+        if (!em.rows.some(r => r.email === e)) em.rows.unshift({ id: e, name: "", email: e, sub: "added by hand" });
+        const row = em.rows.find(r => r.email === e); em.picked.add(String(row.id));
+      }
+      if (em.idType === "learner") em.idType = "mixed"; em.everyone = false; emRecount(); emPaint(); };
+    window.emClearPicks = () => { const em = state.em; em.picked.clear(); em.everyone = false; emRecount(); emPaint(); };
+    window.emFind = v => { state.em.q = v; const box = document.getElementById("em-rows"); if (box) box.innerHTML = emRowsHtml(); };
     let emPollT = null, emTpls = null;
     function emPoll(id) {
       clearTimeout(emPollT);
@@ -8642,7 +8711,7 @@
       if (!em.subject.trim()) { em.msg = "Add a subject"; emPaint(); return; }
       em.busy = true; em.msg = ""; emPaint();
       try {
-        const body = { ...emWho(em), label: em.label, subject: em.subject, test, ...(em.mode === "kit" ? { html: em.html } : { text: em.text }) };
+        const body = { ...(await emWho(em)), label: em.label, subject: em.subject, test, ...(em.mode === "kit" ? { html: em.html } : { text: em.text }) };
         const r = await apiFetch("POST", "/api/email/send", body);
         Object.assign(em, { sendId: r.id, send: { status: "queued", total: test ? 1 : (em.counts || {}).total, tagged: 0, test }, confirm: false });
         emPoll(r.id);
@@ -8652,7 +8721,7 @@
     window.emSendTest = () => emSend(true);
     window.emSendList = () => { const em = state.em; if (!em) return; if (!em.confirm) { em.confirm = true; emPaint(); return; } emSend(false); };
     window.emMode = m => { state.em.mode = m; if (m === "kit") emLoadTpls(); emPaint(); };
-    window.emSet = (k, v) => { state.em[k] = v; if (k === "subject" || k === "text" || k === "html") { state.em.confirm = false; const p = document.getElementById("em-prev"); if (p && k !== "subject") p.srcdoc = emPreviewDoc(); } };
+    window.emSet = (k, v) => { state.em[k] = v; state.em.confirm = false; if (k !== "subject") { const p = document.getElementById("em-prev"); if (p) p.srcdoc = emPreviewDoc(); } };
     async function emLoadTpls() {
       if (emTpls) return;
       try { emTpls = (await getJSON("/api/email/templates")).emails; } catch { emTpls = []; }
@@ -8665,42 +8734,70 @@
       catch (e) { em.msg = e.message || "Couldn't load that email"; }
       emPaint();
     };
-    // the preview: Kit's name field reads "(name)"; scripts never run (sandboxed frame)
+    // the preview reads as the first picked person would get it; scripts never run (sandboxed frame)
     function emPreviewDoc() {
       const em = state.em, NAME = /\{\{\s*subscriber\.first_name[^}]*\}\}/g;
+      const first = em.rows.find(r => em.picked.has(String(r.id))), nm = esc(String((first && first.name) || "").trim().split(/\s+/)[0] || "there");
       const body = em.mode === "kit" ? String(em.html || "") : String(em.text || "").split(/\n\s*\n/).filter(x => x.trim()).map(p => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`).join("");
-      return `<!doctype html><meta charset="utf-8"><style>body{font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937;margin:16px;}img{max-width:100%;height:auto}</style>${body.replace(NAME, "(name)").replace(/\{name\}/g, "(name)")}`;
+      return `<!doctype html><meta charset="utf-8"><style>body{font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937;margin:16px;}img{max-width:100%;height:auto}</style>${body.replace(NAME, nm).replace(/\{name\}/g, nm)}`;
+    }
+    function emRowsHtml() {
+      const em = state.em, q = em.q.trim().toLowerCase();
+      const rows = em.rows.filter(r => !q || `${r.name} ${r.email} ${r.sub || ""}`.toLowerCase().includes(q));
+      const shown = rows.slice(0, 300);
+      return shown.map(r => `<label class="em-row ${em.picked.has(String(r.id)) ? "on" : ""}"><input type="checkbox" ${em.picked.has(String(r.id)) ? "checked" : ""} ${em.everyone ? "disabled" : ""} onchange="emPickRow('${esc(String(r.id))}', this.checked)">
+        <span><b>${esc(r.name || r.email || "–")}</b><small>${esc(r.sub || r.email || "")}</small></span></label>`).join("")
+        + (rows.length > shown.length ? `<div class="em-more">${fmtNum(rows.length - shown.length)} more: search to find them</div>` : "")
+        + (!rows.length ? `<div class="em-more">${q ? "No one matches." : "No one on this list."}</div>` : "");
     }
     function emPaint() {
       let w = document.getElementById("fg-em");
       const em = state.em;
       if (!em) { if (w) w.remove(); return; }
       if (!w) { w = document.createElement("div"); w.id = "fg-em"; w.className = "drw-wrap em-wrap"; document.body.appendChild(w); }
-      const c = em.counts, s = em.send, live = c && c.live;
-      const who = !c ? "Counting the people…" : `<b>${fmtNum(c.total)}</b> ${c.total === 1 ? "person" : "people"}${c.notInKit ? ` · ${fmtNum(c.notInKit)} not in Kit yet, they'll be added` : ""}${c.cantSend ? ` · ${fmtNum(c.cantSend)} unsubscribed or bounced, Kit won't send to them` : ""}`;
+      const keep = { rows: w.querySelector("#em-rows")?.scrollTop, body: w.querySelector(".em-body")?.scrollTop, focus: document.activeElement && document.activeElement.id };
+      const c = em.counts, s = em.send, live = !!(c && c.live), n = c ? c.total - (c.cantSend || 0) : 0, chosen = em.everyone ? (em.allN != null ? em.allN : (c ? c.total : 0)) : em.picked.size;
       const sending = s && !["sent", "failed"].includes(s.status);
       const status = !s ? "" : s.status === "sent" ? `<div class="em-ok">${s.test ? "Test sent to you" : `Sent to ${fmtNum(s.tagged || s.total)} people`} · Kit is delivering it.</div>`
         : s.status === "failed" ? `<div class="em-bad">Couldn't send: ${esc(s.error || "")}${s.tagged ? ` (stopped after ${fmtNum(s.tagged)})` : ""}</div>`
         : `<div class="em-note">Sending… ${s.added ? `added ${fmtNum(s.added)} to Kit · ` : ""}${fmtNum(s.tagged || 0)} of ${fmtNum(s.total || 0)} ready</div>`;
-      const n = c ? c.total - (c.cantSend || 0) : 0;
+      const facts = !chosen ? "" : !c ? "Checking…" : [c.notInKit ? `${fmtNum(c.notInKit)} not in Kit yet, they'll be added` : "", c.cantSend ? `${fmtNum(c.cantSend)} unsubscribed or bounced, Kit won't send to them` : ""].filter(Boolean).join(" · ");
       w.innerHTML = `<div class="drw-back" onclick="emClose()"></div><aside class="drw em" role="dialog" aria-modal="true" aria-label="Send email">
-        <div class="drw-top"><b class="em-title">Send email · ${esc(em.label)}</b><button class="btn btn-sm" onclick="emClose()">Close</button></div>
-        <div class="drw-body em-body">
-          <div class="em-to"><span>To</span><div>${who}</div></div>
-          <div class="seg pj-seg em-mode" role="tablist">${[["write", "Write new"], ["kit", "Start from a Kit email"]].map(([k, l]) => `<button class="${em.mode === k ? "on" : ""}" onclick="emMode('${k}')">${l}</button>`).join("")}</div>
-          ${em.mode === "kit" ? `<label class="em-f"><span>Kit email</span><select class="select-control" onchange="emPickTpl(this.value)"><option value="">${emTpls ? "Pick a past email" : "Loading…"}</option>${(emTpls || []).map(t => `<option value="${t.id}" ${String(em.tplId) === String(t.id) ? "selected" : ""}>${esc(fmtDate(String(t.sendAt || "").slice(0, 10)))} · ${esc(t.subject)}</option>`).join("")}</select></label>` : ""}
-          <label class="em-f"><span>Subject</span><input class="search-input" value="${esc(em.subject)}" oninput="emSet('subject', this.value)" placeholder="e.g. Hi {name}, your class link" maxlength="200"></label>
-          ${em.mode === "write" ? `<label class="em-f"><span>Email</span><textarea class="em-text" rows="9" oninput="emSet('text', this.value)" placeholder="Write the email. {name} becomes their first name.">${esc(em.text)}</textarea></label>`
-            : em.html ? `<details class="em-code"><summary>Edit the email code</summary><textarea class="em-text" rows="8" oninput="emSet('html', this.value)">${esc(em.html)}</textarea></details>` : ""}
-          <div class="em-f"><span>Preview</span><iframe id="em-prev" class="em-prev" sandbox="" title="Preview" srcdoc="${esc(emPreviewDoc())}"></iframe></div>
+        <div class="em-head"><div><span class="em-kicker">Send email</span><b>${esc(em.label)}</b></div><button class="btn btn-sm" onclick="emClose()" aria-label="Close">${iconSvg("x", 14)}</button></div>
+        <div class="em-body">
+          <section class="em-step"><h4><i>1</i>Who gets it <span class="em-pill ${chosen ? "on" : ""}">${fmtNum(chosen)} picked</span></h4>
+            ${em.rows.length > 1 || em.all ? `<div class="em-who-tools">
+              <input id="em-q" class="search-input" type="search" placeholder="Find a name or email" value="${esc(em.q)}" oninput="emFind(this.value)" ${em.everyone ? "disabled" : ""}>
+              ${em.picked.size && !em.everyone ? `<button class="gs-link" onclick="emClearPicks()">Clear</button>` : ""}
+            </div>` : ""}
+            <div class="em-add"><input id="em-add" class="search-input" placeholder="Add email addresses (comma between them)" onkeydown="if(event.key==='Enter'){emAddEmails(this.value); this.value='';}"><button class="btn btn-sm" onclick="const i=document.getElementById('em-add'); emAddEmails(i.value); i.value='';">Add</button></div>
+            ${em.rows.length > 1 || em.all ? `${""}
+            ${em.all && (em.allN == null || em.allN > 1) ? `<label class="em-all"><input type="checkbox" ${em.everyone ? "checked" : ""} onchange="emEveryone(this.checked)"> Everyone in this list${em.allN != null ? ` <b>${fmtNum(em.allN)}</b>` : ""}</label>` : ""}
+            <div class="em-rows ${em.everyone ? "dim" : ""}" id="em-rows">${emRowsHtml()}</div>` : ""}
+            ${facts ? `<div class="em-facts">${esc(facts)}</div>` : ""}
+          </section>
+          <section class="em-step"><h4><i>2</i>The email</h4>
+            <div class="seg pj-seg em-mode" role="tablist">${[["write", "Write new"], ["kit", "Start from a Kit email"]].map(([k, l]) => `<button class="${em.mode === k ? "on" : ""}" onclick="emMode('${k}')">${l}</button>`).join("")}</div>
+            ${em.mode === "kit" ? `<label class="em-f"><span>Kit email</span><select class="select-control" onchange="emPickTpl(this.value)"><option value="">${emTpls ? "Pick a past email" : "Loading…"}</option>${(emTpls || []).map(t => `<option value="${t.id}" ${String(em.tplId) === String(t.id) ? "selected" : ""}>${esc(fmtDate(String(t.sendAt || "").slice(0, 10)))} · ${esc(t.subject)}</option>`).join("")}</select></label>` : ""}
+            <label class="em-f"><span>Subject</span><input id="em-subj" class="search-input" value="${esc(em.subject)}" oninput="emSet('subject', this.value)" placeholder="e.g. Hi {name}, your class link" maxlength="200"></label>
+            ${em.mode === "write" ? `<label class="em-f"><span>Email · {name} becomes their first name</span><textarea id="em-txt" class="em-text" rows="8" oninput="emSet('text', this.value)">${esc(em.text)}</textarea></label>`
+              : em.html ? `<details class="em-code"><summary>Edit the email code</summary><textarea id="em-html" class="em-text" rows="8" oninput="emSet('html', this.value)">${esc(em.html)}</textarea></details>` : ""}
+            <div class="em-f"><span>Preview</span><iframe id="em-prev" class="em-prev" sandbox="" title="Preview" srcdoc="${esc(emPreviewDoc())}"></iframe></div>
+          </section>
+        </div>
+        <footer class="em-foot">
           ${em.msg ? `<div class="em-bad">${esc(em.msg)}</div>` : ""}${status}
           <div class="em-acts">
             <button class="btn" onclick="emSendTest()" ${em.busy || sending ? "disabled" : ""}>Send a test to me</button>
-            ${!c ? "" : !live ? `<span class="em-note">Test mode: sending to the list is off. Ask Sai to switch it on.</span>`
-              : em.confirm ? `<button class="btn btn-primary em-yes" onclick="emSendList()" ${em.busy || sending ? "disabled" : ""}>Yes, send to ${fmtNum(n)} people</button><button class="btn" onclick="state.em.confirm=false; emPaint()">Cancel</button>`
-              : `<button class="btn btn-primary" onclick="emSendList()" ${!n || em.busy || sending ? "disabled" : ""}>Send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}</button>`}
+            <span class="em-gap"></span>
+            ${c && !live ? `<span class="em-note">Sending to people is switched off on this server.</span>`
+              : em.confirm ? `<button class="btn" onclick="state.em.confirm=false; emPaint()">Cancel</button><button class="btn btn-primary em-yes" onclick="emSendList()" ${em.busy || sending ? "disabled" : ""}>Yes, send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}</button>`
+              : `<button class="btn btn-primary" onclick="emSendList()" ${!c || !n || em.busy || sending ? "disabled" : ""}>${!chosen ? "Pick who gets it" : `Send to ${fmtNum(n)} ${n === 1 ? "person" : "people"}`}</button>`}
           </div>
-        </div></aside>`;
+        </footer></aside>`;
+      if (keep.rows) { const r = w.querySelector("#em-rows"); if (r) r.scrollTop = keep.rows; }
+      if (keep.body) { const b = w.querySelector(".em-body"); if (b) b.scrollTop = keep.body; }
+      if (keep.focus && keep.focus.startsWith("em-")) { const f = document.getElementById(keep.focus); if (f) { f.focus(); if (f.setSelectionRange && f.value) f.setSelectionRange(f.value.length, f.value.length); } }
     }
     window.emPaint = emPaint;
     document.addEventListener("keydown", e => { if (e.key === "Escape" && state.em) window.emClose(); });
@@ -8711,7 +8808,7 @@
       const rows = r.data.sends;
       return `<section class="card">
         <div class="pj-bar"><h3>Sent from the CRM</h3><span>${r.data.live ? `<b class="em-live">Live</b>` : `<b class="em-test">Test mode</b>`}</span></div>
-        <p class="muted" style="margin:0 0 10px;">To send: tick people on any list (or open a person) and press <b>Send email</b>; or send to a People filter here: ${[["all", "All"], ["opened", "Opened, no click"], ["clicked", "Clicked"], ["none", "Never opened"]].map(([f, l]) => `<button class="btn btn-sm" onclick="openEmailSend({ label: 'Kit · ${l}', kitFilter: '${f}' })">${l}</button>`).join(" ")}</p>
+        <p class="muted" style="margin:0 0 10px;">To send: tick people on any list (or open a person) and press <b>Send email</b>; or send to a People filter here: ${[["all", "All"], ["opened", "Opened, no click"], ["clicked", "Clicked"], ["none", "Never opened"]].map(([f, l]) => `<button class="btn btn-sm" onclick="openEmailSend({ label: 'Kit · ${l}', idType: 'email', rows: [], all: { kitFilter: '${f}' }, allN: null })">${l}</button>`).join(" ")}</p>
         ${rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>When</th><th>By</th><th>To</th><th>Subject</th><th class="num">People</th><th>Status</th></tr></thead><tbody>${rows.map(x => `<tr>
           <td>${esc(fmtStamp(x.created_at))}</td><td>${esc(x.by_name || x.by_email || "")}</td><td>${esc(x.label || "")}</td><td>${esc(x.subject || "")}</td>
           <td class="num">${fmtNum(x.tagged || 0)} / ${fmtNum(x.total || 0)}</td>
@@ -8745,6 +8842,7 @@
           <div style="min-width:0;flex:1;"><h2>${esc(c.name || c.email)}</h2>
             <div class="wa-sub"><span>${esc(c.email)}</span>${c.phone ? `<span>${esc(c.phone)}</span>` : ""}<span>${esc(stateTxt)}</span>
               ${t ? `<span title="Kit's own count, including the automatic email series">All emails: ${fmtNum(t.sent || 0)} sent · ${fmtNum(t.opened || 0)} opened · ${fmtNum(t.clicked || 0)} clicked</span>` : ""}</div></div>
+          <button class="btn btn-sm" onclick="pjEmailSend(this)" data-e="${esc(c.email)}" data-n="${esc(c.name || c.email)}">${iconSvg("message", 14)} Send email</button>
           ${personLink({ email: c.email, phone: c.phone, name: c.name }, `<span class="btn btn-sm">Full journey →</span>`)}
         </div>
         ${c.tags.length ? `<div class="kit-chat-tags" aria-label="Tags now">${c.tags.map(x => `<span>${esc(x.name)}</span>`).join("")}</div>` : ""}
@@ -8923,6 +9021,9 @@
       kitPeopleGo(f) { Object.assign(kitState(), { tab: "people", pf: f, plimit: 60, chat: null }); render(); },
       kitChatOpen(id) { Object.assign(kitState(), { chat: id, chatToEnd: !!id, chatClosed: id == null }); render(); },
       kitPeopleFilter(f) { Object.assign(kitState(), { pf: f, plimit: 60 }); render(); },
+      kitEmailSend() { const st = kitState(), l = (KIT_PF.find(x => x[0] === st.pf) || KIT_PF[0])[1];
+        openEmailSend({ label: `Kit · ${l}${st.pq ? ` · "${st.pq}"` : ""}`, idType: "email", rows: kitEmailRows.rows, picked: [], allN: kitEmailRows.total,
+          all: { kitFilter: st.pf || "all", kitQuery: st.pq || "" } }); },
       kitPeopleSearch(v) { const st = kitState(); st.pqIn = v; clearTimeout(st.pqT); st.pqT = setTimeout(() => { st.pq = v.trim(); st.plimit = 60; render(); }, 300); },
       kitPeopleMore() { kitState().plimit += 120; render(); },
       kitOpenCheck(key) { Object.assign(kitState(), { tab: "check", check: key, q: "", limit: 100 }); render(); },
@@ -9457,6 +9558,11 @@
     }
 
     // ---------- Lists: each group as people to call or message
+    let mcEmailList = { label: "", people: [] };
+    let custEmailRows = { total: 0, rows: [] }, kitEmailRows = { total: 0, rows: [] };
+    let listEmailRows = { key: "", label: "", ids: [], rows: [] };
+    window.listEmailSend = () => openEmailSend({ label: `Call list · ${listEmailRows.label}`, idType: "learner", rows: listEmailRows.rows,
+      picked: [...emPick(listEmailRows.key)], all: { learnerIds: listEmailRows.ids }, allN: listEmailRows.ids.length });
     function mcListsHtml(d, P) {
       const st = mcState();
       if (!isAdmin()) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
@@ -9485,17 +9591,18 @@
       const list0 = mcListOf(people, st), sk = SORTS[st.sortK] ? st.sortK : null;
       const list = sk ? [...list0].sort((a, b) => { const x = SORTS[sk](a), y = SORTS[sk](b); return (x < y ? -1 : x > y ? 1 : 0) * (st.sortDir === "desc" ? -1 : 1); }) : list0;
       const shown = list.slice(0, st.limit), many = keys.length > 1;
+      mcEmailList = { label: MC_GROUPS[st.group][0], people: list }; // what Send email takes (the whole filtered list)
       const th = (k, label, cls = "") => `<th class="${cls} mc-sort ${sk === k ? "on" : ""}" aria-sort="${sk === k ? (st.sortDir === "desc" ? "descending" : "ascending") : "none"}"><button onclick="mcSort('${k}')">${label}${sk === k ? (st.sortDir === "desc" ? " ▼" : " ▲") : ""}</button></th>`;
       return `
         <section class="card gs-flute">
           <div class="mc-lbar">${pickGroup()}${st.key ? pickMc : ""}${pickSrc}
             <input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
-            <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
+            <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("mc", "mcEmailSend()")}</div>
           <div class="gs-listhead" id="mc-people"><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="table-wrap"><table class="data-table gs-table">
-            <thead><tr>${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
+            <thead><tr>${emTickTh("mc")}${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
-              <td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
+              ${emTickTd("mc", p.email)}<td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
               <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
               <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : p.cameAfter ? `Did not come · came ${esc(mcDay(p.cameAfter.day))}` : "Did not come"}</td>
@@ -9671,6 +9778,9 @@
       mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
       kitMailToggle(id) { state.kitMailOpen = state.kitMailOpen === id ? null : id; render(); },
       mcMore() { mcState().limit += 200; render(); },
+      mcEmailSend() { const all = mcEmailList.people.filter(p => p.email);
+        openEmailSend({ label: `Masterclass · ${mcEmailList.label}`, idType: "email", rows: all.map(p => ({ id: p.email, name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })),
+          picked: [...emPick("mc")], all: { people: all.map(p => ({ email: p.email, name: p.name })) }, allN: all.length }); },
       mcSort(k) { const st = mcState(); st.sortDir = st.sortK === k && st.sortDir !== "desc" ? "desc" : "asc"; st.sortK = k; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; render(); }, 300); },
       async mcSync() {
@@ -9777,6 +9887,9 @@
       return f.people.filter(gsFilterOf(st.filter, d)[1]).filter(p => tests.every(t => t(p))).filter(p => !q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
         .sort((a, b) => sort(a, b) || String(a.name).localeCompare(String(b.name)));
     }
+    let gsEmailList = { label: "", ids: [], rows: [] };
+    window.gsEmailSend = () => openEmailSend({ label: `GoSurila · ${gsEmailList.label}`, idType: "learner", rows: gsEmailList.rows,
+      picked: [...emPick("gs")], all: { learnerIds: gsEmailList.ids }, allN: gsEmailList.ids.length });
     function gsPeopleHtml(d, f) {
       const st = gsState(), c = f.counts;
       if (!isAdmin() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
@@ -9785,6 +9898,7 @@
       const base = f.people.filter(fTest).length;
       const list = gsPeopleList(d, f);
       const shown = list.slice(0, st.limit), stageWord = Object.fromEntries(d.stages || []), both = gsBoth();
+      gsEmailList = { label: fLabel, ids: list.map(p => Number(p.learnerId)).filter(Number.isFinite), rows: list.map(p => ({ id: Number(p.learnerId), name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })) }; // Send email picks from these
       const pf = st.pf || {}, nOn = GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).length;
       const filters = GS_PF.filter(([k]) => k !== "flute" || both).map(([k, label, opts]) => {
         const o = opts || [["", "Any step"], ...(d.stages || [])];
@@ -9796,17 +9910,17 @@
           <div class="gs-filters">${filters}${nOn ? `<button class="gs-link" onclick="gsPfClear()">Clear ${nOn === 1 ? "filter" : `${nOn} filters`}</button>` : ""}</div>
           <div class="gs-listhead" id="gs-list"><b>${esc(fLabel)}</b> · ${nOn || st.q ? `${fmtNum(list.length)} of ${fmtNum(base)}` : fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}${nOn ? ` Filtered by: ${GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).map(([k, l, o]) => `${l} = ${((o || d.stages || []).find(x => x[0] === pf[k]) || [, pf[k]])[1]}`).join(", ")}.` : ""}</p></div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
-            <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button></div>
+            <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("gs", "gsEmailSend()")}</div>
           <div class="table-wrap"><table class="data-table gs-table">
-            <thead><tr><th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
+            <thead><tr>${emTickTh("gs")}<th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
-              <td><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
+              ${emTickTd("gs", p.learnerId)}<td><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
               <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${both ? `<td>${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
               <td><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
               <td title="${esc(p.lastVideo ? "Last video: " + p.lastVideo : "")}">${esc(gsAgo(p.daysSince))}</td>
               <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td><td class="num">${p.bestScore == null ? "–" : fmtNum(p.bestScore)}</td>
-              <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">Nobody here.</td></tr>`}</tbody>
+              <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="10" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
           ${list.length > shown.length ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="gsMore()">Show more (${fmtNum(list.length - shown.length)} left)</button>` : ""}
         </section>`;
@@ -12084,15 +12198,20 @@
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * (state.cust.size || 50)); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
       custSize(n) { Object.assign(state.cust, { size: Number(n) || 50, offset: 0 }); render(); },
       // review 21 Dec (pointer 25): the same verbs as the call lists - every customer the filters give, not just this page
+      custEmailSend() {
+        openEmailSend({ label: "Customers", idType: "learner", rows: custEmailRows.rows, picked: [...emPick("cust")], allN: custEmailRows.total,
+          all: async () => ({ learnerIds: await window.custAll("ids") }) });
+      },
       async custAll(kind) {
         const c = state.cust, rows = [];
         const base = { q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, batchId: String(state.batchId || ""), limit: "200" };
-        showToast("Getting every customer these filters give…");
+        if (kind !== "ids") showToast("Getting every customer these filters give…");
         for (let off = 0; off < 50000; off += 200) {
           const d = await getJSON(`/api/customers?${new URLSearchParams({ ...base, offset: String(off) })}`);
           rows.push(...d.rows);
           if (rows.length >= d.total || !d.rows.length) break;
         }
+        if (kind === "ids") return rows.map(r => Number(r.id));
         if (kind === "csv") return exportCSV(`customers-${new Date().toISOString().slice(0, 10)}.csv`, ["Name", "Phone", "Email", "Region", "Paid on", "Status", "This batch", "Type", "Calls"],
           rows.map(r => [r.name, r.phone, r.email, r.region, r.paymentDate, r.status, r.batchPhase ? fluteLabel(r.batchPhase) : "", r.batchType || "", r.callCount || 0]));
         const nums = [...new Set(rows.map(r => String(r.phone || "").trim()).filter(Boolean))];

@@ -1065,7 +1065,15 @@ test("RULE Zoom names waiting more than 24 hours raise a red alert (Data contain
 test("RULE send email: one panel everywhere - write new or start from a Kit email, a test to me, then the list (Sai 21 Dec)", () => {
   assert.ok(html.includes("window.openEmailSend = (o) =>"));
   assert.ok(html.includes('[["write", "Write new"], ["kit", "Start from a Kit email"]]'));
-  assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${fmtNum(n)} people"), "the list needs a second 'Yes' click");
+  assert.ok(html.includes("Send a test to me") && html.includes('onclick="emSendList()"') && html.includes("Yes, send to ${fmtNum(n)}"), "the list needs a second Yes click");
+  assert.ok(html.includes("everyone: false,") && html.includes("Everyone in this list"), "nobody is picked unless ticked; everyone is a choice (Sai 21 Dec)");
   assert.ok(html.includes('["send", "Send"]'), "Kit has a Send tab");
   assert.ok(html.includes('sandbox="" title="Preview"'), "the preview never runs scripts");
+});
+
+test("RULE send email from every list: tick one or many, or the whole filtered list; and from a person's page (Sai 21 Dec)", () => {
+  for (const k of ['emSendBtn("mc", "mcEmailSend()")', 'emSendBtn("cl-" + activeTab.id, "listEmailSend()")', 'emSendBtn("cust", "custEmailSend()")', 'emSendBtn("gs", "gsEmailSend()")', 'emSendBtn("kit", "kitEmailSend()")', 'onclick="pjEmailSend(this)"'])
+    assert.ok(html.includes(k), k);
+  assert.ok(html.includes('class="em-tick"') && html.includes("Nothing ticked = the whole list as filtered on screen."));
+  assert.ok(html.includes("all: { learnerIds: listEmailRows.ids }") && html.includes("all: { learnerIds: gsEmailList.ids }"), "call-list and GoSurila sends go by learner id (callers can use them)");
 });
