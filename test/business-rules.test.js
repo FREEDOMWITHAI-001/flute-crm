@@ -983,7 +983,8 @@ test("RULE person journey: story line, one tag per step, plain titles, same form
   assert.ok(pj.includes('tag: "Signed up"') && pj.includes('tag: x.joined ? "Came" : "Did not come"') && pj.includes('tag: "Bought"'));
   assert.ok(pj.includes("came to the 8 pm Retarget the same day instead"), "missed 11 am but came at 8 pm says so");
   assert.ok(pj.includes("counts: { signups: forms.size"), "sign-ups counted once per form");
-  assert.ok(html.includes('<p class="pj-story">${story}</p>') && html.includes("const shownPF = Object.entries(PF).filter("), "story line + only the filters the person has");
+  // Sai 21 Dec "all journeys must be better": the one-line story became four number boxes (signed up, came, bought, emails)
+  assert.ok(html.includes('<div class="pj-stats">${stats}</div>') && html.includes('stat("Signed up"') && html.includes('stat("Bought"') && html.includes("const shownPF = Object.entries(PF).filter("), "number boxes + only the filters the person has");
   assert.ok(!/\(\$\{fmtNum\(kinds \?/.test(html), "no counts on the filters");
 });
 

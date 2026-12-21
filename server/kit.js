@@ -110,16 +110,37 @@ export function audienceOf(filter, tagNames = new Map(), segNames = new Map()) {
  *  One condition = any of its ids; "all" = every condition, "any" = one of them, "none" = none of them. A tag counts
  *  only if it was added before the email went out. We don't keep who is in a segment, so an email sent to a segment
  *  is null (can't tell), never a guess. */
-export function reachedOn(filter, links, at) {
+export function reachedOn(filter, links, at, subscribedAt = null) {
   const has = new Set(links.filter(l => !l.tagged_at || new Date(l.tagged_at).getTime() <= at).map(l => Number(l.tag_id)));
-  const hit = c => c.type === "all_subscribers" || (c.type === "tag" && (c.ids || []).some(id => has.has(Number(id))));
+  // "joined Kit before / after a date" (the masterclass reminders use it): compared with the day they joined Kit
+  const sub = subscribedAt ? new Date(subscribedAt).getTime() : null;
+  const dateHit = c => { const d = Date.parse(c.date); return sub == null || !Number.isFinite(d) ? null : c.comparison === "before" ? sub < d : c.comparison === "after" ? sub > d : null; };
+  const readable = c => c.type === "tag" || c.type === "all_subscribers" || (c.type === "date" && c.action_type === "subscribed" && ["before", "after"].includes(c.comparison));
+  const hit = c => c.type === "all_subscribers" || (c.type === "tag" && (c.ids || []).some(id => has.has(Number(id)))) || (c.type === "date" && dateHit(c) === true);
   const blocks = Array.isArray(filter) ? filter : [];
   if (!blocks.length) return null; // no audience saved: can't tell
   if (blocks.some(b => Object.values(b || {}).some(cs => Array.isArray(cs) && cs.some(c => c.type === "segment")))) return null;
-  return blocks.some(b => {
-    const all = (b && b.all) || [], any = (b && b.any) || [], none = (b && b.none) || [];
-    return all.every(hit) && (!any.length || any.some(hit)) && !none.some(hit);
-  });
+  // Kit keeps "all", "any" and "none" as separate parts of one audience: every part must agree (21 Dec: a "none"-only part
+  // on its own matched nearly every email - Rajesh showed 49 sent where Kit says 19)
+  const of = mode => blocks.flatMap(b => (b && Array.isArray(b[mode]) ? b[mode] : []));
+  const all = of("all"), any = of("any"), none = of("none");
+  if (!all.length && !any.length) return null; // only "leave out" tags: who it went to isn't in the audience we keep
+  const conds = all.concat(any, none);
+  if (conds.some(c => !readable(c))) return null; // a condition we don't read
+  if (sub == null && conds.some(c => c.type === "date") && links.length) return null; // no join date for this person
+  return all.every(hit) && (!any.length || any.some(hit)) && !none.some(hit);
+}
+
+/** Audit (Sai 21 Dec "match everything correctly and audit"): for each one-off email, the people we saved as sent
+ *  against Kit's own recipient count, anyone who opened but is not on the sent list, and sent people we don't have. */
+export async function reachAudit({ since = KIT_SINCE(), limit = 40 } = {}) {
+  return (await q(`SELECT e.id, e.subject, e.send_at, e.recipients, e.sent_at,
+      (SELECT count(*) FROM kit_sent s WHERE s.email_id = e.id) AS saved,
+      (SELECT count(*) FROM kit_opens o WHERE o.email_id = e.id AND NOT EXISTS (SELECT 1 FROM kit_sent s WHERE s.email_id = o.email_id AND s.person_id = o.person_id)) AS opened_not_sent,
+      (SELECT count(*) FROM kit_sent s WHERE s.email_id = e.id AND NOT EXISTS (SELECT 1 FROM kit_people p WHERE p.id = s.person_id)) AS unknown_people
+    FROM kit_emails e WHERE e.status = 'completed' AND e.send_at >= $1 ORDER BY e.send_at DESC LIMIT $2`, [since, limit]))
+    .map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), at: new Date(e.send_at).toISOString(), kit: e.recipients, read: !!e.sent_at,
+      saved: Number(e.saved), openedNotSent: Number(e.opened_not_sent), unknownPeople: Number(e.unknown_people) }));
 }
 
 let syncing = null;
@@ -214,6 +235,22 @@ async function runSync(s, { deadline = null, force = false, fetchImpl = fetch, g
     }
     out.steps.opens = { emails: done, left: 0 };
     await setStep("opens", { info: { emails: done } });
+    // Who each email was sent to (Kit's subscriber search, "sent"): once per email, an hour after it went out
+    s.step = "sent";
+    const toRead = await q(`SELECT id FROM kit_emails WHERE status = 'completed' AND send_at >= $1 AND send_at < now() - interval '1 hour'
+      AND sent_at IS NULL ORDER BY send_at DESC`, [KIT_SINCE()]);
+    let sentDone = 0;
+    for (const e of toRead) {
+      const ids = await kitSearchIds([{ type: "sent", any: [{ type: "broadcasts", ids: [Number(e.id)] }] }], opts);
+      await db().tx(async t => {
+        await t.query(`DELETE FROM kit_sent WHERE email_id = $1`, [e.id]);
+        await insertMany(t, "kit_sent", ["email_id", "person_id"], [...new Set(ids)].map(id => [e.id, id]), 1000);
+        await t.query(`UPDATE kit_emails SET sent_at = now() WHERE id = $1`, [e.id]);
+      });
+      sentDone++;
+    }
+    out.steps.sent = { emails: sentDone };
+    await setStep("sent", { info: { emails: sentDone } });
     out.done = true;
   } catch (e) {
     out.error = e.timeUp ? null : e.message;
@@ -480,20 +517,16 @@ export async function kitPerson(emails, { fetchImpl = fetch } = {}) {
     q(`SELECT e.id, e.subject, e.send_at, bool_or(o.clicked) AS clicked FROM kit_opens o JOIN kit_emails e ON e.id = o.email_id
        WHERE o.person_id = ANY($1::bigint[]) GROUP BY e.id, e.subject, e.send_at ORDER BY e.send_at`, [ids])
   ]);
-  // Sai 21 Dec "no email on this page, why": Kit only tells us who OPENED an email, so also list the one-off emails
-  // whose audience (tags / segments) took this person in on the day it went out, since they joined Kit
-  const links = await q(`SELECT pt.tag_id, pt.tagged_at FROM kit_people_tags pt WHERE pt.person_id = ANY($1::bigint[])`, [ids]);
-  const since = people.map(p => p.created_at && new Date(p.created_at).getTime()).filter(Boolean).sort((a, b) => a - b)[0] || 0;
-  const sentRows = await q(`SELECT id, subject, send_at, audience FROM kit_emails WHERE (status IN ('completed', 'sending') OR (status = 'scheduled' AND send_at < now())) AND send_at >= $1 ORDER BY send_at`, [new Date(since).toISOString()]);
+  // Sai 21 Dec "no email on this page, why": besides who opened, the one-off emails Kit says it SENT them (kit_sent)
   const opened = new Set(opens.map(o => Number(o.id)));
-  const reach = e => reachedOn(typeof e.audience === "string" ? JSON.parse(e.audience || "[]") : e.audience, links, new Date(e.send_at).getTime());
-  const sent = sentRows.filter(e => !opened.has(Number(e.id)) && reach(e) === true);
+  const sent = (await q(`SELECT DISTINCT e.id, e.subject, e.send_at FROM kit_sent s JOIN kit_emails e ON e.id = s.email_id
+    WHERE s.person_id = ANY($1::bigint[]) ORDER BY e.send_at`, [ids])).filter(e => !opened.has(Number(e.id)));
   let totals = null;
   if (kitConfigured()) {
     try { totals = (await kitFetch(`/v4/subscribers/${ids[0]}/stats`, { gap: 0, fetchImpl })).subscriber?.stats || null; } catch { totals = null; }
   }
   return {
-    inKit: true, people: people.map(p => ({ email: p.email, state: p.state, since: p.created_at })),
+    inKit: true, people: people.map(p => ({ email: p.email, state: p.state, since: p.created_at, firstName: p.first_name || "" })),
     tags: tags.map(t => ({ name: t.name, at: t.tagged_at ? new Date(t.tagged_at).toISOString() : null })),
     opens: opens.map(o => ({ id: Number(o.id), subject: plainSubject(o.subject), at: o.send_at ? new Date(o.send_at).toISOString() : null, clicked: !!o.clicked })),
     sent: sent.map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), at: new Date(e.send_at).toISOString() })),

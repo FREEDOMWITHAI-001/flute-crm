@@ -734,6 +734,8 @@ export function createApp() {
     res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:; base-uri 'none'; form-action 'none'"><base target="_blank"><style>body{margin:0;padding:18px;font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937;background:#fff;word-wrap:break-word}img{max-width:100%;height:auto}.pre{color:#6b7280;font-size:13px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb}</style></head><body>${e.preview ? `<p class="pre">${e.preview.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c])}</p>` : ""}${e.html}</body></html>`);
   }));
   // People as chats (Sai 21 Dec "like whats app"): the list, and one person's emails + tags
+  // audit (Sai 21 Dec): our "sent to" per email against Kit's own recipient count; reads our saved copy only
+  app.get("/api/kit/reach-audit", ADMIN, h(async (req, res) => { res.json({ emails: await kit.reachAudit({ limit: Math.min(200, Number(req.query.limit) || 40) }) }); }));
   app.get("/api/kit/chats", ADMIN, h(async (req, res) => {
     res.json(await kit.kitChats({ query: String(req.query.q || ""), filter: String(req.query.f || "all"), offset: Math.max(0, Number(req.query.offset) || 0), limit: Math.min(200, Number(req.query.limit) || 60) }));
   }));
@@ -781,8 +783,9 @@ export function createApp() {
     const kitP = await kit.kitPerson(ems).catch(() => null);
     const kitItems = kitP && kitP.inKit ? [
       ...kitP.tags.filter(t => t.at).map(t => ({ kind: "tag", at: t.at, title: `Kit tag added: ${t.name}` })),
-      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` })),
-      ...(kitP.sent || []).map(o => ({ kind: "mail", at: o.at, title: `Sent the email "${o.subject}"`, detail: "not opened" }))
+      // Sai 21 Dec "all journeys must be better": the email's id (to open it as sent), subject and what they did with it
+      ...kitP.opens.filter(o => o.at).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: o.clicked ? "clicked" : "opened", title: `${o.clicked ? "Opened and clicked" : "Opened"} the email "${o.subject}"` })),
+      ...(kitP.sent || []).map(o => ({ kind: "mail", at: o.at, mailId: o.id, subject: o.subject, mail: "sent", title: `Sent the email "${o.subject}"`, detail: "not opened" }))
     ] : [];
     // GoSurila (Data container, 21 Dec): account made, videos watched (one line a day), each evaluation with its score
     const g = await gosurilaNow().catch(() => null);

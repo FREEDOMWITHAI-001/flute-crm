@@ -523,7 +523,17 @@ const MIGRATIONS = [
      error TEXT,
      info JSONB
    );
-   ALTER TABLE kit_state ENABLE ROW LEVEL SECURITY`
+   ALTER TABLE kit_state ENABLE ROW LEVEL SECURITY`,
+  // Sai 21 Dec "match everything correctly and audit": who each one-off email was SENT to, as Kit says (not a guess
+  // from today's tags - those drift: 5 Dec matched 55% of Kit's count). Read once per email (a sent list doesn't change).
+  `CREATE TABLE IF NOT EXISTS kit_sent (
+     email_id BIGINT NOT NULL,
+     person_id BIGINT NOT NULL,
+     PRIMARY KEY (email_id, person_id)
+   );
+   CREATE INDEX IF NOT EXISTS kit_sent_person ON kit_sent(person_id);
+   ALTER TABLE kit_sent ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE kit_emails ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ`
 ];
 
 async function migrate() {

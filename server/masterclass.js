@@ -593,7 +593,8 @@ async function personJourneyOnce(ems, phs) {
         ? [SEGMENT_NAME[x.segment] ? `Group: ${SEGMENT_NAME[x.segment]}` : "", PITCH[x.pitch] || "", x.source ? `signed up from ${x.source}` : ""].filter(Boolean).join(" · ")
         : [x.cameLater ? "came to the 8 pm Retarget the same day instead" : x.cameAfter ? `came on ${dayLabel(x.cameAfter.day)} instead` : "", x.source ? `signed up from ${x.source}` : ""].filter(Boolean).join(" · ") });
   }
-  for (const u of upcoming) items.push({ kind: "upcoming", tag: "Next", at: new Date(u.start_time).toISOString(),
+  // Sai 21 Dec: a "next" masterclass that has already started is not next any more (its came / did not come line says it)
+  for (const u of upcoming.filter(u => Date.parse(u.start_time) > Date.now() - 3 * 3600_000)) items.push({ kind: "upcoming", tag: "Next", at: new Date(u.start_time).toISOString(),
     title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`.replace("  ", " "), detail: "not held yet" });
   for (const b of sales) items.push({ kind: "paid", tag: "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: true,
     title: `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),

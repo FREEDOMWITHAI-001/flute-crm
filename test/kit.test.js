@@ -202,3 +202,21 @@ test("emails sent to a person: their tags on the day it went out; a segment emai
   assert.equal(reachedOn([{ all: [{ type: "segment", ids: [5] }] }], links, at("2026-12-19T00:00:00Z")), null);
   assert.equal(reachedOn([], links, at("2026-12-19T00:00:00Z")), null);
 });
+
+test("an email audience in separate parts (include / leave out) must all agree; leave-out only = can't tell (21 Dec audit)", async () => {
+  const { reachedOn } = await import("../server/kit.js");
+  const links = [{ tag_id: 2, tagged_at: "2026-11-12T07:34:52Z" }], at = d => new Date(d).getTime();
+  const split = [{ all: [{ type: "tag", ids: [1, 3] }] }, { none: [{ type: "tag", ids: [4] }] }];
+  assert.equal(reachedOn(split, links, at("2026-10-25T03:30:00Z")), false, "a leave-out part alone never matches (Rajesh: 49 shown, Kit said 19)");
+  assert.equal(reachedOn([{ none: [{ type: "tag", ids: [4] }] }], links, at("2026-11-20T00:00:00Z")), null);
+  assert.equal(reachedOn([{ all: [{ type: "tag", ids: [2] }] }, { none: [{ type: "tag", ids: [4] }] }], links, at("2026-11-20T00:00:00Z")), true);
+});
+
+test("'joined Kit before a date' in an email audience is read from the person's Kit join date (21 Dec audit)", async () => {
+  const { reachedOn } = await import("../server/kit.js");
+  const f = [{ all: [{ type: "tag", ids: [1] }] }, { any: [{ type: "date", date: "2026-12-20T03:30:00.000Z", comparison: "before", action_type: "subscribed" }] }];
+  const links = [{ tag_id: 1, tagged_at: "2026-12-17T10:00:00Z" }], at = new Date("2026-12-20T05:30:00Z").getTime();
+  assert.equal(reachedOn(f, links, at, "2026-12-17T10:00:00Z"), true, "joined before the date");
+  assert.equal(reachedOn(f, links, at, "2026-12-20T04:00:00Z"), false, "joined after the date");
+  assert.equal(reachedOn([{ all: [{ type: "tag", ids: [1] }] }, { any: [{ type: "date", comparison: "between" }] }], links, at, "2026-12-17T10:00:00Z"), null, "a kind we don't read");
+});

@@ -1530,6 +1530,29 @@
     .kit-see { display: block; margin-top: 6px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: #0A4434; text-decoration: underline; cursor: pointer; }
     .kit-mail-in { display: block; flex: none !important; width: min(640px, 100%) !important; height: 520px !important; min-height: 520px; margin: 4px 0 10px auto; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; }
     .ktc-dd { max-width: 380px; margin-bottom: 12px; } .ktc-dd .select-control { width: 100%; }
+    /* person journey (Sai 21 Dec "all journeys must be good and better") */
+    .pj-id { display: flex; gap: 14px; align-items: center; } .pj-id h2 { margin: 0; } .pj-id .pj-contact { margin: 2px 0 0; }
+    .pj-av { width: 44px; height: 44px; border-radius: 50%; background: #E3F0EA; color: #0A4434; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+    .pj-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px; margin-top: 14px; }
+    .drw .pj-stat { padding: 8px 10px; } .drw .pj-stat b { font-size: 17px; } .drw .pj-stat span { font-size: 10px; } .drw .pj-stat small { font-size: 11px; }
+    .pj-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(40,30,20,.06), 0 3px 10px rgba(40,30,20,.07); min-width: 0; }
+    .pj-stat span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); } .pj-stat b { font-size: 20px; } .pj-stat small { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pj-stat.good b { color: #1f6b45; } .pj-stat.bad b { color: #b42318; }
+    .pj-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; } .pj-tags span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin-right: 4px; }
+    .pj-tags em { font-style: normal; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #F1EEE7; border: 1px solid #E4DED2; }
+    .pj-head .pj-line { margin-top: 12px; }
+    .pj-tl2 { list-style: none; margin: 8px 0 0; padding: 0; }
+    .pj-day { margin: 16px 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-secondary, #4b5563); } .pj-day:first-child { margin-top: 0; }
+    .pj-row { display: grid; grid-template-columns: 66px 14px minmax(0, 1fr); gap: 0 12px; position: relative; padding: 6px 0 12px; }
+    .pj-row::before { content: ""; position: absolute; left: 84px; top: 0; bottom: 0; width: 2px; background: #ECE7DD; }
+    .pj-t { font-size: 12px; color: var(--text-muted); text-align: right; padding-top: 2px; font-variant-numeric: tabular-nums; }
+    .pj-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-top: 4px; position: relative; z-index: 1; box-shadow: 0 0 0 3px #fff; }
+    .pj-body { min-width: 0; } .pj-k { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--c); margin-bottom: 1px; }
+    .pj-body .pj-title { font-size: 14px; font-weight: 600; } .pj-body .pj-detail { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .pj-badge { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; vertical-align: 1px; } .pj-badge.ok { background: #E3F0EA; color: #1f6b45; } .pj-badge.no { background: #F3F4F6; color: #6b7280; }
+    .pj-body .pj-ad { margin-top: 6px; max-width: 560px; } .pj-body .pj-ad p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pj-mail { margin: 8px 0 0 !important; }
+    @media (max-width: 640px) { .pj-row { grid-template-columns: 48px 12px minmax(0, 1fr); gap: 0 8px; } .pj-row::before { left: 61px; } .pj-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .k-of { font-size: 10.5px; font-weight: 500; color: var(--text-muted); }
     .soon-fold { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
     /* review 21 Dec (pointers 5, 61): a number that opens people looks like it - pointer, dotted underline on hover */
@@ -7643,29 +7666,52 @@
         buys.length ? `Bought on ${buys.map(b => esc(day(b))).join(", ")}.` : "Has not bought.",
         d.learners && d.learners.length ? "In the Hackathon." : ""
       ].filter(Boolean).join(" ");
-      let year = "";
+      // Sai 21 Dec "all journeys must be good and better": four number boxes on top (signed up, came, bought, emails), then
+      // a timeline by day - each date once, a coloured dot per kind, short titles, the email subjects with their own name,
+      // opened / not opened, and the email itself one tap away
+      const k = d.kit && d.kit.inKit ? d.kit : null, kt = k && k.totals, kp = k ? k.people[0] || {} : {};
+      const fn = String(kp.firstName || "").trim(), withName = t => (fn ? String(t || "").split("(name)").join(fn) : String(t || ""));
+      const shownMails = k ? k.opens.length + (k.sent || []).length : 0, autoMails = kt ? Math.max(0, (kt.sent || 0) - shownMails) : 0;
+      const stat = (label, v, sub, tone, title = "") => `<div class="pj-stat ${tone || ""}"${title ? ` title="${esc(title)}"` : ""}><span>${label}</span><b>${v}</b><small>${sub}</small></div>`;
+      const stats = [
+        stat("Signed up", c.signups ? (c.signups === 1 ? "Once" : `${fmtNum(c.signups)} times`) : "–", first ? `first ${esc(day(first))}${srcOf(first) ? " · " + esc(srcOf(first).trim()) : ""}` : "no sign-up form"),
+        stat("Came", c.masterclasses ? `${fmtNum(c.came || 0)} of ${fmtNum(c.masterclasses)}` : "–", c.masterclasses ? `masterclass${c.masterclasses === 1 ? "" : "es"} registered` : "no masterclass", c.came ? "good" : c.masterclasses ? "bad" : ""),
+        stat("Bought", buys.length ? "Yes" : "Not yet", buys.length ? buys.map(b => esc(day(b))).join(", ") : (d.learners && d.learners.length ? "in the Hackathon" : "no purchase found"), buys.length ? "good" : ""),
+        d.kit ? stat("Emails (Kit)", kt ? `${fmtNum(kt.sent || 0)} sent` : k ? "In Kit" : "Not in Kit", kt ? `${fmtNum(kt.opened || 0)} opened · ${fmtNum(kt.clicked || 0)} clicked${kp.state && kp.state !== "active" ? " · " + (kp.state === "cancelled" ? "unsubscribed" : kp.state) : ""}` : k ? "" : "no Kit emails reach them", kt && kt.opened ? "good" : "",
+          autoMails ? `${shownMails} one-off emails are in the journey; the other ${autoMails} came from Kit's automatic series (Kit doesn't say which)` : "") : ""
+      ].join("");
+      const KIND_C = { signup: "#2457a6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
+      const MAIL_B = { clicked: ["Clicked", "ok"], opened: ["Opened", "ok"], sent: ["Not opened", "no"] };
+      const dayHead = x => new Date(x.at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+      let lastDay = "";
       el.innerHTML = `
         <div class="pj-top"><button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/masterclass')">${iconSvg("chevronLeft", 14)} Back</button>
           ${d.learners && d.learners.length ? d.learners.map(l => `<a class="btn btn-sm" href="#/learner/${Number(l.id)}">Open in Hackathon →</a>`).join("") : ""}</div>
         <section class="card pj-head">
-          <h2>${esc(d.name || "Unnamed")}</h2>
-          <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p>
-          <p class="pj-story">${story}</p>
-          ${kitPersonHtml(d.kit)}${gsPersonHtml(d.gosurila)}
+          <div class="pj-id"><span class="pj-av" aria-hidden="true">${esc(String(d.name || "?").trim().charAt(0).toUpperCase())}</span>
+            <div><h2>${esc(d.name || "Unnamed")}</h2>
+              <p class="pj-contact">${tel ? `<a href="tel:${esc(tel)}">${esc(d.phone)}</a>` : ""}${tel && d.email ? " · " : ""}${d.email ? `<span class="muted">${esc(d.email)}</span>` : ""}</p></div></div>
+          <div class="pj-stats">${stats}</div>
+          ${k && k.tags.length ? `<div class="pj-tags"><span>Kit tags</span>${k.tags.map(x => `<em title="${x.at ? "added " + esc(fmtStamp(x.at)) : ""}">${esc(x.name)}</em>`).join("")}</div>` : ""}
+          ${gsPersonHtml(d.gosurila)}
         </section>
         <section class="card">
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             ${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}</div>
-          ${items.length ? `<ol class="pj-tl">${items.map(x => {
-            const y = x.at.slice(0, 4), head = y !== year ? `<li class="pj-year">${y}</li>` : ""; year = y;
+          ${items.length ? `<ol class="pj-tl2">${items.map(x => {
+            const dh = dayHead(x), head = dh !== lastDay ? `<li class="pj-day">${esc(dh)}</li>` : ""; lastDay = dh;
             const open = x.key && x.kind !== "upcoming" ? `<button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">See the class →</button>` : x.learnerId ? `<a class="link-btn" href="#/learner/${Number(x.learnerId)}">Open →</a>` : "";
-            return head + `<li class="pj-i k-${esc(x.kind)}">
-              <div class="pj-when"><b>${esc(day(x))}</b>${time(x) ? `<small>${esc(time(x))}</small>` : ""}</div>
-              <div class="pj-what"><span class="pj-tag">${esc(x.tag || TAG[x.kind] || "")}</span>
-                <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(x.title)}</b>
-                ${x.detail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
+            const mail = x.kind === "mail" && x.subject != null, mb = mail ? MAIL_B[x.mail] : null, isOpen = mail && x.mailId && state.kitMailOpen === Number(x.mailId);
+            const title = mail ? withName(x.subject) : x.kind === "tag" ? String(x.title || "").replace(/^Kit tag added: /, "") : x.title;
+            return head + `<li class="pj-row" style="--c:${KIND_C[x.kind] || "#94a3b8"}">
+              <span class="pj-t">${esc(time(x))}</span><i class="pj-dot" aria-hidden="true"></i>
+              <div class="pj-body"><span class="pj-k">${esc(x.kind === "tag" ? "Kit tag added" : x.tag || TAG[x.kind] || "")}</span>
+                <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(title)}</b>${mb ? ` <span class="pj-badge ${mb[1]}">${mb[0]}</span>` : ""}
+                ${x.detail && !mail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
                 ${x.ad ? pjAdHtml(x.ad) : ""}
                 ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
+                ${mail && x.mailId ? `<button class="kit-see" onclick="kitMailToggle(${Number(x.mailId)})" aria-expanded="${!!isOpen}">${isOpen ? "Hide the email" : "See the email"}</button>` : ""}
+                ${isOpen ? `<iframe class="kit-mail kit-mail-in pj-mail" src="/api/kit/emails/${Number(x.mailId)}/preview${fn ? `?name=${encodeURIComponent(fn)}` : ""}" title="The email as they got it" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>` : ""}
                 ${x.by || open ? `<div class="pj-foot">${x.by ? `<small class="muted">by ${esc(x.by)}</small>` : ""}${open}</div>` : ""}</div></li>`;
           }).join("")}</ol>` : `<p class="muted">Nothing of this kind.</p>`}
         </section>`;
