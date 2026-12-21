@@ -230,3 +230,9 @@ test("RULE emails sent to a person come from Kit's own 'sent' search, saved per 
   assert.ok(kp.includes("FROM kit_sent s JOIN kit_emails e") && !kp.includes("reachedOn("), "the person page reads the saved lists, not the tag guess");
   assert.ok(kp.includes("sent_at IS NULL") && kp.includes("pending,"), "emails not read yet are counted, not called 'automatic series'");
 });
+
+test("RULE opens and clicks are read daily for an email's first week and once more at 30 days (late opens, Sai 21 Dec)", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../server/kit.js", import.meta.url), "utf8");
+  assert.ok(src.includes("people_at < send_at + interval '8 days'") && src.includes("OR (people_at < send_at + interval '30 days' AND now() >= send_at + interval '30 days')"));
+});

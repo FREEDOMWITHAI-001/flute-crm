@@ -217,10 +217,11 @@ async function runSync(s, { deadline = null, force = false, fetchImpl = fetch, g
       info.cold90 = await kitSearchCount([{ type: "opens", after: d(90), count_less_than: 1 }, { type: "subscriber_state", states: ["active"] }], opts);
       return info;
     });
-    // Who opened / clicked: each email sent since KIT_SINCE once, and again daily for its first 7 days (opens keep coming)
+    // Who opened / clicked: each email sent since KIT_SINCE once, again daily for its first 7 days, and once more at 30 days
     s.step = "opens";
     const due = await q(`SELECT id, send_at FROM kit_emails WHERE status = 'completed' AND send_at >= $1
-      AND (people_at IS NULL OR (people_at < now() - interval '20 hours' AND people_at < send_at + interval '8 days')) ORDER BY send_at`, [KIT_SINCE()]);
+      AND (people_at IS NULL OR (people_at < now() - interval '20 hours' AND people_at < send_at + interval '8 days')
+        OR (people_at < send_at + interval '30 days' AND now() >= send_at + interval '30 days')) ORDER BY send_at`, [KIT_SINCE()]);
     let done = 0;
     for (const e of due) {
       const by = c => [{ type: c, any: [{ type: "broadcasts", ids: [Number(e.id)] }] }];
