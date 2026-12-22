@@ -813,7 +813,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
   const server = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8"); // the /api/person build lives in journey.js since 21 Dec
-  assert.ok(server.includes("...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)))"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec)");
+  assert.ok(server.includes("personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems])"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec; compared as times 22 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
@@ -1154,4 +1154,81 @@ test("RULE Bought Silver: the big number is people (each buyer once), the % is s
 test("RULE Masterclass: no Coming up line, and the Meta ads box is hidden for now (Sai 21 Dec)", () => {
   assert.ok(!html.includes("        ${mcUpcomingHtml(d)}\n") && html.includes("Sai 21 Dec: the Coming up line is taken off"));
   assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS) return \"\";"));
+});
+
+// Kundan 22 Dec "items are not in time order" (rahul.mld30: the TagMango payment, a date with no time, sat after the day's
+// later lines): the journey is oldest first by the real time, whatever way the time is written; a purchase with only a
+// date sorts just after that day's masterclass line, or at the end of the day (IST) when there was none; ties keep their order
+test("RULE person journey order: real time, mixed formats; a date-only purchase right after that day's masterclass (Kundan 22 Dec)", async () => {
+  const { personOrder } = await import("../server/journey.js");
+  const items = [
+    { kind: "signup", dateOnly: true, at: "2026-12-11T00:00:00+05:30", t: "signup" },
+    { kind: "mail", at: "2026-12-13T05:15:00.000Z", t: "mail" },
+    { kind: "masterclass", key: "india:2026-12-13", at: "2026-12-13T05:31:09.000Z", t: "came" },
+    { kind: "app", at: "2026-12-13T12:44:53.228Z", t: "gosurila" },
+    { kind: "missed", at: "2026-12-13T13:30:00.000Z", t: "hack-missed" }, // a missed Hackathon Sunday is not a masterclass line
+    { kind: "free", dateOnly: true, at: "2026-12-13T23:59:00+05:30", t: "coupon" },
+    { kind: "session", at: "2026-12-13T15:29:00.000Z", t: "sunday" },
+    { kind: "paid", dateOnly: true, at: "2026-12-12T18:31:00.000Z", t: "paid" }, // 13 Dec 00:01 IST, date only
+    { kind: "whatsapp", at: "2026-12-13T19:30:00.000Z", t: "wa-14dec-1am" }, // 14 Dec 01:00 IST
+    { kind: "paid", dateOnly: true, at: "2026-12-15T00:00:00+05:30", t: "paid-no-class" },
+    { kind: "session", at: "2026-12-15T15:29:00.000Z", t: "tue" },
+    { kind: "tag", at: "2026-12-10T20:00:00.000Z", t: "tag-11dec-1:30am" }, // 11 Dec 01:30 IST: after the 11 Dec sign-up (00:00 IST)
+    { kind: "mail", at: "2026-12-20T03:30:00.000Z", t: "tie-a" }, { kind: "tag", at: "2026-12-20T03:30:00Z", t: "tie-b" }
+  ];
+  assert.deepEqual(personOrder(items).map(x => x.t), ["signup", "tag-11dec-1:30am", "mail", "came", "coupon", "paid", "gosurila", "hack-missed", "sunday", "wa-14dec-1am", "tue", "paid-no-class", "tie-a", "tie-b"]);
+});
+
+// Kundan 22 Dec "See the email shows an error": the person page (Admin, Team member) may open the email; when Kit can't give
+// it, the frame shows a short page in plain words with the saved subject and sent date - not a raw JSON error, not cached
+test("RULE Kit email preview: same people as the person page; a plain-words page when Kit can't give it (Kundan 22 Dec)", async () => {
+  const { kitPreviewWhy, kitPreviewProblemPage } = await import("../server/kit.js");
+  assert.equal(kitPreviewWhy(new Error("Kit refused the key (HTTP 401)")), "Kit did not accept our key.");
+  assert.equal(kitPreviewWhy(new Error("Kit HTTP 404 on /v4/broadcasts/9")), "Kit does not have this email any more.");
+  assert.equal(kitPreviewWhy(new Error("fetch failed")), "Kit could not be reached.");
+  const p = kitPreviewProblemPage({ why: "Kit did not accept our key.", subject: "Hi (name), <b>join</b>", sentAt: "2026-12-13T05:30:00.000Z", name: "Rahul" });
+  assert.ok(p.includes("This email can't be shown right now:</b> Kit did not accept our key."));
+  assert.ok(p.includes("The subject was: <b>Hi Rahul, &lt;b&gt;join&lt;/b&gt;</b>"), "subject from our copy, with their name, escaped");
+  assert.ok(/Sent 13 Dec 2026, 11:00\s?am/i.test(p), "sent date in IST");
+  assert.ok(!/<script/i.test(p));
+  const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  const route = idx.slice(idx.indexOf('app.get("/api/kit/emails/:id/preview"'), idx.indexOf("// People as chats (Sai 21 Dec"));
+  assert.ok(route.includes('requireRole("Admin", "Viewer", "Team member")'), "Team member (person page) can see it too");
+  assert.ok(/\/api\/person", requireRole\("Admin", "Team member"\)/.test(idx), "the person page's roles");
+  assert.ok(!route.includes("throw bad("), "never a JSON error inside the frame");
+  assert.ok(route.includes("kit.kitPreviewProblemPage({") && route.includes('"no-store"') && route.includes("SELECT subject, send_at FROM kit_emails WHERE id = $1"), "saved subject, error page not cached");
+});
+
+// Kundan 22 Dec "See the class does nothing": it goes to Masterclass › Sessions with that class, even when the masterclass
+// list loads after; and it is not shown to someone who can't open Masterclass
+test("RULE See the class: opens Masterclass Sessions on that class; hidden without Masterclass access (Kundan 22 Dec)", () => {
+  assert.ok(html.includes('mcOpenSession(key) { const st = mcState(); Object.assign(st, { tab: "sessions", sess: key, at: null, q: "", limit: 100, pendSess: key });'));
+  assert.ok(html.includes('if (getRoute().screen !== "masterclass") navigate("#/masterclass"); else render();'), "goes to the Masterclass page");
+  assert.ok(html.includes("if (st.pendSess) mcFixSess(d, st);"), "type / period fixed once the masterclasses arrive");
+  assert.ok(html.includes('x.key && x.kind !== "upcoming" && canMc ?') && html.includes('canMc = allowedScreens().includes("masterclass")'));
+  const at = html.indexOf("    function mcFixSess(d, st) {"), src = html.slice(at, html.indexOf("\n    }", at) + 6);
+  const mcFixSess = new Function("mcPeriod", "mcRowsOf", src + "; return mcFixSess;")(
+    (rows, period) => ({ cur: rows.filter(r => period === "all" || r.day.startsWith(period)) }), (d, type) => d.rows.filter(r => type === "all" || r.market === type));
+  const d = { rows: [{ key: "india:2026-10-18", market: "india", day: "2026-10-18" }, { key: "intl:2026-12-12", market: "intl", day: "2026-12-12" }] };
+  const st = { type: "intl", period: "2026-12", one: "intl:2026-12-12", pendSess: "india:2026-10-18" };
+  mcFixSess(d, st);
+  assert.deepEqual(st, { type: "india", period: "2026-10", one: "", pendSess: null });
+});
+
+// Kundan 22 Dec "the important events should be big, the reminders small ... grouped like an email logo with the number of
+// emails, if they click on it, it can expand": Kit emails / tags fold into one line when back to back; the Emails tab doesn't fold
+test("RULE journey look: Kit emails and tags are small and fold into one tap-to-open line (Kundan 22 Dec)", () => {
+  const src = html.slice(html.indexOf("    // ---- journey folding"), html.indexOf("    // ---- end journey folding"));
+  const { pjEntries, pjGroupLine, pjMinor } = new Function(`${src}; return { pjEntries, pjGroupLine, pjMinor };`)();
+  const m = (mail, at) => ({ kind: "mail", mail, at }), t = at => ({ kind: "tag", at }), main = (kind, at) => ({ kind, at });
+  const items = [main("signup", "1"), t("2"), main("masterclass", "3"), m("sent", "4"), m("opened", "5"), m("clicked", "6"), t("7"), m("sent", "8"), main("paid", "9")];
+  const e = pjEntries(items);
+  assert.deepEqual(e.map(x => (x.group ? `G${x.group.length}` : x.item.kind)), ["signup", "tag", "masterclass", "G5", "paid"], "a single small line stays a line; back-to-back ones (any days) fold");
+  assert.equal(pjGroupLine(e[3].group), "4 emails · 2 opened · 1 tag");
+  assert.equal(pjGroupLine([t("1"), t("2")]), "2 Kit tags");
+  assert.equal(pjEntries(items, false).length, items.length, "Emails tab: every email on its own line");
+  assert.ok(pjMinor({ kind: "mail" }) && pjMinor({ kind: "tag" }) && !["signup", "masterclass", "missed", "paid", "free", "refund", "batch", "session", "registered", "app", "call", "whatsapp", "meeting", "note", "dnc", "upcoming"].some(k => pjMinor({ kind: k })));
+  assert.ok(html.includes('pjEntries(items, pf !== "kit")') && html.includes('iconSvg("mail", 14)') && html.includes("state.pjGroups"));
+  assert.ok(html.includes(".pj-row:not(.pj-minor) .pj-body .pj-title { font-size: 15px; font-weight: 700; }"), "main events bold and bigger");
+  assert.ok(html.includes(".pj-minor .pj-body .pj-title { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }"), "small grey lines");
 });

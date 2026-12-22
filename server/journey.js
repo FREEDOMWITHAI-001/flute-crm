@@ -39,6 +39,26 @@ export async function learnerJourney(id) {
 }
 
 /**
+ * The person journey's order: oldest first by the real time (Kundan 22 Dec: a TagMango payment showed after the day's
+ * later lines). The times come written in different ways (UTC "Z", "+05:30", a day at 23:59), so they are compared as
+ * times, not as text. A purchase known only by its date (no time) sorts just after that day's masterclass line (IST day),
+ * or at the end of the day when there was no masterclass that day. Same time: the order they came in.
+ */
+export function personOrder(items) {
+  const ms = x => { const t = Date.parse(x.at); return Number.isFinite(t) ? t : 0; };
+  const istDay = t => new Date(t + 330 * 60_000).toISOString().slice(0, 10);
+  const mcAt = new Map(); // IST day -> the last masterclass line of that day
+  for (const x of items) if (x.key && (x.kind === "masterclass" || x.kind === "missed")) { const t = ms(x), d = istDay(t); if (!(mcAt.get(d) >= t)) mcAt.set(d, t); } // a masterclass line has its key (a missed Hackathon Sunday has none)
+  const key = x => {
+    const t = ms(x);
+    if (!((x.kind === "paid" || x.kind === "free") && (x.dateOnly || /T00:00:00/.test(String(x.at))))) return t;
+    const d = istDay(t);
+    return mcAt.has(d) ? mcAt.get(d) + 1 : Date.parse(`${d}T23:59:00+05:30`);
+  };
+  return items.map((x, i) => [key(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(r => r[2]);
+}
+
+/**
  * One person from start to end, oldest first (Sai 18 Dec): masterclass sign-ups, masterclasses, purchases, the Hackathon
  * journey when the same email/phone is a learner, Kit, GoSurila and WhatsApp. null when neither an email nor a phone is given.
  */
@@ -59,8 +79,6 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
     const same = sales.find(s => istDay(s.at) === istDay(x.at));
     if (same) { x.detail = [x.detail, same.detail].filter(Boolean).join(" · "); same.merged = true; }
   }
-  // a purchase sorts after that day's masterclass (dates only, no time)
-  const sortAt = x => (x.kind === "paid" && (x.dateOnly || /T00:00:00/.test(x.at)) ? istDay(x.at) + "T23:59" : x.at);
   // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
   const kitP = await kit.kitPerson(ems).catch(() => null);
   const kitItems = kitP && kitP.inKit ? [
@@ -95,6 +113,6 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
   const waItems = wa.map(m => ({ kind: "whatsapp", at: new Date(m.at).toISOString(),
     title: m.dir === "in" ? `WhatsApp from them: ${String(m.body || "").slice(0, 90)}` : `WhatsApp ${WA_ST[m.status] || "sent"}: ${String(m.template || m.body || "").slice(0, 90)}`,
     detail: [m.dir === "out" && m.byName ? `by ${m.byName}` : "", m.status === "failed" && m.fail ? m.fail : ""].filter(Boolean).join(" · ") }));
-  const items = [...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems].sort((a, b) => sortAt(a).localeCompare(sortAt(b)));
+  const items = personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems]);
   return { name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila };
 }

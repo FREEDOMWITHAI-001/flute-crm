@@ -444,6 +444,23 @@ export async function kitEmailContent(id, { fetchImpl = fetch } = {}) {
   contentMemo.set(id, out);
   return out;
 }
+// Kundan 22 Dec "See the email shows an error": when Kit can't give us the email, the frame shows a short page in plain
+// words (why, plus the subject and sent date from our saved copy) instead of a raw JSON error
+export function kitPreviewWhy(err) {
+  const m = String(err && err.message || err || "");
+  if (/refused the key|HTTP 40[13]\b/.test(m)) return "Kit did not accept our key.";
+  if (/HTTP 404/.test(m)) return "Kit does not have this email any more.";
+  if (/not connected/i.test(m)) return "Kit is not connected here.";
+  return "Kit could not be reached.";
+}
+export function kitPreviewProblemPage({ why, subject, sentAt, name } = {}) {
+  const e = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const subj = subject ? plainSubject(subject).split("(name)").join(name || "(name)") : "";
+  const when = sentAt && !Number.isNaN(Date.parse(sentAt)) ? new Date(sentAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
+  return `<p class="why"><b>This email can't be shown right now:</b> ${e(why || "Kit could not be reached.")}</p>`
+    + (subj ? `<p>The subject was: <b>${e(subj)}</b></p>` : "") + (when ? `<p class="sent">Sent ${e(when)}</p>` : "")
+    + `<p class="sent">Try again later.</p>`;
+}
 
 /** Who opened (or clicked) one email, with whether we know them (masterclass, bought). */
 export async function kitEmailPeople(id, kind = "opened") {

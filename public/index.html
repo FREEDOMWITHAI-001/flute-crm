@@ -1552,6 +1552,15 @@
     .pj-badge { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; vertical-align: 1px; } .pj-badge.ok { background: #E3F0EA; color: #1f6b45; } .pj-badge.no { background: #F3F4F6; color: #6b7280; }
     .pj-body .pj-ad { margin-top: 6px; max-width: 560px; } .pj-body .pj-ad p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pj-mail { margin: 8px 0 0 !important; }
+    /* Kundan 22 Dec: main events bold and a little bigger; Kit emails and tags small, light and grey; back-to-back ones fold */
+    .pj-row:not(.pj-minor) .pj-body .pj-title { font-size: 15px; font-weight: 700; }
+    .pj-row.pj-minor { padding: 1px 0 6px; } .pj-minor .pj-dot { width: 8px; height: 8px; margin: 4px 0 0 2px; box-shadow: 0 0 0 2px #fff; opacity: .7; }
+    .pj-minor .pj-t { font-size: 11px; padding-top: 0; } .pj-minor .pj-k { font-size: 10px; font-weight: 600; color: var(--text-muted); }
+    .pj-minor .pj-body .pj-title { font-size: 12.5px; font-weight: 400; color: var(--text-muted); } .pj-minor .pj-badge { font-size: 10px; padding: 0 6px; }
+    .pj-minor .kit-see { font-size: 11.5px; }
+    .pj-grp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border-subtle); border-radius: 999px; background: #F7F9FC; color: var(--text-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+    .pj-grp-btn:hover { background: #EEF3FA; color: #2f7fd1; } .pj-grp-btn small { font-size: 11px; opacity: .85; } .pj-car { font-size: 10px; }
+    .pj-row.pj-sub .pj-body { padding-left: 10px; border-left: 2px solid #E3EAF4; }
     @media (max-width: 640px) { .pj-row { grid-template-columns: 48px 12px minmax(0, 1fr); gap: 0 8px; } .pj-row::before { left: 61px; } .pj-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Sai 21 Dec "text not started from one line": labels in a row of boxes stay on one line, so the boxes line up */
     .dash-cols .dash-conv { align-items: center !important; } .dash-cols .dash-conv span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4444,6 +4453,7 @@
         megaphone: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>`,
         credit: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
         message: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+        mail: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>`,
         clock: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
         compass: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
         check: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`,
@@ -7693,6 +7703,24 @@
     document.addEventListener("click", e => window.mcCloseMenus && window.mcCloseMenus(e));
     document.addEventListener("keydown", e => window.mcCloseMenus && window.mcCloseMenus(e));
     window.pjEmailSend = b => openEmailSend({ label: b.dataset.n, idType: "email", rows: [{ id: b.dataset.e, name: b.dataset.n, email: b.dataset.e }], picked: [b.dataset.e] });
+    // ---- journey folding (Kundan 22 Dec): Kit emails and tags are the small lines; back-to-back ones become one group
+    const pjMinor = x => x.kind === "mail" || x.kind === "tag";
+    function pjEntries(items, fold = true) {
+      const out = [];
+      for (const x of items) {
+        const last = out[out.length - 1];
+        if (fold && pjMinor(x) && last && last.group) last.group.push(x);
+        else out.push(fold && pjMinor(x) ? { group: [x] } : { item: x });
+      }
+      return out.map(e => (e.group && e.group.length === 1 ? { item: e.group[0] } : e)); // one small line alone needs no group
+    }
+    const pjGroupId = g => `${g[0].kind}|${g[0].at}|${g[0].mailId || ""}`.replace(/[^\w|:.+-]/g, "");
+    function pjGroupLine(g) {
+      const mails = g.filter(x => x.kind === "mail"), opened = mails.filter(x => x.mail === "opened" || x.mail === "clicked").length, tags = g.length - mails.length;
+      return [mails.length ? `${mails.length} email${mails.length === 1 ? "" : "s"}` : "", mails.length ? `${opened} opened` : "", tags ? `${tags} ${mails.length ? "" : "Kit "}tag${tags === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    }
+    // ---- end journey folding
+    window.pjGroupToggle = id => { (state.pjGroups ||= {})[id] = !state.pjGroups[id]; render(); };
     function renderPerson(el, ctx) {
       const v = String(ctx.param || ""), kind = v.slice(0, 2), val = v.slice(2);
       if (!val || !["e:", "p:"].includes(kind)) { el.innerHTML = renderErrorCard(new ApiError(404, "That link isn't valid."), "", { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" }); return; }
@@ -7736,6 +7764,36 @@
       const MAIL_B = { clicked: ["Clicked", "ok"], opened: ["Opened", "ok"], sent: ["Not opened", "no"] };
       const dayHead = x => new Date(x.at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
       let lastDay = "";
+      // Kundan 22 Dec "the important events should be big, the reminders small ... grouped like an email logo with the number
+      // of emails, if they click it can expand": Kit emails and tags are small grey lines; back-to-back ones (no main event in
+      // between, any number of days) fold into one line "4 emails · 1 opened · 1 tag" that opens on a tap. Emails tab: no folding.
+      const canMc = allowedScreens().includes("masterclass"), canLearner = allowedScreens().includes("learner"); // no link that would be refused
+      const rowHtml = (x, opt = {}) => {
+        const minor = pjMinor(x);
+        const open = x.key && x.kind !== "upcoming" && canMc ? `<button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">See the class →</button>` : x.learnerId && canLearner ? `<a class="link-btn" href="#/learner/${Number(x.learnerId)}">Open →</a>` : "";
+        const mail = x.kind === "mail" && x.subject != null, mb = mail ? MAIL_B[x.mail] : null, isOpen = mail && x.mailId && state.kitMailOpen === Number(x.mailId);
+        const title = mail ? withName(x.subject) : x.kind === "tag" ? String(x.title || "").replace(/^Kit tag added: /, "") : x.title;
+        return `<li class="pj-row${minor ? " pj-minor" : ""}${opt.sub ? " pj-sub" : ""}" style="--c:${KIND_C[x.kind] || "#94a3b8"}">
+              <span class="pj-t">${opt.withDay ? `${esc(day(x))}${time(x) ? "<br>" : ""}` : ""}${esc(time(x))}</span><i class="pj-dot" aria-hidden="true"></i>
+              <div class="pj-body"><span class="pj-k">${esc(x.kind === "tag" ? "Kit tag added" : x.tag || TAG[x.kind] || "")}</span>
+                <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(title)}</b>${mb ? ` <span class="pj-badge ${mb[1]}">${mb[0]}</span>` : ""}
+                ${x.detail && !mail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
+                ${x.ad ? pjAdHtml(x.ad) : ""}
+                ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
+                ${mail && x.mailId ? `<button class="kit-see" onclick="kitMailToggle(${Number(x.mailId)})" aria-expanded="${!!isOpen}">${isOpen ? "Hide the email" : "See the email"}</button>` : ""}
+                ${isOpen ? `<iframe class="kit-mail kit-mail-in pj-mail" src="/api/kit/emails/${Number(x.mailId)}/preview${fn ? `?name=${encodeURIComponent(fn)}` : ""}" title="The email as they got it" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>` : ""}
+                ${x.by || open ? `<div class="pj-foot">${x.by ? `<small class="muted">by ${esc(x.by)}</small>` : ""}${open}</div>` : ""}</div></li>`;
+      };
+      const tlHtml = pjEntries(items, pf !== "kit").map(en => {
+        const x = en.group ? en.group[0] : en.item;
+        const dh = dayHead(x), head = dh !== lastDay ? `<li class="pj-day">${esc(dh)}</li>` : ""; lastDay = dh;
+        if (!en.group) return head + rowHtml(x);
+        const g = en.group, id = pjGroupId(g), last = g[g.length - 1], spans = day(x) !== day(last);
+        const isOpen = !!(state.pjGroups && state.pjGroups[id]);
+        return head + `<li class="pj-row pj-minor pj-grp" style="--c:#2f7fd1"><span class="pj-t">${esc(time(x))}</span><i class="pj-dot" aria-hidden="true"></i>
+              <div class="pj-body"><button class="pj-grp-btn" onclick="pjGroupToggle('${esc(id)}')" aria-expanded="${isOpen}">${iconSvg("mail", 14)} <span>${esc(pjGroupLine(g))}</span>${spans ? ` <small>${esc(day(x))} – ${esc(day(last))}</small>` : ""} <span class="pj-car">${isOpen ? "▴" : "▾"}</span></button></div></li>`
+          + (isOpen ? g.map(y => rowHtml(y, { sub: true, withDay: spans })).join("") : "");
+      }).join("");
       el.innerHTML = `
         <div class="pj-top"><button class="btn btn-sm" onclick="history.length > 1 ? history.back() : navigate('#/masterclass')">${iconSvg("chevronLeft", 14)} Back</button>
           ${d.learners && d.learners.length ? d.learners.map(l => `<a class="btn btn-sm" href="#/learner/${Number(l.id)}">Open in Hackathon →</a>`).join("") : ""}</div>
@@ -7751,22 +7809,7 @@
           <div class="pj-bar"><h3>Journey <small class="muted">· oldest first</small></h3>
             <div class="pj-bar-r">${shownPF.length > 2 ? `<div class="seg pj-seg" role="tablist">${shownPF.map(([k, [l]]) => `<button class="${pf === k ? "on" : ""}" onclick="state.personFilter='${k}'; render()">${esc(l)}</button>`).join("")}</div>` : ""}${d.email ? `<button class="btn btn-sm pj-send" onclick="pjEmailSend(this)" data-e="${esc(d.email)}" data-n="${esc(d.name || d.email)}">${iconSvg("message", 14)} Send email</button>` : ""}</div></div>
           ${pf === "kit" && kt ? `<div class="pj-mailsum"><b>${fmtNum(kt.sent || 0)} sent by Kit</b> · ${fmtNum(shownMails)} listed below${k.pending ? ` · ${fmtNum(k.pending)} still being read` : ""}${Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)) ? ` · ${fmtNum(Math.max(0, (kt.sent || 0) - shownMails - (k.pending || 0)))} from the automatic series (Kit doesn't say which)` : ""} · <b>${fmtNum(kt.opened || 0)}</b> opened · <b>${fmtNum(kt.clicked || 0)}</b> clicked</div>` : ""}
-          ${items.length ? `<ol class="pj-tl2">${items.map(x => {
-            const dh = dayHead(x), head = dh !== lastDay ? `<li class="pj-day">${esc(dh)}</li>` : ""; lastDay = dh;
-            const open = x.key && x.kind !== "upcoming" ? `<button class="link-btn" onclick="mcOpenSession('${esc(x.key)}')">See the class →</button>` : x.learnerId ? `<a class="link-btn" href="#/learner/${Number(x.learnerId)}">Open →</a>` : "";
-            const mail = x.kind === "mail" && x.subject != null, mb = mail ? MAIL_B[x.mail] : null, isOpen = mail && x.mailId && state.kitMailOpen === Number(x.mailId);
-            const title = mail ? withName(x.subject) : x.kind === "tag" ? String(x.title || "").replace(/^Kit tag added: /, "") : x.title;
-            return head + `<li class="pj-row" style="--c:${KIND_C[x.kind] || "#94a3b8"}">
-              <span class="pj-t">${esc(time(x))}</span><i class="pj-dot" aria-hidden="true"></i>
-              <div class="pj-body"><span class="pj-k">${esc(x.kind === "tag" ? "Kit tag added" : x.tag || TAG[x.kind] || "")}</span>
-                <b class="pj-title"${x.where ? ` title="${esc(x.where)}"` : ""}>${esc(title)}</b>${mb ? ` <span class="pj-badge ${mb[1]}">${mb[0]}</span>` : ""}
-                ${x.detail && !mail ? `<div class="pj-detail">${esc(x.detail)}</div>` : ""}
-                ${x.ad ? pjAdHtml(x.ad) : ""}
-                ${x.note ? `<div class="jr-note">"${esc(x.note)}"</div>` : ""}
-                ${mail && x.mailId ? `<button class="kit-see" onclick="kitMailToggle(${Number(x.mailId)})" aria-expanded="${!!isOpen}">${isOpen ? "Hide the email" : "See the email"}</button>` : ""}
-                ${isOpen ? `<iframe class="kit-mail kit-mail-in pj-mail" src="/api/kit/emails/${Number(x.mailId)}/preview${fn ? `?name=${encodeURIComponent(fn)}` : ""}" title="The email as they got it" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>` : ""}
-                ${x.by || open ? `<div class="pj-foot">${x.by ? `<small class="muted">by ${esc(x.by)}</small>` : ""}${open}</div>` : ""}</div></li>`;
-          }).join("")}</ol>` : `<p class="muted">Nothing of this kind.</p>`}
+          ${items.length ? `<ol class="pj-tl2">${tlHtml}</ol>` : `<p class="muted">Nothing of this kind.</p>`}
         </section>`;
     }
 
@@ -9072,6 +9115,14 @@
     // (Saturday). Each has its own 45-minute mark. Tabs like Hackathon: Overview (the groups), Lists, Sessions, Sources.
     // Kundan's plan: last 30 days first, month on month beside it, every split by source. Every number and bar opens people.
     const mcState = () => (state.mc ||= { type: "all", period: "30", tab: "overview", group: "missed", key: "", src: "", q: "", limit: 100, sess: null, at: null });
+    // the class asked for by "See the class" shows whatever type / period was picked before (Kundan 22 Dec)
+    function mcFixSess(d, st) {
+      const r = d.rows.find(x => x.key === st.pendSess); st.pendSess = null;
+      if (!r) return;
+      if (st.type !== "all" && st.type !== r.market) st.type = r.market;
+      if (st.one && st.one !== r.key) st.one = "";
+      if (!mcPeriod(mcRowsOf(d, st.type), st.period).cur.some(x => x.key === r.key)) st.period = r.day.slice(0, 7);
+    }
     const MC_TYPES = [["all", "All three"], ["india", "India 11 am"], ["repeat", "Retarget India 8 pm"], ["intl", "International"]];
     const MC_TYPE_SHORT = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
     const MC_TYPE_COLOR = { india: "#2f6f4f", repeat: "#b8641f", intl: "#2457a6" };
@@ -9229,6 +9280,7 @@
       const r = need("masterclass", () => getJSON("/api/masterclass"));
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message || "Couldn't load the masterclasses. Reload the page.") : "Loading the masterclasses…"}</p></section>`; return; }
       const d = r.data, st = mcState();
+      if (st.pendSess) mcFixSess(d, st); // "See the class" from a journey before the masterclasses had loaded
       if (st.tab === "months") st.tab = "overview"; // the Months tab is gone (Sai 19 Dec); week by week is on Overview
       clearTimeout(mcPollTimer);
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
@@ -9800,7 +9852,10 @@
       mcPickKey(k) { Object.assign(mcState(), { key: k, limit: 100 }); render(); },
       mcPickSrc(s) { Object.assign(mcState(), { src: s, limit: 100 }); pgReset("mcl"); render(); },
       mcSrcSource(s) { Object.assign(mcState(), { src: s, srcDim: "source", limit: 100 }); render(); },
-      mcOpenSession(key) { Object.assign(mcState(), { tab: "sessions", sess: key, at: null, q: "", limit: 100 }); const d = store.data.get("masterclass"), r = d && d.rows.find(x => x.key === key); if (r) { const st = mcState(); if (st.type !== "all" && st.type !== r.market) st.type = r.market; if (!mcPeriod(mcRowsOf(d, st.type), st.period).cur.some(x => x.key === key)) st.period = r.day.slice(0, 7); } render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+      // Kundan 22 Dec "See the class does nothing": from a person's journey it opens Masterclass › Sessions with that class
+      // picked; when the masterclass list isn't loaded yet, its type and period are set once it arrives (pendSess)
+      mcOpenSession(key) { const st = mcState(); Object.assign(st, { tab: "sessions", sess: key, at: null, q: "", limit: 100, pendSess: key }); const d = store.data.get("masterclass"); if (d) mcFixSess(d, st);
+        if (getRoute().screen !== "masterclass") navigate("#/masterclass"); else render(); window.scrollTo({ top: 0, behavior: "smooth" }); },
       mcAt(iso) { Object.assign(mcState(), { at: iso, q: "", limit: 100 }); pgReset("mcroom"); render(); if (iso) setTimeout(() => document.getElementById("mc-people")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); },
       kitMailToggle(id) { state.kitMailOpen = state.kitMailOpen === id ? null : id; render(); },
       mcMore() { mcState().limit += 200; render(); },
