@@ -1,0 +1,174 @@
+// Payment gateways + ROAS (Sai 22 Dec: "connect the payment platform so that we can showcase ROAS in the masterclass
+// section"). A pretend Razorpay and Cashfree answer here: the real ones are never called. Razorpay is only asked with GET;
+// Cashfree only with its reconciliation search (POST /pg/recon), never anything that creates or changes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { initDb, q } from "../server/db.js";
+import * as pay from "../server/payments.js";
+
+await initDb({ url: "", dataDir: ":memory:" });
+
+const rzpItems = [
+  { id: "pay_1", status: "captured", amount: 699900, amount_refunded: 0, currency: "INR", email: "a@x.com", contact: "+919800000001", created_at: Date.parse("2026-12-13T08:00:00Z") / 1000, notes: { email: "a@x.com" }, description: "", order_id: "o1" },
+  { id: "pay_2", status: "failed", amount: 699900, currency: "INR", email: "b@x.com", contact: "", created_at: Date.parse("2026-12-13T09:00:00Z") / 1000, notes: [] },
+  { id: "pay_3", status: "captured", amount: 99900, amount_refunded: 0, currency: "INR", email: "c@x.com", contact: "", created_at: Date.parse("2026-12-14T09:00:00Z") / 1000, notes: { package: "christmas_tunes" }, description: "Christmas Tunes" },
+  { id: "pay_4", status: "refunded", amount: 699900, amount_refunded: 699900, currency: "INR", email: "d@x.com", contact: "", created_at: Date.parse("2026-12-14T10:00:00Z") / 1000, notes: {} }
+];
+const calls = [];
+const fakeFetch = async (url, opts) => {
+  calls.push({ method: opts.method, host: url.host, path: url.pathname, body: opts.body ? JSON.parse(opts.body) : null });
+  if (url.host === "api.razorpay.com") {
+    const skip = Number(url.searchParams.get("skip")), count = Number(url.searchParams.get("count"));
+    // 100 a page: pretend there are 102 by repeating the first 2 on page 2 under new ids
+    const all = [...rzpItems, ...Array.from({ length: 98 }, (_, i) => ({ ...rzpItems[1], id: `pay_f${i}` })), { ...rzpItems[0], id: "pay_p2", email: "e@x.com", contact: "" }, { ...rzpItems[1], id: "pay_f99" }];
+    return { status: 200, json: async () => ({ entity: "collection", count: Math.min(count, all.length - skip), items: all.slice(skip, skip + count) }) };
+  }
+  if (url.host === "api.cashfree.com") {
+    const b = JSON.parse(opts.body);
+    if (b.filters.start_date.startsWith("2026-12-01") && !b.pagination.cursor) return { status: 200, json: async () => ({ cursor: "c2", data: [
+      { event_type: "PAYMENT", event_status: "SUCCESS", cf_payment_id: "cf1", event_amount: 6999, event_currency: "INR", customer_email: "f@x.com", customer_phone: "9800000006", event_time: "2026-12-13T12:00:00+05:30", order_id: "co1" },
+      { event_type: "PAYMENT", event_status: "FAILED", cf_payment_id: "cf2", event_amount: 6999, event_currency: "INR", customer_email: "g@x.com", event_time: "2026-12-13T12:00:00+05:30" }] }) };
+    if (b.pagination.cursor === "c2") return { status: 200, json: async () => ({ cursor: null, data: [
+      { event_type: "PAYMENT", event_status: "SUCCESS", cf_payment_id: "cf3", event_amount: 6999, event_currency: "INR", customer_email: "h@x.com", customer_phone: "", event_time: "2026-12-14T12:00:00+05:30" },
+      { event_type: "REFUND", event_status: "SUCCESS", cf_payment_id: "cf3", event_amount: 6999 },
+      { event_type: "SETTLEMENT", event_status: "PAID", event_amount: 13998 }] }) };
+    return { status: 200, json: async () => ({ cursor: null, data: [] }) };
+  }
+  throw new Error("unexpected call " + url);
+};
+const env = { RAZORPAY_KEY_ID: "rzp_test", RAZORPAY_KEY_SECRET: "s", CASHFREE_APP_ID: "cf", CASHFREE_SECRET_KEY: "s" };
+
+test("RULE payments: no keys = not connected, nothing is called (Sai 22 Dec, keys env-gated)", async () => {
+  assert.deepEqual(await pay.syncPayments({ env: {}, fetchImpl: () => { throw new Error("called"); } }), { configured: false });
+  const st = await pay.paymentsStatus({});
+  assert.deepEqual(st.map(g => [g.id, g.connected]), [["razorpay", false], ["cashfree", false]]);
+});
+
+test("RULE payments: Razorpay read with GET only, every page; Cashfree only its reconciliation search; captured kept, refunds marked", async () => {
+  const r = await pay.syncPayments({ env, fetchImpl: fakeFetch, since: "2026-12-01", until: "2026-12-20" });
+  assert.deepEqual(r.gateways.map(g => [g.gateway, g.read]), [["razorpay", 4], ["cashfree", 2]], "failed / created payments are not money");
+  assert.ok(calls.filter(c => c.host === "api.razorpay.com").every(c => c.method === "GET"), "Razorpay: GET only");
+  assert.equal(calls.filter(c => c.host === "api.razorpay.com").length, 2, "the second page is read too");
+  assert.ok(calls.filter(c => c.host === "api.cashfree.com").every(c => c.method === "POST" && c.path === "/pg/recon"), "Cashfree: only the reconciliation search");
+  assert.ok(calls.filter(c => c.host === "api.cashfree.com").every(c => (Date.parse(c.body.filters.end_date) - Date.parse(c.body.filters.start_date)) / 864e5 < 31), "30 days a request at most");
+  const rows = await q(`SELECT gateway, payment_id, amount::float, status, email FROM pay_payments ORDER BY gateway, payment_id`);
+  assert.deepEqual(rows.map(x => [x.payment_id, x.amount, x.status]), [["cf1", 6999, "captured"], ["cf3", 6999, "refunded"], ["pay_1", 6999, "captured"], ["pay_3", 999, "captured"], ["pay_4", 6999, "refunded"], ["pay_p2", 6999, "captured"]], "paise turned into rupees");
+  // reading again replaces (no doubles)
+  await pay.syncPayments({ env, fetchImpl: fakeFetch, since: "2026-12-01", until: "2026-12-20" });
+  assert.equal(Number((await q(`SELECT count(*)::int n FROM pay_payments`))[0].n), 6);
+  const st = await pay.paymentsStatus(env);
+  assert.deepEqual(st.map(g => [g.id, g.connected, g.rows, g.syncedTo]), [["razorpay", true, 4, "2026-12-20"], ["cashfree", true, 2, "2026-12-20"]]);
+});
+
+test("RULE Silver on a gateway = Rs 6,999 / 4,999 / 7,999 or a package that says Silver (Rs 1,000+); other products never (22 Dec real data)", () => {
+  const p = (amount, x = {}) => ({ status: "captured", currency: "INR", amount, description: "", notes: {}, ...x });
+  assert.equal(pay.isSilverPayment(p(6999)), true);
+  assert.equal(pay.isSilverPayment(p(6999, { description: "QRv2 Payment" })), true);
+  assert.equal(pay.isSilverPayment(p(3499, { description: "Foundation", notes: { package: "silver" } })), true, "a Silver package at another price");
+  assert.equal(pay.isSilverPayment(p(999, { description: "Christmas Tunes", notes: { package: "christmas_tunes" } })), false);
+  assert.equal(pay.isSilverPayment(p(24999, { description: "All Levels Recording + Evaluations", notes: { package: "all_access" } })), false);
+  assert.equal(pay.isSilverPayment(p(1, { description: "Silver", notes: { package: "foundation_access" } })), false, "a Rs 1 test");
+  assert.equal(pay.isSilverPayment(p(100, { description: "Order payment" })), false, "a flute order");
+  assert.equal(pay.isSilverPayment(p(6999, { status: "refunded" })), false, "refunded never counts");
+  assert.equal(pay.isSilverPayment(p(2366, { currency: "USD" })), false);
+});
+
+test("RULE gateway vs sales sheet: a RAZOR / DIRECT Rs 0 row gets the payment's amount; a payment with no sheet row near it is a worklist only", () => {
+  const sales = [
+    { source_key: "s1", email: "A@x.com", phone: "", paid_on: "2026-12-14", amount: 0, currency: "INR", paid_via: "Razorpay" }, // RAZOR coupon
+    { source_key: "s2", email: "b@x.com", phone: "", paid_on: "2026-12-13", amount: 6999, currency: "INR", paid_via: "TagMango" },
+    { source_key: "s3", email: "", phone: "+91 98000 00003", paid_on: "2026-12-13", amount: 0, currency: "INR", paid_via: "Free coupon" },
+    { source_key: "s4", email: "late@x.com", phone: "", paid_on: "2026-12-25", amount: 0, currency: "INR", paid_via: "Direct" }
+  ];
+  const g = (id, email, phone, at, amount = 6999) => ({ gateway: "razorpay", payment_id: id, email, phone, paid_at: at, amount, currency: "INR", status: "captured", description: "", notes: {} });
+  const r = pay.matchPayments([
+    g("p1", "a@x.com", "", "2026-12-13T08:00:00Z"), // fills s1 (1 day apart)
+    g("p2", "b@x.com", "", "2026-12-13T08:00:00Z"), // checks s2 (has its own amount)
+    g("p3", "", "9800000003", "2026-12-13T08:00:00Z"), // a free coupon row is not "paid outside TagMango": matched only
+    g("p4", "late@x.com", "", "2026-12-13T08:00:00Z"), // 12 days from its sheet row: not the same purchase
+    g("p5", "new@x.com", "", "2026-12-13T08:00:00Z"), // nowhere in the sheet
+    g("p6", "a@x.com", "", "2026-12-13T09:00:00Z", 999) // not Silver: ignored
+  ], sales);
+  assert.equal(r.silver, 5);
+  assert.deepEqual([...r.fills.keys()], ["s1"]);
+  assert.equal(r.matched, 3);
+  assert.deepEqual(r.notInSheet.map(x => [x.payment_id, x.elsewhere]), [["p4", true], ["p5", false]]);
+});
+
+test("RULE ROAS money = the Bought Silver people only, each once; sheet amount first, else the gateway; no amount = counted apart, never guessed (Sai 22 Dec)", () => {
+  const peopleByKey = new Map([
+    ["india:2026-12-13", [
+      { ids: ["e:a@x.com"], paid: "paid", source: "Facebook / Instagram ads" }, // sheet Rs 6,999
+      { ids: ["e:r@x.com", "p:9800000002"], paid: "paid", source: "Organic" }, // RAZOR Rs 0 row + Razorpay 6,999
+      { ids: ["e:t@x.com"], paid: "paid", source: "Facebook / Instagram ads" }, // TagMango only: no amount
+      { ids: ["e:n@x.com"], paid: "none", source: "Organic" }, // did not buy
+      { ids: ["e:old@x.com"], paid: "already", source: "Organic" }]], // bought before: never here
+    ["repeat:2026-12-13", [{ ids: ["e:a@x.com"], paid: "paid", source: "Facebook / Instagram ads" }]], // same person at 8 pm: once
+    ["intl:2026-12-12", [{ ids: ["e:u@x.com"], paid: "paid", source: "Facebook / Instagram ads" }]] // $299
+  ]);
+  const sales = [
+    { source_key: "1", email: "a@x.com", phone: "", paid_on: "2026-12-13", amount: 6999, currency: "INR", paid_via: "TagMango" },
+    { source_key: "1b", email: "a@x.com", phone: "", paid_on: "2026-12-30", amount: 6999, currency: "INR", paid_via: "TagMango" }, // after the 7 days
+    { source_key: "2", email: "r@x.com", phone: "", paid_on: "2026-12-14", amount: 0, currency: "INR", paid_via: "Razorpay" },
+    { source_key: "3", email: "u@x.com", phone: "", paid_on: "2026-12-13", amount: 299, currency: "USD", paid_via: "TagMango" },
+    { source_key: "4", email: "n@x.com", phone: "", paid_on: "2026-12-14", amount: 0, currency: "INR", paid_via: "Free coupon" }
+  ];
+  const payments = [{ gateway: "razorpay", payment_id: "x", email: "", phone: "+919800000002", paid_at: "2026-12-14T05:00:00Z", amount: 6999, currency: "INR", status: "captured", description: "", notes: {} }];
+  const m = pay.moneyOf({ keys: [...peopleByKey.keys()], peopleByKey, sales, payments });
+  assert.deepEqual(m.total, { buyers: 4, revenue: 6999 + 6999 + 299 * pay.USD_INR, noAmount: 1, extraPeople: 0, extraRevenue: 0 });
+  assert.deepEqual(m.byMarket.india, { buyers: 3, revenue: 13998, noAmount: 1, extraPeople: 0, extraRevenue: 0 }, "India 11 am + its 8 pm Retarget together");
+  assert.deepEqual(m.groups.map(g => [g.key, g.buyers, g.revenue]).sort(), [["india:2026-12-13", 3, 13998], ["intl:2026-12-12", 1, 25415]]);
+  const fb = pay.moneyOf({ keys: [...peopleByKey.keys()], peopleByKey, sales, payments, src: "fb" });
+  assert.deepEqual([fb.total.buyers, fb.total.revenue, fb.total.noAmount], [3, 6999 + 25415, 1], "Facebook / Instagram buyers only");
+  assert.equal(pay.toInr(10, "EUR"), 10 * pay.EUR_INR);
+  assert.equal(pay.groupOf("repeat:2026-12-13"), "india:2026-12-13");
+});
+
+test("RULE ROAS: a person the sheet shows at Rs 0 (RAZOR) who is not in Bought is shown apart, not added to Bought's money", () => {
+  const peopleByKey = new Map([["india:2026-12-13", [{ ids: ["e:z@x.com"], paid: "none", source: "Organic" }]]]);
+  const sales = [{ source_key: "z", email: "z@x.com", phone: "", paid_on: "2026-12-15", amount: 0, currency: "INR", paid_via: "Razorpay" }];
+  const payments = [{ gateway: "razorpay", payment_id: "zz", email: "z@x.com", phone: "", paid_at: "2026-12-15T05:00:00Z", amount: 6999, currency: "INR", status: "captured", description: "", notes: {} }];
+  const m = pay.moneyOf({ keys: ["india:2026-12-13"], peopleByKey, sales, payments });
+  assert.deepEqual(m.total, { buyers: 0, revenue: 0, noAmount: 0, extraPeople: 1, extraRevenue: 6999 });
+  // without the gateway payment the Rs 0 row is nothing
+  assert.deepEqual(pay.moneyOf({ keys: ["india:2026-12-13"], peopleByKey, sales, payments: [] }).total.extraPeople, 0);
+});
+
+test("RULE ROAS report: Meta spend of each masterclass's window ÷ its Silver money; India and its 8 pm Retarget share the India ads", async () => {
+  const { ensureMetaTables } = await import("../server/meta.js");
+  await ensureMetaTables();
+  await q(`INSERT INTO mc_meta_accounts (account_id, name, currency, market) VALUES ('act_i', 'Flutefingers', 'INR', 'india'), ('act_x', 'Flutefingers International', 'INR', 'intl')`);
+  await q(`INSERT INTO mc_meta_daily (day, account_id, ad_id, spend) VALUES ('2026-12-07','act_i','a1',1000), ('2026-12-13','act_i','a1',1000), ('2026-12-06','act_i','a1',500),
+    ('2026-12-12','act_x','x1',2000), ('2026-12-13','act_x','x1',9999)`);
+  const person = (email, paid) => ({ name: "", email, ids: [`e:${email}`], paid, source: "Organic" });
+  await q(`INSERT INTO mc_report (key, row, people, curve, built_at) VALUES ('india:2026-12-13', '{}', $1, '{}', now()), ('repeat:2026-12-13', '{}', $2, '{}', now()), ('intl:2026-12-12', '{}', $3, '{}', now())`,
+    [JSON.stringify([person("pay1@x.com", "paid"), person("no@x.com", "none")]), JSON.stringify([person("pay2@x.com", "paid")]), JSON.stringify([person("i@x.com", "paid")])]);
+  await q(`INSERT INTO mc_sales (source_key, sheet, email, paid_on, amount, currency, paid_via) VALUES ('r1','L1','pay1@x.com','2026-12-13',6999,'INR','TagMango'), ('r2','L1','pay2@x.com','2026-12-13',4999,'INR','TagMango'), ('r3','L1','i@x.com','2026-12-12',299,'USD','TagMango')`);
+  const all = ["india:2026-12-06", "india:2026-12-13", "repeat:2026-12-13", "intl:2026-12-05", "intl:2026-12-12"];
+  const r = await pay.roasReport(["india:2026-12-13", "repeat:2026-12-13", "intl:2026-12-12"], all);
+  const g = Object.fromEntries(r.groups.map(x => [x.key, x]));
+  assert.deepEqual([g["india:2026-12-13"].from, g["india:2026-12-13"].to, g["india:2026-12-13"].spend], ["2026-12-07", "2026-12-13", 2000], "the days after the previous India masterclass up to its own day");
+  assert.equal(g["india:2026-12-13"].revenue, 11998);
+  assert.equal(g["india:2026-12-13"].roas, 6);
+  assert.deepEqual([g["intl:2026-12-12"].spend, g["intl:2026-12-12"].revenue, g["intl:2026-12-12"].roas], [2000, 25415, 12.71], "International against its own account; $ at USD_INR");
+  assert.deepEqual([r.total.spend, r.total.revenue, r.total.roas], [4000, 37413, 9.35]);
+  assert.equal(r.groups.length, 2, "the Retarget is not a masterclass of its own here");
+  // a masterclass with no Meta spend read for its window: ROAS unknown, left out of the totals (never guessed)
+  const r2 = await pay.roasReport(["india:2026-12-13", "repeat:2026-12-13", "intl:2026-12-12", "intl:2026-12-05"], all);
+  assert.equal(r2.groups.find(x => x.key === "intl:2026-12-05").roas, null);
+  assert.deepEqual([r2.total.spend, r2.total.revenue, r2.total.noSpend, r2.total.masterclasses], [4000, 37413, 1, 2]);
+});
+
+test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads box stays hidden (Sai 21 Dec); Setup shows the gateways", async () => {
+  const html = (await import("node:fs")).readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /const SHOW_META_ADS = false;/);
+  assert.match(html, /\$\{isAdmin\(\) \? mcRoasHtml\(P\) : ""\}/);
+  assert.match(html, /tile\("ROAS", mcX\(t\.roas\)/);
+  assert.match(html, /ROAS unknown: no Meta ad spend has been read/);
+  assert.match(html, /Not connected — add keys/);
+  // Sai 22 Dec: its own tab, Admins only, no count on the label; the Overview card opens it; Sources keeps the old box hidden
+  assert.match(html, /\["roas", "Ads & ROAS"\]\]\.filter\(\(\[id\]\) => \(id !== "lists" && id !== "roas"\) \|\| isAdmin\(\)\)/);
+  assert.match(html, /onclick="mcTab\('roas'\)"/);
+  assert.match(html, /return html \+ mcAdsHtml\(P, true\) \+ mcPayCheckHtml\(\);/);
+  assert.match(html, /sources: \(d, P\) => \(isAdmin\(\) \? mcAdsHtml\(P\) : ""\)/);
+});

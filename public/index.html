@@ -1323,6 +1323,17 @@
     .mc-cell { background: none; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; text-align: left; font: inherit; cursor: pointer; }
     .mc-cell:hover { border-color: var(--accent, #2457a6); background: var(--accent-soft, #eef4fc); }
     .mc-cell small { color: var(--text-muted); } .mc-cell-b { color: #2f6f4f; font-size: 12.5px; }
+    /* Ads money line (Sai 22 Dec, ROAS): one small line under the numbers; the eye opens how it is worked out */
+    .mc-roas-card { margin-top: 12px; } .mc-roas-card .mc-tiles.mc-roas-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .mc-roas-tiles .gs-tile { cursor: default; } .mc-roas-tiles .gs-tile:first-child b { color: #1f6b45; }
+    .mc-roas-card .mc-ads-h { flex-wrap: wrap; } .mc-roas-go { margin-left: auto; font-size: 13px; font-weight: 500; }
+    .mc-roas-t td:first-child small { white-space: normal; }
+    @media (max-width: 640px) { .mc-roas-win { display: none; } .mc-roas-t th:nth-child(6), .mc-roas-t td:nth-child(6) { display: none; } .mc-roas-t td, .mc-roas-t th { padding-left: 6px; padding-right: 6px; } }
+    .mc-roas-line { margin: 8px 2px 0; font-size: 12.5px; color: var(--text-secondary); }
+    @media (max-width: 900px) { .mc-roas-card .mc-tiles.mc-roas-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } } /* phone: 2 + 2, not 3 + 1 */
+    .mc-roas-note { margin: 8px 2px 0; font-size: 12.5px; color: var(--text-muted); } .mc-roas-note ul { margin: 0; padding-left: 18px; } .mc-roas-note li { margin: 2px 0; }
+    .mc-cell-r { color: #2457a6; font-size: 12px; }
+    .pay-gw { display: grid; gap: 8px; } .pay-gw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
     .mc-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
     .mc-dline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0; font-size: 12.5px; } .mc-dline span { min-width: 92px; color: var(--text-muted); }
     .mc-chip { border-color: var(--border-strong, #cbd5e1) !important; }
@@ -9252,10 +9263,14 @@
         "The filters at the top decide every number on every tab; Lists only adds which group to show.",
         "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
         "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
-        "Then each masterclass, month on month, where they came from and week by week. Meta ad money is on the Sources tab.",
+        "Then each masterclass, month on month, where they came from and week by week.",
+        "Ads money (Admins): Meta spend, the Silver money of the people in Bought Silver (sales sheet, Razorpay, Cashfree) and ROAS = sales ÷ spend; the eye says how.",
         "Read from Zoom, the sign-up and sales sheets, TagMango and Meta; nothing is changed there."],
       lists: ["The people behind any number: pick a group, a masterclass and a source, search, download a CSV.", "Each name opens that person's whole journey: every sign-up, masterclass and purchase."],
       sessions: ["One masterclass minute by minute: how many were in the room each minute, with doors, start, 45-minute mark, pitch and payments open marked.", "Tap the line to see who was in the room at that minute."],
+      roas: ["Spent: Meta ads, the days after the previous masterclass of the same type up to its day (India 11 am and the 8 pm Retarget share the India ads; International has its own account).",
+        "Silver sales: the money of the people counted in Bought Silver (bought on the day or up to 7 days after): the sales sheet amount, or the Razorpay / Cashfree payment when the sheet shows ₹0 (RAZOR / DIRECT coupon). Dollars at ₹85. A buyer with no amount anywhere is not guessed.",
+        "ROAS = Silver sales ÷ spend. The campaigns and the Razorpay / Cashfree check are below. Read only."],
       sources: ["Meta ads: what was spent (read from Meta) for the masterclasses in the Period, next to the real people from the sign-up sheets who came from those ads; cost per sign-up, per person who came, per buyer; each campaign.", "Each source (Facebook, YouTube, organic, Zoom only), platform, placement or sheet: registered, came, stayed 45+ min, bought. Tap a bar to see those people."]
     };
     const MC_TAB_HELP = {
@@ -9263,6 +9278,7 @@
       lists: "The people behind any number: pick a group, a masterclass and a source; search; download the list.",
       sessions: "One masterclass minute by minute: how many were in the room at each minute; tap the line to see who was there.",
       sources: "Each source (Facebook, YouTube, organic…), platform, placement or sheet: registered, came, stayed 45+ min, bought.",
+      roas: "Meta ad spend against Silver sales: ROAS for each masterclass, the campaigns, and the Razorpay / Cashfree check.",
     };
     // Pointer 5 (19 Dec): each source's own age - the sign-up sheets, the sales sheet, TagMango (the oldest tab of each counts)
     function mcFreshness(d) {
@@ -9282,6 +9298,7 @@
       const d = r.data, st = mcState();
       if (st.pendSess) mcFixSess(d, st); // "See the class" from a journey before the masterclasses had loaded
       if (st.tab === "months") st.tab = "overview"; // the Months tab is gone (Sai 19 Dec); week by week is on Overview
+      if (st.tab === "roas" && !isAdmin()) st.tab = "overview"; // Ads & ROAS: Admins only (spend and money)
       clearTimeout(mcPollTimer);
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
       const all = mcRowsOf(d, st.type).map(mcSrcRow);
@@ -9297,11 +9314,11 @@
         : d.syncedAt ? `Zoom <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}${mcFreshness(d)}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs" aria-label="Masterclass pages">
-          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"]].filter(([id]) => id !== "lists" || isAdmin())
+          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
             .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${esc(l)}</button>`).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
-        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
+        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
         ${(() => {
           // Kundan's review 21 Dec (section 13, pointers 4, 41, 43, 44): the type as a switch, the period as a button that
           // says its value (presets one click away), session and source behind one Filters button with a count, and a chip
@@ -9340,10 +9357,10 @@
         })()}
         `;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
-      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P) }[st.tab] || mcOverviewHtml)(d, P, all); }
+      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P), roas: mcRoasTabHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
-      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
+      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources, roas: mcDrawRoas }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
     }
 
     // ---------- Overview: the numbers, the groups, each masterclass, week by week, month on month
@@ -9374,6 +9391,7 @@
         </div>
         ${""/* Sai 21 Dec: the Coming up line is taken off */}
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
+        ${isAdmin() ? mcRoasHtml(P) : ""}
         <div class="mc-split"><section class="card">
           ${(() => {
             // Sai 19 Dec "how many registered, how many joined the same session, the next session and the retarget": the
@@ -9400,6 +9418,102 @@
         <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
         ${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), st.period))}`;
     }
+    // Ads money (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): one
+    // small line under the numbers - Meta spend, the Silver money of the same buyers as Bought Silver, ROAS = sales ÷ spend.
+    // Follows the Period, the Masterclass type and the Source (all sources, or Facebook / Instagram ads only). Admins only.
+    const mcRoasSrc = () => ({ all: "all", fb: "fb" })[mcState().srcF || "all"] || null;
+    const mcRoasData = (keys, src) => { const k = [...keys].sort(); return need(`masterclass:roas:${src}:${k.join(",")}`, () => getJSON(`/api/masterclass/roas?src=${src}&keys=${encodeURIComponent(k.join(","))}`)); };
+    const mcX = n => (n == null ? "–" : `${n.toFixed(n >= 10 ? 0 : 1)}×`);
+    function mcRoasHtml(P, inTab = false) {
+      const src = mcRoasSrc();
+      if (!src || !P.cur.length) return "";
+      const r = mcRoasData(P.cur.map(x => x.key), src), st = mcState();
+      if (!r.data) return r.error ? "" : `<section class="card mc-roas-card"><p class="muted" style="margin:0;">Ads money: working it out…</p></section>`;
+      const a = r.data, t = a.total;
+      if (!a.metaConnected) return "";
+      // Sai 22 Dec "better UI and correct info": a card like the others - four numbers, one plain line, the how behind the eye
+      const gw = a.gateways || [], on = gw.filter(g => g.connected);
+      const mk = (id, label, f) => { const m = a.byMarket[id]; return m && m.masterclasses ? `${label}: ${f(m)}` : ""; };
+      const split = f => [mk("india", "India 11 am + 8 pm", f), mk("intl", "International", f)].filter(Boolean).join("\n");
+      const known = t.buyers - t.noAmount;
+      const tile = (label, val, sub, hover) => `<div class="gs-tile mc-tile" title="${esc(hover)}"><span class="k-l">${esc(label)}</span><b class="tabular">${val}</b><small>${sub}</small></div>`;
+      const open = (a.groups || []).filter(g => g.open && g.spend > 0).map(g => mcDay(g.day));
+      const nis = st.roasOpen ? need("payments:not-in-sheet", () => getJSON("/api/payments/not-in-sheet")) : null;
+      if (!t.masterclasses) return `<section class="card mc-roas-card"><h3 class="mc-h">Ads money</h3><p class="muted" style="margin:0;">ROAS unknown: no Meta ad spend has been read for these masterclasses.</p></section>`;
+      return `<section class="card mc-roas-card"><h3 class="mc-h mc-ads-h">${inTab ? "" : `<button class="mc-help-btn ${st.roasOpen ? "on" : ""}" onclick="mcState().roasOpen = !mcState().roasOpen; render()" aria-pressed="${!!st.roasOpen}" aria-label="How the ads money is worked out" title="How it is worked out">${iconSvg("eye", 15)}</button>`}Ads money${src === "fb" ? " <small>· Facebook / Instagram buyers only</small>" : ""}${inTab ? "" : `<button class="gs-link mc-roas-go" onclick="mcTab('roas')">Each masterclass →</button>`}</h3>
+        <div class="gs-tiles mc-tiles mc-roas-tiles">
+          ${tile("ROAS", mcX(t.roas), "Silver sales ÷ ad spend", split(m => `${mcX(m.roas)} (${mcRs(m.revenue)} ÷ ${mcRs(m.spend)})`))}
+          ${tile("Spent on Meta ads", mcRs(t.spend), `${fmtNum(t.masterclasses)} masterclass week${t.masterclasses === 1 ? "" : "s"}`, split(m => mcRs(m.spend)))}
+          ${tile("Silver sales", mcRs(t.revenue), "of the Bought Silver people", split(m => mcRs(m.revenue)))}
+          ${tile("Buyers with an amount", fmtNum(known), t.noAmount ? `${fmtNum(t.noAmount)} more with no amount` : "every amount known", split(m => `${fmtNum(m.buyers - m.noAmount)} of ${fmtNum(m.buyers)}`))}
+        </div>
+        <p class="mc-roas-line">Meta ad spend against the Silver money of the same masterclasses' buyers${open.length ? ` · sales still coming in for ${esc(open.join(", "))}` : ""}${t.noSpend ? ` · ${fmtNum(t.noSpend)} masterclass${t.noSpend === 1 ? "" : "es"} with no ad spend read left out` : ""}</p>
+        ${st.roasOpen && !inTab ? `<div class="mc-roas-note"><ul>
+          <li>Spent: Meta ads, the days after the previous masterclass of the same type up to the masterclass day. India 11 am and the 8 pm Retarget share the India ads; International has its own account.</li>
+          <li>Silver sales: the people counted in Bought Silver (bought on the day or up to ${fmtNum(a.paidDays)} days after; each person once). Each one's sales sheet amount, or their Razorpay / Cashfree payment when the sheet shows ₹0 (RAZOR / DIRECT coupon). Dollars at ₹${fmtNum(a.usdInr)}, euros at ₹${fmtNum(a.eurInr)}.</li>
+          ${t.noAmount ? `<li>${fmtNum(t.noAmount)} buyer${t.noAmount === 1 ? "" : "s"} with no amount anywhere (TagMango only): not in the money, not guessed.</li>` : ""}
+          ${t.extraPeople ? `<li>Not counted: ${fmtNum(t.extraPeople)} people the sheet shows at ₹0 who are not in Bought Silver but paid ${mcRs(t.extraRevenue)} on Razorpay / Cashfree (ROAS with them ${mcX(t.roasWith)}).</li>` : ""}
+          <li>${gw.map(g => `${esc(g.name)}: ${g.connected ? (g.syncedAt ? `read ${esc(relTime(g.syncedAt))}` : "not read yet") : "not connected"}${g.error ? ` <span class="bad">(${esc(g.error)})</span>` : ""}`).join(" · ")}${on.length ? ` · <button class="gs-link" onclick="mcPaySync()">Read now</button>` : ""}</li>
+          ${nis && nis.data ? `<li>Silver payments on Razorpay / Cashfree since ${esc(fmtDate("2026-09-01"))}: ${fmtNum(nis.data.silver)}; ${fmtNum(nis.data.matched)} found in the sales sheet (${fmtNum(nis.data.filled)} of them the sheet's ₹0 rows). ${nis.data.notInSheet.length ? `<button class="gs-link" onclick="mcPayNotInSheetCsv()">${fmtNum(nis.data.notInSheet.length)} not in the sheet</button> (download; not counted anywhere)` : "None missing from the sheet."}</li>` : ""}
+        </ul></div>` : ""}</section>`;
+    }
+    // Ads & ROAS tab (Sai 22 Dec): the same four numbers, ROAS of each masterclass as a graph and a table, the campaigns,
+    // and the Razorpay / Cashfree check. Follows the Period, the Masterclass type and the Source like every tab.
+    const mcRoasGroups = a => (a.groups || []).filter(g => g.spend > 0 || g.buyers).sort((x, y) => y.day.localeCompare(x.day) || x.market.localeCompare(y.market));
+    const MC_ROAS_NAME = { india: "India 11 am + 8 pm", intl: "International" };
+    function mcRoasTabHtml(d, P) {
+      if (!mcRoasSrc()) return `<section class="card"><p class="muted" style="margin:0;">Ads & ROAS is for all sources or Facebook / Instagram ads (the spend is Meta's). <button class="gs-link" onclick="mcSrcPick('all')">Show all sources</button></p></section>`;
+      const r = mcRoasData(P.cur.map(x => x.key), mcRoasSrc());
+      let html = mcRoasHtml(P, true);
+      if (!r.data || !r.data.metaConnected) return html;
+      const gs = mcRoasGroups(r.data);
+      if (gs.length) html += `<section class="card gs-graph"><div class="mc-each-top"><h3>ROAS of each masterclass</h3><span class="mc-legend">${["intl", "india"].filter(k => gs.some(g => g.market === k)).map(k => `<span><i style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_ROAS_NAME[k])}</span>`).join("")}</span></div>
+        <div class="chart-box" style="height:${(window.innerWidth < 760 ? 34 : 28) * gs.length + 40}px"><canvas id="mc-c-roas" role="img" aria-label="ROAS of each masterclass"></canvas></div></section>
+        <section class="card"><div class="table-wrap"><table class="data-table mc-roas-t"><thead><tr><th>Masterclass</th><th class="num">ROAS</th><th class="num">Silver sales</th><th class="num">Spent</th><th class="num">Buyers</th><th class="num">₹ per buyer</th></tr></thead><tbody>
+        ${gs.map(g => `<tr><td><button class="mc-n" onclick="mcOpenSession('${g.key}')" title="Open this masterclass minute by minute"><i class="mc-dot" style="background:${MC_TYPE_COLOR[g.market]}"></i>${esc(mcDay(g.day))}</button><small class="gs-sub">${esc(MC_ROAS_NAME[g.market])}${g.from ? `<span class="mc-roas-win"> · ads ${esc(fmtDate(g.from))} – ${esc(fmtDate(g.to))}</span>` : ""}</small></td>
+          <td class="num"><b>${g.roas == null ? "unknown" : mcX(g.roas)}</b></td><td class="num">${mcRs(g.revenue)}${g.open ? `<small class="gs-sub">still coming in</small>` : ""}</td><td class="num">${g.spend > 0 ? mcRs(g.spend) : "not read"}</td>
+          <td class="num">${fmtNum(g.buyers)}${g.noAmount ? `<small class="gs-sub">${fmtNum(g.noAmount)} no amount</small>` : ""}</td><td class="num">${g.spend > 0 && g.buyers ? mcRs(g.spend / g.buyers) : "–"}</td></tr>`).join("")}
+        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">India 11 am and its 8 pm Retarget are one row: they share the India ads. ₹ per buyer = spent ÷ buyers. Sales still coming in = the 7 days after it are not over.</p></section>`;
+      return html + mcAdsHtml(P, true) + mcPayCheckHtml();
+    }
+    function mcDrawRoas(d, P) {
+      const c = document.getElementById("mc-c-roas"), src = mcRoasSrc();
+      if (!c || typeof Chart === "undefined" || !src) return;
+      const a = store.data.get(`masterclass:roas:${src}:${P.cur.map(x => x.key).sort().join(",")}`);
+      if (!a) return;
+      const gs = mcRoasGroups(a);
+      state.charts.mcRoas = new Chart(c, {
+        type: "bar",
+        data: { labels: gs.map(g => `${mcDay(g.day)} · ${g.market === "india" ? "India" : "International"}`), datasets: [{ label: "ROAS", data: gs.map(g => g.roas), backgroundColor: gs.map(g => MC_TYPE_COLOR[g.market]) }] },
+        options: { indexAxis: "y", maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: i => { const g = gs[i.dataIndex]; return g.roas == null ? "ROAS unknown (no ad spend read)" : [`ROAS ${mcX(g.roas)}`, `Spent ${mcRs(g.spend)}`, `Silver sales ${mcRs(g.revenue)}`, `${fmtNum(g.buyers)} buyers${g.noAmount ? ` (${fmtNum(g.noAmount)} with no amount)` : ""}`, ...(g.open ? ["Sales still coming in"] : [])]; } } } },
+          scales: { x: { beginAtZero: true, ticks: { callback: v => `${v}×` } } },
+          onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
+          onClick: (_e, els) => { if (els.length) mcOpenSession(gs[els[0].index].key); } }
+      });
+    }
+    // Razorpay / Cashfree against the sales sheet (Sai 22 Dec): read, matched, and the Silver payments the sheet doesn't have
+    function mcPayCheckHtml() {
+      const r = need("payments:not-in-sheet", () => getJSON("/api/payments/not-in-sheet")), s = need("payments:status", () => getJSON("/api/payments/status"));
+      const gw = (s.data && s.data.gateways) || [], on = gw.filter(g => g.connected);
+      const head = `<h3 class="mc-h">Razorpay and Cashfree <small>· read only · ${gw.map(g => `${esc(g.name)} ${g.connected ? (g.syncedAt ? `read ${esc(relTime(g.syncedAt))}` : "not read yet") : "not connected"}`).join(" · ")}${on.length ? ` · <button class="gs-link" onclick="mcPaySync()">Read now</button>` : ""}</small></h3>`;
+      if (!on.length) return `<section class="card">${head}<p class="muted" style="margin:0;">Not connected — add the keys on the server.</p></section>`;
+      if (!r.data) return `<section class="card">${head}<p class="muted" style="margin:0;">${r.error ? "Couldn't check the payments." : "Checking the payments…"}</p></section>`;
+      const x = r.data, st = mcState(), list = x.notInSheet;
+      const tile = (label, n, sub) => `<div class="gs-tile mc-tile"><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small></div>`;
+      return `<section class="card">${head}
+        <div class="gs-tiles mc-tiles mc-roas-tiles">
+          ${tile("Silver payments", x.silver, `since ${esc(fmtDate("2026-09-01"))}`)}
+          ${tile("In the sales sheet", x.matched, mcPct(x.matched, x.silver))}
+          ${tile("Gave the sheet its amount", x.filled, "₹0 RAZOR / DIRECT rows")}
+          ${tile("Not in the sheet", list.length, "not counted anywhere")}
+        </div>
+        ${list.length ? `<div class="gs-tools" style="margin-top:10px;"><button class="btn btn-sm" onclick="mcState().payOpen = !mcState().payOpen; render()">${st.payOpen ? "Hide" : "Show"} the ${fmtNum(list.length)}</button><button class="btn btn-sm" onclick="mcPayNotInSheetCsv()">${iconSvg("download", 14)} CSV</button></div>
+        ${st.payOpen ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>Paid</th><th class="num">Amount</th><th>Note</th></tr></thead><tbody>
+          ${list.map(p => `<tr><td>${personLink(p, esc(p.name || p.email || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${esc(p.phone || "–")}</td><td>${esc(fmtDate(p.day))}<small class="gs-sub">${esc(p.gateway === "razorpay" ? "Razorpay" : "Cashfree")}</small></td><td class="num">${mcRs(p.amount)}</td><td>${p.elsewhere ? "in the sheet on another day" : "not in the sheet"}</td></tr>`).join("")}
+        </tbody></table></div>` : ""}` : ""}
+        <p class="mc-foot" style="margin:6px 0 0;">Silver = a captured ₹6,999 / ₹4,999 / ₹7,999 payment, or one whose package says Silver; Christmas Tunes, recordings, flutes and ₹1 tests are not. Matched by email or phone, the sheet day within 3 days of the payment.</p></section>`;
+    }
     // Pointer 6 (19 Dec): "X of Y buyers matched, Z unmatched" + the unmatched as a worklist. Purchases from the first
     // masterclass day of the period to 7 days after the last one (the 'bought within 7 days' rule).
     function mcBuyersHtml(P) {
@@ -9421,8 +9535,8 @@
     // screen, next to the real people from the sign-up sheets (who signed up from those ads, came, bought). Read only.
     const mcRs = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN");
     const SHOW_META_ADS = false; // Sai 21 Dec "for now don't show this": the Meta ads box is hidden (set true to bring it back)
-    function mcAdsHtml(P) {
-      if (!SHOW_META_ADS) return "";
+    function mcAdsHtml(P, force = false) {
+      if (!SHOW_META_ADS && !force) return ""; // force: the Ads & ROAS tab shows the campaigns (Sai 22 Dec); Sources stays hidden
       const st = mcState();
       if (!["all", "ads", "fb"].includes(st.srcF || "all")) return "";
       const keys = P.cur.map(x => x.key).sort(), key = `masterclass:ads:${keys.join(",")}`;
@@ -9441,7 +9555,7 @@
       const all = st.adsAll, list = all ? a.campaigns : a.campaigns.slice(0, 12);
       return `<section class="card mc-ads">${head}
         <div class="mc-ads-row">
-          ${cell("Spent", mcRs(t.spend), `${a.ranges.length} masterclass week${a.ranges.length === 1 ? "" : "s"}`)}
+          ${force ? "" : cell("Spent", mcRs(t.spend), `${a.ranges.length} masterclass week${a.ranges.length === 1 ? "" : "s"}`)}${""/* on Ads & ROAS the spend is already in the card above */}
           ${cell("Impressions", fmtNum(t.impressions))}
           ${cell("Clicks", fmtNum(t.clicks), `${per(t.spend, t.clicks)} per click`)}
           ${cell("Landing page views", fmtNum(t.lpv))}
@@ -9483,8 +9597,12 @@
       const rows = P.cur.filter(r => types.includes(r.market)); // P.cur already follows the Source filter
       const weekOf = day => { const t = Date.parse(day + "T00:00:00Z"), dow = new Date(t).getUTCDay(); return new Date(t - ((dow + 1) % 7) * 864e5).toISOString().slice(0, 10); }; // the Saturday
       const weeks = [...new Set(rows.map(r => weekOf(r.day)))].sort().reverse();
+      // Sai 22 Dec: ROAS of each masterclass, one small number (India 11 am with its 8 pm Retarget; International), Admins
+      const src = isAdmin() ? mcRoasSrc() : null, ro = src && rows.length ? mcRoasData(rows.map(r => r.key), src).data : null;
+      const roasOf = r => { if (!ro || !ro.metaConnected || r.market === "repeat") return ""; const g = (ro.groups || []).find(x => x.key === `${r.market}:${r.day}`);
+        return g && g.spend ? `<br><span class="mc-cell-r" title="${esc(`${r.market === "india" ? "11 am + 8 pm Retarget: " : ""}${mcRs(g.spend)} spent (${fmtDate(g.from)} – ${fmtDate(g.to)}) · ${mcRs(g.revenue)} Silver sales from ${fmtNum(g.buyers)} buyers${g.noAmount ? ` (${fmtNum(g.noAmount)} with no amount)` : ""}${g.open ? " · sales still coming in" : ""}`)}">ROAS ${mcX(g.roas)}${g.open ? "*" : ""}</span>` : ""; };
       const cell = r => r ? `<button class="mc-cell" onclick="mcOpenSession('${r.key}')" title="Open this masterclass minute by minute">
-          <b>${fmtNum(r.ncJoined ?? r.joined)}</b> came <small>of ${fmtNum(r.ncRegistered ?? r.registered)} · ${mcPct(r.ncJoined ?? r.joined, r.ncRegistered ?? r.registered)}</small><br><span class="mc-cell-b">${fmtNum(r.paid)} bought · ${mcPct(r.paid, r.ncRegistered ?? r.registered)}</span></button>` : `<span class="muted">–</span>`;
+          <b>${fmtNum(r.ncJoined ?? r.joined)}</b> came <small>of ${fmtNum(r.ncRegistered ?? r.registered)} · ${mcPct(r.ncJoined ?? r.joined, r.ncRegistered ?? r.registered)}</small><br><span class="mc-cell-b">${fmtNum(r.paid)} bought · ${mcPct(r.paid, r.ncRegistered ?? r.registered)}</span>${roasOf(r)}</button>` : `<span class="muted">–</span>`;
       return `<section class="card"><h3 class="mc-h">Week by week <span class="pop">· not yet customers (people who had bought before are left out)</span></h3>
         <div class="table-wrap"><table class="data-table mc-table mc-weeks"><thead><tr><th>Weekend</th>${types.map(k => `<th><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${esc(MC_TYPE_SHORT[k])}</th>`).join("")}</tr></thead>
         <tbody>${weeks.map(w => `<tr><td><b>${esc(mcDay(w))}</b><small class="gs-sub">+ ${esc(mcDay(new Date(Date.parse(w + "T00:00:00Z") + 864e5).toISOString().slice(0, 10)))}</small></td>
@@ -9822,6 +9940,14 @@
         catch (e) { showToast(e.message || "Couldn't read Meta", "error"); }
         invalidate("masterclass:ads");
       },
+      // Razorpay + Cashfree, read only (Sai 22 Dec): read the new payments now, then the ads money again
+      async mcPaySync() {
+        try { showToast("Reading Razorpay and Cashfree (read only)…"); const r = await apiFetch("POST", "/api/payments/sync"); const bad = (r.gateways || []).filter(x => x.error);
+          showToast(r.configured === false ? "Razorpay and Cashfree are not connected" : (r.gateways || []).map(g => g.error ? `${g.gateway}: couldn't read` : `${g.gateway}: ${fmtNum(g.read)} payments read`).join(" · "), bad.length ? "error" : undefined); }
+        catch (e) { showToast(e.message || "Couldn't read the payments", "error"); }
+        invalidate("masterclass:roas", "payments");
+      },
+      mcPayNotInSheetCsv() { const r = store.data.get("payments:not-in-sheet"); if (!r) return; exportCSV("silver-payments-not-in-sales-sheet.csv", ["Gateway", "Payment ID", "Day", "Amount", "Currency", "Name", "Email", "Phone", "Other rows in the sheet"], r.notInSheet.map(x => [x.gateway, x.payment_id, x.day, x.amount, x.currency, x.name || "", x.email, x.phone, x.elsewhere ? "yes" : "no"])); },
       mcOnePick(k) { Object.assign(mcState(), { one: k, key: "", sess: k || null, at: null, limit: 100 }); render(); },
       mcSrcPick(v) { Object.assign(mcState(), { srcF: v, limit: 100 }); render(); },
       // a click outside the period menu or the Filters panel closes it; Esc too (review 21 Dec, section 13)
@@ -10589,6 +10715,7 @@
         <section class="grid-3" style="${sources.length && sources.length < 3 ? `grid-template-columns:repeat(${sources.length}, minmax(0, 1fr));` : ""}">
           ${sources.length ? sources.map(card).join("") : `<div class="card" style="color:var(--text-muted);font-size:13px;">No sync sources are configured on the server.</div>`}
         </section>
+        ${payGwHtml()}
 
         <section class="card">
           <div class="card-header">
@@ -10652,6 +10779,19 @@
       el.innerHTML = dcHtml() + html;
     }
 
+    // Payment gateways (Sai 22 Dec, for ROAS): Razorpay and Cashfree, read only - connected or "add keys", last read
+    function payGwHtml() {
+      if (!isAdmin()) return "";
+      const r = need("payments:status", () => getJSON("/api/payments/status"));
+      if (!r.data) return "";
+      const gw = r.data.gateways || [];
+      return `<section class="card"><div class="card-header"><div><h3 class="card-title">Payment gateways</h3><p class="card-subtitle">Read only · the Silver money for ROAS on the Masterclass page</p></div>
+        ${gw.some(g => g.connected) ? `<button class="btn btn-sm" onclick="mcPaySync()">${iconSvg("refresh", 13)} Sync now</button>` : ""}</div>
+        <div class="pay-gw">${gw.map(g => `<div class="pay-gw-row"><b>${esc(g.name)}</b>
+          <span class="tag-soft" style="${g.connected ? "" : "background:var(--bg-surface-subtle);color:var(--text-muted);"}">${g.connected ? "Connected" : "Not connected — add keys"}</span>
+          <span class="muted">${g.connected ? `${g.syncedAt ? `Last read <strong title="${esc(fmtIstDateTime(g.syncedAt))}">${esc(relTime(g.syncedAt))}</strong> · ${fmtNum(g.rows)} payments` : "Not read yet"}` : esc(g.id === "razorpay" ? "needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on the server" : "needs CASHFREE_APP_ID and CASHFREE_SECRET_KEY on the server")}</span>
+          ${g.error ? `<span class="bad">${esc(g.error)}</span>` : ""}</div>`).join("")}</div></section>`;
+    }
     // Data container check (build plan project 1, 21 Dec): is every person one record across the tools? Each tool's people
     // tied to the rest (goal 95%, tap for the ones not tied) and 20 people at random with the tools that have them.
     const dcState = () => (state.dc ||= { open: null, n: 0 });

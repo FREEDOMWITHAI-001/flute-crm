@@ -1153,7 +1153,8 @@ test("RULE Bought Silver: the big number is people (each buyer once), the % is s
 
 test("RULE Masterclass: no Coming up line, and the Meta ads box is hidden for now (Sai 21 Dec)", () => {
   assert.ok(!html.includes("        ${mcUpcomingHtml(d)}\n") && html.includes("Sai 21 Dec: the Coming up line is taken off"));
-  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS) return \"\";"));
+  // 22 Dec: only the Ads & ROAS tab shows the campaigns (force); the Sources tab still calls it without, so stays hidden
+  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS && !force) return \"\";") && html.includes("(isAdmin() ? mcAdsHtml(P) : \"\") + mcSourcesHtml(d, P)"));
 });
 
 // Kundan 22 Dec "items are not in time order" (rahul.mld30: the TagMango payment, a date with no time, sat after the day's

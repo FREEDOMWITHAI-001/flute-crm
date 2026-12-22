@@ -18,6 +18,7 @@ import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
 import * as meta from "./meta.js";
+import * as pay from "./payments.js";
 import * as kit from "./kit.js";
 import * as kitSend from "./kitSend.js";
 import * as dc from "./datacheck.js";
@@ -185,9 +186,11 @@ export function createApp() {
     const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
     // each ad's creative (what the person saw), new ads only; stops in time and carries on the next day
     const creatives = meta.metaConfigured() ? await meta.syncMetaCreatives({ deadline: started + 230_000 }).catch(e => ({ error: e.message })) : null;
+    // Razorpay + Cashfree (Sai 22 Dec, ROAS): read only, from 3 days before the last read; the ROAS line reads them on each view
+    const payments = pay.paymentsConfigured() ? await pay.syncPayments().catch(e => ({ error: e.message })) : null;
     // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
     const email = kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
-    res.json({ zoom, leadSheets, numbers, ads, creatives, kit: email });
+    res.json({ zoom, leadSheets, numbers, ads, creatives, payments, kit: email });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -340,6 +343,21 @@ export function createApp() {
     const all = (await mc.reportSummary()).rows.map(r => r.key);
     const days = await mc.reportPeople(keys.filter(k => !k.startsWith("repeat:")));
     res.json(await meta.adsReport(keys, all, new Map(days.map(d => [d.key, d.people]))));
+  }));
+  // ROAS (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): Meta spend
+  // against the Silver money of the same masterclasses' buyers (sales sheet amounts; Razorpay / Cashfree for the RAZOR /
+  // DIRECT rows the sheet shows at Rs 0). src: "all", or "fb" = only buyers who signed up from Facebook / Instagram ads.
+  app.get("/api/masterclass/roas", ADMIN, h(async (req, res) => {
+    const keys = String(req.query.keys || "").split(",").filter(k => /^(india|repeat|intl):\d{4}-\d{2}-\d{2}$/.test(k)).slice(0, 120);
+    const all = (await mc.reportSummary()).rows.map(r => r.key);
+    res.json(await pay.roasReport(keys, all, { src: req.query.src === "fb" ? "fb" : "all" }));
+  }));
+  // Payment gateways (read only): connected or not and last read; read now; Silver payments the sales sheet doesn't have
+  app.get("/api/payments/status", ADMIN, h(async (req, res) => { res.json({ gateways: await pay.paymentsStatus() }); }));
+  app.post("/api/payments/sync", ADMIN, h(async (req, res) => { res.json(await pay.syncPayments()); }));
+  app.get("/api/payments/not-in-sheet", ADMIN, h(async (req, res) => {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? String(req.query.from) : pay.PAY_SINCE;
+    res.json(await pay.paymentsNotInSheet({ from }));
   }));
   app.post("/api/masterclass/rebuild", ADMIN, h(async (req, res) => { res.json(await mc.rebuildReport()); }));
   // Read-only on Zoom; runs in the background (a first pull takes a few minutes) and the page polls
