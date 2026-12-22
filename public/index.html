@@ -7761,7 +7761,9 @@
       // a timeline by day - each date once, a coloured dot per kind, short titles, the email subjects with their own name,
       // opened / not opened, and the email itself one tap away
       const k = d.kit && d.kit.inKit ? d.kit : null, kt = k && k.totals, kp = k ? k.people[0] || {} : {};
-      const fn = String(kp.firstName || "").trim(), withName = t => (fn ? String(t || "").split("(name)").join(fn) : String(t || ""));
+      // 22 Dec audit: "Hi (name)," showed when Kit has no first name - fall back to the person's own first name
+      const titleCase = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s;
+      const fn = String(kp.firstName || "").trim() || titleCase(String(d.name || "").trim().split(/\s+/)[0] || ""), withName = t => (fn ? String(t || "").split("(name)").join(fn) : String(t || ""));
       const shownMails = k ? k.opens.length + (k.sent || []).length : 0, autoMails = kt ? Math.max(0, (kt.sent || 0) - shownMails) : 0;
       const stat = (label, v, sub, tone, title = "") => `<div class="pj-stat ${tone || ""}"${title ? ` title="${esc(title)}"` : ""}><span>${label}</span><b>${v}</b><small>${sub}</small></div>`;
       const stats = [

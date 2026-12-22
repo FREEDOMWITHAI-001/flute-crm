@@ -1266,3 +1266,7 @@ test("RULE journey: a Razorpay / Direct sale keeps its own title when merged wit
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   assert.ok(mcSrc.includes(".filter(isSilverPayment)).catch(() => [])") && mcSrc.includes("<= 3 * 864e5)"), "journey uses the ROAS Silver rule and 3 days");
 });
+// 22 Dec audit: an email subject showed "Hi (name)," when Kit had no first name - the person's own first name is used
+test("RULE journey: email subjects use the person's first name when Kit has none (22 Dec audit)", () => {
+  assert.ok(html.includes('const fn = String(kp.firstName || "").trim() || titleCase(String(d.name || "").trim().split(/\s+/)[0] || "")'));
+});
