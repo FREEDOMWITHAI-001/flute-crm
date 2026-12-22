@@ -19,6 +19,7 @@ import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
 import * as meta from "./meta.js";
 import * as pay from "./payments.js";
+import * as gspend from "./googlespend.js";
 import * as kit from "./kit.js";
 import * as kitSend from "./kitSend.js";
 import * as dc from "./datacheck.js";
@@ -188,9 +189,11 @@ export function createApp() {
     const creatives = meta.metaConfigured() ? await meta.syncMetaCreatives({ deadline: started + 230_000 }).catch(e => ({ error: e.message })) : null;
     // Razorpay + Cashfree (Sai 22 Dec, ROAS): read only, from 3 days before the last read; the ROAS line reads them on each view
     const payments = pay.paymentsConfigured() ? await pay.syncPayments().catch(e => ({ error: e.message })) : null;
+    // Google / YouTube ads spend from Suyash's sheet (Sai 22 Dec, ROAS all = Meta + Google): read in full again, read only
+    const googleSpend = sheets.sheetsConfigured() ? await gspend.syncGoogleSpend().catch(e => ({ error: e.message })) : null;
     // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
     const email = kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
-    res.json({ zoom, leadSheets, numbers, ads, creatives, payments, kit: email });
+    res.json({ zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email });
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -344,13 +347,20 @@ export function createApp() {
     const days = await mc.reportPeople(keys.filter(k => !k.startsWith("repeat:")));
     res.json(await meta.adsReport(keys, all, new Map(days.map(d => [d.key, d.people]))));
   }));
-  // ROAS (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): Meta spend
+  // ROAS (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): ad spend
   // against the Silver money of the same masterclasses' buyers (sales sheet amounts; Razorpay / Cashfree for the RAZOR /
-  // DIRECT rows the sheet shows at Rs 0). src: "all", or "fb" = only buyers who signed up from Facebook / Instagram ads.
+  // DIRECT rows the sheet shows at Rs 0). src (Sai 22 Dec): "all" = every buyer ÷ (Meta + Google spend, the default);
+  // "meta" = buyers from Facebook / Instagram ads ÷ Meta spend ("fb" still accepted); "google" = YouTube / Google ÷ Google.
   app.get("/api/masterclass/roas", ADMIN, h(async (req, res) => {
     const keys = String(req.query.keys || "").split(",").filter(k => /^(india|repeat|intl):\d{4}-\d{2}-\d{2}$/.test(k)).slice(0, 120);
     const all = (await mc.reportSummary()).rows.map(r => r.key);
-    res.json(await pay.roasReport(keys, all, { src: req.query.src === "fb" ? "fb" : "all" }));
+    res.json(await pay.roasReport(keys, all, { src: pay.roasSrc(req.query.src) }));
+  }));
+  // Google ads spend (Suyash's sheet, read only): its state, and read it now
+  app.get("/api/masterclass/google-spend", ADMIN, h(async (req, res) => { res.json(await gspend.googleSpendStatus()); }));
+  app.post("/api/masterclass/google-spend-sync", ADMIN, h(async (req, res) => {
+    if (!sheets.sheetsConfigured()) return res.json({ configured: false });
+    res.json(await gspend.syncGoogleSpend());
   }));
   // Payment gateways (read only): connected or not and last read; read now; Silver payments the sales sheet doesn't have
   app.get("/api/payments/status", ADMIN, h(async (req, res) => { res.json({ gateways: await pay.paymentsStatus() }); }));
@@ -364,8 +374,11 @@ export function createApp() {
   app.post("/api/masterclass/sync", ADMIN, h(async (req, res) => {
     const already = !!mc.masterclassSyncing();
     // Vercel freezes a function once it has answered, so there the pull finishes before the answer (only new runs: small)
-    if (process.env.VERCEL) return res.json({ started: false, done: already ? null : await mc.syncMasterclasses() });
+    // the Google ads spend is read with it (Sai 22 Dec, ROAS): small, read only
+    const gs = () => (sheets.sheetsConfigured() ? gspend.syncGoogleSpend().catch(e => console.error("Google spend read failed:", e.message)) : null);
+    if (process.env.VERCEL) { const [done] = await Promise.all([already ? null : mc.syncMasterclasses(), gs()]); return res.json({ started: false, done }); }
     if (!already) mc.syncMasterclasses().catch(e => console.error("Masterclass sync failed:", e.message));
+    gs();
     res.json({ started: !already });
   }));
   // The lead sheets, read by the server itself (service account, read-only). Vercel: finish before answering.
