@@ -1241,7 +1241,7 @@ test("RULE journey: a Rs 0 Razorpay / Direct sheet row is a purchase with the ga
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(pj.includes("coupon, paid_via FROM mc_sales"), "paid_via is read");
   assert.ok(pj.includes("FROM pay_payments") && pj.includes(".catch(() => [])"), "gateway payments read, no table = none");
-  assert.ok(/outside = !\(Number\(b\.amount\) > 0\) && \/razorpay\|direct\/i/.test(pj) && pj.includes("free = !outside &&"), "Rs 0 + Razorpay/Direct is not free");
+  assert.ok(pj.includes("const outside = paidOutsideRow(b), free = !outside &&"), "Rs 0 + Razorpay/Direct/one-off coupon is not free");
   assert.ok(pj.includes("(paid on ${g ?") && pj.includes('"amount not found"'), "title names the gateway; amount never guessed");
 });
 
@@ -1269,4 +1269,28 @@ test("RULE journey: a Razorpay / Direct sale keeps its own title when merged wit
 // 22 Dec audit: an email subject showed "Hi (name)," when Kit had no first name - the person's own first name is used
 test("RULE journey: email subjects use the person's first name when Kit has none (22 Dec audit)", () => {
   assert.ok(html.includes('const fn = String(kp.firstName || "").trim() || titleCase(String(d.name || "").trim()'), "falls back to the person's name");
+});
+
+// 2nd audit 22 Dec: the sheet writes a Cashfree payer as "Free coupon" Rs 0 with a one-off code (153A7C21-…); 33 of 33 had a
+// Cashfree payment. Those are buyers; a named free coupon (MAGICFAM…) is free; a free Silver before a class = "already"
+test("RULE Silver buyer: a one-off coupon code is a Cashfree sale, a named free coupon is free and still owns Silver (2nd audit 22 Dec)", async () => {
+  const { buildBuyerIndex, isOneOffCoupon, paidOutsideRow, freeCouponRow } = await import("../server/masterclass.js");
+  assert.ok(isOneOffCoupon("153A7C21-1B2C-4D5E-8F90-ABCDEF123456") && !isOneOffCoupon("MAGICFAM") && !isOneOffCoupon(""));
+  const cf = { amount: 0, paid_via: "Free coupon", coupon: "153a7c21-1b2c-4d5e-8f90-abcdef123456" };
+  assert.ok(paidOutsideRow(cf) && !freeCouponRow(cf));
+  assert.ok(freeCouponRow({ amount: 0, paid_via: "Free coupon", coupon: "MAGICFAM" }) && !freeCouponRow({ amount: 0, paid_via: "Razorpay", coupon: "RAZOR" }));
+  const L = (email, d) => ({ email, paymentDate: d, status: "paid", product: "Flute Foundation - Silver" });
+  const ix = buildBuyerIndex([L("cf@x.in", "2026-12-20"), L("magic@x.in", "2026-11-20")], [
+    { email: "cf@x.in", paid_on: "2026-12-20", amount: 0, paid_via: "Free coupon", coupon: cf.coupon },
+    { email: "magic@x.in", paid_on: "2026-11-20", amount: 0, paid_via: "Free coupon", coupon: "MAGICFAM" }]);
+  assert.ok(ix.byEmail.has("cf@x.in"), "Cashfree one-off coupon: a buyer");
+  assert.ok(!ix.byEmail.has("magic@x.in") && ix.ownE.has("magic@x.in"), "named free coupon: not bought, but owns Silver");
+  const src = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  assert.ok(src.includes('if (own.length) paid = { state: "already", on: own[0] }'), "owning free Silver before a class = already");
+  const pay = fs.readFileSync(path.join(ROOT, "server", "payments.js"), "utf8");
+  assert.ok(pay.includes("export const paidOutsideTagMango = s => paidOutsideRow(s);") && pay.includes("paid_via, coupon FROM mc_sales"), "gateways fill one-off coupon rows");
+  assert.ok(pay.includes("addDays(a.to, -90) : PAY_SINCE)"), "refunds: from the start until saved, then 90 days back each read");
+  assert.ok(pay.includes("moneyOf({ keys, peopleByKey, sales, payments: pays, src })"), "a Meta / Google view counts its own buyers");
+  const j = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8");
+  assert.ok(j.includes('Object.assign(x, { kind: "free", tag: "Free", title: fr.title') && j.includes("seenFree"), "journey: free Silver is one free line, no duplicates");
 });

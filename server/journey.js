@@ -85,6 +85,17 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
     else x.detail = [x.detail, same.detail].filter(Boolean).join(" · ");
     same.merged = true;
   }
+  // 2nd audit 22 Dec: a TagMango "paid" line with a free-coupon sheet row within 3 days is the free Silver (not a purchase):
+  // one "Got Silver free (coupon)" line, not "Bought" next to "free"; and the same free row twice (sheet duplicates) shows once
+  const frees = person.items.filter(x => x.kind === "free");
+  for (const x of hack.filter(x => x.kind === "paid" && silverish(`${x.title} ${x.detail}`))) {
+    const fr = frees.find(f => !f.merged && Math.abs(Date.parse(istDay(f.at)) - Date.parse(istDay(x.at))) <= 3 * 864e5);
+    if (!fr) continue;
+    Object.assign(x, { kind: "free", tag: "Free", title: fr.title, detail: [fr.detail, x.detail ? `TagMango: ${x.detail}` : ""].filter(Boolean).join(" · ") });
+    fr.merged = true;
+  }
+  const seenFree = new Set();
+  for (const f of frees) { const k = `${istDay(f.at)}|${f.title}|${f.detail}`; if (seenFree.has(k)) f.merged = true; else seenFree.add(k); }
   // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
   const kitP = await kit.kitPerson(ems).catch(() => null);
   const kitItems = kitP && kitP.inKit ? [

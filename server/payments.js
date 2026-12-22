@@ -7,7 +7,7 @@ import { q, db } from "./db.js";
 import { fixEmailTypos, phoneKey } from "./match.js";
 import { addDays, istDate } from "./time.js";
 import { adWindows, ensureMetaTables } from "./meta.js";
-import { PAID_DAYS, channelOf } from "./masterclass.js";
+import { PAID_DAYS, channelOf, paidOutsideRow } from "./masterclass.js";
 import { googleSpendOf, googleSpendStatus } from "./googlespend.js";
 
 export const PAY_SINCE = "2026-09-01"; // the masterclasses we hold start 27 Sep
@@ -151,7 +151,10 @@ export async function syncPayments({ env = process.env, fetchImpl = fetch, since
   if (!paymentsConfigured(env)) return { configured: false };
   await ensurePayTables();
   const out = [];
-  const readRzp = async a => ({ pays: await fetchRazorpay(a), refunds: await fetchRazorpayRefunds(a) });
+  // refunds have their own window (2nd audit 22 Dec: a database read before refunds were added never got the old ones): from
+  // PAY_SINCE until a refund is saved, then the last 90 days every time (a refund can come weeks after the payment)
+  const refundFrom = async (gw, a) => since || (Number((await q(`SELECT count(*)::int AS n FROM pay_refunds WHERE gateway = $1`, [gw]))[0].n) ? addDays(a.to, -90) : PAY_SINCE);
+  const readRzp = async a => ({ pays: await fetchRazorpay(a), refunds: await fetchRazorpayRefunds({ ...a, from: await refundFrom("razorpay", a) }) });
   for (const [gw, ok, read] of [["razorpay", razorpayConfigured(env), readRzp], ["cashfree", cashfreeConfigured(env), fetchCashfree]]) {
     if (!ok) continue;
     try {
@@ -193,7 +196,7 @@ export function isSilverPayment(p) {
 const idsOf = (email, phone) => [fixEmailTypos(email) && `e:${fixEmailTypos(email)}`, phoneKey(phone) && `p:${phoneKey(phone)}`].filter(Boolean);
 const payDay = p => (p.paid_at ? istDate(p.paid_at) : p.day || null);
 // The sales sheet lists people who paid on Razorpay / Cashfree (outside TagMango) with a RAZOR / DIRECT coupon at Rs 0
-export const paidOutsideTagMango = s => !(Number(s.amount) > 0) && /razorpay|direct/i.test(String(s.paid_via || ""));
+export const paidOutsideTagMango = s => paidOutsideRow(s); // Razorpay / Direct, or a one-off (Cashfree) coupon code - 2nd audit 22 Dec
 export const MATCH_DAYS = 3, LATE_DAYS = 14;
 
 /**
@@ -357,14 +360,15 @@ export async function roasReport(keys, allKeys, { src = "all" } = {}) {
   const peopleByKey = new Map();
   for (const p of people) { if (!peopleByKey.has(p.key)) peopleByKey.set(p.key, []); peopleByKey.get(p.key).push({ ids: parse(p.ids) || [], paid: p.paid, source: p.source }); }
   const days = keys.map(k => k.split(":")[1]).sort(), from = days[0] ? addDays(days[0], -400) : PAY_SINCE;
-  const sales = await q(`SELECT source_key, email, phone, paid_on::text AS paid_on, amount::float AS amount, currency, paid_via FROM mc_sales WHERE paid_on >= $1`, [from]);
+  const sales = await q(`SELECT source_key, email, phone, paid_on::text AS paid_on, amount::float AS amount, currency, paid_via, coupon FROM mc_sales WHERE paid_on >= $1`, [from]);
   const payments = await q(`SELECT gateway, payment_id, paid_at, amount::float AS amount, currency, email, phone, status, description, notes, amount_refunded::float AS amount_refunded FROM pay_payments`);
   const pays = payments.map(p => ({ ...p, notes: parse(p.notes) || {} }));
   const spend = await spendOf([...new Set(keys.map(groupOf))], allKeys, metaOn);
   // A masterclass with no spend read for its window (in this view) has an unknown ROAS: it is left out of the totals
   // (never a sales-only number divided by someone else's spend), and the page says how many were left out
   const withSpend = keys.filter(k => viewSpend(spend.get(groupOf(k)), src) > 0);
-  const m = moneyOf({ keys, peopleByKey, sales, payments: pays }), mt = moneyOf({ keys: withSpend, peopleByKey, sales, payments: pays });
+  // a Meta / Google view counts its own buyers once each, like the Bought tile with that source picked (2nd audit: 810 vs 812)
+  const m = moneyOf({ keys, peopleByKey, sales, payments: pays, src }), mt = moneyOf({ keys: withSpend, peopleByKey, sales, payments: pays, src });
   const view = T => { const v = src === "all" ? T : T.ch[src]; return { buyers: v.buyers, revenue: v.revenue, noAmount: v.noAmount, extraPeople: v.extraPeople, extraRevenue: v.extraRevenue,
     byCh: Object.fromEntries(AD_CHANNELS.map(c => [c, { buyers: T.ch[c].buyers, revenue: T.ch[c].revenue, noAmount: T.ch[c].noAmount }])) }; };
   // not rounded here (audit 22 Dec: rounded to 2 places here and again to 1 on the page, 2.1545 showed 2.1×): the page rounds once
@@ -394,7 +398,7 @@ export async function paymentsNotInSheet({ from = PAY_SINCE } = {}) {
   const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
   const payments = (await q(`SELECT gateway, payment_id, paid_at, amount::float AS amount, currency, email, phone, status, description, notes, amount_refunded::float AS amount_refunded FROM pay_payments WHERE paid_at >= $1::date - 1`, [from]))
     .map(p => ({ ...p, notes: parse(p.notes) || {} }));
-  const sales = await q(`SELECT source_key, email, phone, paid_on::text AS paid_on, amount::float AS amount, currency, paid_via FROM mc_sales WHERE paid_on >= $1::date - 10`, [from]);
+  const sales = await q(`SELECT source_key, email, phone, paid_on::text AS paid_on, amount::float AS amount, currency, paid_via, coupon FROM mc_sales WHERE paid_on >= $1::date - 10`, [from]);
   const r = matchPayments(payments.filter(p => payDay(p) >= from), sales);
   return { silver: r.silver, matched: r.matched, filled: r.fills.size, late: r.late.size, notInSheet: r.notInSheet, unusual: r.unusual };
 }

@@ -121,20 +121,27 @@ export function paidState(dates, classDay) {
 /** Silver on TagMango: "Flute Foundation - Silver", "… Silver 0211", "… International (Silver)". Flutes, Diamond and the
  *  free masterclass sign-up that TagMango also lists are not Silver (21 Dec audit). */
 export const isSilverProduct = product => /silver/i.test(String(product || ""));
+/** 2nd audit 22 Dec: the sales sheet writes a Cashfree payer as "Free coupon" Rs 0 with a one-off code like 153A7C21-…
+ *  (33 of 33 India ones had a captured Cashfree Silver payment). So a Rs 0 row is paid outside TagMango when paid on
+ *  Razorpay / Direct OR its coupon is such a one-off code; it is a real free coupon only otherwise (MAGICFAM, TECHNOFUNDA…). */
+export const isOneOffCoupon = c => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(c || "").trim());
+export const paidOutsideRow = s => !(Number(s.amount) > 0) && (/razorpay|direct/i.test(String(s.paid_via || "")) || isOneOffCoupon(s.coupon));
+export const freeCouponRow = s => !(Number(s.amount) > 0) && !paidOutsideRow(s);
 /** Buyers index: email and phone → purchase dates. learners = CRM customers; sales = imported Lead Sheet sales. */
 export function buildBuyerIndex(learners, sales = []) {
   const byEmail = new Map(), byPhone = new Map();
   const add = (map, k, d) => { if (k && d) { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(d); } };
   // 22 Dec audit: a TagMango "Silver" learner whose sales-sheet row that week is a free coupon (Rs 0, not paid on Razorpay /
   // Direct) got Silver free - not a buyer (10 International people in the last 30 days were counted)
-  const freeE = new Map(), freeP = new Map();
-  for (const s of sales) if (s.paid_via !== undefined && !(Number(s.amount) > 0) && !/razorpay|direct/i.test(String(s.paid_via || ""))) { add(freeE, fixEmailTypos(s.email), s.paid_on); add(freeP, phoneKey(s.phone), s.paid_on); }
+  // (2nd audit: a one-off coupon code = paid on Cashfree, not free; a free Silver still means they own it - "already" later)
+  const freeE = new Map(), freeP = new Map(), ownE = new Map(), ownP = new Map();
+  for (const s of sales) if (s.paid_via !== undefined && freeCouponRow(s)) { add(freeE, fixEmailTypos(s.email), s.paid_on); add(freeP, phoneKey(s.phone), s.paid_on); }
   const near3 = (set, d) => !!set && [...set].some(x => Math.abs(Date.parse(x) - Date.parse(d)) <= 3 * 864e5);
   for (const l of learners) {
     if (l.status === "refunded") continue;
     if (l.product && !isSilverProduct(l.product)) continue; // a flute, Diamond or a free sign-up is not a Silver purchase (no product name: kept)
     const d = l.paymentDate || l.payment_date;
-    if (d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) continue;
+    if (d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) { add(ownE, fixEmailTypos(l.email), d); add(ownP, phoneKey(l.phone), d); continue; }
     add(byEmail, fixEmailTypos(l.email), d);
     add(byPhone, phoneKey(l.phone), d);
   }
@@ -143,7 +150,7 @@ export function buildBuyerIndex(learners, sales = []) {
     add(byEmail, fixEmailTypos(s.email), s.paid_on);
     add(byPhone, phoneKey(s.phone), s.paid_on);
   }
-  return { byEmail, byPhone };
+  return { byEmail, byPhone, ownE, ownP };
 }
 
 /** Registrants + join rows of one masterclass → one entry per person (same email or same phone = same person). */
@@ -249,7 +256,10 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
     const dates = new Set();
     for (const e of p.emails) for (const d of buyers.byEmail.get(e) || []) dates.add(d);
     for (const ph of p.phones) for (const d of buyers.byPhone.get(ph) || []) dates.add(d);
-    const paid = paidState([...dates], day);
+    let paid = paidState([...dates], day);
+    // got Silver free before this class: they own it, so "already" (not a prospect again) - 2nd audit 22 Dec
+    if (paid.state === "none" && buyers.ownE) { const own = [...[...p.emails].flatMap(e => [...(buyers.ownE.get(e) || [])]), ...[...p.phones].flatMap(ph => [...(buyers.ownP.get(ph) || [])])].filter(d => d < day).sort();
+      if (own.length) paid = { state: "already", on: own[0] }; }
     const clock = top ? top.clock : "missed";
     if (clock === "missed" && !p.registered) return null;
     const keys = [...[...p.emails].map(e => `e:${e}`), ...[...p.phones].map(ph => `p:${ph}`)];
@@ -387,7 +397,7 @@ async function loadAll() {
   const regs = await q(`SELECT webinar_id, name, email, phone FROM mc_registrants`);
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
   const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status, product FROM learners`);
-  const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount, coalesce(paid_via, '') AS paid_via FROM mc_sales`);
+  const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount, coalesce(paid_via, '') AS paid_via, coupon FROM mc_sales`);
   const leads = await q(LEADS_SQL);
   const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
   const sheets = await q(`SELECT key, label, rows, synced_at AS "syncedAt", error FROM mc_sheet_state ORDER BY label`);
@@ -621,10 +631,10 @@ async function personJourneyOnce(ems, phs) {
   // 22 Dec (Razorpay + Cashfree read): a Rs 0 row paid on Razorpay / Direct (coupon RAZOR / DIRECT) is a real sale paid outside
   // TagMango, not a free coupon; its amount comes from the gateway payment within 3 days when we have it
   const usedGw = new Set();
-  for (const b of sales) { const outside = !(Number(b.amount) > 0) && /razorpay|direct/i.test(String(b.paid_via || "")), free = !outside && b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
+  for (const b of sales) { const outside = paidOutsideRow(b), free = !outside && b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
     const g = outside ? gw.find(p => !usedGw.has(p) && b.day && Math.abs(Date.parse(istDate(p.paid_at)) - Date.parse(b.day)) <= 3 * 864e5) : null; if (g) usedGw.add(g);
     items.push({ kind: free ? "free" : "paid", tag: free ? "Free" : "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: !free, outside, product: b.product || "Silver",
-    title: free ? `Got ${b.product || "Silver"} free (coupon)` : outside ? `Bought ${b.product || "Silver"} (paid on ${g ? (g.gateway === "cashfree" ? "Cashfree" : "Razorpay") : /direct/i.test(b.paid_via) ? "a direct payment" : "Razorpay"})` : `Bought ${b.product || "Silver"}`,
+    title: free ? `Got ${b.product || "Silver"} free (coupon)` : outside ? `Bought ${b.product || "Silver"} (paid on ${g ? (g.gateway === "cashfree" ? "Cashfree" : "Razorpay") : isOneOffCoupon(b.coupon) ? "Cashfree" : /direct/i.test(b.paid_via) ? "a direct payment" : "Razorpay"})` : `Bought ${b.product || "Silver"}`,
     detail: [outside ? (g ? `${g.currency || "INR"} ${Number(g.amount).toLocaleString("en-IN")}` : "amount not found") : b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
     where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") }); }
   const all = [...mcs.map(m => parse(m.person)), ...leads, ...sales, ...upcoming];
