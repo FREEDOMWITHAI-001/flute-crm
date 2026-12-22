@@ -1294,3 +1294,23 @@ test("RULE Silver buyer: a one-off coupon code is a Cashfree sale, a named free 
   const j = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8");
   assert.ok(j.includes('Object.assign(x, { kind: "free", tag: "Free", title: fr.title') && j.includes("seenFree"), "journey: free Silver is one free line, no duplicates");
 });
+
+// Sai 22 Dec "check mobile view as well, it is not good, check every page and fix" + "card and all simple" for Ads money
+test("RULE phone view: no sideways page scroll, nothing under the bottom bar, compact tiles, simple Ads money card (22 Dec)", () => {
+  assert.ok(html.includes("Phone pass (Sai 22 Dec"), "one phone block, last in the stylesheet");
+  assert.ok(html.includes(".content-area { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }"), "room for the bottom bar");
+  assert.ok(html.includes(".dash-head-r { width: calc(100% + 12px) !important; margin-right: -12px !important;") && html.includes(".hub-tabs.gs-tabs { margin: 0 -12px !important; }"), "strips bleed 12 px, not 16 (was a 4 px sideways scroll)");
+  assert.ok(html.includes(".mc-tiles:not(.mc-roas-3) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important;"), "Masterclass numbers two per row on a phone");
+  assert.ok(html.includes(".pj-stats { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important;"), "person page numbers 2 x 2");
+  assert.ok(html.includes(".mc-sess-wrap { grid-template-columns: minmax(0, 1fr) !important; }"), "Sessions no longer 1,254 px wide");
+  assert.ok(html.includes(".fb-row { flex-wrap: wrap !important; overflow: visible !important;"), "period + Filters visible, menu not clipped");
+  assert.ok(html.includes(".jr-axis.n14 small { display: none; }"), "W1 -> W14 retention axis readable");
+  assert.ok(html.includes(".gs-flute .gs-table tr.gs-row { display: flex;"), "GoSurila people as cards");
+  assert.ok(html.includes(".mc-cms th:nth-child(4), .mc-cms td:nth-child(4)") && html.includes(".mc-src-t th:nth-child(4), .mc-src-t td:nth-child(4) { display: none; }"), "source tables fit without a swipe");
+  // Ads money: short filter labels (full names on hover), the same number tiles as Overview, the link in the note line
+  assert.ok(html.includes('const short = { all: "All", meta: "Meta", google: "Google" };') && html.includes('title="${esc(l)}" onclick="mcState().roasF'));
+  assert.ok(html.includes('const row = (label, val, hover) => `<div class="gs-tile mc-tile" title='), "Ads money numbers are tiles");
+  assert.ok(html.includes('<div class="gs-tiles mc-tiles mc-roas-3">'));
+  assert.ok(html.includes("the card above counts each buyer once.") && html.includes('cell("Bought Silver (from Meta ads)"'), "audit notes on the tab");
+  assert.ok(html.includes('tabs.filter(x => x.check && !x.error).map(x => `<small class="muted">${esc(x.tab)}: ${esc(x.check)}</small>`)'), "Setup shows the Google sheet cross-check");
+});

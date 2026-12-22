@@ -3948,6 +3948,157 @@
     .data-table td, .data-table th { padding: 11px 12px; }
     /* Sai 21 Dec: "too much space on the right side", then "shrink both sides" - a 1,200 px column, centred, equal space on both sides */
     .content-area { max-width: 1384px; margin: 0 auto !important; padding-left: 32px; padding-right: 32px; box-sizing: border-box; }
+
+    /* =========================================================================
+       Ads money card + Ads & ROAS tab (Sai 22 Dec "make sure it looks good, card and all simple"): the same header,
+       number tiles and sizes as the other Masterclass cards; the All · Meta · Google filter small, on the header line.
+       ========================================================================= */
+    .mc-roas-card .mc-ads-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; }
+    .mc-roas-card .mc-ads-h .mc-roas-seg { margin: 0 0 0 auto; flex-wrap: nowrap; padding: 2px; gap: 2px; font-weight: 400; }
+    .mc-roas-card .mc-roas-seg button { font-size: 12.5px; padding: 3px 12px; line-height: 1.5; }
+    .mc-roas-big { margin: 0 0 10px; } .mc-roas-big b { font-size: 18px !important; font-weight: 600; } .mc-roas-big small { font-size: 12.5px; }
+    .mc-tiles.mc-roas-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px; margin: 0; list-style: none; padding: 0; }
+    .mc-tiles.mc-roas-3 .gs-tile { cursor: default; flex-direction: column; justify-content: flex-start; border-radius: 12px; }
+    .mc-roas-card .mc-roas-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 10px 2px 0; color: var(--text-muted); }
+    .mc-roas-card .mc-roas-line .mc-roas-go { margin-left: auto; font-size: 13px; }
+    .mc-roas-card .mc-roas-note { border-top: 1px solid var(--border-subtle); padding-top: 8px; margin-top: 10px; }
+    /* Meta ads box in the tab: the same tiles, no coloured edge, one even row */
+    .mc-ads .mc-ads-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .mc-ads .mc-ad { gap: 2px; padding: 10px 13px; border-radius: 12px; align-content: start; }
+    .mc-ads .mc-ad span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); line-height: 1.3; }
+    .mc-ads .mc-ad b { font-size: 20px; font-weight: 600; line-height: 1.15; } .mc-ads .mc-ad small { font-size: 12px; color: var(--text-secondary); }
+    .mc-ads .mc-ads-real .mc-ad { border-left: 1px solid #E2DCD0; }
+    /* Razorpay / Cashfree check: a small card, the four numbers in one row */
+    .card > .gs-tiles.mc-tiles.mc-roas-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    /* =========================================================================
+       Phone pass (Sai 22 Dec "check mobile view as well, it is not good, check every page and fix").
+       One block, last, so it wins; desktop is untouched (everything below is inside a max-width query).
+       ========================================================================= */
+    @media (max-width: 860px) {
+      /* the last card is never under the bottom bar (a later 32 px rule had won) */
+      .content-area { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+    }
+    @media (max-width: 760px) {
+      /* no 4 px sideways scroll: the sync pills, tab strips and chip rows bleed to the 12 px page edge, not 16 */
+      .dash-head-r { width: calc(100% + 12px) !important; margin-right: -12px !important; padding-right: 12px !important; }
+      .hub-tabs.gs-tabs { margin: 0 -12px !important; }
+      .gs-chips { margin: 0 -12px; padding: 0 12px 2px; }
+      .gs-tabs .tab-n { display: none; }
+      /* batch picker: the word "Batch" goes, the batch name gets the room ("6 Dec 2026 · Active" in full) */
+      .page-controls > .pc-l { display: none; }
+      .page-controls > select[aria-label="Batch"] { flex: 1.45 1 0; }
+    }
+    @media (max-width: 640px) {
+      /* Home: "One page / Summary" sits on the Today line, small */
+      .td-h { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+      .td-h .td-vt { order: 3; margin-left: auto; flex: none; }
+      .td-h .view-toggle { width: auto; display: inline-flex; }
+      .td-h .view-toggle button { flex: none; min-height: 34px; padding: 4px 10px; font-size: 12.5px; }
+      .td-h h2 { font-size: 17px; white-space: nowrap; }
+      /* Home: the class cards show "avg 89 min each" and "781 on GoSurila" in full (they were cut to "avg 89 min ...") */
+      .dash-cols .dash-kpi .k-m, .dash-cols .dash-kpi .k-s { white-space: normal; overflow: visible; text-overflow: clip; font-size: 11px; line-height: 1.3; }
+      .dash-cols .dash-kpi { padding: 9px 9px; }
+      .dash-also { min-height: 32px; }
+      /* Home: "Who stayed, who left" numbers two per row, compact */
+      .dash-hls { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+      .dash-hls > * { padding: 10px 12px; }
+      /* Retention (W1 → W7): the "+N new" line wraps under its week instead of running into the next one */
+      .jr-axis { gap: 4px; }
+      .jr-axis small { font-size: 10.5px; }
+      .jr-axis .jr-new { white-space: normal; line-height: 1.15; }
+      /* Side Flute W1 → W14: 14 bars are too narrow for numbers and dates; % only, week names only (tap a bar for the rest) */
+      .jr-bars.n14, .jr-axis.n14 { gap: 2px; }
+      .jr-bars.n14 .jr-split, .jr-axis.n14 .jr-split { width: 6px; margin: 0 1px; }
+      .jr-bars.n14 .jr-bar span { font-size: 0; top: -16px; }
+      .jr-bars.n14 .jr-bar span em { font-size: 9.5px; letter-spacing: -.02em; }
+      .jr-axis.n14 { font-size: 9.5px; letter-spacing: -.02em; }
+      .jr-axis.n14 small { display: none; }
+      /* Customers: Copy numbers · CSV · Send email share one row inside the card */
+      .cust-tools .cust-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; margin-left: 0; }
+      .cust-tools .cust-acts .btn { min-width: 0; padding: 0 6px; justify-content: center; font-size: 12.5px; white-space: nowrap; }
+      /* Person page: the four numbers two per row; the folded emails line reads in one go; times on one line */
+      .pj-stats { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+      .pj-row { grid-template-columns: 54px 12px minmax(0, 1fr); } .pj-row::before { left: 67px; }
+      .pj-t { white-space: nowrap; font-size: 11px; }
+      .pj-grp-btn { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; width: 100%; padding: 6px 10px; border-radius: 10px; text-align: left; min-height: 36px; }
+      .pj-grp-btn { position: relative; padding-right: 30px; }
+      .pj-grp-btn small { flex-basis: 100%; padding-left: 20px; }
+      .pj-grp-btn .pj-car { position: absolute; right: 10px; top: 9px; }
+      .kit-see { padding: 6px 0; }
+      /* Setup: the four page buttons 2 × 2 instead of 3 + 1 */
+      .setup-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .setup-nav .chip { justify-content: center; width: 100%; }
+      /* Data and sync: one tool per row (names and badges no longer squeezed); an alert's text gets the full width */
+      .grid-3[style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+      .attention-item > :first-child { flex: 1 1 100% !important; min-width: 0; }
+      /* Check names: search box full width */
+      .review-tools .search-input, .review-search { width: 100%; max-width: none; }
+      /* Masterclass: the top numbers two per row (no cut-off "vs period before"), the group cards 2 × 2 */
+      .mc-tiles:not(.mc-roas-3) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+      .mc-tiles .gs-tile { padding: 9px 11px; }
+      .mc-tiles .gs-tile .k-l { font-size: 10.5px; }
+      .mc-tiles .gs-tile b { font-size: 19px; }
+      .mc-tiles .gs-tile small { font-size: 11.5px; white-space: normal; }
+      .mc-split .mc-gcards, .mc-split .mc-gcards.mc-when { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      /* Masterclass › Came and missed, by source: Source, Registered, Came and Bought Silver fit without a swipe */
+      .mc-cms th:nth-child(4), .mc-cms td:nth-child(4), .mc-cms th:nth-child(5), .mc-cms td:nth-child(5), .mc-cms th:nth-child(6), .mc-cms td:nth-child(6) { display: none; }
+      .data-table.mc-cms td, .data-table.mc-cms th { padding-left: 6px; padding-right: 6px; white-space: normal; }
+      /* Masterclass filter bar: the type buttons swipe in their own row; the period and Filters sit below, side by side
+         (they were off the right edge, and the period menu opened inside the swipe row where it could not be seen) */
+      .fb-row { flex-wrap: wrap !important; overflow: visible !important; gap: 8px; }
+      .fb-row > .fb-seg { flex: 1 1 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+      .fb-row > .fb-seg::-webkit-scrollbar { display: none; }
+      .fb-row > .fb-pop { flex: 1 1 0; min-width: 0; }
+      .fb-row > .fb-pop > .fb-btn { width: 100%; justify-content: center; height: 40px; }
+      .fb-seg button { height: 38px; }
+      .fb-row .fb-menu { width: calc(100vw - 24px); max-width: 420px; box-sizing: border-box; }
+      /* Email (Kit) / WhatsApp chat header: name and email on the first line, Send email + Full journey below (they sat on top of the email) */
+      .wa-chat-head { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+      .wa-chat-head > div[style] { flex: 1 1 calc(100% - 110px) !important; }
+      .wa-chat-head .wa-sub span { overflow-wrap: anywhere; }
+      .wa-chat-head > .btn:not(.wa-back), .wa-chat-head > a { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; }
+      .wa-chat-head > a .btn { width: 100%; justify-content: center; }
+      /* GoSurila › People to help: each person a small card (name, phone, step; the rest as one small line) - no sideways swipe */
+      .gs-flute .gs-table tr.gs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 4px; border-bottom: 1px solid var(--border-subtle); }
+      .gs-flute .gs-table tr.gs-row > td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; }
+      .gs-flute .gs-table tr.gs-row > td.em-c { flex: none; }
+      .gs-flute .gs-table tr.gs-row > td.gs-c-name { flex: 1 1 calc(100% - 44px); font-weight: 600; }
+      .gs-flute .gs-table tr.gs-row > td.gs-c-name small { font-weight: 400; }
+      .gs-flute .gs-table tr.gs-row > td.gs-c-ph { font-size: 13px; }
+      .gs-flute .gs-table tr.gs-row > td[data-l] { font-size: 12px; color: var(--text-secondary); }
+      .gs-flute .gs-table tr.gs-row > td[data-l]::before { content: attr(data-l) " "; color: var(--text-muted); }
+      .gs-flute .gs-table tr.gs-row .gs-stage { min-height: 30px; }
+      /* Masterclass › Sources: Source, Registered, Came and Bought fit without a swipe (45+ min is in the graph above) */
+      .mc-src-t th:nth-child(4), .mc-src-t td:nth-child(4) { display: none; }
+      .data-table.mc-src-t td, .data-table.mc-src-t th { padding-left: 6px; padding-right: 6px; white-space: normal; }
+      .mc-src-t th.num { min-width: 0; }
+      /* Masterclass › Sessions: the class picker swipes inside its own row; the page itself no longer scrolls sideways */
+      .mc-sess-wrap { grid-template-columns: minmax(0, 1fr) !important; }
+      .mc-sess-wrap > * { min-width: 0; }
+      .mc-sess-list { overflow-x: auto !important; scrollbar-width: none; }
+      /* Ads money card: the header and All · Meta · Google on one line, the three numbers in one row */
+      .mc-roas-card .mc-ads-h { flex-wrap: nowrap; }
+      .mc-roas-card .mc-roas-seg button { padding: 3px 9px; min-height: 32px; }
+      .mc-roas-big b { font-size: 17px !important; }
+      .mc-tiles.mc-roas-3 { gap: 6px; }
+      .mc-tiles.mc-roas-3 .gs-tile { padding: 8px 9px; min-width: 0; }
+      .mc-tiles.mc-roas-3 .gs-tile .k-l { font-size: 10px; letter-spacing: .02em; }
+      .mc-tiles.mc-roas-3 .gs-tile b { font-size: 14.5px; letter-spacing: -.01em; white-space: nowrap; }
+      /* Ads & ROAS table: the header fits one line per column, "N no amount" stays in the graph's hover */
+      .data-table.mc-roas-t th { font-size: 11.5px; line-height: 1.25; }
+      .mc-roas-t td.num small.gs-sub { display: none; }
+      /* Razorpay / Cashfree check and Meta ads: two per row */
+      .card > .gs-tiles.mc-tiles.mc-roas-tiles, .mc-ads .mc-ads-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+      .mc-ads .mc-ad b { font-size: 18px; }
+    }
+    @media (max-width: 640px) { .content-area .select-control { max-width: 100%; min-width: 0; } .card-header { flex-wrap: wrap; } .card-header > * { min-width: 0; max-width: 100%; } }
+    @media (max-width: 380px) {
+      .mc-tiles.mc-roas-3 .gs-tile b { font-size: 13px; }
+      .mc-roas-card .mc-roas-seg button { padding: 3px 7px; font-size: 12px; }
+      .td-h { gap: 6px; } .td-h h2 { font-size: 15px; }
+      .td-h .view-toggle button { padding: 4px 8px; font-size: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -9448,7 +9599,9 @@
     function mcRoasSeg() {
       if ((mcState().srcF || "all") !== "all") return "";
       const on = mcRoasSrc();
-      return `<div class="seg pj-seg mc-roas-seg" role="tablist" aria-label="Which ads">${MC_ROAS_F.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? "on" : ""}" onclick="mcState().roasF = '${k}'; render()">${esc(l)}</button>`).join("")}</div>`;
+      // Sai 22 Dec "card and all simple": short labels (All · Meta · Google), the full name on hover
+      const short = { all: "All", meta: "Meta", google: "Google" };
+      return `<div class="seg pj-seg mc-roas-seg" role="tablist" aria-label="Which ads">${MC_ROAS_F.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? "on" : ""}" title="${esc(l)}" onclick="mcState().roasF = '${k}'; render()">${esc(short[k])}</button>`).join("")}</div>`;
     }
     function mcRoasHtml(P, inTab = false) {
       const src = mcRoasSrc();
@@ -9458,13 +9611,15 @@
       const a = r.data, t = a.total;
       if (!a.metaConnected) return "";
       const gw = a.gateways || [], on = gw.filter(g => g.connected), gt = (a.google && a.google.tabs) || [];
-      const head = `<h3 class="mc-h mc-ads-h">${inTab ? "" : `<button class="mc-help-btn ${st.roasOpen ? "on" : ""}" onclick="mcState().roasOpen = !mcState().roasOpen; render()" aria-pressed="${!!st.roasOpen}" aria-label="How the ads money is worked out" title="How it is worked out">${iconSvg("eye", 15)}</button>`}Ads money${src !== "all" && (st.srcF || "all") !== "all" ? ` <small>· ${esc(MC_ROAS_F.find(x => x[0] === src)[1])} only</small>` : ""}${inTab ? "" : `<button class="gs-link mc-roas-go" onclick="mcTab('roas')">Each masterclass →</button>`}</h3>${mcRoasSeg()}`;
+      const head = `<h3 class="mc-h mc-ads-h">${inTab ? "" : `<button class="mc-help-btn ${st.roasOpen ? "on" : ""}" onclick="mcState().roasOpen = !mcState().roasOpen; render()" aria-pressed="${!!st.roasOpen}" aria-label="How the ads money is worked out" title="How it is worked out">${iconSvg("eye", 15)}</button>`}Ads money${src !== "all" && (st.srcF || "all") !== "all" ? ` <small>· ${esc(MC_ROAS_F.find(x => x[0] === src)[1])} only</small>` : ""}${mcRoasSeg()}</h3>`;
+      const go = inTab ? "" : `<button class="gs-link mc-roas-go" onclick="mcTab('roas')">Each masterclass →</button>`;
       if (!t.masterclasses) return `<section class="card mc-roas-card">${head}<p class="muted" style="margin:8px 0 0;">${src === "google" ? "No Google ad spend for these masterclasses: ROAS unknown." : "ROAS unknown: no ad spend has been read for these masterclasses."}</p></section>`;
       const mk = (id, label, f) => { const m = a.byMarket[id]; return m && m.masterclasses ? `${label}: ${f(m)}` : ""; };
       const split = f => [mk("india", "India 11 am + 8 pm", f), mk("intl", "International", f)].filter(Boolean);
       const both = (a.byMarket.india.buyers || 0) + (a.byMarket.intl.buyers || 0) - t.buyers; // bought after both an India and an International class: counted once
       const ch = t.byCh, low = t.roas != null && t.roas < 1;
-      const row = (label, val, hover) => `<li title="${esc(hover.filter(Boolean).join("\n"))}"><span>${esc(label)}</span><b class="tabular">${val}</b></li>`;
+      // the same number tiles as the top of Overview (Sai 22 Dec "card and all simple"); the splits stay on hover
+      const row = (label, val, hover) => `<div class="gs-tile mc-tile" title="${esc(hover.filter(Boolean).join("\n"))}"><span class="k-l">${esc(label)}</span><b class="tabular">${val}</b></div>`;
       const spentHover = src === "all" ? [`Meta ${mcRs(t.metaSpend)} · Google ${mcRs(t.googleSpend)}`, ...split(m => mcRs(m.spend))] : split(m => mcRs(m.spend));
       const salesHover = src === "all" ? [`From Meta ads ${mcRs(ch.meta.revenue)} · from Google / YouTube ads ${mcRs(ch.google.revenue)} · other / organic ${mcRs(ch.other.revenue)}`, ...split(m => mcRs(m.revenue))] : split(m => mcRs(m.revenue));
       const buyersHover = [...split(m => fmtNum(m.buyers)), both > 0 ? `${fmtNum(both)} bought after both an India and an International masterclass: counted once in the total` : "",
@@ -9478,12 +9633,12 @@
       const readAgo = x => (x ? `read ${esc(relTime(x))}` : "not read yet");
       return `<section class="card mc-roas-card">${head}
         <div class="mc-roas-big ${low ? "bad" : ""}"><b>${MC_ROAS_WHO[src]}${mcBack(t.roas)} back for every ₹1${src === "all" ? " on ads" : ""}</b><small>ROAS ${mcX(t.roas)}</small>${low ? `<span class="mc-roas-low">ads cost more than the Silver sales</span>` : ""}</div>
-        <ul class="mc-roas-3">
+        <div class="gs-tiles mc-tiles mc-roas-3">
           ${row("Spent on ads", mcRs(t.spend), spentHover)}
           ${row("Silver sales", mcRs(t.revenue), salesHover)}
           ${row("Buyers", fmtNum(t.buyers), buyersHover)}
-        </ul>
-        ${notes.length ? `<p class="mc-roas-line">${notes.join(" · ")}</p>` : ""}
+        </div>
+        ${notes.length || go ? `<p class="mc-roas-line">${notes.join(" · ")}${go}</p>` : ""}
         ${st.roasOpen && !inTab ? `<div class="mc-roas-note"><ul>
           <li>Spent: Meta ads straight from Meta (${readAgo(a.metaReadAt)}); Google / YouTube ads from Suyash's sheet, tabs GA Sheet (India) and GA-int (International) (${readAgo((gt.find(x => x.market === "india") || {}).syncedAt)}). The days after the previous masterclass up to its day; India 11 am and 8 pm share the India ads.</li>
           <li>Silver sales: the people in Bought Silver, each once: the sales sheet amount, else their Razorpay / Cashfree Silver payment in the ${fmtNum(a.paidDays)} days after the class (less refunds). $1 = ₹${fmtNum(a.usdInr)}, €1 = ₹${fmtNum(a.eurInr)}. ${t.noAmount ? `${fmtNum(t.noAmount)} with no amount anywhere: not guessed.` : ""}</li>
@@ -9513,7 +9668,7 @@
           <td class="num">${spent(g)}</td><td class="num">${mcRsT(g.revenue)}</td>
           <td class="num">${fmtNum(g.buyers)}${g.noAmount ? `<small class="gs-sub">${fmtNum(g.noAmount)} no amount</small>` : ""}</td>
           <td class="num"><b class="${g.roas != null && g.roas < 1 ? "bad" : ""}">${g.roas == null ? "–" : mcBack(g.roas)}</b></td><td class="num mc-roas-cpb">${g.spend > 0 && g.buyers ? mcRs(g.spend / g.buyers) : "–"}</td></tr>`).join("")}
-        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">India 11 am and its 8 pm Retarget are one row: they share the India ads. Ad cost per buyer = spent ÷ buyers. Still coming in = the 7 days after it are not over.</p></section>`;
+        </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">India 11 am and its 8 pm Retarget are one row: they share the India ads. Ad cost per buyer = spent ÷ buyers. Still coming in = the 7 days after it are not over. A buyer within 7 days of two masterclasses counts in both rows; the card above counts each buyer once.</p></section>`;
       return html + mcAdsHtml(P, true) + mcPayCheckHtml();
     }
     function mcDrawRoas(d, P) {
@@ -9612,7 +9767,7 @@
         <div class="mc-ads-row mc-ads-real">
           ${cell("Signed up from these ads", fmtNum(t.signups), `real people in the sign-up sheets · ${per(t.spend, t.signups)} each`)}
           ${cell("Came", fmtNum(t.came), `${mcPct(t.came, t.signups)} · ${per(t.spend, t.came)} each`)}
-          ${cell("Bought Silver", fmtNum(t.bought), `${mcPct(t.bought, t.signups)} · ${per(t.spend, t.bought)} each`)}
+          ${cell("Bought Silver (from Meta ads)", fmtNum(t.bought), `${mcPct(t.bought, t.signups)} · ${per(t.spend, t.bought)} each`)}
         </div>
         ${st.adsOpen ? `<div class="table-wrap"><table class="data-table mc-ads-t"><thead><tr><th>Campaign</th><th class="num">Spent</th><th class="num">Clicks</th><th class="num">Leads (Meta)</th><th class="num">Signed up</th><th class="num">Came</th><th class="num">Bought</th><th class="num">₹ per sign-up</th><th class="num">₹ per buyer</th></tr></thead><tbody>
         ${list.map(c => `<tr><td>${esc(c.campaign_name || c.campaign_id)}<small class="gs-sub">${esc(c.account)}</small></td><td class="num">${mcRs(c.spend)}</td><td class="num">${fmtNum(c.clicks)}</td><td class="num">${fmtNum(c.leads)}</td><td class="num">${fmtNum(c.signups)}</td><td class="num">${fmtNum(c.came)}</td><td class="num">${fmtNum(c.bought)}</td><td class="num">${per(c.spend, c.signups)}</td><td class="num">${per(c.spend, c.bought)}</td></tr>`).join("")}
@@ -9952,7 +10107,7 @@
         <div class="gs-seg mc-dims" role="group" aria-label="Split by" ${MC_DIMS.length < 2 ? "hidden" : ""}>${MC_DIMS.map(([id, l]) => `<button class="${dim === id ? "on" : ""}" aria-pressed="${dim === id}" onclick="mcDim('${id}')">By ${esc(l.toLowerCase())}</button>`).join("")}</div>
         <section class="card gs-graph"><h3>Each ${esc(dimL.toLowerCase())}: registered, came, stayed 45+, bought <small>· tap a bar to see those people</small></h3>
           <div class="chart-box" style="height:${Math.max(200, 60 * src.length + 70)}px"><canvas id="mc-c-src" role="img" aria-label="By source"></canvas></div></section>
-        <section class="card"><div class="table-wrap"><table class="data-table mc-table">
+        <section class="card"><div class="table-wrap"><table class="data-table mc-table mc-src-t">
           <thead><tr><th>${esc(dimL)}</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Attended 45+ min</th><th class="num">Bought</th></tr></thead>
           <tbody>${src.map(([s, v]) => `<tr><td><b>${esc(s)}</b></td><td class="num">${n("registered", v.registered, s)}</td><td class="num">${n("joined", v.joined, s, v.registered)}</td><td class="num">${n("stayed", v.stayed, s, v.joined)}</td><td class="num">${n("paid", v.paid, s, v.registered)}</td></tr>`).join("")}</tbody>
         </table></div>
@@ -10171,13 +10326,13 @@
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("gs")}<th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
-              ${emTickTd("gs", p.learnerId)}<td><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
-              <td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
-              ${both ? `<td>${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
-              <td><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
-              <td title="${esc(p.lastVideo ? "Last video: " + p.lastVideo : "")}">${esc(gsAgo(p.daysSince))}</td>
-              <td class="num">${fmtNum(p.videos)}</td><td class="num">${fmtNum(p.evals)}</td><td class="num">${p.bestScore == null ? "–" : fmtNum(p.bestScore)}</td>
-              <td class="num">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="10" class="muted">Nobody here.</td></tr>`}</tbody>
+              ${emTickTd("gs", p.learnerId)}<td class="gs-c-name"><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
+              <td class="gs-c-ph">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              ${both ? `<td data-l="Flute">${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
+              <td class="gs-c-stage"><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
+              <td data-l="Last used" title="${esc(p.lastVideo ? "Last video: " + p.lastVideo : "")}">${esc(gsAgo(p.daysSince))}</td>
+              <td class="num" data-l="Videos">${fmtNum(p.videos)}</td><td class="num" data-l="Recordings">${fmtNum(p.evals)}</td><td class="num" data-l="Best score">${p.bestScore == null ? "–" : fmtNum(p.bestScore)}</td>
+              <td class="num" data-l="Classes came">${fmtNum(p.weeksAttended)}${p.heldWeeks ? ` of ${fmtNum(p.heldWeeks)}` : ""}</td></tr>`).join("") || `<tr><td colspan="10" class="muted">Nobody here.</td></tr>`}</tbody>
           </table></div>
           ${pager("gsp", list.length, gsPg, 100)}
         </section>`;
@@ -10260,7 +10415,7 @@
             plugins: { legend: { display: sets.length > 1, position: "bottom", labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
               tooltip: { callbacks: { label: x => `${x.dataset.label}: ${pct ? x.raw + "%" : fmtNum(x.raw)}`, footer: () => (onPick ? "Tap to see the people" : "") } } },
             scales: horizontal
-              ? { x: { beginAtZero: true, display: false, max: pct ? 100 : undefined }, y: { grid: { display: false }, ticks: { color: tick, font: { size: 12 }, callback(v) { const s = this.getLabelForValue(v); return s.length > 28 ? s.slice(0, 27) + "…" : s; } } } }
+              ? { x: { beginAtZero: true, display: false, max: pct ? 100 : undefined }, y: { grid: { display: false }, ticks: { color: tick, font: { size: window.innerWidth < 640 ? 11 : 12 }, callback(v) { const s = this.getLabelForValue(v), m = window.innerWidth < 640 ? 18 : 28; return s.length > m ? s.slice(0, m - 1) + "…" : s; } } } } // phone: shorter names so they are not cut on the left
               : { y: { beginAtZero: true, max: pct ? 100 : undefined, grid: { color: grid }, ticks: { color: tick, precision: 0, callback: v => (pct ? v + "%" : fmtNum(v)) } }, x: { grid: { display: false }, ticks: { color: tick, maxRotation: 0, autoSkipPadding: 8 } } },
             onHover: (e, els) => { e.native.target.style.cursor = els.length && onPick ? "pointer" : "default"; },
             onClick: (e, els) => { if (els.length && onPick) { const s = sets[els[0].datasetIndex]; if (s.flute && s.flute !== st.flute && !both) return; const id = onPick(els[0].index, s); if (id) { if (both && s.flute) st.listFlute = s.flute; open(id); } } } }
@@ -10848,6 +11003,7 @@
           return `<div class="pay-gw-row"><b>Google Ads spend (sheet)</b>
             <span class="tag-soft" style="${gsr.data.connected ? "" : "background:var(--bg-surface-subtle);color:var(--text-muted);"}">${gsr.data.connected ? "Connected" : "Not connected — Google sign-in needed"}</span>
             <span class="muted">${ok.length ? `Last read <strong title="${esc(fmtIstDateTime(last))}">${esc(relTime(last))}</strong> · ${tabs.map(x => `${esc(x.tab)} ${x.lastDay ? `to ${esc(fmtDate(x.lastDay))}` : "not read"}`).join(" · ")}` : "Not read yet"} · Suyash's sheet</span>
+            ${tabs.filter(x => x.check && !x.error).map(x => `<small class="muted">${esc(x.tab)}: ${esc(x.check)}</small>`).join("")}
             ${tabs.filter(x => x.error).map(x => `<span class="bad">${esc(x.tab)}: ${esc(x.error)}</span>`).join("")}</div>`; })()}</div></section>`;
     }
     // Data container check (build plan project 1, 21 Dec): is every person one record across the tools? Each tool's people
