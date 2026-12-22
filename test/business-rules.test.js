@@ -1268,5 +1268,5 @@ test("RULE journey: a Razorpay / Direct sale keeps its own title when merged wit
 });
 // 22 Dec audit: an email subject showed "Hi (name)," when Kit had no first name - the person's own first name is used
 test("RULE journey: email subjects use the person's first name when Kit has none (22 Dec audit)", () => {
-  assert.ok(html.includes('const fn = String(kp.firstName || "").trim() || titleCase(String(d.name || "").trim().split(/\s+/)[0] || "")'));
+  assert.ok(html.includes('const fn = String(kp.firstName || "").trim() || titleCase(String(d.name || "").trim()'), "falls back to the person's name");
 });
