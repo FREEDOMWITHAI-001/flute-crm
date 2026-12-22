@@ -1233,3 +1233,14 @@ test("RULE journey look: Kit emails and tags are small and fold into one tap-to-
   assert.ok(html.includes(".pj-row:not(.pj-minor) .pj-body .pj-title { font-size: 15px; font-weight: 700; }"), "main events bold and bigger");
   assert.ok(html.includes(".pj-minor .pj-body .pj-title { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }"), "small grey lines");
 });
+
+// 22 Dec (Razorpay + Cashfree read): the sheet's Rs 0 RAZOR / DIRECT rows are real sales paid outside TagMango - the journey
+// says "Bought Silver (paid on Razorpay)" with the gateway amount, not "Got Silver free (coupon)"
+test("RULE journey: a Rs 0 Razorpay / Direct sheet row is a purchase with the gateway amount, not a free coupon (22 Dec)", () => {
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
+  assert.ok(pj.includes("coupon, paid_via FROM mc_sales"), "paid_via is read");
+  assert.ok(pj.includes("FROM pay_payments") && pj.includes(".catch(() => [])"), "gateway payments read, no table = none");
+  assert.ok(/outside = !\(Number\(b\.amount\) > 0\) && \/razorpay\|direct\/i/.test(pj) && pj.includes("free = !outside &&"), "Rs 0 + Razorpay/Direct is not free");
+  assert.ok(pj.includes("(paid on ${g ?") && pj.includes('"amount not found"'), "title names the gateway; amount never guessed");
+});

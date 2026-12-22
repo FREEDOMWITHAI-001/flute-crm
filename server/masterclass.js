@@ -562,12 +562,14 @@ async function personJourneyOnce(ems, phs) {
   const PH = col => `right(regexp_replace(coalesce(${col}, ''), '\\D', '', 'g'), 10)`;
   const match = (em, ph) => `(lower(trim(coalesce(${em}, ''))) = ANY($1::text[]) OR ${PH(ph)} = ANY($2::text[]))`;
   const args = [ems.length ? ems : ["-"], phs.length ? phs : ["-"], [...ems.map(e => "e:" + e), ...phs.map(x => "p:" + x)]];
-  const [mcs, leads, sales, upcoming] = await Promise.all([
+  const [mcs, leads, sales, gw, upcoming] = await Promise.all([
     q(`SELECT r.key, r.row->>'day' AS day, p.v AS person FROM mc_report r, jsonb_array_elements(r.people) AS p(v)
        WHERE r.key <> '_meta' AND (${match("p.v->>'email'", "p.v->>'phone'")} OR jsonb_exists_any(coalesce(p.v->'ids', '[]'::jsonb), $3::text[]))`, args),
     q(`SELECT sheet, signed_up_at, signed_up_day::text AS day, webinar_day::text AS webinar, name, email, phone, lead_source, platform, placement, landing_page, ad_id
        FROM mc_leads WHERE ${match("email", "phone")}`, args.slice(0, 2)),
-    q(`SELECT sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency, product, coupon FROM mc_sales WHERE ${match("email", "phone")}`, args.slice(0, 2)),
+    q(`SELECT sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency, product, coupon, paid_via FROM mc_sales WHERE ${match("email", "phone")}`, args.slice(0, 2)),
+    // 22 Dec: the Razorpay / Cashfree payment behind a RAZOR / DIRECT row the sheet shows at Rs 0 (no table yet = none)
+    q(`SELECT gateway, paid_at, amount, currency FROM pay_payments WHERE ${match("email", "phone")} AND status = 'captured' AND amount IN (4999, 6999, 7999)`, args.slice(0, 2)).catch(() => []),
     q(`SELECT u.kind, u.start_time, r.name, r.email, r.phone, r.create_time FROM mc_registrants r JOIN mc_upcoming u ON u.webinar_id = r.webinar_id
        WHERE ${match("r.email", "r.phone")}`, args.slice(0, 2))
   ]);
@@ -608,9 +610,14 @@ async function personJourneyOnce(ems, phs) {
   // Sai 21 Dec: a "next" masterclass that has already started is not next any more (its came / did not come line says it)
   for (const u of upcoming.filter(u => Date.parse(u.start_time) > Date.now() - 3 * 3600_000)) items.push({ kind: "upcoming", tag: "Next", at: new Date(u.start_time).toISOString(),
     title: `Signed up for the next ${MARKET_NAME[u.kind] || ""} masterclass`.replace("  ", " "), detail: "not held yet" });
-  for (const b of sales) { const free = b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
+  // 22 Dec (Razorpay + Cashfree read): a Rs 0 row paid on Razorpay / Direct (coupon RAZOR / DIRECT) is a real sale paid outside
+  // TagMango, not a free coupon; its amount comes from the gateway payment within 3 days when we have it
+  const usedGw = new Set();
+  for (const b of sales) { const outside = !(Number(b.amount) > 0) && /razorpay|direct/i.test(String(b.paid_via || "")), free = !outside && b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
+    const g = outside ? gw.find(p => !usedGw.has(p) && b.day && Math.abs(Date.parse(p.paid_at) - Date.parse(b.day + "T12:00:00+05:30")) <= 3.5 * 864e5) : null; if (g) usedGw.add(g);
     items.push({ kind: free ? "free" : "paid", tag: free ? "Free" : "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: !free,
-    title: free ? `Got ${b.product || "Silver"} free (coupon)` : `Bought ${b.product || "Silver"}`, detail: [b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
+    title: free ? `Got ${b.product || "Silver"} free (coupon)` : outside ? `Bought ${b.product || "Silver"} (paid on ${g ? (g.gateway === "cashfree" ? "Cashfree" : "Razorpay") : /direct/i.test(b.paid_via) ? "a direct payment" : "Razorpay"})` : `Bought ${b.product || "Silver"}`,
+    detail: [outside ? (g ? `${g.currency || "INR"} ${Number(g.amount).toLocaleString("en-IN")}` : "amount not found") : b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
     where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") }); }
   const all = [...mcs.map(m => parse(m.person)), ...leads, ...sales, ...upcoming];
   const pick = f => all.map(f).find(v => v && String(v).trim()) || "";
