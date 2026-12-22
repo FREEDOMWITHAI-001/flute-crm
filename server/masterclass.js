@@ -15,6 +15,7 @@ import { normEmail, fixEmailTypos, phoneKey, normName } from "./match.js";
 import { parseCsv } from "./tagmango.js";
 import { istDate, istInstant, addDays } from "./time.js";
 import { adsFor } from "./meta.js";
+import { isSilverPayment } from "./payments.js";
 
 export const CUTOFF_MIN = 45;
 // The class timeline (Harsh, 17 Dec: "10:45 doors open, 11:00 my webinar starts, 11 to 12 I deliver, 12:05 I start
@@ -124,10 +125,16 @@ export const isSilverProduct = product => /silver/i.test(String(product || ""));
 export function buildBuyerIndex(learners, sales = []) {
   const byEmail = new Map(), byPhone = new Map();
   const add = (map, k, d) => { if (k && d) { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(d); } };
+  // 22 Dec audit: a TagMango "Silver" learner whose sales-sheet row that week is a free coupon (Rs 0, not paid on Razorpay /
+  // Direct) got Silver free - not a buyer (10 International people in the last 30 days were counted)
+  const freeE = new Map(), freeP = new Map();
+  for (const s of sales) if (s.paid_via !== undefined && !(Number(s.amount) > 0) && !/razorpay|direct/i.test(String(s.paid_via || ""))) { add(freeE, fixEmailTypos(s.email), s.paid_on); add(freeP, phoneKey(s.phone), s.paid_on); }
+  const near3 = (set, d) => !!set && [...set].some(x => Math.abs(Date.parse(x) - Date.parse(d)) <= 3 * 864e5);
   for (const l of learners) {
     if (l.status === "refunded") continue;
     if (l.product && !isSilverProduct(l.product)) continue; // a flute, Diamond or a free sign-up is not a Silver purchase (no product name: kept)
     const d = l.paymentDate || l.payment_date;
+    if (d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) continue;
     add(byEmail, fixEmailTypos(l.email), d);
     add(byPhone, phoneKey(l.phone), d);
   }
@@ -380,7 +387,7 @@ async function loadAll() {
   const regs = await q(`SELECT webinar_id, name, email, phone FROM mc_registrants`);
   const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
   const learners = await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS "paymentDate", status, product FROM learners`);
-  const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount FROM mc_sales`);
+  const sales = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS paid_on, amount, coalesce(paid_via, '') AS paid_via FROM mc_sales`);
   const leads = await q(LEADS_SQL);
   const counts = (await q(`SELECT (SELECT count(*) FROM mc_sales) AS sales, (SELECT count(*) FROM mc_leads) AS leads, (SELECT max(synced_at) FROM mc_webinars) AS synced`))[0];
   const sheets = await q(`SELECT key, label, rows, synced_at AS "syncedAt", error FROM mc_sheet_state ORDER BY label`);
@@ -569,7 +576,8 @@ async function personJourneyOnce(ems, phs) {
        FROM mc_leads WHERE ${match("email", "phone")}`, args.slice(0, 2)),
     q(`SELECT sheet, order_id, name, email, phone, paid_on::text AS day, amount, currency, product, coupon, paid_via FROM mc_sales WHERE ${match("email", "phone")}`, args.slice(0, 2)),
     // 22 Dec: the Razorpay / Cashfree payment behind a RAZOR / DIRECT row the sheet shows at Rs 0 (no table yet = none)
-    q(`SELECT gateway, paid_at, amount, currency FROM pay_payments WHERE ${match("email", "phone")} AND status = 'captured' AND amount IN (4999, 6999, 7999)`, args.slice(0, 2)).catch(() => []),
+    q(`SELECT gateway, paid_at, amount::float AS amount, currency, status, description, notes FROM pay_payments WHERE ${match("email", "phone")}`, args.slice(0, 2))
+      .then(rs => rs.map(p => ({ ...p, notes: typeof p.notes === "string" ? JSON.parse(p.notes) : p.notes || {} })).filter(isSilverPayment)).catch(() => []), // the same Silver rule as ROAS (22 Dec audit)
     q(`SELECT u.kind, u.start_time, r.name, r.email, r.phone, r.create_time FROM mc_registrants r JOIN mc_upcoming u ON u.webinar_id = r.webinar_id
        WHERE ${match("r.email", "r.phone")}`, args.slice(0, 2))
   ]);
@@ -614,8 +622,8 @@ async function personJourneyOnce(ems, phs) {
   // TagMango, not a free coupon; its amount comes from the gateway payment within 3 days when we have it
   const usedGw = new Set();
   for (const b of sales) { const outside = !(Number(b.amount) > 0) && /razorpay|direct/i.test(String(b.paid_via || "")), free = !outside && b.amount != null && !(Number(b.amount) > 0); // a Rs 0 coupon is not a purchase (21 Dec audit)
-    const g = outside ? gw.find(p => !usedGw.has(p) && b.day && Math.abs(Date.parse(p.paid_at) - Date.parse(b.day + "T12:00:00+05:30")) <= 3.5 * 864e5) : null; if (g) usedGw.add(g);
-    items.push({ kind: free ? "free" : "paid", tag: free ? "Free" : "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: !free,
+    const g = outside ? gw.find(p => !usedGw.has(p) && b.day && Math.abs(Date.parse(istDate(p.paid_at)) - Date.parse(b.day)) <= 3 * 864e5) : null; if (g) usedGw.add(g);
+    items.push({ kind: free ? "free" : "paid", tag: free ? "Free" : "Bought", at: `${b.day || "1970-01-01"}T23:59:00+05:30`, dateOnly: true, sale: !free, outside, product: b.product || "Silver",
     title: free ? `Got ${b.product || "Silver"} free (coupon)` : outside ? `Bought ${b.product || "Silver"} (paid on ${g ? (g.gateway === "cashfree" ? "Cashfree" : "Razorpay") : /direct/i.test(b.paid_via) ? "a direct payment" : "Razorpay"})` : `Bought ${b.product || "Silver"}`,
     detail: [outside ? (g ? `${g.currency || "INR"} ${Number(g.amount).toLocaleString("en-IN")}` : "amount not found") : b.amount != null ? `${b.currency || ""} ${Number(b.amount).toLocaleString("en-IN")}`.trim() : "", b.coupon ? `coupon ${b.coupon}` : ""].filter(Boolean).join(" · "),
     where: [b.order_id ? `order ${b.order_id}` : "", b.sheet ? `from ${b.sheet}` : ""].filter(Boolean).join(" · ") }); }

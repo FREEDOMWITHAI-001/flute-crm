@@ -1244,3 +1244,25 @@ test("RULE journey: a Rs 0 Razorpay / Direct sheet row is a purchase with the ga
   assert.ok(/outside = !\(Number\(b\.amount\) > 0\) && \/razorpay\|direct\/i/.test(pj) && pj.includes("free = !outside &&"), "Rs 0 + Razorpay/Direct is not free");
   assert.ok(pj.includes("(paid on ${g ?") && pj.includes('"amount not found"'), "title names the gateway; amount never guessed");
 });
+
+// 22 Dec audit: a TagMango Silver learner whose sheet row that week is a free coupon (Rs 0, not Razorpay / Direct) got it
+// free - not a buyer; a Rs 0 RAZOR / DIRECT row is a real sale paid outside TagMango and keeps the TagMango purchase
+test("RULE Silver buyer: a TagMango purchase with a free-coupon sheet row within 3 days is not a buyer (22 Dec audit)", async () => {
+  const { buildBuyerIndex } = await import("../server/masterclass.js");
+  const L = (email, d) => ({ email, paymentDate: d, status: "paid", product: "Flute Foundation - Silver" });
+  const ix = buildBuyerIndex([L("free@x.in", "2026-12-06"), L("razor@x.in", "2026-12-06"), L("old@x.in", "2026-12-06"), L("plain@x.in", "2026-12-06")], [
+    { email: "free@x.in", paid_on: "2026-12-07", amount: 0, paid_via: "TagMango" },
+    { email: "razor@x.in", paid_on: "2026-12-06", amount: 0, paid_via: "Razorpay" },
+    { email: "old@x.in", paid_on: "2026-11-20", amount: 0, paid_via: "" }]);
+  assert.ok(!ix.byEmail.has("free@x.in"), "free coupon the same week: not bought");
+  assert.ok(ix.byEmail.has("razor@x.in"), "Rs 0 Razorpay row: paid outside TagMango, still a buyer");
+  assert.ok(ix.byEmail.has("old@x.in"), "a free row weeks earlier doesn't cancel a later purchase");
+  assert.ok(ix.byEmail.has("plain@x.in"));
+});
+// 22 Dec audit: the journey merged a Rs 0 RAZOR / DIRECT sheet row into the TagMango line ("Paid on TagMango · coupon RAZOR")
+test("RULE journey: a Razorpay / Direct sale keeps its own title when merged with TagMango; only the same product merges (22 Dec)", () => {
+  const src = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8");
+  assert.ok(src.includes("silverish(s.product) === silverish(") && src.includes("if (same.outside) { x.title = same.title;"));
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  assert.ok(mcSrc.includes(".filter(isSilverPayment)).catch(() => [])") && mcSrc.includes("<= 3 * 864e5)"), "journey uses the ROAS Silver rule and 3 days");
+});

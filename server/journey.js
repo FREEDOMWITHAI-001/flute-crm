@@ -75,9 +75,15 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
   // One purchase, one line: the sales sheet row and the TagMango payment of the same day are the same purchase
   const istDay = at => new Date(new Date(at).getTime() + 330 * 60_000).toISOString().slice(0, 10);
   const sales = person.items.filter(x => x.sale);
+  // 22 Dec audit: only the same product (a Silver sheet row never merges into a flute purchase), and a sheet row paid on
+  // Razorpay / Direct (Rs 0 in the sheet, the money from the gateway) keeps its own title - it was shown as "Paid on TagMango"
+  const silverish = t => /silver|foundation/i.test(String(t || ""));
   for (const x of hack.filter(x => x.kind === "paid")) {
-    const same = sales.find(s => istDay(s.at) === istDay(x.at));
-    if (same) { x.detail = [x.detail, same.detail].filter(Boolean).join(" · "); same.merged = true; }
+    const same = sales.find(s => !s.merged && istDay(s.at) === istDay(x.at) && silverish(s.product) === silverish(`${x.title} ${x.detail}`));
+    if (!same) continue;
+    if (same.outside) { x.title = same.title; x.detail = [same.detail, x.detail ? `TagMango: ${x.detail}` : ""].filter(Boolean).join(" · "); }
+    else x.detail = [x.detail, same.detail].filter(Boolean).join(" · ");
+    same.merged = true;
   }
   // Kit (email): tags added and emails opened / clicked, on the same timeline (read from our saved copy)
   const kitP = await kit.kitPerson(ems).catch(() => null);
