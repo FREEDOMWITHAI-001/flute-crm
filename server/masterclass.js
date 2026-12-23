@@ -579,6 +579,19 @@ const SEGMENT_NAME = Object.fromEntries(SEGMENTS);
 const dayLabel = d => { const t = new Date(`${d}T12:00:00+05:30`); if (isNaN(t)) return d;
   const o = { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" }; if (d.slice(0, 4) !== istDate(new Date()).slice(0, 4)) o.year = "numeric";
   return t.toLocaleDateString("en-GB", o).replace(",", ""); };
+/** The time a sign-up sheet wrote (Sai 23 Dec: "17/12/2026 04:29 PM" showed only the date): "DD/MM/YYYY h:mm AM" or
+ *  "DD-MM-YYYY HH:mm" are India time, "2026-09-12T06:34:08.773Z" is UTC. Only when it falls on the sign-up day; else null. */
+export function signupInstant(raw, day) {
+  const s = String(raw || "").trim();
+  let t = null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) t = new Date(s);
+  else { const m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2}|\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+    if (m) { let h = Number(m[4]); if (m[7]) h = (h % 12) + (/pm/i.test(m[7]) ? 12 : 0);
+      const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+      t = new Date(`${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}T${String(h).padStart(2, "0")}:${m[5]}:${m[6] || "00"}+05:30`); } }
+  if (!t || isNaN(t) || (day && istDate(t) !== day)) return null;
+  return t.toISOString();
+}
 export async function personJourney({ email = "", phone = "" } = {}) {
   const ems = [normEmail(email)].filter(Boolean), phs = [phoneKey(phone)].filter(Boolean);
   if (!ems.length && !phs.length) return null;
@@ -622,9 +635,12 @@ async function personJourneyOnce(ems, phs) {
     const src = sourceGroup(l), how = plain(l.placement || l.platform);
     // the same form in two sheets: whichever row carries a known ad ID
     const ad = leads.filter(x => x.day === l.day && x.webinar === l.webinar).map(x => ads.get(String(x.ad_id || "").trim())).find(Boolean);
-    items.push({ kind: "signup", tag: "Signed up", at: `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: true,
+    const at = signupInstant(l.signed_up_at, l.day);
+    // signed up with another email (found by the phone): say which, so a different name on the form is not a surprise
+    const as = l.email && ems.length && normEmail(l.email) !== ems[0] ? `as ${[l.name && String(l.name).trim(), l.email].filter(Boolean).join(" · ")}` : "";
+    items.push({ kind: "signup", tag: "Signed up", at: at || `${l.day || l.webinar || "1970-01-01"}T00:00:00+05:30`, dateOnly: !at,
       title: l.webinar ? `Filled the sign-up form for the ${dayLabel(l.webinar)} masterclass` : "Filled the sign-up form",
-      detail: [src === "Not given" ? "" : `From ${src}`, how && how.toLowerCase() !== src.toLowerCase() ? how : ""].filter(Boolean).join(" · "),
+      detail: [src === "Not given" ? "" : `From ${src}`, how && how.toLowerCase() !== src.toLowerCase() ? how : "", as].filter(Boolean).join(" · "),
       where: `Sign-up sheet: ${sheets.join(", ")}${l.lead_source ? ` · source written as "${l.lead_source}"` : ""}`,
       ad: ad ? { id: ad.adId, name: ad.ad_name || "", campaign: ad.campaign || "", adset: ad.adset || "", account: ad.account || "", kind: ad.kind || "", title: ad.title || "", body: ad.body || "", thumb: ad.thumbnail_url || "" }
         : l.ad_id ? { id: String(l.ad_id), unknown: true } : null });

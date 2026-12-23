@@ -792,6 +792,15 @@ test("RULE a buyer is one person across all their emails and phones: two emails 
   assert.equal(f([["e:a@x.in", "p:9800000001"], ["e:a2@x.in", "p:9800000001"], ["e:b@x.in"]]), 2, "the page counts the same way");
 });
 
+test("RULE journey: a sign-up shows the time the sheet wrote, in India time (Sai 23 Dec: A S Rao's 17 Dec 4:29 PM showed only the date)", () => {
+  assert.equal(mcx.signupInstant("17/12/2026 04:29 PM", "2026-12-17"), "2026-12-17T10:59:00.000Z");
+  assert.equal(mcx.signupInstant("1/12/2026 1:05 AM", "2026-12-01"), "2026-11-30T19:35:00.000Z", "just after midnight India time is still 1 Dec");
+  assert.equal(mcx.signupInstant("2026-09-12T06:34:08.773Z", "2026-09-12"), "2026-09-12T06:34:08.773Z", "the forms write UTC");
+  assert.equal(mcx.signupInstant("08-05-2024 13:08", "2024-05-08"), "2024-05-08T07:38:00.000Z");
+  assert.equal(mcx.signupInstant("17/12/2026 04:29 PM", "2026-12-18"), null, "a time on another day than the sign-up day is not trusted");
+  assert.equal(mcx.signupInstant("", null), null);
+});
+
 test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbers; Lists has a minutes-in-the-class filter", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const ov = html.slice(html.indexOf("function mcOverviewHtml"), html.indexOf("// Ads money (Sai 22 Dec"));
