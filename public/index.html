@@ -1394,6 +1394,9 @@
     @media (max-width: 760px) { .mc-chiprow { grid-template-columns: 1fr; } .mc-chiprow > span { padding-top: 0; } }
     .mc-sheets { margin-top: 10px; font-size: 12.5px; } .mc-sheets summary { cursor: pointer; color: var(--text-secondary); } .mc-sheets table { margin-top: 6px; font-size: 12.5px; }
     .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; } .mc-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .mc-f-min .mc-min-in { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .mc-f-min input.select-control { width: 76px !important; min-width: 0 !important; max-width: 76px !important; flex: 0 0 76px; padding: 4px 8px !important; background-image: none !important; }
+    .mc-f-min .mc-min-in i { font-style: normal; color: var(--text-muted); font-size: 12.5px; }
     .mc-filters { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; margin: 6px 0 4px; }
     .mc-f { display: grid; gap: 3px; } .mc-f span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
     .mc-f select { min-width: 170px; max-width: 220px; } .mc-f select.on { border-color: var(--accent); background: var(--accent-soft); }
@@ -9571,7 +9574,6 @@
         </div>
         ${""/* Sai 21 Dec: the Coming up line is taken off */}
         ${st.period !== "all" ? `<p class="mc-foot mc-alltime">All time: ${fmtNum(A.reg)} registered · ${fmtNum(A.came)} came · ${fmtNum(A.missed)} missed · ${fmtNum(A.stayed)} stayed 45+ min · ${fmtNum(A.paid)} bought</p>` : ""}
-        ${isAdmin() ? mcRoasHtml(P) : ""}
         <div class="mc-split"><section class="card">
           ${(() => {
             // Sai 19 Dec "how many registered, how many joined the same session, the next session and the retarget": the
@@ -9592,6 +9594,8 @@
           <div class="mc-gcards mc-six">${MC_SIX.filter(k => k !== "missed").map(k => `<button class="mc-gcard" ${isAdmin() && t.segments[k] ? `onclick="${mcGo(k)}"` : "disabled"} title="${esc(MC_GROUPS[k][2])}" style="--c:${MC_SIX_COLOR[k]}">
             <span class="mc-gl">${esc(SIX_L[k][0])}<small>${esc(SIX_L[k][1])}</small></span><span class="mc-gv"><b class="tabular">${fmtNum(t.segments[k] || 0)}</b><small>${mcPct(t.segments[k] || 0, T.came)}</small></span></button>`).join("")}</div>
         </section></div>
+        ${""/* Sai 23 Dec "don't bring it in the middle of these": the people numbers first, the ads money after them */}
+        ${isAdmin() ? mcRoasHtml(P) : ""}
         ${mcEachHtml(P)}
         ${mcCameMissedBySourceHtml(P)}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
@@ -10007,9 +10011,10 @@
       return `
         <section class="card gs-flute">
           <div class="mc-lbar">${pickGroup()}${st.key ? pickMc : ""}${pickSrc}
+            <label class="gs-f mc-f-min"><span>Minutes in the class</span><span class="mc-min-in"><input type="number" min="0" max="600" inputmode="numeric" id="mc-min-from" class="select-control" placeholder="from" value="${st.minFrom ?? ""}" onchange="mcMinSet()" aria-label="At least this many minutes"><i>–</i><input type="number" min="0" max="600" inputmode="numeric" id="mc-min-to" class="select-control" placeholder="to" value="${st.minTo ?? ""}" onchange="mcMinSet()" aria-label="At most this many minutes"><i>min</i>${mcMinOn(st) ? `<button class="gs-link" onclick="mcMinSet(true)" aria-label="Clear the minutes">×</button>` : ""}</span></label>
             <input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="mcSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="mcExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("mc", "mcEmailSend()")}</div>
-          <div class="gs-listhead" id="mc-people"><span id="pg-mcl"></span><b>${esc(MC_GROUPS[st.group][0])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
+          <div class="gs-listhead" id="mc-people"><span id="pg-mcl"></span><b>${esc(MC_GROUPS[st.group][0])}</b>${mcMinOn(st) ? ` · <b>stayed ${esc(mcMinLabel(st))}</b>` : ""} · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${mcListFacts(list, st.group)}${MC_GROUPS[st.group][2] ? `<p class="gs-note">${esc(MC_GROUPS[st.group][2])}.</p>` : ""}</div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("mc")}${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
@@ -10036,9 +10041,14 @@
       if (again && !/^missed/.test(group)) bits.push(`${fmtNum(again)} of those who didn't come already signed up again`);
       return bits.length ? ` · <span class="mc-facts">${bits.join(" · ")}</span>` : "";
     }
+    // Sai 23 Dec "a filter for the Zoom class where they can enter minutes": minutes in the class from its start (rejoins
+    // added, two devices once - the same minutes as the list), from / to both optional; only people who came can match
+    const mcMinOn = st => st.minFrom != null || st.minTo != null;
+    const mcMinOk = (p, st) => !mcMinOn(st) || (p.joined && (st.minFrom == null || p.minutes >= st.minFrom) && (st.minTo == null || p.minutes <= st.minTo));
+    const mcMinLabel = st => st.minFrom != null && st.minTo != null ? `${st.minFrom}–${st.minTo} min` : st.minFrom != null ? `${st.minFrom}+ min` : `up to ${st.minTo} min`;
     const mcListOf = (people, st) => people.filter(MC_GROUPS[st.group][1]).filter(p => !st.src || p[st.srcDim || "source"] === st.src)
       .filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); })
-      .filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q))
+      .filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q)).filter(p => mcMinOk(p, st))
       .sort((a, b) => b.day.localeCompare(a.day) || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 
     // ---------- Sessions: one masterclass minute by minute; tap the line to see who was in the room
@@ -10207,6 +10217,15 @@
       mcEmailSend() { const all = mcEmailList.people.filter(p => p.email);
         openEmailSend({ label: `Masterclass · ${mcEmailList.label}`, idType: "email", rows: all.map(p => ({ id: p.email, name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })),
           picked: [...emPick("mc")], all: { people: all.map(p => ({ email: p.email, name: p.name })) }, allN: all.length }); },
+      mcMinSet(clear) {
+        const st = mcState(), num = id => { const v = String(document.getElementById(id)?.value ?? "").trim(); return clear || v === "" || !(Number(v) >= 0) ? null : Math.round(Number(v)); };
+        let a = num("mc-min-from"), b = num("mc-min-to");
+        if (a != null && b != null && a > b) [a, b] = [b, a];
+        Object.assign(st, { minFrom: a, minTo: b, limit: 100 });
+        // minutes only exist for people who came: from a "did not come" group, show everyone who came instead
+        if (mcMinOn(st) && !["joined", "stayed", "paid", "registered", ...MC_SIX.filter(k => k !== "missed")].includes(st.group)) st.group = "joined";
+        pgReset("mcl"); render();
+      },
       mcSort(k) { const st = mcState(); st.sortDir = st.sortK === k && st.sortDir !== "desc" ? "desc" : "asc"; st.sortK = k; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; pgReset("mcl"); pgReset("mcroom"); render(); }, 300); },
       async mcSync() {
@@ -10224,7 +10243,7 @@
         const ppl = store.data.get(`masterclass:${keys.join(",")}`);
         if (!ppl) return;
         const people = ppl.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
-        exportCSV(`masterclass-${MC_GROUPS[st.group][0].toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`,
+        exportCSV(`masterclass-${MC_GROUPS[st.group][0].toLowerCase().replace(/[^a-z0-9]+/g, "-")}${mcMinOn(st) ? "-" + mcMinLabel(st).replace(/[^a-z0-9]+/gi, "-") : ""}.csv`,
           ["Masterclass", "Type", "Name", "Email", "Phone", "Registered", "First joined", "Last left", "Minutes", "Next masterclass signed up", "Source", "Placement", "Found in sheet", "Bought Silver on"],
           mcListOf(people, st).map(p => [p.day, MC_TYPE_SHORT[p.market] || "", p.name, p.email, p.phone, p.registered ? "Yes" : "No", p.joined ? mcTime(p.firstJoin) : "", p.joined ? mcTime(p.lastLeave) : "", p.joined ? p.minutes : p.cameLater && p.laterMin != null ? `${p.laterMin} (at 8 pm)` : p.cameAfter && p.cameAfter.minutes != null ? `${p.cameAfter.minutes} (${p.cameAfter.day})` : "", p.nextReg ? `${p.nextReg.day} ${MC_TYPE_SHORT[p.nextReg.kind] || ""}` : "", p.source || "", p.placement || "", p.sheet || "", p.paidOn || ""]));
       }

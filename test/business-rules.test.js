@@ -784,6 +784,23 @@ test("RULE masterclass: note-taker bots (Otter, Fireflies…) are not attendees 
   for (const n of ["Harry Potter", "Bottu Ravi", "Sai Kiran", "Abbot Kumar", ""]) assert.ok(!mcx.isNoteBot(n), n);
 });
 
+test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbers; Lists has a minutes-in-the-class filter", () => {
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const ov = html.slice(html.indexOf("function mcOverviewHtml"), html.indexOf("// Ads money (Sai 22 Dec"));
+  assert.ok(ov.indexOf("Of the ${fmtNum(T.came)} who came") < ov.indexOf("mcRoasHtml(P)"), "Ads money after the two 'Of the…' cards");
+  assert.ok(ov.indexOf("mcRoasHtml(P)") < ov.indexOf("${mcEachHtml(P)}"));
+  // minutes from / to, both optional, only people who came match (the same minutes as the list and the 60+ Excel)
+  const src = html.slice(html.indexOf("const mcMinOn ="), html.indexOf("const mcListOf ="));
+  const fn = new Function(`${src}; return { mcMinOn, mcMinOk, mcMinLabel };`)();
+  const came = m => ({ joined: true, minutes: m }), missed = { joined: false, minutes: 0 };
+  assert.ok(fn.mcMinOk(missed, {}));
+  assert.ok(fn.mcMinOk(came(60), { minFrom: 60 }) && !fn.mcMinOk(came(59), { minFrom: 60 }) && !fn.mcMinOk(missed, { minFrom: 0 }));
+  assert.ok(fn.mcMinOk(came(30), { minFrom: 10, minTo: 30 }) && !fn.mcMinOk(came(31), { minFrom: 10, minTo: 30 }));
+  assert.equal(fn.mcMinLabel({ minFrom: 60 }), "60+ min");
+  assert.equal(fn.mcMinLabel({ minFrom: 10, minTo: 30 }), "10–30 min");
+  assert.ok(html.includes('id="mc-min-from"') && html.includes('id="mc-min-to"') && html.includes("mcMinOk(p, st)"));
+});
+
 test("RULE Suyash International (from 20 Aug 2026): placement comes from the link; a country code in 'Source' is not a source (audit 18 Dec)", () => {
   const l = mcx.leadRow(mcx.tabByKey("suy-intl"), { registration_date_ist: "20/11/2026 09:51 PM", email: "b@x.in", phone: "9715550000",
     landing_page: "https://meet.flutegandharvas.com/int?utm_source=Facebook_Mobile_Reels&utm_campaign=528515&utm_content=528813", source: "971" }, 5);
