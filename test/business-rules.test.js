@@ -768,6 +768,22 @@ test("RULE masterclass: Zoom's simulive 'Presenter' logins (@zoom.us) are not at
   assert.equal(row.joined, 1);
 });
 
+test("RULE masterclass: note-taker bots (Otter, Fireflies…) are not attendees and their time is not the person's (23 Dec)", () => {
+  const { row, people } = mcRun(india13, [], [
+    // the bot joins with the person's email and stays to the end; the person left after 30 min
+    { name: "Deepak's Notetaker (Otter.ai)", email: "deepak@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:30:00Z" },
+    { name: "Deepak", email: "deepak@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T06:00:00Z" },
+    // only a bot came for this one
+    { name: "Fireflies.ai Notetaker Omesh", email: "omesh@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:30:00Z" },
+    { name: "Harry Potter", email: "potter@x.in", join_time: "2026-12-13T05:30:00Z", leave_time: "2026-12-13T07:30:00Z" }
+  ]);
+  assert.equal(row.joined, 2);
+  assert.equal(people.find(p => p.email === "deepak@x.in").minutes, 30);
+  assert.ok(!people.some(p => p.email === "omesh@x.in"));
+  for (const n of ["Bubbles Notetaker", "Kshitij Pawar's Notetaker", "tl;dv recorder", "Read.ai meeting notes"]) assert.ok(mcx.isNoteBot(n), n);
+  for (const n of ["Harry Potter", "Bottu Ravi", "Sai Kiran", "Abbot Kumar", ""]) assert.ok(!mcx.isNoteBot(n), n);
+});
+
 test("RULE Suyash International (from 20 Aug 2026): placement comes from the link; a country code in 'Source' is not a source (audit 18 Dec)", () => {
   const l = mcx.leadRow(mcx.tabByKey("suy-intl"), { registration_date_ist: "20/11/2026 09:51 PM", email: "b@x.in", phone: "9715550000",
     landing_page: "https://meet.flutegandharvas.com/int?utm_source=Facebook_Mobile_Reels&utm_campaign=528515&utm_content=528813", source: "971" }, 5);

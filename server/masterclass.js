@@ -153,6 +153,10 @@ export function buildBuyerIndex(learners, sales = []) {
   return { byEmail, byPhone, ownE, ownP };
 }
 
+/** A Zoom join row from a note-taker / recorder bot, by its display name (laptop data 23 Dec: 110 rows, 63 names, all
+ *  "…'s Notetaker (Otter.ai)" or "Fireflies.ai Notetaker …"). Whole words only, so "Potter" or "Bottu" stay people. */
+export const isNoteBot = name => /\b(notetaker|note[ -]taker|otter(\.ai)?|fireflies(\.ai)?|read\.ai|tl;?dv|fathom|meetgeek|bot|recorder|circleback|avoma|krisp|bluedot)\b/i.test(String(name || ""));
+
 /** Registrants + join rows of one masterclass → one entry per person (same email or same phone = same person). */
 export function groupPeople(registrants, participants, { skipEmails = new Set() } = {}) {
   const parent = new Map();
@@ -168,8 +172,9 @@ export function groupPeople(registrants, participants, { skipEmails = new Set() 
   };
   const recs = [];
   registrants.forEach((r, i) => recs.push({ r, ks: keysOf(r, i, "r"), reg: true }));
-  // Not people: the hosts, and Zoom's own simulive "Presenter" logins (…@zoom.us) — audit 18 Dec
-  participants.forEach((r, i) => { const e = normEmail(r.email); if (!skipEmails.has(e) && !/@zoom\.us$/.test(e)) recs.push({ r, ks: keysOf(r, i, "j"), reg: false }); });
+  // Not people: the hosts, Zoom's own simulive "Presenter" logins (…@zoom.us) — audit 18 Dec — and note-taker bots
+  // (Otter, Fireflies, Read.ai…; they join with the person's email, so their time is not that person's time)
+  participants.forEach((r, i) => { const e = normEmail(r.email); if (!skipEmails.has(e) && !/@zoom\.us$/.test(e) && !isNoteBot(r.name)) recs.push({ r, ks: keysOf(r, i, "j"), reg: false }); });
   for (const { ks } of recs) { union(ks[0], ks[0]); for (const k of ks.slice(1)) union(ks[0], k); }
   const people = new Map();
   for (const { r, ks, reg } of recs) {

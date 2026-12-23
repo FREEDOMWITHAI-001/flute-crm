@@ -1296,9 +1296,10 @@
     .mc-table th.num { white-space: normal; min-width: 72px; font-size: 12px; }
     .mc-tile .mc-d { display: block; margin-top: 2px; font-size: 12px; color: var(--text-muted); }
     .mc-d.good { color: #2f6f4f; } .mc-d.bad { color: #b3412e; }
-    .mc-tiles { gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); } .mc-tiles .gs-tile { padding: 10px 13px; } .mc-tiles .gs-tile b { font-size: 20px; } /* Sai 19 Dec: a few pixels smaller */
+    .gs-tiles.mc-tiles { gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); } .mc-tiles .gs-tile { padding: 10px 13px; } .mc-tiles .gs-tile b { font-size: 20px; } /* Sai 19 Dec: a few pixels smaller */
     /* Sai 21 Dec "not started at one line": all six numbers the same size, so every card lines up */
-    @media (max-width: 1250px) { .mc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* 23 Dec: ".gs-tiles.mc-tiles" - the later .gs-tiles auto-fit rule (170px each) used to win and wrap the six as 5 + 1 */
+    @media (max-width: 1250px) { .gs-tiles.mc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .mc-six .mc-gcard { grid-template-rows: 1fr auto; min-height: 72px; align-content: space-between; padding: 7px 9px; }
     .mc-six .mc-gl { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); line-height: 1.25; } .mc-six .mc-gl small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
     .mc-six .mc-gv { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .mc-six .mc-gv b { font-size: 18px; } .mc-six .mc-gv small { font-size: 12px; color: var(--text-muted); }
@@ -1523,7 +1524,7 @@
     .dash-cols .dash-conv { padding: 7px 10px; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .dash-cols .dash-conv span { font-size: 11.5px; line-height: 1.3; min-width: 0; } .dash-cols .dash-conv b { font-size: 15px; }
     .dash-cols.with-risk > .dash-risk { justify-content: flex-start !important; gap: 14px !important; }
     .dash-cols.with-risk > .dash-risk .btn { margin-top: auto; }
-    .mc-tiles .gs-tile { justify-content: flex-start; } .mc-tiles .gs-tile small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mc-tiles .gs-tile { justify-content: flex-start; } .mc-tiles .gs-tile small { white-space: normal; } /* 23 Dec: six in one row, so the small line wraps instead of being cut off with "…" */
     .mc-lbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
     .mc-lbar .gs-f { flex: 0 1 260px; min-width: 200px; max-width: 280px; } .mc-lbar .gs-f .select-control { width: 100%; min-width: 0; } .mc-lbar .search-input { flex: 1 1 220px; height: 36px; } .mc-lbar .btn { height: 36px; }
     body:not(.notes-on) .gs-listhead .gs-note { display: none; }
@@ -3328,6 +3329,19 @@
       #dash-people .data-table tr::after { content: ""; order: 3; flex-basis: 100%; height: 0; } /* the tags start on their own line */
       #dash-people .data-table td[data-label]:not(:first-child):not([data-label="Phone"]):not([data-label="Email"]) { background: var(--bg-surface-subtle, #F1F3F2) !important; border-radius: 999px; padding: 2px 9px !important; font-size: 12px; color: var(--text-primary); }
       #dash-people .data-table td[data-label]:not(:first-child):not([data-label="Phone"]):not([data-label="Email"])::before { content: attr(data-label) " "; color: var(--text-muted); }
+    }
+    /* 23 Dec: Kit Tag check and Sync history had to be swiped sideways on a phone - now one small card per row */
+    @media (max-width: 760px) {
+      .table-wrap:has(> .phone-cards) { overflow: visible; border: 0; box-shadow: none; background: transparent; }
+      .data-table.phone-cards, .data-table.phone-cards tbody { display: block; width: 100%; min-width: 0 !important; }
+      .data-table.phone-cards thead { display: none; }
+      .data-table.phone-cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; padding: 10px 2px; border-bottom: 1px solid var(--border-subtle); }
+      .data-table.phone-cards td { display: block; height: auto !important; min-height: 0 !important; line-height: 1.35; padding: 0 !important; border: 0 !important; font-size: 12.5px; color: var(--text-secondary); white-space: normal !important; text-align: left !important; max-width: 100%; overflow-wrap: anywhere; background: none !important; }
+      .data-table.phone-cards td:empty { display: none; }
+      .data-table.phone-cards td.pc-title { flex-basis: 100%; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+      .data-table.phone-cards td.pc-title small { font-weight: 400; font-size: 12.5px; }
+      .data-table.phone-cards td.pc-wide { flex-basis: 100%; }
+      .data-table.phone-cards td[data-label]:not(.pc-title):not(.pc-nolabel)::before { content: attr(data-label) ": "; color: var(--text-muted); }
     }
     /* Phones (Sai's video, 7 Dec): less empty space. Cards, gaps and headers sized for a small screen */
     @media (max-width: 760px) {
@@ -9241,11 +9255,11 @@
           ${!isAdmin() ? `<p class="muted">Names are shown to admins.</p>` : !r.data ? `<p class="muted">${r.error ? "Couldn't load the people." : SKEL}</p>` : `
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="kitSearch(this.value)" aria-label="Search" />
             <button class="btn btn-sm" onclick="kitExportCheck()">${iconSvg("download", 14)} CSV (${fmtNum(rows.length)})</button></div>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>${cur.key.startsWith("paid") ? "Bought" : cur.key === "kit_paid_not_ours" ? "" : "Last masterclass"}</th><th>Kit tag</th></tr></thead><tbody>
-            ${shown.map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td>
+          <div class="table-wrap"><table class="data-table phone-cards"><thead><tr><th>Name</th><th>Phone</th><th>${cur.key.startsWith("paid") ? "Bought" : cur.key === "kit_paid_not_ours" ? "" : "Last masterclass"}</th><th>Kit tag</th></tr></thead><tbody>
+            ${shown.map(p => `<tr><td class="pc-title">${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td>
               <td>${p.phone ? esc(p.phone) : "–"}</td>
               <td>${p.key ? `${esc(kitClassLabel(p.key))}${p.key && cur.key !== "signed_up_not_in_kit" ? (p.came ? " · came" : " · did not come") : ""}` : p.day ? esc(fmtDate(p.day)) : ""}</td>
-              <td>${p.tag ? `${esc(p.tag)}${p.tagAt ? `<small class="gs-sub">added ${esc(fmtStamp(p.tagAt))}</small>` : ""}` : p.tagAt ? `<small>added ${esc(fmtStamp(p.tagAt))}</small>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody here.</td></tr>`}
+              <td class="pc-wide">${p.tag ? `${esc(p.tag)}${p.tagAt ? `<small class="gs-sub">added ${esc(fmtStamp(p.tagAt))}</small>` : ""}` : p.tagAt ? `<small>added ${esc(fmtStamp(p.tagAt))}</small>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nobody here.</td></tr>`}
           </tbody></table></div>
           ${pager("kitc", rows.length, kcPg, 100)}`}
         </section>`;
@@ -10950,7 +10964,7 @@
           </div>
           ${logs.length ? `
             <div class="table-wrap">
-              <table class="data-table">
+              <table class="data-table phone-cards">
                 <thead>
                   <tr>
                     <th>Started</th>
@@ -10964,12 +10978,12 @@
                 <tbody>
                   ${logs.slice(0, state.syncLogAll ? logs.length : 10).map(lg => `
                     <tr>
-                      <td class="tabular" style="white-space:nowrap;">${esc(fmtIstDateTime(lg.time))}</td>
-                      <td><strong>${esc(sourceName(lg.source))}</strong></td>
-                      <td>${statusBadge(lg.status === "running" ? "Running" : lg.status)}</td>
+                      <td class="tabular pc-nolabel" style="white-space:nowrap;">${esc(fmtIstDateTime(lg.time))}</td>
+                      <td class="pc-nolabel"><strong>${esc(sourceName(lg.source))}</strong></td>
+                      <td class="pc-nolabel">${statusBadge(lg.status === "running" ? "Running" : lg.status)}</td>
                       <td class="num">${fmtNum(lg.records)}</td>
                       <td class="num">${lg.durationSec == null ? "–" : `${Number(lg.durationSec).toFixed(1)}s`}</td>
-                      <td style="font-size:12.5px;color:var(--text-secondary);">
+                      <td class="pc-wide pc-nolabel" style="font-size:12.5px;color:var(--text-secondary);">
                         ${esc(lg.note)}
                         ${lg.error ? `<div style="color:var(--red);">${esc(lg.error)}</div>` : ""}
                       </td>
@@ -12543,7 +12557,7 @@
       restoreUi(snap);
       paintDrawer(ctx);
       // Phones: the people tables under a dashboard number become cards; each cell carries its column name
-      document.querySelectorAll("#dash-people table").forEach(t => {
+      document.querySelectorAll("#dash-people table, table.phone-cards").forEach(t => {
         const heads = [...t.querySelectorAll("thead th")].map(th => th.textContent.trim());
         t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i]); }));
       });
