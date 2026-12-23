@@ -1002,7 +1002,7 @@ test("RULE masterclass: registered = same session + 8 pm + later session + none;
   assert.ok(html.includes('regCame: ["Registered and joined the same session", p => p.registered && p.joined && p.paid !== "already"'));
   assert.ok(html.includes('neverCame: ["Registered, did not join any", p => p.segment === "missed" && !p.cameAfter'));
   assert.ok(html.includes('${d.syncing ? `<div class="mc-status">${status}</div>` : ""}'), "status only while a Zoom read runs");
-  assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P)'), "Meta ads on Sources");
+  assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcCameMissedBySourceHtml(P) + mcSourcesHtml(d, P)'), "Meta ads on Sources; came and missed by source moved there (Sai 23 Dec)");
   assert.ok(!html.includes("<p>Every free masterclass on Zoom"), "no sentence under the title");
 });
 
@@ -1187,7 +1187,7 @@ test("RULE Bought Silver: the big number is people (each buyer once), the % is s
 test("RULE Masterclass: no Coming up line, and the Meta ads box is hidden for now (Sai 21 Dec)", () => {
   assert.ok(!html.includes("        ${mcUpcomingHtml(d)}\n") && html.includes("Sai 21 Dec: the Coming up line is taken off"));
   // 22 Dec: only the Ads & ROAS tab shows the campaigns (force); the Sources tab still calls it without, so stays hidden
-  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS && !force) return \"\";") && html.includes("(isAdmin() ? mcAdsHtml(P) : \"\") + mcSourcesHtml(d, P)"));
+  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS && !force) return \"\";") && html.includes("(isAdmin() ? mcAdsHtml(P) : \"\") + mcCameMissedBySourceHtml(P)"));
 });
 
 // Kundan 22 Dec "items are not in time order" (rahul.mld30: the TagMango payment, a date with no time, sat after the day's

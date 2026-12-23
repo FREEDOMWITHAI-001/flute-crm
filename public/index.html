@@ -3249,6 +3249,8 @@
     .hub-tab { height: 42px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
     @media (hover: hover) { .hub-tab:hover { color: var(--text-primary); } }
     .hub-tab.on { color: var(--accent-hover); font-weight: 600; border-bottom-color: var(--accent); }
+    .dash-moved { margin: 4px 0 0; font-size: 13.5px; }
+    .nav-settings { margin-top: 10px; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
     .hub-n { font-size: 12px; font-weight: 600; line-height: 20px; padding: 0 7px; border-radius: 999px; background: #E3F0EA; color: #0A4434; }
     .hub-n.amber { background: var(--amber-bg); color: var(--amber); }
     .setup-nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -4249,11 +4251,14 @@
       { id: "setup", label: "Setup", go: "navigate('#/review')", screens: ["review", "sync", "settings"], need: "settings",
         desc: "Check names, data and sync, rules and team access." }
     ];
+    // Sai 23 Dec "better organisation": Setup is not only Hackathon (payments, Google spend, Kit, WhatsApp, team), so it is
+    // its own Settings page in the menu, with these as its tabs
     const SETUP_PAGES = [
-      { screen: "review", label: "Check names", hash: "#/review" },
       { screen: "sync", label: "Data and sync", hash: "#/sync" },
-      { screen: "settings", label: "Rules and team", hash: "#/settings" }
+      { screen: "settings", label: "Rules and team", hash: "#/settings" },
+      { screen: "review", label: "Check names", hash: "#/review" }
     ];
+    const isSettingsScreen = screen => ["sync", "settings", "review"].includes(screen);
     const activeHackTab = screen => HACK_TABS.find(t => t.screens.includes(screen) && (!t.when || t.when()));
     // Hackathon has two groups running side by side; the menu picks one (or both)
     const FLUTES = [
@@ -4346,6 +4351,11 @@
           <h1>Customers <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
           <p>Every paid learner, in any batch. Search, open a learner to see their journey, and log a call.</p>
         </div>`;
+      if (isSettingsScreen(screen)) return `
+        <div class="page-head">
+          <h1>Settings <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="toggleNotes()" aria-pressed="${!!state.showNotes}" title="${state.showNotes ? "Hide" : "Show"} the explanation lines">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h1>
+          <p>Data and sync, rules and team access, names to check, and the WhatsApp messages. For the whole CRM, not only Hackathon.</p>
+        </div>`;
       const tab = activeHackTab(screen);
       const f = FLUTES.find(x => x.phase === state.phase) || FLUTES[0];
       return `
@@ -4367,17 +4377,16 @@
       // review 21 Dec (pointer 9, Sai "fix everything"): a small grey count beside a tab - people to call, names to check
       const toCall = lsRes && lsRes.data ? todayCallsOf(lsRes.data).filter(matchesPhaseRegion).length : 0;
       const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
-      const tabN = t => (t.id === "calls" && toCall ? `<span class="tab-n" title="People to call today">${fmtNum(toCall)}</span>` : t.id === "setup" && unmatched ? `<span class="tab-n" title="Names to check">${fmtNum(unmatched)}</span>` : "");
-      const setup = cur && cur.id === "setup";
+      // Sai 23 Dec: no counts on tabs (people to call / names to check live on the pages themselves)
+      if (isSettingsScreen(screen)) return `
+        <nav class="hub-tabs" aria-label="Settings">
+          ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="hub-tab ${screen === sp.screen ? "on" : ""}" ${screen === sp.screen ? 'aria-current="page"' : ""} onclick="navigate('${sp.hash}')">${esc(sp.label)}</button>`).join("")}
+          ${allowed.includes("settings") ? `<button class="hub-tab" onclick="openWhatsAppSetup()" title="WhatsApp messages: one approved template per call list">Messages</button>` : ""}
+        </nav>`;
       return `
         <nav class="hub-tabs" aria-label="Hackathon">
-          ${tabs.map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}${tabN(t)}</button>`).join("")}
-        </nav>
-        ${setup ? `
-          <div class="setup-nav" role="group" aria-label="Setup">
-            ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="chip" aria-pressed="${screen === sp.screen}" onclick="navigate('${sp.hash}')">${esc(sp.label)}</button>`).join("")}
-            ${allowed.includes("settings") ? `<button class="chip" aria-pressed="false" onclick="openWhatsAppSetup()" title="WhatsApp messages: one approved template per call list">Messages</button>` : ""}
-          </div>` : ""}`;
+          ${tabs.filter(t => t.id !== "setup").map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}</button>`).join("")}
+        </nav>`;
     }
 
     /* =========================================================================
@@ -5937,11 +5946,21 @@
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </section>`;
     }
-    function dashboardHtml(meta, boot, ov) {
+    // Sai 23 Dec "better organisation": Overview = this batch today (the flutes, engagement, the room); the charts that
+    // compare hackathons week by week (Retention, Who stayed, India vs Overseas, minutes) live on the Retention tab
+    function dashboardHtml(meta, boot, ov, part = "today") {
       state.dash.region = state.region; // one region filter: the Region dropdown at the top and the chips below are the same
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
       const batch = batchById(boot, state.batchId) || {};
-      let html = dashHealthHtml(batch, goal, boot, ov);
+      if (part === "today") {
+        let html = dashHealthHtml(batch, goal, boot, ov);
+        html += dashEngagementHtml();
+        html += dashConcHtml(boot);
+        // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
+        if (state.phase !== "Phase 1") html += dashOriginHtml();
+        return html + `<p class="dash-moved"><button class="gs-link" onclick="navigate('#/journey')">Retention week by week, who stayed, India vs Overseas and minutes are on the Retention tab →</button></p>`;
+      }
+      let html = "";
       // 8 Dec (empty space): the flute and class picker sits in the Retention header, not on a strip of its own
       const dashPicker = `<div class="dash-picker" aria-label="Choose what the charts show"><div class="segmented" role="group" aria-label="Flute">
             ${[["straight", "Straight Flute"], ["side", "Side Flute"]].map(([v, l]) => `<button class="seg-btn ${fl === v ? "active" : ""}" aria-pressed="${fl === v}" onclick="setDash('flute','${v}')">${l}</button>`).join("")}
@@ -5973,12 +5992,7 @@
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`, dashPicker);
-      const mvH = dashMovementHtml(rows, off, boot), engH = dashEngagementHtml();
-      // Both still waiting for week 2: one row, not two half-empty cards
-      html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
-      html += dashConcHtml(boot);
-      // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
-      if (state.phase !== "Phase 1") html += dashOriginHtml();
+      html += dashMovementHtml(rows, off, boot); // Who stayed, who left
       // Harsh, 9 Dec: minutes each now sit under the counts at the top; the week-by-week chart moves to the bottom.
       // Sai 21 Dec "too much gap": India vs Overseas (two number columns) and the minutes chart share one row
       html += `<div class="grid-2 dash-pair">${dashRegionHtml(off)}` + dashSection("dash-minutes", "Average minutes per person, week by week", "How long each person who joined stayed in the class, on average. One line per hackathon.", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`) + `</div>`;
@@ -6757,7 +6771,10 @@
         <section class="card"><h2 class="card-title">Side Flute</h2>
           <p class="card-subtitle">Nobody in Side Flute in this batch could be matched to the previous batch's Straight Flute group.</p></section>${sideUnmatchedHtml(p.J.r.data)}`
         : retentionSection(p, boot, detail) + (p.fl === "side" ? sideUnmatchedHtml(p.J.r.data) : "")).join("") + (state.phase === "All" ? `
-        <p class="muted jr-foot-note" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
+        <p class="muted jr-foot-note" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "")
+        // Sai 23 Dec: the week-by-week comparison with other hackathons moved here from Overview
+        + `<h2 class="sec-title">Compared with other hackathons</h2>` + dashboardHtml(boot.meta || {}, boot, null, "compare");
+      renderDashboardCharts(boot.meta || {});
     }
 
     /** People at the Side sessions who weren't in the previous batch's Straight group: shown, never counted in a flute. */
@@ -8824,8 +8841,8 @@
     // Meeting 17 Dec (Harsh): "did they open my mail in Kit?" and the right tags in Kit "so that the right emails are fired".
     // Overview (numbers, did opening the reminder go with coming, where Kit's tags are wrong), Emails (each email: who
     // opened, who clicked), Tag check (the people behind each wrong tag). Nothing is changed in Kit.
-    const KIT_TABS = [["people", "People"], ["overview", "Overview"], ["check", "Tag check"], ["send", "Send"]]; // Emails tab taken off (Sai 21 Dec)
-    const kitState = () => (state.kit ||= { tab: isAdmin() ? "people" : "overview", email: null, kind: "opened", check: null, q: "", limit: 100, chat: null, pf: "all", pq: "", pqIn: "", plimit: 60 });
+    const KIT_TABS = [["overview", "Overview"], ["people", "People"], ["check", "Tag check"], ["send", "Send"]]; // Emails tab taken off (Sai 21 Dec); Overview first like every page (Sai 23 Dec)
+    const kitState = () => (state.kit ||= { tab: "overview", email: null, kind: "opened", check: null, q: "", limit: 100, chat: null, pf: "all", pq: "", pqIn: "", plimit: 60 });
     let kitPollTimer = null;
     const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
     const KIT_MARKET = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
@@ -8845,8 +8862,7 @@
       if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
       el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
-        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => { const n = id === "people" ? (d.counts || {}).people : null;
-          return `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}${n ? `<span class="tab-n">${fmtNum(n)}</span>` : ""}</button>`; }).join("")}
+        <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
         ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
         ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml, send: kitSendHtml }[st.tab] || kitOverviewHtml)(d)}`;
@@ -9445,9 +9461,10 @@
         "The filters at the top decide every number on every tab; Lists only adds which group to show.",
         "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
         "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
-        "Then each masterclass, month on month, where they came from and week by week.",
+        "Then each masterclass. Sources and month on month / week by week have their own tabs.",
         "Ads money (Admins): ₹ of Silver sales back for every ₹1 on ads (Meta + Google; or Meta only, Google only), from the people in Bought Silver (sales sheet, Razorpay, Cashfree); the eye says how.",
         "Read from Zoom, the sign-up and sales sheets, TagMango and Meta; nothing is changed there."],
+      trends: ["Month on month: every masterclass of the type and source picked, by month (registered, came, missed, stayed 45+, bought).", "Week by week: each weekend's masterclasses side by side, people who had not bought before."],
       lists: ["The people behind any number: pick a group, a masterclass and a source, search, download a CSV.", "Each name opens that person's whole journey: every sign-up, masterclass and purchase."],
       sessions: ["One masterclass minute by minute: how many were in the room each minute, with doors, start, 45-minute mark, pitch and payments open marked.", "Tap the line to see who was in the room at that minute."],
       roas: ["Spent: Meta ads (from Meta) and Google / YouTube ads (from Suyash's sheet), the days after the previous masterclass of the same type up to its day (India 11 am and the 8 pm Retarget share the India ads; International has its own).",
@@ -9457,7 +9474,8 @@
       sources: ["Meta ads: what was spent (read from Meta) for the masterclasses in the Period, next to the real people from the sign-up sheets who came from those ads; cost per sign-up, per person who came, per buyer; each campaign.", "Each source (Facebook, YouTube, organic, Zoom only), platform, placement or sheet: registered, came, stayed 45+ min, bought. Tap a bar to see those people."]
     };
     const MC_TAB_HELP = {
-      overview: "Registered, came, missed, stayed 45+ min, bought; when they came; the groups; Meta ads; each masterclass; month on month; sources; week by week.",
+      overview: "Registered, came, missed, stayed 45+ min, bought; when they came; the groups; ads money; each masterclass.",
+      trends: "Month on month and week by week.",
       lists: "The people behind any number: pick a group, a masterclass and a source; search; download the list.",
       sessions: "One masterclass minute by minute: how many were in the room at each minute; tap the line to see who was there.",
       sources: "Each source (Facebook, YouTube, organic…), platform, placement or sheet: registered, came, stayed 45+ min, bought.",
@@ -9480,7 +9498,7 @@
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message || "Couldn't load the masterclasses. Reload the page.") : "Loading the masterclasses…"}</p></section>`; return; }
       const d = r.data, st = mcState();
       if (st.pendSess) mcFixSess(d, st); // "See the class" from a journey before the masterclasses had loaded
-      if (st.tab === "months") st.tab = "overview"; // the Months tab is gone (Sai 19 Dec); week by week is on Overview
+      if (st.tab === "months") st.tab = "trends"; // the old Months tab: month on month is on Trends now (Sai 23 Dec)
       if (st.tab === "roas" && !isAdmin()) st.tab = "overview"; // Ads & ROAS: Admins only (spend and money)
       clearTimeout(mcPollTimer);
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
@@ -9497,11 +9515,11 @@
         : d.syncedAt ? `Zoom <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}${mcFreshness(d)}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">
-          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
+          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["trends", "Trends"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
             .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${id === "roas" ? `<span class="mc-tab-long">Ads &amp; </span>ROAS` : esc(l)}</button>`).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
-        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
+        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", trends: "Trends", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
         ${(() => {
           // Kundan's review 21 Dec (section 13, pointers 4, 41, 43, 44): the type as a switch, the period as a button that
           // says its value (presets one click away), session and source behind one Filters button with a count, and a chip
@@ -9540,10 +9558,10 @@
         })()}
         `;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
-      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P), roas: mcRoasTabHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
+      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcCameMissedBySourceHtml(P) + mcSourcesHtml(d, P) + mcSourceGraphHtml(P), roas: mcRoasTabHtml, trends: mcTrendsHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
-      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources, roas: mcDrawRoas }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
+      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: (d, P, all) => { mcDrawSources(d, P); mcDrawOverviewGraphs(d, P, all); }, roas: mcDrawRoas, trends: mcDrawOverviewGraphs }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
     }
 
     // ---------- Overview: the numbers, the groups, each masterclass, week by week, month on month
@@ -9597,10 +9615,12 @@
         ${""/* Sai 23 Dec "don't bring it in the middle of these": the people numbers first, the ads money after them */}
         ${isAdmin() ? mcRoasHtml(P) : ""}
         ${mcEachHtml(P)}
-        ${mcCameMissedBySourceHtml(P)}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
-        <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
-        ${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), st.period))}`;
+        <p class="dash-moved"><button class="gs-link" onclick="mcTab('sources')">By source: Sources tab →</button> · <button class="gs-link" onclick="mcTab('trends')">Month on month and week by week: Trends tab →</button></p>`;
+    }
+    // Sai 23 Dec "better organisation": month on month and week by week, moved off Overview into their own tab
+    function mcTrendsHtml(d, P, all) {
+      return `${mcMonthsGraphHtml(all)}${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), mcState().period))}`;
     }
     // Ads money (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): ad spend
     // against the Silver money of the same buyers as Bought Silver. Sai 22 Dec: All ads by default (all Silver sales ÷ Meta +
@@ -11271,6 +11291,9 @@
       `;
 
       // ---------- Batches & Zoom calendar ----------
+      // Sai 23 Dec "better organisation": the two newest batches show, older ones behind one button (the card was 2,600 px)
+      const newestBatches = new Set([...batches].sort((x, y) => String(y.startDate).localeCompare(String(x.startDate))).slice(0, 2).map(b => b.id));
+      const olderBatches = batches.length - newestBatches.size;
       html += `
         <section class="card" id="batches">
           <div class="card-header">
@@ -11294,7 +11317,7 @@
           ${formMsgHtml("add-batch")}
 
           ${!batches.length ? `<div style="font-size:13px;color:var(--text-muted);margin-top:12px;">No batches yet. Add the first one above.</div>` : ""}
-          ${batches.map(b => {
+          ${batches.filter(b => state.showOldBatches || newestBatches.has(b.id)).map(b => {
             const meetings = b.meetings || [];
             return `
               <div class="batch-block">
@@ -11370,6 +11393,7 @@
               </div>
             `;
           }).join("")}
+          ${olderBatches ? `<button class="btn btn-sm" style="margin-top:10px;" onclick="state.showOldBatches = !state.showOldBatches; render()">${state.showOldBatches ? "Show only the two newest batches" : `Show older batches (${fmtNum(olderBatches)})`}</button>` : ""}
         </section>
       `;
 
@@ -11536,8 +11560,8 @@
               <textarea id="nudge-message" class="input-control" data-keep maxlength="1000" style="min-height:70px;" oninput="NUDGE_LIST_KEYS.forEach(segRedraft)">${esc(nd.message || "")}</textarea>
               <span class="field-help">{{1}} = first name and {{2}} = their flute (both automatic) · {{3}} = "We noticed you…" (drafted for each list below) · {{4}} = recording link. Keep it the same as the approved template: this is what the team sees before sending.</span>
             </div>
-            <details class="seg-box" open>
-              <summary>The message for each list (drafted for you)</summary>
+            <details class="seg-box">
+              <summary>The message for each list (drafted for you) · tap to open</summary>
               ${Object.entries(nd.bySegment || {}).map(([k, x]) => { const m = callListMeta(k); return `
                 <div class="seg-row">
                   <div class="seg-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>${esc(m.n)}. ${esc(m.short)}</b><button type="button" class="btn btn-sm" ${nd.connected ? "" : "disabled"} onclick="testNudge('${k}')" title="Send this list's message to ${nd.testTo ? "+" + esc(nd.testTo) : "your number"}">Send test</button></div>
@@ -12161,7 +12185,8 @@
       const canSync = allowed.includes("sync");
       const syncLabel = lastIso ? `Data as of ${relTime(lastIso)}` : "Not synced yet";
 
-      const hackOn = screen !== "soon" && !OWN_SCREENS.includes(screen);
+      const hackOn = screen !== "soon" && !OWN_SCREENS.includes(screen) && !isSettingsScreen(screen);
+      const setOn = isSettingsScreen(screen);
       const gsOn = screen === "gosurila";
       const custOn = CUSTOMER_SCREENS.includes(screen);
       const gs = state.gsearch;
@@ -12214,7 +12239,6 @@
                       <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Hackathon</span>
-                        ${toCallMenu ? `<span class="nav-badge" title="${fmtNum(toCallMenu)} people to call today (call lists 1 to 5; a person is counted once)">${fmtNum(toCallMenu)}</span>` : ""}
                       </a>
                       <button class="nav-fold" onclick="toggleHackMenu()" aria-expanded="${state.hackMenuOpen}" aria-label="${state.hackMenuOpen ? "Close" : "Open"} Hackathon groups" title="${state.hackMenuOpen ? "Close" : "Open"}">${iconSvg("chevronRight", 14)}</button>
                     </div>
@@ -12229,7 +12253,6 @@
                         // Phones (Sai, 7 Dec): each flute holds its own pages, like the desktop menu; Setup once at the end
                         const cur = hackOn ? activeHackTab(screen) : null;
                         const pages = HACK_TABS.filter(t => allowed.includes(t.need) && t.id !== "setup");
-                        const setup = HACK_TABS.find(t => t.id === "setup" && allowed.includes(t.need));
                         return FLUTES.map(f => {
                           const open = state.phase === f.phase;
                           return `
@@ -12237,7 +12260,7 @@
                             <span class="nav-label">${esc(f.label)}</span>${iconSvg("chevronRight", 14)}
                           </button>
                           ${open ? `<div class="nt-pages">${pages.map(t => `<button class="nav-sub ${cur && cur.id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}</div>` : ""}`;
-                        }).join("") + (setup ? `<button class="nav-sub nt-setup ${cur && cur.id === "setup" ? "on" : ""}" onclick="toggleMobileMenu(false); ${setup.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(setup.label)}</span>${unmatched && isAdmin() ? `<span class="nav-badge amber">${fmtNum(unmatched)}</span>` : ""}</button>` : "");
+                        }).join(""); // Settings is its own menu item now (Sai 23 Dec)
                       })()}
                     </div>
                     ${allowed.includes("learners") ? `
@@ -12265,6 +12288,11 @@
                         <span class="nav-icon">${iconSvg("message", 18)}</span>
                         <span class="nav-label">WhatsApp</span>
                         <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
+                      </a>` : ""}
+                    ${allowed.includes("settings") || allowed.includes("sync") ? `
+                      <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
+                        <span class="nav-icon">${iconSvg("settings", 18)}</span>
+                        <span class="nav-label">Settings</span>
                       </a>` : ""}
                   </nav>
                 </div>

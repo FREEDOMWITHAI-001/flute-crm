@@ -182,7 +182,7 @@ test("RULE Kit People chats: newest first, filters, one person's opened emails (
   assert.ok(c.opens.length >= 1 && c.opens.some(o => o.clicked), "their opened / clicked emails");
   assert.equal(await kitChat(987654321, { fetchImpl: fakeKit() }), null);
   const html = (await import("node:fs")).readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.ok(html.includes('const KIT_TABS = [["people", "People"]') && html.includes('<div class="wa-grid kit-chat-grid'), "the WhatsApp layout, People first");
+  assert.ok(html.includes('const KIT_TABS = [["overview", "Overview"], ["people", "People"]') && html.includes('<div class="wa-grid kit-chat-grid'), "the WhatsApp layout; Overview first like every page (Sai 23 Dec)");
 });
 
 test("subjects are shown without Kit's placeholders", async () => {

@@ -29,8 +29,22 @@ const addDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5)
 const webinars = await q(`SELECT uuid, webinar_id, topic, host_email, start_time FROM mc_webinars ORDER BY start_time`);
 const regs = await q(`SELECT webinar_id, name, email, phone FROM mc_registrants`);
 const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants`);
+// Buyers, written here in SQL (23 Dec, with the 21 + 22 Dec rules): a Silver purchase = a TagMango learner, not refunded, whose
+// product says Silver (or has no product name), or a sales-sheet row with an amount. A sales-sheet row of Rs 0 that is not paid
+// on Razorpay / Direct and whose coupon is not a one-off code (8-4-4-4-12) is a real free coupon: a TagMango Silver within 3 days
+// of it (same email or phone) was given free - not a purchase, but that person owns Silver ("already" at later masterclasses).
+const UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+const free = await q(`SELECT email, phone, paid_on FROM mc_sales WHERE coalesce(amount, 0) <= 0 AND paid_on IS NOT NULL
+  AND coalesce(paid_via, '') !~* '(razorpay|direct)' AND coalesce(trim(coupon), '') !~* '${UUID}'`);
+const silver = await q(`SELECT email, phone, payment_date, to_char(payment_date, 'YYYY-MM-DD') AS day FROM learners
+  WHERE coalesce(status, '') <> 'refunded' AND payment_date IS NOT NULL AND (coalesce(product, '') = '' OR product ~* 'silver')`);
+const freeKeys = new Map();
+for (const f of free) for (const k of [em(f.email) && "e:" + em(f.email), ph(f.phone) && "p:" + ph(f.phone)].filter(Boolean)) (freeKeys.get(k) || freeKeys.set(k, []).get(k)).push(+new Date(f.paid_on));
+const isFree = l => [em(l.email) && "e:" + em(l.email), ph(l.phone) && "p:" + ph(l.phone)].filter(Boolean)
+  .some(k => (freeKeys.get(k) || []).some(t => Math.abs(t - +new Date(l.payment_date)) <= 3 * 864e5));
+const owns = silver.filter(isFree);
 const buys = [
-  ...(await q(`SELECT email, phone, to_char(payment_date, 'YYYY-MM-DD') AS day FROM learners WHERE coalesce(status, '') <> 'refunded' AND payment_date IS NOT NULL`)),
+  ...silver.filter(l => !isFree(l)),
   ...(await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS day FROM mc_sales WHERE amount > 0 AND paid_on IS NOT NULL`))
 ];
 // one masterclass at a time (all the saved people lists in one answer drop the live connection)
@@ -44,6 +58,8 @@ console.log(`saved numbers built ${meta ? (typeof meta.row === "string" ? JSON.p
 
 const buyBy = new Map(); // "e:x" / "p:x" -> [days]
 for (const b of buys) for (const k of [em(b.email) && "e:" + em(b.email), ph(b.phone) && "p:" + ph(b.phone)]) if (k) (buyBy.get(k) || buyBy.set(k, []).get(k)).push(b.day);
+const ownBy = new Map(); // free Silver owners: "e:x" / "p:x" -> [days]
+for (const b of owns) for (const k of [em(b.email) && "e:" + em(b.email), ph(b.phone) && "p:" + ph(b.phone)]) if (k) (ownBy.get(k) || ownBy.set(k, []).get(k)).push(b.day);
 
 // which masterclass a webinar is (by its name, as the hosts name them), and the class start in India time
 function kindOf(topic) {
@@ -83,6 +99,8 @@ function recount(key) {
   g.ids.flatMap(id => regByW.get(id) || []).forEach((r, i) => recs.push({ ks: [em(r.email) && "e:" + em(r.email), ph(r.phone) && "p:" + ph(r.phone)].filter(Boolean).concat([]).length ? [em(r.email) && "e:" + em(r.email), ph(r.phone) && "p:" + ph(r.phone)].filter(Boolean) : [`r${i}`], reg: true }));
   g.uuids.flatMap(u => (partByU.get(u) || []).map(p => ({ ...p, run: u }))).forEach((p, i) => {
     const e = em(p.email); if (allHosts.has(e) || /@zoom\.us$/.test(e)) return;
+    // note-taker bots (23 Dec): a Zoom name with "Notetaker", "Otter.ai", "Fireflies.ai"... is not the person
+    if (/notetaker|note taker|otter\.ai|fireflies\.ai|read\.ai|tl;dv|fathom|meetgeek|circleback|bluedot/i.test(p.name || "")) return;
     recs.push({ ks: e ? ["e:" + e] : [`n:${String(p.name || "").trim().toLowerCase()}:${i}`], reg: false, iv: [+new Date(p.join_time), +new Date(p.leave_time), p.run] });
   });
   for (const r of recs) link(r.ks);
@@ -104,7 +122,9 @@ function recount(key) {
     }).sort((a, b) => RANK[b.clock] - RANK[a.clock]);
     if (!came && !p.reg) continue;
     const days = [...p.keys].flatMap(k => buyBy.get(k) || []);
-    const paid = days.some(d => d < day) ? "already" : days.some(d => d >= day && d <= addDays(day, 7)) ? "paid" : "none";
+    let paid = days.some(d => d < day) ? "already" : days.some(d => d >= day && d <= addDays(day, 7)) ? "paid" : "none";
+    if (paid === "none" && [...p.keys].some(k => (ownBy.get(k) || []).some(d => d < day))) paid = "already"; // got Silver free before
+
     const clock = !came ? "missed" : runs[0].clock;
     out.push({ keys: [...p.keys], reg: p.reg, came, clock, paid, minutes: runs.reduce((a, r) => a + r.mins, 0), // each run from its own start
       beforePitch: came && runs[0].before });

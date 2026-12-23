@@ -72,7 +72,7 @@ for (const b of batches) {
   const never = L.never_started || [];
   const neverWithRaw = never.filter(r => rawMinutes(r) >= 1);
   check(`${tag} list 3 "Paid, never came": no 1+ minute Zoom row under their email (${never.length} people)`, neverWithRaw.length === 0, neverWithRaw.slice(0, 3).map(r => r.name).join(", "));
-  check(`${tag} list 3 reasons say "never joined" or the real minutes`, never.every(r => /never joined|joined for \d+ min/.test(r.callWhy || "")));
+  check(`${tag} list 3 reasons say "never joined" or the real minutes`, never.every(r => /never joined|joined for \d+ min|has not joined a class yet|never came to a Side Flute class|not in a class/i.test(r.callWhy || ""))); // plain words since ae9cd00
   check(`${tag} list 4 "Left class early": every row says when they left`, (L.dropped_class || []).every(r => r.leftClassEarly && r.leftClassEarly.minutesBeforeEnd >= rules.dropOffMinutes));
   check(`${tag} list 1 people missed the latest week and came the week before`, (L.just_slipped || []).every(r => r.attendedLastWeek === false && r.attendedWeekBefore === true));
   check(`${tag} list 7 people are regular`, (L.steady || []).every(r => r.isRegular));
