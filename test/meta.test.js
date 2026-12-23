@@ -54,22 +54,25 @@ test("RULE Meta spend per masterclass = the days after the previous one of the s
   assert.deepEqual(meta.adWindows(["2026-12-13", "2026-12-06"]), [{ day: "2026-12-06", from: "2026-11-30", to: "2026-12-06" }, { day: "2026-12-13", from: "2026-12-07", to: "2026-12-13" }]);
 });
 
-test("RULE Meta box: spend of the chosen weeks, the real people from the sheets next to it; the 8 pm counts once with India", async () => {
+test("RULE Meta box: spend of the chosen weeks; its sign-ups are the same people as the Sources tab's Facebook / Instagram row (Sai 23 Dec)", async () => {
   const people = new Map([
     ["india:2026-12-13", [
-      { registered: true, paid: "paid", platform: "Meta", joined: true, adId: "120240381247450100" }, // rounded ID, came, bought
-      { registered: true, paid: "none", platform: "Meta", joined: false, segment: "came8pm", adId: "120240381247450095" }, // came at 8 pm
-      { registered: true, paid: "none", platform: "Meta", joined: false, segment: "missed", adId: "{{ad.id}}" }, // no ad ID
-      { registered: true, paid: "already", platform: "Meta", joined: true, adId: "120240381247450095" }, // already a customer: out
-      { registered: true, paid: "none", platform: "Google", joined: true, adId: "55" } // YouTube: not Meta
-    ]]
+      { registered: true, paid: "paid", platform: "Meta", source: "Facebook / Instagram ads", joined: true, adId: "120240381247450100" }, // rounded ID, came, bought
+      { registered: true, paid: "none", platform: "Meta", source: "Facebook / Instagram ads", joined: false, segment: "came8pm", adId: "120240381247450095" }, // came at 8 pm
+      { registered: true, paid: "none", platform: "Meta", source: "Facebook / Instagram ads", joined: false, segment: "missed", adId: "{{ad.id}}" }, // no ad ID
+      { registered: true, paid: "already", platform: "Meta", source: "Facebook / Instagram ads", joined: true, adId: "120240381247450095" }, // already a customer: out
+      { registered: true, paid: "none", platform: "Google", source: "YouTube / Google ads", joined: true, adId: "55" }, // YouTube: not Meta
+      { registered: true, paid: "none", platform: "Meta", source: "Organic", joined: false, adId: "" } // "Meta" written but not from an ad: not counted, like Sources
+    ]],
+    // the 8 pm sign-ups from Facebook count, like the Sources tab (23 Dec)
+    ["repeat:2026-12-13", [{ registered: true, paid: "none", platform: "Not given", source: "Facebook / Instagram ads", joined: true, adId: "" }]]
   ]);
   const all = ["india:2026-12-06", "india:2026-12-13", "repeat:2026-12-13", "intl:2026-12-12"];
   const r = await meta.adsReport(["india:2026-12-13", "repeat:2026-12-13"], all, people);
   assert.deepEqual(r.ranges, [{ market: "india", day: "2026-12-13", from: "2026-12-07", to: "2026-12-13" }], "the 8 pm shares the India week: once");
   assert.equal(r.total.spend, 1800 - 300, "India accounts only, 7-13 Dec (the International ad is not in it)");
   assert.deepEqual([r.total.clicks, r.total.lpv, r.total.leads, r.total.purchases], [150, 60, 30, 2]);
-  assert.deepEqual([r.total.signups, r.total.came, r.total.bought, r.total.unmatched], [3, 2, 1, 1]);
+  assert.deepEqual([r.total.signups, r.total.came, r.total.bought, r.total.unmatched], [4, 3, 1, 2]);
   assert.deepEqual(r.campaigns.map(c => [c.campaign_id, c.spend, c.signups, c.came, c.bought]), [["c1", 1500, 2, 2, 1]]);
   const i = await meta.adsReport(["intl:2026-12-12"], all, new Map());
   assert.equal(i.total.spend, 300, "International = its own account");

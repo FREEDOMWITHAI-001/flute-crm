@@ -802,6 +802,14 @@ test("RULE journey: a sign-up shows the time the sheet wrote, in India time (Sai
   assert.equal(mcx.signupInstant("", null), null);
 });
 
+test("RULE same number on every page (Sai 23 Dec): Sources' Bought counts each buyer once (latest class's source); the 8 pm list leaves out earlier buyers like its box", () => {
+  const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
+  assert.ok(mcSrc.includes('if (p.paid === "paid") { b.paid++; if (p.keys && p.keys.length) b.paidWho.push(p.keys); }'), "who bought, per source, is saved");
+  assert.ok(html.includes("so the Bought column adds up to the Bought Silver number."));
+  assert.ok(html.includes('cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater && p.paid !== "already"'));
+  assert.ok(html.includes('class="mc-d mc-d-none" aria-hidden="true">&nbsp;</small>'), "every top box has the same three lines");
+});
+
 test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbers; Lists has a minutes-in-the-class filter", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const ov = html.slice(html.indexOf("function mcOverviewHtml"), html.indexOf("// Ads money (Sai 22 Dec"));

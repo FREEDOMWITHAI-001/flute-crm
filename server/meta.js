@@ -196,10 +196,12 @@ export async function adsReport(keys, allKeys, peopleByKey) {
   const camps = new Map(rows.map(r => [r.campaign_id, { ...r, signups: 0, came: 0, bought: 0 }]));
   const total = { spend: 0, impressions: 0, clicks: 0, lpv: 0, leads: 0, purchases: 0, signups: 0, came: 0, bought: 0, unmatched: 0 };
   for (const r of rows) for (const k of ["spend", "impressions", "clicks", "lpv", "leads", "purchases"]) total[k] += r[k];
+  // Sai 23 Dec "sources and the spend: the leads must match": the same people as the Sources tab's "Facebook / Instagram
+  // ads" row - every masterclass of the period (the 8 pm too), people who had not bought before, by the source group (a
+  // row with no platform written but a Facebook / Instagram link counts; a "Meta" platform with another source does not)
   for (const k of keys) {
-    if (k.startsWith("repeat:")) continue; // the 8 pm people signed up for the 11 am (or came to both): counted with India
     for (const p of peopleByKey.get(k) || []) {
-      if (!p.registered || p.paid === "already" || p.platform !== "Meta") continue;
+      if (!p.registered || p.paid === "already" || p.source !== "Facebook / Instagram ads") continue;
       const came = p.joined || p.segment === "came8pm", bought = p.paid === "paid";
       total.signups++; if (came) total.came++; if (bought) total.bought++;
       const ad = match(p.adId), c = ad && camps.get(campOf.get(ad));

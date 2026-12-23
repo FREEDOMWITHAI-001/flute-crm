@@ -9402,7 +9402,7 @@
       neverCame: ["Registered, did not join any", p => p.segment === "missed" && !p.cameAfter, "Missed it, not at the 8 pm, not in a later week (not yet customers)"],
       walkIn: ["Joined without registering", p => p.joined && !p.registered && p.paid !== "already", "In the class but not on the Zoom list (not yet customers)"],
       came8pm: ["Came at 8 pm instead (missed 11 am)", p => p.segment === "came8pm", "Missed the 11 am but came to the 8 pm Retarget the same day: not counted as missed (Sai 19 Dec)"],
-      cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater, "India only: missed the morning, came to the Retarget"],
+      cameLater: ["Missed 11 am, came at 8 pm", p => p.cameLater && p.paid !== "already", "India only: missed the morning, came to the Retarget (people who had bought before are left out, like the Came at 8 pm number)"],
       leftPitch: ["Left before the pitch, did not pay", p => p.pitch === "before" && p.paid === "none", "Came, but was not in the room when the pitch started (class start + 65 min) and has not bought: they never heard the offer - the list to retarget"],
       cameAfter: ["Missed, came in a later week", p => !!p.cameAfter && p.paid !== "already", "Missed this one (and the 8 pm), came to a later masterclass (Kundan 19 Dec)"],
       came6: ["Came (not yet customers)", p => p.joined && p.paid !== "already", "Came to the class and had not bought before"],
@@ -9475,6 +9475,19 @@
         t.minutes += (r.avgMin || 0) * (r.joined || 0);
         for (const [k, v] of Object.entries(r.segments || {})) t.segments[k] = (t.segments[k] || 0) + v;
         for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, missed: 0, came8pm: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
+      }
+      // Sai 23 Dec "the same number must not differ between pages": Sources' Bought added up to 1,573 (a buyer once for each
+      // class they were in) next to Bought Silver 1,339. Each buyer now counts once, under the source of their latest class
+      // in the period (the same rule as Ads money), so the Bought column adds up to the Bought Silver number.
+      if (rows.length > 1 && rows.every(r => r.by && Object.values(r.by.source || {}).every(v => Array.isArray(v.paidWho)))) {
+        for (const dim of Object.keys(t.by)) {
+          const es = rows.flatMap(r => Object.entries((r.by || {})[dim] || {}).flatMap(([s, v]) => (v.paidWho || []).map(ks => ({ day: r.day || "", s, ks: Array.isArray(ks) ? ks : [ks] }))));
+          const parent = new Map(), find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+          for (const e of es) { for (const k of e.ks) if (!parent.has(k)) parent.set(k, k); for (const k of e.ks.slice(1)) { const a = find(e.ks[0]), b = find(k); if (a !== b) parent.set(b, a); } }
+          const last = new Map(); for (const e of es) { if (!e.ks.length) continue; const r0 = find(e.ks[0]), cur = last.get(r0); if (!cur || e.day >= cur.day) last.set(r0, e); }
+          const n = {}; for (const e of last.values()) n[e.s] = (n[e.s] || 0) + 1;
+          for (const s of Object.keys(t.by[dim])) t.by[dim][s].paid = n[s] || 0;
+        }
       }
       t.bySource = t.by.source;
       if (rows.length && rows.every(r => Array.isArray(r.paidWho))) t.paidPeople = mcCountPeople(rows.flatMap(r => r.paidWho)); // 21 Dec audit: people, not masterclasses; 23 Dec: any shared email / phone = one person
@@ -9636,7 +9649,7 @@
       // Sai 19 Dec "give me old cards only but better": the five big cards in one row (Missed says who came later),
       // All time on one line, the groups as three cards (when they left) with did not pay / paid inside; no number twice
       const g = (k, n) => isAdmin() && n ? `<button class="mc-n" onclick="event.stopPropagation(); ${mcGo(k)}">${fmtNum(n)}</button>` : fmtNum(n);
-      const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${extra}</div>`;
+      const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || `<small class="mc-d mc-d-none" aria-hidden="true">&nbsp;</small>`}${extra}</div>`; // same three lines in every box (Sai 23 Dec: lines must start in the same line)
       // the six groups as six small cards in one row (Sai 19 Dec), the same height, % of those who came on each
       // Sai 21 Dec (one line): short names, the full meaning is on hover
       const SIX_L = { left_unpaid: ["Left early", "did not pay"], left_paid: ["Left early", "paid"], stayed_unpaid: ["Stayed 45+", "did not pay"], stayed_paid: ["Stayed 45+", "paid"], late_unpaid: ["Joined late", "did not pay"], late_paid: ["Joined late", "paid"] };
