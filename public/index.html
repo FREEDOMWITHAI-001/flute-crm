@@ -1568,6 +1568,8 @@
     .mc-tmin { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface); }
     .mc-tmin span { font-size: 13px; color: var(--text-secondary); font-weight: 500; } .mc-tmin i { font-style: normal; color: var(--text-muted); }
     .mc-tmin input.select-control { width: 58px !important; min-width: 0 !important; height: 28px; padding: 2px 6px !important; background-image: none !important; border-radius: 6px; }
+    .mc-tmin select.select-control { width: auto !important; min-width: 0 !important; height: 28px; padding: 2px 22px 2px 6px !important; border-radius: 6px; font-size: 13px; }
+    .mc-tmin-x { border: 0; background: var(--bg-surface-subtle, #f1f3f2); width: 24px; height: 24px; border-radius: 999px; cursor: pointer; line-height: 1; }
     .mc-lbar .gs-f { flex: 0 1 260px; min-width: 200px; max-width: 280px; } .mc-lbar .gs-f .select-control { width: 100%; min-width: 0; } .mc-lbar .search-input { flex: 1 1 220px; height: 36px; } .mc-lbar .btn { height: 36px; }
     body:not(.notes-on) .gs-listhead .gs-note { display: none; }
     .mc-sumline { margin: 8px 0 0; font-size: 12.5px; color: var(--text-secondary, #4b5563); }
@@ -9621,9 +9623,14 @@
                 <div class="fb-foot"><button class="gs-link" onclick="mcSrcPick('all'); mcOnePick('')">Clear</button><button class="btn btn-sm btn-primary" onclick="mcState().fOpen = false; render()">Done</button></div>
               </div>` : ""}
             </div>
-            <label class="mc-tmin" title="Minutes in the class from its start (rejoins added). Type and press Enter: the list of those people opens.">
-              <span>Minutes</span><input type="number" min="0" max="600" inputmode="numeric" id="mc-tmin-from" class="select-control" placeholder="from" value="${st.minFrom ?? ""}" onchange="mcMinSet(false, 'mc-tmin-from', 'mc-tmin-to', true)" aria-label="Minutes in the class: at least"><i>–</i><input type="number" min="0" max="600" inputmode="numeric" id="mc-tmin-to" class="select-control" placeholder="to" value="${st.minTo ?? ""}" onchange="mcMinSet(false, 'mc-tmin-from', 'mc-tmin-to', true)" aria-label="Minutes in the class: at most">
-            </label>
+            ${(() => { // Sai 23 Dec "if they select >= that number, the people who joined": at least / at most / between, opens the list as you type
+              const op = st.minOp || (st.minFrom != null && st.minTo != null ? "between" : st.minTo != null && st.minFrom == null ? "le" : "ge");
+              const a = op === "le" ? st.minTo : st.minFrom, inp = (id, v, ph, lab) => `<input type="number" min="0" max="600" inputmode="numeric" id="${id}" class="select-control" placeholder="${ph}" value="${v ?? ""}" oninput="mcMinType()" onkeydown="if(event.key==='Enter'){event.preventDefault(); mcMinApply()}" aria-label="${lab}">`;
+              return `<div class="mc-tmin" title="Minutes in the class from its start (rejoins added). The list of the people who joined and stayed that long opens.">
+                <span>Minutes in class</span><select id="mc-tmin-op" class="select-control" aria-label="At least, at most or between" onchange="mcState().minOp = this.value; mcMinApply()">
+                  ${[["ge", "≥ at least"], ["le", "≤ at most"], ["between", "between"]].map(([v, l]) => `<option value="${v}" ${op === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+                ${inp("mc-tmin-a", a, op === "between" ? "from" : "e.g. 60", "Minutes")}${op === "between" ? `<i>–</i>${inp("mc-tmin-b", st.minTo, "to", "Up to minutes")}` : ""}<i>min</i>
+                ${mcMinOn(st) ? `<button class="mc-tmin-x" onclick="mcMinSet(true)" aria-label="Clear the minutes" title="Clear">×</button>` : ""}</div>`; })()}
             ${d.syncing ? `<div class="mc-status">${status}</div>` : ""}
           </div>
           ${chips.length ? `<div class="fb-chips">${chips.map(([l, go]) => `<span class="fb-chip">${esc(l)}<button aria-label="Remove ${esc(l)}" onclick="${go}">×</button></span>`).join("")}<button class="gs-link" onclick="mcSrcPick('all'); mcType('all'); mcPeriodPick('30')">Clear all</button></div>` : ""}`;
@@ -10447,6 +10454,19 @@
         if (mcMinOn(st) && !["joined", "stayed", "paid", "registered", ...MC_SIX.filter(k => k !== "missed")].includes(st.group)) st.group = "joined";
         pgReset("mcl"); render();
       },
+      // the top-bar minutes (Sai 23 Dec): ≥ at least / ≤ at most / between; the list of those who joined opens as you type
+      mcMinApply() {
+        clearTimeout(window.__mcMinT);
+        const st = mcState(), op = document.getElementById("mc-tmin-op")?.value || st.minOp || "ge";
+        const num = id => { const v = String(document.getElementById(id)?.value ?? "").trim(); return v === "" || !(Number(v) >= 0) ? null : Math.round(Number(v)); };
+        let a = num("mc-tmin-a"), b = op === "between" ? num("mc-tmin-b") : null;
+        if (op === "between" && a != null && b != null && a > b) [a, b] = [b, a];
+        st.minOp = op;
+        Object.assign(st, op === "le" ? { minFrom: null, minTo: a } : op === "between" ? { minFrom: a, minTo: b } : { minFrom: a, minTo: null }, { limit: 100 });
+        if (mcMinOn(st)) { st.tab = "lists"; if (!["joined", "stayed", "paid", ...MC_SIX.filter(k => k !== "missed")].includes(st.group)) st.group = "joined"; }
+        pgReset("mcl"); render();
+      },
+      mcMinType() { clearTimeout(window.__mcMinT); window.__mcMinT = setTimeout(() => window.mcMinApply(), 800); },
       mcSort(k) { const st = mcState(); st.sortDir = st.sortK === k && st.sortDir !== "desc" ? "desc" : "asc"; st.sortK = k; render(); },
       mcSearch(v) { clearTimeout(window.__mcT); window.__mcT = setTimeout(() => { mcState().q = v.trim().toLowerCase(); mcState().limit = 100; pgReset("mcl"); pgReset("mcroom"); render(); }, 300); },
       async mcSync() {

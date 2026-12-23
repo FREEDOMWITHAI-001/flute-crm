@@ -824,7 +824,7 @@ test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbe
   assert.ok(fn.mcMinOk(came(30), { minFrom: 10, minTo: 30 }) && !fn.mcMinOk(came(31), { minFrom: 10, minTo: 30 }));
   assert.equal(fn.mcMinLabel({ minFrom: 60 }), "60+ min");
   assert.equal(fn.mcMinLabel({ minFrom: 10, minTo: 30 }), "10–30 min");
-  assert.ok(html.includes('id="mc-tmin-from"') && html.includes('id="mc-tmin-to"') && html.includes("mcMinOk(p, st)"));
+  assert.ok(html.includes('inp("mc-tmin-a"') && html.includes('[["ge", "≥ at least"], ["le", "≤ at most"], ["between", "between"]]') && html.includes('mcMinApply()') && html.includes("mcMinOk(p, st)"));
 });
 
 test("RULE Suyash International (from 20 Aug 2026): placement comes from the link; a country code in 'Source' is not a source (audit 18 Dec)", () => {
