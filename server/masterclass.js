@@ -388,7 +388,8 @@ export function masterclassReport(w, registrants, participants, buyers, opts = {
 }
 
 /** A person as the page gets them (their join times stay on the server). */
-export const publicPerson = ({ iv, keys, ids, ...p }) => p;
+// pk: every email / phone of the person, so a list can show each buyer once like the Buyers number (23 Dec; Admin-only lists)
+export const publicPerson = ({ iv, keys, ids, ...p }) => ({ ...p, pk: ids || keys || [] });
 
 // ---------------------------------------------------------------- Report: built once, saved, read per click (18 Dec)
 // Building means reading every masterclass, registrant, join row, customer and sign-up (75 s from a laptop). On Vercel

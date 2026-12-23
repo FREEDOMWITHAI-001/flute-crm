@@ -401,7 +401,8 @@ test("RULE phone menu: each flute holds its own pages; Setup once (Sai, 7 Dec)",
 
 test("RULE phones hide explanation text and extra controls until the eye is tapped (Sai, 7 Dec)", () => {
   assert.match(html, /body:not\(\.notes-on\) \.card-subtitle/);
-  assert.match(html, /onclick="toggleNotes\(\)"/);
+  assert.match(html, /onclick="notesPop\(\)"/); // 23 Dec: the eye opens a popup; it can also show the notes on the page
+  assert.match(html, /onclick="infoPopClose\(\); toggleNotes\(\)"/);
   assert.match(html, /\.sess-tools:not\(\.open\) \.segmented, \.sess-tools:not\(\.open\) \.sess-chips \{ display: none; \}/);
   assert.match(html, /@media \(min-width: 761px\) \{ \.sess-filter-btn \{ display: none !important; \} \}/);
 });
@@ -815,7 +816,7 @@ test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbe
   assert.ok(fn.mcMinOk(came(30), { minFrom: 10, minTo: 30 }) && !fn.mcMinOk(came(31), { minFrom: 10, minTo: 30 }));
   assert.equal(fn.mcMinLabel({ minFrom: 60 }), "60+ min");
   assert.equal(fn.mcMinLabel({ minFrom: 10, minTo: 30 }), "10–30 min");
-  assert.ok(html.includes('id="mc-min-from"') && html.includes('id="mc-min-to"') && html.includes("mcMinOk(p, st)"));
+  assert.ok(html.includes('id="mc-tmin-from"') && html.includes('id="mc-tmin-to"') && html.includes("mcMinOk(p, st)"));
 });
 
 test("RULE Suyash International (from 20 Aug 2026): placement comes from the link; a country code in 'Source' is not a source (audit 18 Dec)", () => {
@@ -1358,9 +1359,9 @@ test("RULE phone view: no sideways page scroll, nothing under the bottom bar, co
   assert.ok(html.includes(".gs-flute .gs-table tr.gs-row { display: flex;"), "GoSurila people as cards");
   assert.ok(html.includes(".mc-cms th:nth-child(4), .mc-cms td:nth-child(4)") && html.includes(".mc-src-t th:nth-child(4), .mc-src-t td:nth-child(4) { display: none; }"), "source tables fit without a swipe");
   // Ads money: short filter labels (full names on hover), the same number tiles as Overview, the link in the note line
-  assert.ok(html.includes('const short = { all: "All", meta: "Meta", google: "Google" };') && html.includes('title="${esc(l)}" onclick="mcState().roasF'));
+  assert.ok(html.includes('const short = { all: "All", meta: "Meta", google: "Google", organic: "Organic" };') && html.includes('title="${esc(l)}" onclick="mcState().roasF'));
   assert.ok(html.includes('const row = (label, val, hover) => `<div class="gs-tile mc-tile" title='), "Ads money numbers are tiles");
-  assert.ok(html.includes('<div class="gs-tiles mc-tiles mc-roas-3">'));
-  assert.ok(html.includes("the card above counts each buyer once.") && html.includes('cell("Bought Silver (from Meta ads)"'), "audit notes on the tab");
+  assert.ok(html.includes('<div class="gs-tiles mc-tiles mc-roas-3 mc-roas-4">') && html.includes("Sales minus ad spend"), "spent, came in, sales minus ad spend, buyers (Sai 23 Dec)");
+  assert.ok(html.includes("so the rows add up to the card."), "each sale once (23 Dec)");
   assert.ok(html.includes('tabs.filter(x => x.check && !x.error).map(x => `<small class="muted">${esc(x.tab)}: ${esc(x.check)}</small>`)'), "Setup shows the Google sheet cross-check");
 });

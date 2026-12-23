@@ -148,6 +148,23 @@ test("RULE ROAS money = the Bought Silver people only, each once; sheet amount f
   assert.equal(pay.groupOf("repeat:2026-12-13"), "india:2026-12-13");
 });
 
+test("RULE ROAS: one sale counts for ONE masterclass, the latest the buyer was in before buying, so the rows add up to the total (Sai 23 Dec)", () => {
+  // signed up for 6 Dec and 13 Dec, bought on 13 Dec: inside both 7-day windows, but one sale of Rs 6,999
+  const peopleByKey = new Map([
+    ["india:2026-12-06", [{ ids: ["e:a@x.com"], paid: "paid", source: "Facebook / Instagram ads" }, { ids: ["e:b@x.com"], paid: "paid", source: "Organic" }]],
+    ["india:2026-12-13", [{ ids: ["e:a@x.com", "p:9800000001"], paid: "paid", source: "Facebook / Instagram ads" }]]
+  ]);
+  const sales = [
+    { source_key: "1", email: "a@x.com", phone: "", paid_on: "2026-12-13", amount: 6999, currency: "INR", paid_via: "TagMango" },
+    { source_key: "2", email: "b@x.com", phone: "", paid_on: "2026-12-08", amount: 6999, currency: "INR", paid_via: "TagMango" }
+  ];
+  const m = pay.moneyOf({ keys: [...peopleByKey.keys()], peopleByKey, sales, payments: [] });
+  assert.deepEqual(m.groups.map(g => [g.key, g.buyers, g.revenue]).sort(), [["india:2026-12-06", 1, 6999], ["india:2026-12-13", 1, 6999]], "a@ counts on 13 Dec only");
+  assert.equal(m.groups.reduce((s, g) => s + g.revenue, 0), m.total.revenue, "the rows add up to the total");
+  assert.equal(m.groups.reduce((s, g) => s + g.buyers, 0), m.total.buyers);
+  assert.equal(m.byMarket.india.revenue + m.byMarket.intl.revenue, m.total.revenue, "the markets add up to the total");
+});
+
 test("RULE ROAS: a person the sheet shows at Rs 0 (RAZOR) who is not in Bought is shown apart, not added to Bought's money", () => {
   const peopleByKey = new Map([["india:2026-12-13", [{ ids: ["e:z@x.com"], paid: "none", source: "Organic" }]]]);
   const sales = [{ source_key: "z", email: "z@x.com", phone: "", paid_on: "2026-12-15", amount: 0, currency: "INR", paid_via: "Razorpay" }];
@@ -197,8 +214,9 @@ test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads 
   assert.match(html, /\$\{mcBack\(t\.roas\)\} back for every ₹1\$\{src === "all" \? " on ads" : ""\}<\/b><small>ROAS \$\{mcX\(t\.roas\)\}<\/small>/);
   assert.match(html, /ads cost more than the Silver sales/);
   assert.match(html, /row\("Spent on ads", mcRs\(t\.spend\)/);
-  assert.match(html, /row\("Silver sales", mcRs\(t\.revenue\)/);
-  assert.match(html, /row\("Buyers", fmtNum\(t\.buyers\)/);
+  assert.match(html, /row\("Silver money came in", mcRs\(t\.revenue\)/);
+  // 23 Dec (Sai "if we click on buyers do we get the list"): the Buyers box opens the people, each once
+  assert.ok(html.includes('<span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>tap for the list</small>') && html.includes("onclick=\"${mcRoasBuyersGo("));
   assert.match(html, /const MC_ROAS_F = \[\["all", "All ads"\], \["meta", "Meta \(Facebook\/Instagram\)"\], \["google", "Google \(YouTube\)"\]\];/);
   assert.match(html, /Google spend not read — showing Meta only/);
   assert.match(html, /still selling \(7 days not over\)/);
@@ -207,8 +225,9 @@ test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads 
   assert.match(html, /const mcX = n => \(n == null \? "–" : `\$\{n\.toFixed\(1\)\}×`\);/, "rounded once, on the page");
   assert.match(html, /ROAS unknown: no ad spend has been read/);
   // the table: newest first, Type and Ad cost per buyer hidden on a phone; graph oldest → newest with a break-even line
-  assert.match(html, /<th>Date<\/th><th class="mc-roas-ty">Type<\/th><th class="num">Spent<\/th><th class="num">Silver sales<\/th><th class="num">Buyers<\/th><th class="num">₹ back per ₹1<\/th><th class="num mc-roas-cpb">Ad cost per buyer<\/th>/);
-  assert.match(html, /@media \(max-width: 640px\) \{ \.mc-roas-ty, \.mc-roas-cpb \{ display: none; \}/);
+  // 23 Dec (Sai "simple and clear"): spent, came in, profit / loss, buyers, Rs back per Rs 1
+  // 23 Dec (Sai "this page should be more detailed"): ads ran, Meta, Google, spent, came in, sales minus ads, buyers, Rs per Rs 1, cost per buyer
+  assert.ok(html.includes('<th>Date</th><th>Masterclass</th><th>Ads ran</th>${src === "all" ? `<th class="num">Meta</th><th class="num">Google</th>` : ""}<th class="num">Spent on ads</th><th class="num">Came in</th><th class="num">Sales minus ads</th><th class="num">Buyers</th><th class="num">₹ back per ₹1</th><th class="num">Ad cost per buyer</th>'));
   assert.match(html, /label: "break-even", data: gs\.map\(\(\) => 1\)/);
   assert.match(html, /const gs = mcRoasGroups\(a\)\.slice\(\)\.reverse\(\); \/\/ oldest → newest/);
   // the not-in-sheet list shows the gateway and payment ID; the unusual-price Silver is listed to confirm
@@ -221,6 +240,7 @@ test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads 
   // Sai 22 Dec: its own tab, Admins only, no count on the label; the Overview card opens it; Sources keeps the old box hidden
   assert.match(html, /\["roas", "Ads & ROAS"\]\]\.filter\(\(\[id\]\) => \(id !== "lists" && id !== "roas"\) \|\| isAdmin\(\)\)/);
   assert.match(html, /onclick="mcTab\('roas'\)"/);
-  assert.match(html, /return html \+ mcAdsHtml\(P, true\) \+ mcPayCheckHtml\(\);/);
+  // 23 Dec (Sai "why are you showing this"): the Razorpay / Cashfree check is under Settings > Data and sync; no Meta ads box on the tab
+  assert.ok(html.includes('${isAdmin() ? mcPayCheckHtml() : ""}') && !html.includes("mcAdsHtml(P, true) + mcPayCheckHtml()"));
   assert.match(html, /sources: \(d, P\) => \(isAdmin\(\) \? mcAdsHtml\(P\) : ""\)/);
 });

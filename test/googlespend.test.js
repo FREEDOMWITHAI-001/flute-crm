@@ -140,8 +140,8 @@ test("RULE ROAS All = every buyer ÷ (Meta + Google); Meta = Meta-ad buyers ÷ M
 
 test("RULE the page: Setup lists the Google Ads spend sheet; the eye note says where each spend comes from", async () => {
   const html = (await import("node:fs")).readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /Google \/ YouTube ads from Suyash's sheet, tabs GA Sheet \(India\) and GA-int \(International\)/);
-  assert.match(html, /Spent: Meta ads straight from Meta/);
+  // 23 Dec: short and simple, in a popup
+  assert.match(html, /<b>Spent<\/b> = Meta ads \(from Meta\) \+ Google \/ YouTube ads \(from Suyash's sheet\)/);
   assert.match(html, /getJSON\("\/api\/masterclass\/google-spend"\)/);
   const src = (await import("node:fs")).readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
   assert.match(src, /const googleSpend = sheets\.sheetsConfigured\(\) \? await gspend\.syncGoogleSpend\(\)/, "the nightly job reads it");

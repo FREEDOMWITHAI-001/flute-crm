@@ -94,4 +94,16 @@ const d5 = A.filter(b => b.g === "intl:2026-12-05" && b.money > 20000); for (con
 for (const ch of ["meta", "google"]) { const L = []; for (const b of A.filter(b => b.rawSrc.some(x => chOf(x) === ch))) { const hit = L.find(v => b.ids.some(i => v.ids.includes(i))); if (hit) hit.ids = [...new Set([...hit.ids, ...b.ids])]; else L.push({ ids: [...b.ids], money: b.money }); }
   const tot = L.reduce((a, v) => a + v.money, 0) - (ch === "meta" ? 27737 : 0);
   console.log(`${ch.toUpperCase()}, each person once: ${L.length} buyers (page ${app[ch].total.buyers}) · ₹${f(tot)} (page ₹${f(app[ch].total.revenue)}) · ₹${(tot / (ch === "meta" ? MS : GS)).toFixed(2)} back per ₹1 (page ${app[ch].total.roas.toFixed(2)})`); }
+
+// 23 Dec rule: each sale counts once, for the LATEST masterclass the buyer was in before buying - recount each row that way
+{ const groupsOrder = [...new Set(A.map(b => b.g))].sort((x, y) => x.split(":")[1].localeCompare(y.split(":")[1]));
+  const persons = []; for (const b of A) { const hit = persons.find(v => b.ids.some(i => v.ids.includes(i))); if (hit) { hit.ids = [...new Set([...hit.ids, ...b.ids])]; hit.rows.push(b); } else persons.push({ ids: [...b.ids], rows: [b] }); }
+  const per = new Map();
+  for (const v of persons) { const lastRow = v.rows.sort((x, y) => groupsOrder.indexOf(x.g) - groupsOrder.indexOf(y.g))[v.rows.length - 1];
+    const money = lastRow.money - (/sudhir\.chande2022/.test(lastRow.ids.join(" ")) ? 27737 : 0);
+    const t = per.get(lastRow.g) || { b: 0, r: 0 }; t.b++; t.r += money; per.set(lastRow.g, t); }
+  let good = 0, badN = 0;
+  for (const g of app.all.groups.filter(x => x.spend > 0)) { const t = per.get(g.key) || { b: 0, r: 0 }; const okRow = t.b === g.buyers && Math.abs(t.r - g.revenue) < 1; okRow ? good++ : badN++;
+    console.log(`  each sale once · ${g.key}: buyers ${t.b} (page ${g.buyers}) · came in ₹${f(t.r)} (page ₹${f(g.revenue)}) ${okRow ? "=" : "DIFFERENT"}`); }
+  console.log(`each sale once, row by row: ${good} match, ${badN} differ`); }
 process.exit(0);
