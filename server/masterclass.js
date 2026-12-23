@@ -153,6 +153,14 @@ export function buildBuyerIndex(learners, sales = []) {
   return { byEmail, byPhone, ownE, ownP };
 }
 
+/** How many different people are in a list of key sets ("e:a@x.in", "p:98…"): sets sharing any key are one person.
+ *  A plain string (saved before 23 Dec) is a set of one key. */
+export function countPeople(keySets) {
+  const parent = new Map(), find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+  for (const ks0 of keySets) { const ks = Array.isArray(ks0) ? ks0 : [ks0]; for (const k of ks) if (!parent.has(k)) parent.set(k, k); for (const k of ks.slice(1)) { const a = find(ks[0]), b = find(k); if (a !== b) parent.set(b, a); } }
+  return new Set([...parent.keys()].map(find)).size;
+}
+
 /** A Zoom join row from a note-taker / recorder bot, by its display name (laptop data 23 Dec: 110 rows, 63 names, all
  *  "…'s Notetaker (Otter.ai)" or "Fireflies.ai Notetaker …"). Whole words only, so "Potter" or "Bottu" stay people. */
 export const isNoteBot = name => /\b(notetaker|note[ -]taker|otter(\.ai)?|fireflies(\.ai)?|read\.ai|tl;?dv|fathom|meetgeek|bot|recorder|circleback|avoma|krisp|bluedot)\b/i.test(String(name || ""));
@@ -328,8 +336,9 @@ export function dayReport(sessions, buyers, { skipEmails, leadIx = { byEmail: ne
       segments: seg,
       paid: count(p => p.paid === "paid"),
       // 21 Dec audit: a buyer is credited to every masterclass in the 7 days before buying, so a period's total must
-      // count people, not masterclasses: who bought here (first email or phone key)
-      paidWho: people.filter(p => p.paid === "paid").map(p => p.keys[0]).filter(Boolean),
+      // count people, not masterclasses: who bought here - every email / phone key of each buyer (23 Dec: with only the
+      // first key, one person with two emails tied by a phone counted twice: 1,351 instead of 1,339 in the last 30 days)
+      paidWho: people.filter(p => p.paid === "paid").map(p => p.keys).filter(k => k && k.length),
       already: count(p => p.paid === "already"),
       bySource, by,
       // Every number again, per source channel, so the page's Source filter (paid ads / organic / Zoom only) changes all of them
@@ -369,7 +378,7 @@ export function countsOf(people) {
     stayedPaid: c(p => p.clock === "stayed" && p.paid === "paid"), paid: c(p => p.paid === "paid"), already: c(p => p.paid === "already"),
     leftBeforePitch: c(p => p.pitch === "before" && p.paid === "none"),
     minutes: people.filter(p => p.joined).reduce((a, p) => a + p.minutes, 0), segments,
-    paidWho: people.filter(p => p.paid === "paid").map(p => p.keys && p.keys[0]).filter(Boolean)
+    paidWho: people.filter(p => p.paid === "paid").map(p => p.keys).filter(k => k && k.length)
   };
 }
 

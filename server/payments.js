@@ -281,6 +281,10 @@ export function moneyOf({ keys, peopleByKey, sales, payments = [], src = "all" }
   const empty = () => ({ ...zero(), ch: Object.fromEntries(AD_CHANNELS.map(c => [c, zero()])) });
   const groups = new Map(), total = empty(), byMarket = { india: empty(), intl: empty() }, seenAll = new Set(), seenMk = { india: new Set(), intl: new Set() };
   const sorted = [...keys].sort((a, b) => a.split(":")[1].localeCompare(b.split(":")[1]) || (a.startsWith("repeat:") ? 1 : 0) - (b.startsWith("repeat:") ? 1 : 0));
+  // one person = every email / phone they used in these masterclasses (23 Dec: by the first key only, 12 people with two
+  // emails tied by a phone were counted twice in the last 30 days)
+  const parent = new Map(), find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+  for (const key of sorted) for (const p of peopleByKey.get(key) || []) { const ids = p.ids || []; for (const k of ids) if (!parent.has(k)) parent.set(k, k); for (const k of ids.slice(1)) { const a = find(ids[0]), b = find(k); if (a !== b) parent.set(b, a); } }
   for (const key of sorted) {
     const g = groupOf(key), day = key.split(":")[1], last = addDays(day, PAID_DAYS), market = g.split(":")[0];
     if (!groups.has(g)) groups.set(g, { key: g, market, day, seen: new Set(), ...empty() });
@@ -300,8 +304,8 @@ export function moneyOf({ keys, peopleByKey, sales, payments = [], src = "all" }
         if (!s) continue;
         kind = "extra"; inr = s.inr;
       } else continue;
-      // once each, by the same key as the Bought Silver tile (paidWho = the first email / phone), so the buyers match it
-      const who = ids[0] || `?${key}:${(G.anon = (G.anon || 0) + 1)}`;
+      // once each, the same person as the Bought Silver tile (every email / phone of the person), so the buyers match it
+      const who = ids.length ? find(ids[0]) : `?${key}:${(G.anon = (G.anon || 0) + 1)}`;
       for (const [T, seen] of [[G, G.seen], [total, seenAll], [byMarket[market], seenMk[market]]]) {
         if (seen.has(who)) continue;
         seen.add(who);

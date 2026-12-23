@@ -784,6 +784,14 @@ test("RULE masterclass: note-taker bots (Otter, Fireflies…) are not attendees 
   for (const n of ["Harry Potter", "Bottu Ravi", "Sai Kiran", "Abbot Kumar", ""]) assert.ok(!mcx.isNoteBot(n), n);
 });
 
+test("RULE a buyer is one person across all their emails and phones: two emails tied by a phone count once (23 Dec: 1,351 -> 1,339)", () => {
+  assert.equal(mcx.countPeople([["e:a@x.in", "p:9800000001"], ["e:a2@x.in", "p:9800000001"], ["e:b@x.in"]]), 2);
+  assert.equal(mcx.countPeople(["e:a@x.in", "e:a@x.in", ["e:a@x.in", "p:1"]]), 1, "a key saved before 23 Dec (a plain string) still counts");
+  const src = html.slice(html.indexOf("function mcCountPeople("), html.indexOf("function mcDelta("));
+  const f = new Function(`${src}; return mcCountPeople;`)();
+  assert.equal(f([["e:a@x.in", "p:9800000001"], ["e:a2@x.in", "p:9800000001"], ["e:b@x.in"]]), 2, "the page counts the same way");
+});
+
 test("RULE masterclass page (Sai 23 Dec): Ads money comes after the people numbers; Lists has a minutes-in-the-class filter", () => {
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
   const ov = html.slice(html.indexOf("function mcOverviewHtml"), html.indexOf("// Ads money (Sai 22 Dec"));
@@ -1002,7 +1010,7 @@ test("RULE masterclass: registered = same session + 8 pm + later session + none;
   assert.ok(html.includes('regCame: ["Registered and joined the same session", p => p.registered && p.joined && p.paid !== "already"'));
   assert.ok(html.includes('neverCame: ["Registered, did not join any", p => p.segment === "missed" && !p.cameAfter'));
   assert.ok(html.includes('${d.syncing ? `<div class="mc-status">${status}</div>` : ""}'), "status only while a Zoom read runs");
-  assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcCameMissedBySourceHtml(P) + mcSourcesHtml(d, P)'), "Meta ads on Sources; came and missed by source moved there (Sai 23 Dec)");
+  assert.ok(html.includes('sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P)'), "Meta ads on Sources");
   assert.ok(!html.includes("<p>Every free masterclass on Zoom"), "no sentence under the title");
 });
 
@@ -1158,8 +1166,8 @@ test("RULE long lists go page by page, not endless scrolling (Sai 21 Dec); By pl
 
 test("RULE 21 Dec numbers audit: Bought counts each buyer once over a period; arrows say last week; the at-risk label says what it counts", () => {
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
-  assert.ok(mcSrc.includes('paidWho: people.filter(p => p.paid === "paid").map(p => p.keys[0]).filter(Boolean),'), "who bought is saved per masterclass");
-  assert.ok(html.includes("t.paidPeople = new Set(rows.flatMap(r => r.paidWho)).size;") && html.includes("paid: x.paidPeople ?? x.paid });"), "the tile counts people once");
+  assert.ok(mcSrc.includes('paidWho: people.filter(p => p.paid === "paid").map(p => p.keys).filter(k => k && k.length),'), "who bought is saved per masterclass (every key)");
+  assert.ok(html.includes("t.paidPeople = mcCountPeople(rows.flatMap(r => r.paidWho));") && html.includes("paid: x.paidPeople ?? x.paid });"), "the tile counts people once");
   assert.ok(html.includes("= people up or down against last week") && !html.includes("= people up or down against week 1"));
   assert.ok(html.includes('rk.practiceHeld ? ", skipped Tue and Thu" : ""'));
 });
@@ -1187,7 +1195,7 @@ test("RULE Bought Silver: the big number is people (each buyer once), the % is s
 test("RULE Masterclass: no Coming up line, and the Meta ads box is hidden for now (Sai 21 Dec)", () => {
   assert.ok(!html.includes("        ${mcUpcomingHtml(d)}\n") && html.includes("Sai 21 Dec: the Coming up line is taken off"));
   // 22 Dec: only the Ads & ROAS tab shows the campaigns (force); the Sources tab still calls it without, so stays hidden
-  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS && !force) return \"\";") && html.includes("(isAdmin() ? mcAdsHtml(P) : \"\") + mcCameMissedBySourceHtml(P)"));
+  assert.ok(html.includes("const SHOW_META_ADS = false;") && html.includes("if (!SHOW_META_ADS && !force) return \"\";") && html.includes("(isAdmin() ? mcAdsHtml(P) : \"\") + mcSourcesHtml(d, P)"));
 });
 
 // Kundan 22 Dec "items are not in time order" (rahul.mld30: the TagMango payment, a date with no time, sat after the day's

@@ -1396,6 +1396,8 @@
     .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; } .mc-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
     .mc-f-min .mc-min-in { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
     .mc-f-min input.select-control { width: 76px !important; min-width: 0 !important; max-width: 76px !important; flex: 0 0 76px; padding: 4px 8px !important; background-image: none !important; }
+    .fb-sec .mc-min-in { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 6px; } .fb-sec .mc-min-in input.select-control { width: 76px; min-width: 0; padding: 4px 8px; background-image: none; }
+    .fb-sec .mc-min-in i { font-style: normal; color: var(--text-muted); font-size: 12.5px; } .fb-sec small.muted { display: block; margin-top: 4px; font-size: 12px; }
     .mc-f-min .mc-min-in i { font-style: normal; color: var(--text-muted); font-size: 12.5px; }
     .mc-filters { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; margin: 6px 0 4px; }
     .mc-f { display: grid; gap: 3px; } .mc-f span { font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
@@ -1537,6 +1539,24 @@
     .dash-flute-h .dash-also { margin: 0 auto 0 6px !important; padding: 2px 10px !important; border-radius: 999px !important; font-size: 12px !important; font-weight: 600; width: auto !important; white-space: nowrap; }
     .td-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     .mc-split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 14px; align-items: stretch; }
+    /* Sai 23 Dec "boxes not in one line, not only boxes, text and all": on a computer the two group cards sit one under the
+       other so every box is wide enough, and every label, number and line inside a box stays on one line */
+    @media (min-width: 761px) {
+      /* Sai 23 Dec "these need to be one line only": both groups side by side in one row, every line in a box on one line */
+      .mc-split { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 12px; }
+      .mc-split > .card { padding: 12px 14px !important; }
+      .mc-split .mc-h { font-size: 15px; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mc-split .mc-gcards, .mc-split .mc-gcards.mc-when { gap: 5px; }
+      .mc-split .mc-gcard { padding: 6px 6px 6px 7px; border-left-width: 3px; }
+      .mc-split .mc-gcard .mc-gl, .mc-split .mc-gcard .mc-gl small, .mc-split .mc-gcard .mc-gv { white-space: nowrap; }
+      .mc-split .mc-six .mc-gv { flex-wrap: nowrap; gap: 0 4px; }
+      .mc-split .mc-gcard span, .mc-split .mc-gl { font-size: 11.5px; letter-spacing: -.01em; } .mc-split .mc-gl small { font-size: 11px; }
+      .mc-split .mc-gv { display: flex; flex-direction: column; align-items: flex-start; gap: 0; } /* the % always on its own line under the number */
+      .mc-split .mc-gv b { font-size: 16px; line-height: 1.2; } .mc-split .mc-gv small { font-size: 10.5px; line-height: 1.2; }
+      .mc-split .mc-gcard span.mc-gl { font-size: 11px; letter-spacing: -.02em; } .mc-split .mc-gcard { padding-right: 4px; }
+      .gs-tiles.mc-tiles .gs-tile .k-l, .gs-tiles.mc-tiles .gs-tile small, .gs-tiles.mc-tiles .gs-tile .mc-d { white-space: nowrap; }
+      .gs-tiles.mc-tiles:not(.mc-roas-3):not(.mc-roas-tiles) .gs-tile { padding: 10px 10px; } .gs-tiles.mc-tiles .gs-tile small { font-size: 11.5px; }
+    }
     .mc-split > .card { margin: 0; padding: 16px 18px; } .mc-split .mc-h { font-size: 16px; margin-bottom: 10px; }
     .mc-split .mc-gcards, .mc-split .mc-gcards.mc-when { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; }
     .mc-split .mc-gcard { padding: 7px 8px; min-height: 0; } .mc-split .mc-gcard span, .mc-split .mc-gl { font-size: 11.5px; line-height: 1.25; }
@@ -5946,21 +5966,11 @@
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </section>`;
     }
-    // Sai 23 Dec "better organisation": Overview = this batch today (the flutes, engagement, the room); the charts that
-    // compare hackathons week by week (Retention, Who stayed, India vs Overseas, minutes) live on the Retention tab
-    function dashboardHtml(meta, boot, ov, part = "today") {
+    function dashboardHtml(meta, boot, ov) {
       state.dash.region = state.region; // one region filter: the Region dropdown at the top and the chips below are the same
       const fl = dashFlute(), off = dashOff(), goal = meta.goalRetentionPct;
       const batch = batchById(boot, state.batchId) || {};
-      if (part === "today") {
-        let html = dashHealthHtml(batch, goal, boot, ov);
-        html += dashEngagementHtml();
-        html += dashConcHtml(boot);
-        // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
-        if (state.phase !== "Phase 1") html += dashOriginHtml();
-        return html + `<p class="dash-moved"><button class="gs-link" onclick="navigate('#/journey')">Retention week by week, who stayed, India vs Overseas and minutes are on the Retention tab →</button></p>`;
-      }
-      let html = "";
+      let html = dashHealthHtml(batch, goal, boot, ov);
       // 8 Dec (empty space): the flute and class picker sits in the Retention header, not on a strip of its own
       const dashPicker = `<div class="dash-picker" aria-label="Choose what the charts show"><div class="segmented" role="group" aria-label="Flute">
             ${[["straight", "Straight Flute"], ["side", "Side Flute"]].map(([v, l]) => `<button class="seg-btn ${fl === v ? "active" : ""}" aria-pressed="${fl === v}" onclick="setDash('flute','${v}')">${l}</button>`).join("")}
@@ -5992,7 +6002,12 @@
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`, dashPicker);
-      html += dashMovementHtml(rows, off, boot); // Who stayed, who left
+      const mvH = dashMovementHtml(rows, off, boot), engH = dashEngagementHtml();
+      // Both still waiting for week 2: one row, not two half-empty cards
+      html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
+      html += dashConcHtml(boot);
+      // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
+      if (state.phase !== "Phase 1") html += dashOriginHtml();
       // Harsh, 9 Dec: minutes each now sit under the counts at the top; the week-by-week chart moves to the bottom.
       // Sai 21 Dec "too much gap": India vs Overseas (two number columns) and the minutes chart share one row
       html += `<div class="grid-2 dash-pair">${dashRegionHtml(off)}` + dashSection("dash-minutes", "Average minutes per person, week by week", "How long each person who joined stayed in the class, on average. One line per hackathon.", `<div class="chart-box"><canvas id="dash-min" role="img" aria-label="Average minutes per person"></canvas></div>`) + `</div>`;
@@ -6771,10 +6786,7 @@
         <section class="card"><h2 class="card-title">Side Flute</h2>
           <p class="card-subtitle">Nobody in Side Flute in this batch could be matched to the previous batch's Straight Flute group.</p></section>${sideUnmatchedHtml(p.J.r.data)}`
         : retentionSection(p, boot, detail) + (p.fl === "side" ? sideUnmatchedHtml(p.J.r.data) : "")).join("") + (state.phase === "All" ? `
-        <p class="muted jr-foot-note" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "")
-        // Sai 23 Dec: the week-by-week comparison with other hackathons moved here from Overview
-        + `<h2 class="sec-title">Compared with other hackathons</h2>` + dashboardHtml(boot.meta || {}, boot, null, "compare");
-      renderDashboardCharts(boot.meta || {});
+        <p class="muted jr-foot-note" style="font-size:13px;margin:0;">Pick <b>Straight Flute</b> or <b>Side Flute</b> in the left menu to see every person and their weeks.</p>` : "");
     }
 
     /** People at the Side sessions who weren't in the previous batch's Straight group: shown, never counted in a flute. */
@@ -9427,15 +9439,21 @@
         for (const dim of Object.keys(t.by)) for (const [s, v] of Object.entries((r.by || {})[dim] || {})) { const b = (t.by[dim][s] ||= { registered: 0, joined: 0, missed: 0, came8pm: 0, stayed: 0, paid: 0 }); for (const k in b) b[k] += v[k] || 0; }
       }
       t.bySource = t.by.source;
-      if (rows.length && rows.every(r => Array.isArray(r.paidWho))) t.paidPeople = new Set(rows.flatMap(r => r.paidWho)).size; // 21 Dec audit: people, not masterclasses
+      if (rows.length && rows.every(r => Array.isArray(r.paidWho))) t.paidPeople = mcCountPeople(rows.flatMap(r => r.paidWho)); // 21 Dec audit: people, not masterclasses; 23 Dec: any shared email / phone = one person
       t.avgMin = t.joined ? Math.round(t.minutes / t.joined) : 0;
       return t;
+    }
+    // How many different people in a list of key sets: sets that share an email or phone are one person (a plain string = one key)
+    function mcCountPeople(keySets) {
+      const parent = new Map(), find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+      for (const ks0 of keySets) { const ks = Array.isArray(ks0) ? ks0 : [ks0]; for (const k of ks) if (!parent.has(k)) parent.set(k, k); for (const k of ks.slice(1)) { const a = find(ks[0]), b = find(k); if (a !== b) parent.set(b, a); } }
+      return new Set([...parent.keys()].map(find)).size;
     }
     function mcDelta(now, before, up = true) {
       if (now == null || before == null || !Number.isFinite(now) || !Number.isFinite(before)) return "";
       const d = Math.round(now - before);
-      if (!d) return `<small class="mc-d" title="Against the same length of time just before">same as the period before</small>`;
-      return `<small class="mc-d ${(d > 0) === up ? "good" : "bad"}" title="Percentage points against the same length of time just before">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pt${Math.abs(d) === 1 ? "" : "s"} vs period before</small>`;
+      if (!d) return `<small class="mc-d" title="Against the same length of time just before">same as before</small>`;
+      return `<small class="mc-d ${(d > 0) === up ? "good" : "bad"}" title="Percentage points against the same length of time just before">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pt${Math.abs(d) === 1 ? "" : "s"} vs before</small>`;
     }
     // Open a group of people: on the Lists tab (keys = "" → every masterclass in the period)
     // one lead on a phone (Sai 18 Dec 'show leads better'): status on the right, one line of class + source, then contact; empty parts left out
@@ -9461,10 +9479,9 @@
         "The filters at the top decide every number on every tab; Lists only adds which group to show.",
         "When they came: on the day, at the 8 pm Retarget instead (not counted in Missed), or in a later week.",
         "Of those who came: left before 45 min / stayed 45+ min / joined after the 45-minute mark, each split by paid. Minutes are counted from the class start.",
-        "Then each masterclass. Sources and month on month / week by week have their own tabs.",
+        "Then each masterclass, month on month, where they came from and week by week.",
         "Ads money (Admins): ₹ of Silver sales back for every ₹1 on ads (Meta + Google; or Meta only, Google only), from the people in Bought Silver (sales sheet, Razorpay, Cashfree); the eye says how.",
         "Read from Zoom, the sign-up and sales sheets, TagMango and Meta; nothing is changed there."],
-      trends: ["Month on month: every masterclass of the type and source picked, by month (registered, came, missed, stayed 45+, bought).", "Week by week: each weekend's masterclasses side by side, people who had not bought before."],
       lists: ["The people behind any number: pick a group, a masterclass and a source, search, download a CSV.", "Each name opens that person's whole journey: every sign-up, masterclass and purchase."],
       sessions: ["One masterclass minute by minute: how many were in the room each minute, with doors, start, 45-minute mark, pitch and payments open marked.", "Tap the line to see who was in the room at that minute."],
       roas: ["Spent: Meta ads (from Meta) and Google / YouTube ads (from Suyash's sheet), the days after the previous masterclass of the same type up to its day (India 11 am and the 8 pm Retarget share the India ads; International has its own).",
@@ -9474,8 +9491,7 @@
       sources: ["Meta ads: what was spent (read from Meta) for the masterclasses in the Period, next to the real people from the sign-up sheets who came from those ads; cost per sign-up, per person who came, per buyer; each campaign.", "Each source (Facebook, YouTube, organic, Zoom only), platform, placement or sheet: registered, came, stayed 45+ min, bought. Tap a bar to see those people."]
     };
     const MC_TAB_HELP = {
-      overview: "Registered, came, missed, stayed 45+ min, bought; when they came; the groups; ads money; each masterclass.",
-      trends: "Month on month and week by week.",
+      overview: "Registered, came, missed, stayed 45+ min, bought; when they came; the groups; ads money; each masterclass; month on month; sources; week by week.",
       lists: "The people behind any number: pick a group, a masterclass and a source; search; download the list.",
       sessions: "One masterclass minute by minute: how many were in the room at each minute; tap the line to see who was there.",
       sources: "Each source (Facebook, YouTube, organic…), platform, placement or sheet: registered, came, stayed 45+ min, bought.",
@@ -9498,7 +9514,7 @@
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? esc(r.error.message || "Couldn't load the masterclasses. Reload the page.") : "Loading the masterclasses…"}</p></section>`; return; }
       const d = r.data, st = mcState();
       if (st.pendSess) mcFixSess(d, st); // "See the class" from a journey before the masterclasses had loaded
-      if (st.tab === "months") st.tab = "trends"; // the old Months tab: month on month is on Trends now (Sai 23 Dec)
+      if (st.tab === "months" || st.tab === "trends") st.tab = "overview"; // month on month and week by week are on Overview (Sai 23 Dec: keep them there)
       if (st.tab === "roas" && !isAdmin()) st.tab = "overview"; // Ads & ROAS: Admins only (spend and money)
       clearTimeout(mcPollTimer);
       if (d.syncing) mcPollTimer = setTimeout(() => { if (getRoute().screen === "masterclass") invalidate("masterclass"); }, 10000);
@@ -9515,11 +9531,11 @@
         : d.syncedAt ? `Zoom <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}${mcFreshness(d)}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">
-          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["trends", "Trends"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
+          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
             .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${id === "roas" ? `<span class="mc-tab-long">Ads &amp; </span>ROAS` : esc(l)}</button>`).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
-        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", trends: "Trends", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
+        ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
         ${(() => {
           // Kundan's review 21 Dec (section 13, pointers 4, 41, 43, 44): the type as a switch, the period as a button that
           // says its value (presets one click away), session and source behind one Filters button with a count, and a chip
@@ -9527,12 +9543,13 @@
           const periods = [["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "All time"], ...months.map(m => [m, mcMonthName(m)])];
           const perLabel = custom ? P0.label : (periods.find(([id]) => id === st.period) || [, "Last 30 days"])[1];
           const srcF = st.srcF || "all", srcLabel = (MC_SRC.find(([id]) => id === srcF) || [, "All sources"])[1];
-          const nOn = (st.one ? 1 : 0) + (srcF !== "all" ? 1 : 0);
+          const nOn = (st.one ? 1 : 0) + (srcF !== "all" ? 1 : 0) + (mcMinOn(st) ? 1 : 0);
           const chips = [
             st.type !== "all" ? [MC_TYPE_SHORT[st.type] || st.type, "mcType('all')"] : null,
             st.period !== "30" ? [perLabel, "mcPeriodPick('30')"] : null,
             st.one ? [(() => { const x = P0.cur.find(r => r.key === st.one); return x ? `${mcDay(x.day)} · ${MC_TYPE_SHORT[x.market]}` : "One session"; })(), "mcOnePick('')"] : null,
-            srcF !== "all" ? [srcLabel, "mcSrcPick('all')"] : null
+            srcF !== "all" ? [srcLabel, "mcSrcPick('all')"] : null,
+            mcMinOn(st) ? [`Stayed ${mcMinLabel(st)}`, "mcMinSet(true)"] : null
           ].filter(Boolean);
           return `<div class="fb-row" role="group" aria-label="Filters">
             <div class="fb-seg" role="radiogroup" aria-label="Masterclass">${MC_TYPES.map(([id, l]) => `<button role="radio" aria-checked="${st.type === id}" class="${st.type === id ? "on" : ""}" onclick="mcType('${id}')">${esc(id === "all" ? "All types" : l)}</button>`).join("")}</div>
@@ -9549,6 +9566,9 @@
                 <div class="fb-sec"><b>One session</b><input class="search-input" id="mc-sess-q" placeholder="Search a date, e.g. 20" value="${esc(st.sessQ || "")}" oninput="mcState().sessQ = this.value; render()">
                   <div class="fb-list"><button class="fb-opt ${!st.one ? "on" : ""}" onclick="mcOnePick('')">All ${fmtNum(P0.cur.length)} in ${esc(P0.label)}</button>${[...P0.cur].sort((a, b) => b.start.localeCompare(a.start)).filter(x => !st.sessQ || `${mcDay(x.day)} ${MC_TYPE_SHORT[x.market]}`.toLowerCase().includes(String(st.sessQ).toLowerCase()))
                     .map(x => `<button class="fb-opt ${st.one === x.key ? "on" : ""}" onclick="mcOnePick('${x.key}')"><i class="fb-dot ${x.market}"></i>${esc(mcDay(x.day))} · ${esc(MC_TYPE_SHORT[x.market])}<small>${fmtNum(x.registered)}</small></button>`).join("")}</div></div>
+                <div class="fb-sec"><b>Minutes in the class</b><span class="mc-min-in"><input type="number" min="0" max="600" inputmode="numeric" id="mc-fmin-from" class="select-control" placeholder="from" value="${st.minFrom ?? ""}" aria-label="At least this many minutes"><i>–</i><input type="number" min="0" max="600" inputmode="numeric" id="mc-fmin-to" class="select-control" placeholder="to" value="${st.minTo ?? ""}" aria-label="At most this many minutes"><i>min</i></span>
+                  <button class="btn btn-sm" onclick="mcState().fOpen = false; mcMinSet(false, 'mc-fmin-from', 'mc-fmin-to', true)">Show the people</button>
+                  <small class="muted">From the class start, rejoins added (e.g. from 60 = stayed 60+ min). Opens the list of those people for the dates above.</small></div>
                 <div class="fb-foot"><button class="gs-link" onclick="mcSrcPick('all'); mcOnePick('')">Clear</button><button class="btn btn-sm btn-primary" onclick="mcState().fOpen = false; render()">Done</button></div>
               </div>` : ""}
             </div>
@@ -9558,10 +9578,10 @@
         })()}
         `;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
-      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcCameMissedBySourceHtml(P) + mcSourcesHtml(d, P) + mcSourceGraphHtml(P), roas: mcRoasTabHtml, trends: mcTrendsHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
+      try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P), roas: mcRoasTabHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
-      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: (d, P, all) => { mcDrawSources(d, P); mcDrawOverviewGraphs(d, P, all); }, roas: mcDrawRoas, trends: mcDrawOverviewGraphs }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
+      try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources, roas: mcDrawRoas }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
     }
 
     // ---------- Overview: the numbers, the groups, each masterclass, week by week, month on month
@@ -9580,12 +9600,12 @@
       const tile = (group, label, n, sub, delta, extra = "") => `<div class="gs-tile mc-tile ${isAdmin() && n ? "mc-click" : ""}" ${isAdmin() && n ? `role="button" tabindex="0" onclick="${mcGo(group)}"` : ""}><span class="k-l">${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small>${delta || ""}${extra}</div>`;
       // the six groups as six small cards in one row (Sai 19 Dec), the same height, % of those who came on each
       // Sai 21 Dec (one line): short names, the full meaning is on hover
-      const SIX_L = { left_unpaid: ["Left early", "did not pay"], left_paid: ["Left early", "paid"], stayed_unpaid: ["Stayed 45+ min", "did not pay"], stayed_paid: ["Stayed 45+ min", "paid"], late_unpaid: ["Joined late", "did not pay"], late_paid: ["Joined late", "paid"] };
+      const SIX_L = { left_unpaid: ["Left early", "did not pay"], left_paid: ["Left early", "paid"], stayed_unpaid: ["Stayed 45+", "did not pay"], stayed_paid: ["Stayed 45+", "paid"], late_unpaid: ["Joined late", "did not pay"], late_paid: ["Joined late", "paid"] };
       return `
         <div class="gs-tiles mc-tiles">
           ${tile("reg6", "Registered", T.reg, `${fmtNum(P.cur.length)} masterclass${P.cur.length === 1 ? "" : "es"}`, "")}
           ${tile("came6", "Came", T.came, `${mcPct(T.came, T.reg)} of registered`, mcDelta(rate(T.came, T.reg), rate(B.came, B.reg)))}
-          ${tile("came8pm", "Came at 8 pm instead", t.segments.came8pm || 0, `${mcPct(t.segments.came8pm || 0, T.reg)} of registered`, "")}
+          ${tile("came8pm", "Came at 8 pm", t.segments.came8pm || 0, `${mcPct(t.segments.came8pm || 0, T.reg)} of registered`, "")}
           ${tile("missed", "Missed", T.missed, `${mcPct(T.missed, T.reg)} of registered`, mcDelta(rate(T.missed, T.reg), rate(B.missed, B.reg), false))}
           ${tile("stayed6", "Stayed 45+ min", T.stayed, `${mcPct(T.stayed, T.came)} of those who came`, mcDelta(rate(T.stayed, T.came), rate(B.stayed, B.came)))}
           ${tile("paid", "Bought Silver", T.paid, `${mcPct(t.paid, T.reg)} of sign-ups bought`, mcDelta(rate(t.paid, T.reg), rate(b.paid, B.reg)))}
@@ -9598,7 +9618,7 @@
             // registered split four ways that add up exactly (people who had not bought before, like the cards)
             const c8 = t.segments.came8pm || 0, later = t.missedCameAfter || 0, same = Math.max(0, T.reg - T.missed - c8), never = Math.max(0, T.missed - later), walkIn = Math.max(0, T.came - same);
             const box = (group, n, label, sub, c, word) => `<button class="mc-gcard" ${isAdmin() && n ? `onclick="${mcGo(group)}"` : "disabled"} style="--c:${c}"><span class="mc-gl">${label}<small>${word}</small></span><span class="mc-gv"><b class="tabular">${fmtNum(n)}</b><small>${sub}</small></span></button>`;
-            return `<h3 class="mc-h">Of the ${fmtNum(T.reg)} who registered <small>· when they joined · tap one to see the people</small></h3>
+            return `<h3 class="mc-h" title="When they joined · tap one to see the people">Of the ${fmtNum(T.reg)} who registered</h3>
             <div class="mc-gcards mc-when mc-six">
               ${box("regCame", same, "Same session", mcPct(same, T.reg), "#2f6f4f", "came")}
               ${st.type === "all" || st.type === "india" ? box("came8pm", c8, "8 pm instead", mcPct(c8, T.reg), "#b8641f", "same day") : ""}
@@ -9615,12 +9635,10 @@
         ${""/* Sai 23 Dec "don't bring it in the middle of these": the people numbers first, the ads money after them */}
         ${isAdmin() ? mcRoasHtml(P) : ""}
         ${mcEachHtml(P)}
+        ${mcCameMissedBySourceHtml(P)}
         ${isAdmin() ? mcBuyersHtml(P) : ""}
-        <p class="dash-moved"><button class="gs-link" onclick="mcTab('sources')">By source: Sources tab →</button> · <button class="gs-link" onclick="mcTab('trends')">Month on month and week by week: Trends tab →</button></p>`;
-    }
-    // Sai 23 Dec "better organisation": month on month and week by week, moved off Overview into their own tab
-    function mcTrendsHtml(d, P, all) {
-      return `${mcMonthsGraphHtml(all)}${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), mcState().period))}`;
+        <div class="mc-two">${mcMonthsGraphHtml(all)}${mcSourceGraphHtml(P)}</div>
+        ${mcWeeksHtml(d, mcPeriod(d.rows.map(mcSrcRow), st.period))}`;
     }
     // Ads money (Sai 22 Dec "connect the payment platform so that we can showcase ROAS in the masterclass section"): ad spend
     // against the Silver money of the same buyers as Bought Silver. Sai 22 Dec: All ads by default (all Silver sales ÷ Meta +
@@ -10237,9 +10255,10 @@
       mcEmailSend() { const all = mcEmailList.people.filter(p => p.email);
         openEmailSend({ label: `Masterclass · ${mcEmailList.label}`, idType: "email", rows: all.map(p => ({ id: p.email, name: p.name, email: p.email, sub: [p.email, p.phone].filter(Boolean).join(" · ") })),
           picked: [...emPick("mc")], all: { people: all.map(p => ({ email: p.email, name: p.name })) }, allN: all.length }); },
-      mcMinSet(clear) {
+      mcMinSet(clear, fromId = "mc-min-from", toId = "mc-min-to", openList = false) {
         const st = mcState(), num = id => { const v = String(document.getElementById(id)?.value ?? "").trim(); return clear || v === "" || !(Number(v) >= 0) ? null : Math.round(Number(v)); };
-        let a = num("mc-min-from"), b = num("mc-min-to");
+        let a = num(fromId), b = num(toId);
+        if (openList && (a != null || b != null)) st.tab = "lists";
         if (a != null && b != null && a > b) [a, b] = [b, a];
         Object.assign(st, { minFrom: a, minTo: b, limit: 100 });
         // minutes only exist for people who came: from a "did not come" group, show everyone who came instead
