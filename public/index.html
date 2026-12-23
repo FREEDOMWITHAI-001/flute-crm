@@ -1325,7 +1325,12 @@
     .mc-cell:hover { border-color: var(--accent, #2457a6); background: var(--accent-soft, #eef4fc); }
     .mc-cell small { color: var(--text-muted); } .mc-cell-b { color: #2f6f4f; font-size: 12.5px; }
     /* Ads money line (Sai 22 Dec, ROAS): one small line under the numbers; the eye opens how it is worked out */
-    .mc-roas-card { margin-top: 12px; } .mc-roas-card .mc-tiles.mc-roas-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .mc-roas-card { margin-top: 12px; }
+    .mc-roas-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+    .mc-roas-two .mc-tiles.mc-roas-3 { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
+    .mc-roas-two .mc-tiles.mc-roas-3 .gs-tile { flex-direction: row !important; justify-content: space-between !important; align-items: baseline; padding: 9px 12px; }
+    .mc-roas-gh { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 2px 0 6px; } .mc-roas-gh small { font-weight: 400; color: var(--text-muted); }
+    @media (max-width: 900px) { .mc-roas-two { grid-template-columns: minmax(0, 1fr); } } .mc-roas-card .mc-tiles.mc-roas-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     /* Sai 22 Dec "it must make sense": the plain meaning big, ROAS small beside it; three numbers, one line each */
     .mc-roas-seg { margin: 2px 0 10px; } .mc-roas-seg button { font-size: 12.5px; padding: 4px 9px; }
     .mc-roas-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .mc-roas-big b { font-size: 22px; color: #1f6b45; font-variant-numeric: tabular-nums; }
@@ -9687,13 +9692,17 @@
         t.googleMissing ? `<span class="bad">Google spend not read — showing Meta only${t.googleMissing < t.masterclasses ? ` for ${fmtNum(t.googleMissing)} masterclass${t.googleMissing === 1 ? "" : "es"}` : ""}</span>` : "",
         t.noSpend ? `${fmtNum(t.noSpend)} masterclass${t.noSpend === 1 ? "" : "es"} with no ${src === "google" ? "Google" : src === "meta" ? "Meta" : ""} ad spend left out` : ""].filter(Boolean);
       const readAgo = x => (x ? `read ${esc(relTime(x))}` : "not read yet");
-      return `<section class="card mc-roas-card">${head}
-        <div class="mc-roas-big ${low ? "bad" : ""}"><b>${MC_ROAS_WHO[src]}${mcBack(t.roas)} back for every ₹1${src === "all" ? " on ads" : ""}</b><small>ROAS ${mcX(t.roas)}</small>${low ? `<span class="mc-roas-low">ads cost more than the Silver sales</span>` : ""}</div>
+      // Sai 23 Dec "show a graph like Retention: one side the numbers, one side the graph" (Overview only; the tab has its own)
+      const nums = `<div class="mc-roas-big ${low ? "bad" : ""}"><b>${MC_ROAS_WHO[src]}${mcBack(t.roas)} back for every ₹1${src === "all" ? " on ads" : ""}</b><small>ROAS ${mcX(t.roas)}</small>${low ? `<span class="mc-roas-low">ads cost more than the Silver sales</span>` : ""}</div>
         <div class="gs-tiles mc-tiles mc-roas-3">
           ${row("Spent on ads", mcRs(t.spend), spentHover)}
           ${row("Silver sales", mcRs(t.revenue), salesHover)}
           ${row("Buyers", fmtNum(t.buyers), buyersHover)}
-        </div>
+        </div>`;
+      return `<section class="card mc-roas-card">${head}
+        ${inTab ? nums : `<div class="mc-roas-two"><div class="mc-roas-nums">${nums}</div>
+          <div class="mc-roas-graph"><div class="mc-roas-gh">₹ back for every ₹1, each masterclass <small>· red = below ₹1 · tap a bar for the class</small></div>
+            <div class="chart-box" style="height:200px"><canvas id="mc-c-roas-mini" role="img" aria-label="Rupees back for every rupee on ads, each masterclass"></canvas></div></div></div>`}
         ${notes.length || go ? `<p class="mc-roas-line">${notes.join(" · ")}${go}</p>` : ""}
         ${st.roasOpen && !inTab ? `<div class="mc-roas-note"><ul>
           <li>Spent: Meta ads straight from Meta (${readAgo(a.metaReadAt)}); Google / YouTube ads from Suyash's sheet, tabs GA Sheet (India) and GA-int (International) (${readAgo((gt.find(x => x.market === "india") || {}).syncedAt)}). The days after the previous masterclass up to its day; India 11 am and 8 pm share the India ads.</li>
@@ -9727,13 +9736,13 @@
         </tbody></table></div><p class="mc-foot" style="margin:6px 0 0;">India 11 am and its 8 pm Retarget are one row: they share the India ads. Ad cost per buyer = spent ÷ buyers. Still coming in = the 7 days after it are not over. A buyer within 7 days of two masterclasses counts in both rows; the card above counts each buyer once.</p></section>`;
       return html + mcAdsHtml(P, true) + mcPayCheckHtml();
     }
-    function mcDrawRoas(d, P) {
-      const c = document.getElementById("mc-c-roas"), src = mcRoasSrc();
+    function mcDrawRoas(d, P, id = "mc-c-roas") {
+      const c = document.getElementById(id), src = mcRoasSrc();
       if (!c || typeof Chart === "undefined" || !src) return;
       const a = store.data.get(`masterclass:roas:${src}:${P.cur.map(x => x.key).sort().join(",")}`);
       if (!a) return;
       const gs = mcRoasGroups(a).slice().reverse(); // oldest → newest, left to right
-      state.charts.mcRoas = new Chart(c, {
+      state.charts[id === "mc-c-roas" ? "mcRoas" : "mcRoasMini"] = new Chart(c, {
         type: "bar",
         data: { labels: gs.map(g => [new Date(g.day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), g.market === "india" ? "India" : "Intl"]),
           datasets: [
@@ -9963,6 +9972,7 @@
     const seg1 = x => { const t = seg2(x); return { missed: t.missed, came8pm: t.came8pm, nopay: Math.max(0, t.came - t.paid), paid: t.paid }; };
     function mcDrawOverview(d, P, all) {
       mcDrawOverviewGraphs(d, P, all);
+      if (isAdmin()) try { mcDrawRoas(d, P, "mc-c-roas-mini"); } catch (e) { console.error("Ads money graph", e); }
       if (typeof Chart === "undefined") return;
       const pct = (mcState().show || "pct") === "pct", phone = window.innerWidth < 760;
       for (const k of mcEachTypes(P)) {
