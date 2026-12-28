@@ -330,7 +330,7 @@ export function moneyOf({ keys, peopleByKey, sales, payments = [], src = "all" }
  * day; India 11 am + its 8 pm Retarget share the India ads). meta: from Meta itself (mc_meta_daily); google: from
  * Suyash's sheet (mc_google_daily), null when that window's Google spend has not been read.
  */
-async function spendOf(groupKeys, allKeys, metaOn) {
+export async function spendOf(groupKeys, allKeys, metaOn) {
   await ensureMetaTables();
   const wins = { india: adWindows(allKeys.filter(k => !k.startsWith("intl:")).map(k => k.split(":")[1])), intl: adWindows(allKeys.filter(k => k.startsWith("intl:")).map(k => k.split(":")[1])) };
   const out = new Map();

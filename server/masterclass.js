@@ -67,7 +67,12 @@ export function classStart(info, zoomStart) {
   const day = istDate(zs);
   const hh = String(Math.floor(info.startMin / 60)).padStart(2, "0"), mm = String(info.startMin % 60).padStart(2, "0");
   const fixed = istInstant(day, `${hh}:${mm}`);
-  return Math.abs(fixed - zs) > 90 * 60_000 ? zs : fixed;
+  const gap = Math.abs(fixed - zs);
+  if (gap > 90 * 60_000) return zs;
+  // Moved slot (26 Dec International: Zoom opened 13:45 UTC, not 14:45): Zoom's start is the doors, as on every
+  // other Saturday (14:45 doors -> 15:00 class), so the class starts DOORS_MIN after Zoom opened.
+  if (gap > 30 * 60_000) return new Date(zs.getTime() + DOORS_MIN * 60_000);
+  return fixed;
 }
 
 /** Join/leave rows of one person → their time in the class, overlaps merged (two devices count once). */

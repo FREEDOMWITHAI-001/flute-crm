@@ -115,7 +115,9 @@ export function weeklyHealth(m, region = "All", { opened = null } = {}) {
       const gosurila = opened ? joined.filter(([, x]) => opened(x.p)).length : null;
       cards[key] = {
         week: w, came: keysOf(key, w).size, paid, avgMinutes, gosurila, firstWeek: ran[0], base: keysOf(key, ran[0]).size,
-        prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null
+        prev: ran.includes(w - 1) ? keysOf(key, w - 1).size : null,
+        // Harsh 28 Dec "week 2 actual return": of the people at its first week, how many came again in the second week
+        back2: ran.includes(ran[0] + 1) ? (() => { const a = keysOf(key, ran[0]), b = keysOf(key, ran[0] + 1); return { of: a.size, came: [...a].filter(k => b.has(k)).length }; })() : null
       };
     }
     // Of the people at class A in a week, how many also came to class B that week: the latest week both ran

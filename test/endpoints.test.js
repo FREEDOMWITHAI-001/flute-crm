@@ -178,7 +178,7 @@ test("bootstrap extra hides alerts from Team members and the unmatched count fro
 
 test("bootstrap is the fast first screen: user, batches, rules and sync sources, with no heavy numbers", async () => {
   const b = (await call("GET", "/api/bootstrap")).json;
-  assert.deepEqual(Object.keys(b).sort(), ["batches", "callLists", "defaultBatchId", "defaultRules", "meta", "rules", "sync", "unmatchedCount", "user"]);
+  assert.deepEqual(Object.keys(b).sort(), ["batches", "callLists", "defaultBatchId", "defaultRules", "meta", "pageList", "rules", "sync", "unmatchedCount", "user"]);
   assert.deepEqual(b.sync.alerts, []);
   assert.equal(b.unmatchedCount, 0);
   assert.ok(b.batches.length >= 1 && b.batches.every(x => x.startDate && x.endDate && x.status));

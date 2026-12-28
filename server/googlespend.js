@@ -27,8 +27,15 @@ export function ensureGoogleTables() {
       impressions BIGINT NOT NULL DEFAULT 0, clicks BIGINT NOT NULL DEFAULT 0, source_tab TEXT, synced_at TIMESTAMPTZ, PRIMARY KEY (day, market))`);
     await q(`CREATE TABLE IF NOT EXISTS mc_google_state (tab TEXT PRIMARY KEY, market TEXT, synced_at TIMESTAMPTZ, read_at TIMESTAMPTZ,
       first_day DATE, last_day DATE, rows INTEGER, error TEXT, check_note TEXT)`);
+    // CEO page (Harsh 28 Dec): leads per day per platform, as Suyash's "Daily Stats" tabs count them (his month numbers)
+    await q(`CREATE TABLE IF NOT EXISTS mc_daily_stats (day DATE NOT NULL, market TEXT NOT NULL, fb_spend NUMERIC, fb_leads INTEGER,
+      yt_spend NUMERIC, yt_leads INTEGER, synced_at TIMESTAMPTZ, PRIMARY KEY (day, market))`);
+    await q(`CREATE TABLE IF NOT EXISTS mc_daily_stats_state (tab TEXT PRIMARY KEY, market TEXT, read_at TIMESTAMPTZ, first_day DATE, last_day DATE,
+      rows INTEGER, error TEXT, check_note TEXT)`);
     await q(`ALTER TABLE mc_google_daily ENABLE ROW LEVEL SECURITY`).catch(() => {});
     await q(`ALTER TABLE mc_google_state ENABLE ROW LEVEL SECURITY`).catch(() => {});
+    await q(`ALTER TABLE mc_daily_stats ENABLE ROW LEVEL SECURITY`).catch(() => {});
+    await q(`ALTER TABLE mc_daily_stats_state ENABLE ROW LEVEL SECURITY`).catch(() => {});
   })().catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -96,6 +103,90 @@ export function monthCheck(days, statsRows, colName) {
   return { checked, differ };
 }
 
+/**
+ * Suyash's "Daily Stats" tab (and "Daily Stats - International"): first the month totals ("June 2024"), then one row a
+ * day ("1 June", no year). The days' year comes from the first month row (the days start in that month), then goes up
+ * each time the month goes back; every day must follow the one before (a gap or repeat refuses the tab, like the spend
+ * tabs). Columns by name: FB Spends / FB Leads and YT (India) or GA (International) Spends / Leads. Days after today are
+ * dropped. A blank cell is null (not 0). Returns { days: [{ day, fbSpend, fbLeads, ytSpend, ytLeads }], months }.
+ */
+export function parseStatsTab(rows, tab, today = istDate(new Date())) {
+  if (!rows || rows.length < 3) throw new Error(`${tab}: no rows`);
+  const head = rows[0].map(h => String(h || "").trim().toLowerCase());
+  const col = (...names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } throw new Error(`${tab}: no "${names[0]}" column`); };
+  const c = { fbSpend: col("fb spends"), fbLeads: col("fb leads"), ytSpend: col("yt spends", "ga spends"), ytLeads: col("yt leads", "ga leads") };
+  const cell = (r, i) => { const t = String(r[i] ?? "").trim(); if (!t) return null; const n = num(t); return Number.isFinite(n) ? n : NaN; };
+  const months = [], days = [];
+  let year = null, prevMonth = null, prev = null;
+  for (const [i, r] of rows.slice(1).entries()) {
+    const label = String(r[0] || "").trim();
+    if (!label) continue;
+    const mm = label.match(/^([A-Za-z]+)\s+(\d{4})$/), dm = label.match(/^(\d{1,2})\s+([A-Za-z]+)$/);
+    if (mm && !days.length) {
+      const mo = MONTHS.indexOf(mm[1].slice(0, 3).toLowerCase());
+      if (mo < 0) throw new Error(`${tab}: row ${i + 2} "${label}" is not a month`);
+      months.push({ month: `${mm[2]}-${String(mo + 1).padStart(2, "0")}`, fbLeads: cell(r, c.fbLeads), ytLeads: cell(r, c.ytLeads) });
+      continue;
+    }
+    if (!dm) throw new Error(`${tab}: row ${i + 2} has "${label}", not like "1 June"`);
+    const mo = MONTHS.indexOf(dm[2].slice(0, 3).toLowerCase());
+    if (mo < 0) throw new Error(`${tab}: row ${i + 2} "${label}" has no month`);
+    if (year == null) {
+      if (!months.length) throw new Error(`${tab}: no month rows before the days, so the year is unknown`);
+      year = Number(months[0].month.slice(0, 4));
+      if (mo + 1 !== Number(months[0].month.slice(5))) throw new Error(`${tab}: the days start in ${dm[2]}, the first month row is ${months[0].month}`);
+    } else if (mo < prevMonth) year++;
+    prevMonth = mo;
+    const day = realDate(year, mo + 1, Number(dm[1]));
+    if (!day) throw new Error(`${tab}: row ${i + 2} "${label}" is not a real date in ${year}`);
+    if (prev && day !== nextDay(prev)) throw new Error(`${tab}: row ${i + 2} "${label}" (${day}) does not follow ${prev}: a missing or repeated day`);
+    prev = day;
+    if (day > today) continue;
+    const v = { day, fbSpend: cell(r, c.fbSpend), fbLeads: cell(r, c.fbLeads), ytSpend: cell(r, c.ytSpend), ytLeads: cell(r, c.ytLeads) };
+    if ([v.fbSpend, v.fbLeads, v.ytSpend, v.ytLeads].some(x => Number.isNaN(x))) throw new Error(`${tab}: row ${i + 2} (${day}) has a number that is not a number`);
+    days.push(v);
+  }
+  if (!days.length) throw new Error(`${tab}: no days`);
+  return { days, months };
+}
+
+/** Each full month's FB / YT leads added up from the days against the tab's own month rows (an empty list = all agree). */
+export function statsMonthCheck({ days, months }) {
+  const sum = new Map();
+  for (const d of days) { const m = d.day.slice(0, 7), s = sum.get(m) || { fb: 0, yt: 0 }; s.fb += d.fbLeads || 0; s.yt += d.ytLeads || 0; sum.set(m, s); }
+  const differ = [];
+  let checked = 0;
+  for (const m of months) {
+    const s = sum.get(m.month);
+    if (!s) continue;
+    checked++;
+    if ((m.fbLeads != null && m.fbLeads !== s.fb) || (m.ytLeads != null && m.ytLeads !== s.yt)) differ.push({ month: m.month, sheet: [m.fbLeads, m.ytLeads], days: [s.fb, s.yt] });
+  }
+  return { checked, differ };
+}
+export const STATS_TABS = GOOGLE_SPEND_TABS.map(s => ({ tab: s.check.tab, market: s.market }));
+
+/** Save one Daily Stats tab's days (the market's rows replaced), or its error (the last good read stays). */
+async function saveStats(spec, rows, today) {
+  try {
+    const parsed = parseStatsTab(rows, spec.tab, today), ck = statsMonthCheck(parsed);
+    const note = ck.differ.length ? `leads differ from the month rows for ${ck.differ.map(x => `${x.month} (sheet FB ${x.sheet[0]} / YT ${x.sheet[1]}, days ${x.days[0]} / ${x.days[1]})`).join(", ")}` : `${ck.checked} months of leads agree with the month rows`;
+    await db().tx(async t => {
+      await t.query(`DELETE FROM mc_daily_stats WHERE market = $1`, [spec.market]);
+      await insertMany(t, "mc_daily_stats", ["day", "market", "fb_spend", "fb_leads", "yt_spend", "yt_leads", "synced_at"],
+        parsed.days.map(d => [d.day, spec.market, d.fbSpend, d.fbLeads, d.ytSpend, d.ytLeads, new Date().toISOString()]));
+      await t.query(`INSERT INTO mc_daily_stats_state (tab, market, read_at, first_day, last_day, rows, error, check_note) VALUES ($1,$2,now(),$3,$4,$5,NULL,$6)
+        ON CONFLICT (tab) DO UPDATE SET market = $2, read_at = now(), first_day = $3, last_day = $4, rows = $5, error = NULL, check_note = $6`,
+        [spec.tab, spec.market, parsed.days[0].day, parsed.days.at(-1).day, parsed.days.length, note]);
+    });
+    return { tab: spec.tab, days: parsed.days.length, to: parsed.days.at(-1).day, check: note };
+  } catch (e) {
+    await q(`INSERT INTO mc_daily_stats_state (tab, market, read_at, error) VALUES ($1,$2,now(),$3) ON CONFLICT (tab) DO UPDATE SET read_at = now(), error = $3`,
+      [spec.tab, spec.market, String(e.message).slice(0, 300)]).catch(() => {});
+    return { tab: spec.tab, error: e.message };
+  }
+}
+
 let running = null;
 /**
  * Read both tabs again in full (small: ~1,000 rows) and replace that market's days. A tab that fails (or is refused)
@@ -133,7 +224,14 @@ export async function syncGoogleSpend({ env = process.env, fetchImpl = fetch, to
         out.push({ tab: spec.tab, market: spec.market, error: e.message });
       }
     }
-    return { configured: true, tabs: out };
+    // The same Daily Stats rows (already read for the check above) give the leads per day (CEO page, 28 Dec)
+    const leads = [];
+    for (const spec of STATS_TABS) {
+      let rows = stats.get(spec.tab);
+      if (!rows) try { rows = await client.tabRows(GOOGLE_SPEND_SHEET, spec.tab); } catch (e) { leads.push(await saveStats(spec, null, today).then(() => ({ tab: spec.tab, error: e.message }))); continue; }
+      leads.push(await saveStats(spec, rows, today));
+    }
+    return { configured: true, tabs: out, leads };
   })().finally(() => { running = null; });
   return running;
 }

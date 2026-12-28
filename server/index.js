@@ -25,6 +25,8 @@ import * as kitSend from "./kitSend.js";
 import * as dc from "./datacheck.js";
 import { learnerJourney, personTimeline } from "./journey.js";
 import { listCustomers, REGION_SQL_EXPR } from "./customers.js";
+import * as ceo from "./ceo.js";
+import { PAGES, ROLE_PAGES, pagesFor, pageAccess, savePageAccess, requirePage } from "./access.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -180,20 +182,19 @@ export function createApp() {
     if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
       return res.status(401).json({ error: "unauthorized" });
     }
-    const started = Date.now();
-    const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
-    const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
-    const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
-    const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
-    // each ad's creative (what the person saw), new ads only; stops in time and carries on the next day
-    const creatives = meta.metaConfigured() ? await meta.syncMetaCreatives({ deadline: started + 230_000 }).catch(e => ({ error: e.message })) : null;
-    // Razorpay + Cashfree (Sai 22 Dec, ROAS): read only, from 3 days before the last read; the ROAS line reads them on each view
-    const payments = pay.paymentsConfigured() ? await pay.syncPayments().catch(e => ({ error: e.message })) : null;
-    // Google / YouTube ads spend from Suyash's sheet (Sai 22 Dec, ROAS all = Meta + Google): read in full again, read only
-    const googleSpend = sheets.sheetsConfigured() ? await gspend.syncGoogleSpend().catch(e => ({ error: e.message })) : null;
-    // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
-    const email = kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
-    res.json({ zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email });
+    res.json(await masterclassJob({ full: true }));
+  }));
+
+  // Harsh 28 Dec: "I want to have the data as soon as the webinar is over". Called every hour (cron, like /api/cron/sync):
+  // does nothing unless a masterclass has just finished and is not pulled yet (ceo.masterclassDueNow); then the same job
+  // without the ad pictures and Kit. Read only on Zoom, Google, Meta and the payment gateways.
+  app.all("/api/cron/masterclass-after", h(async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    const given = String(req.headers.authorization || "").replace(/^Bearer /, "");
+    if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    res.json(await masterclassAfter());
   }));
 
   // Public: TagMango webhook (secret in the URL because TagMango doesn't sign requests)
@@ -243,7 +244,8 @@ export function createApp() {
     store.warmUp(); // start building the current batch now, in the background
     const [lastSyncedIso, rules, batches, sources] = await Promise.all([store.lastSyncedIso(), store.getRules(), store.batchSummaries(), store.syncSources()]);
     res.json({
-      user: publicUser(req.user),
+      user: { ...publicUser(req.user), pages: pagesFor(req.user, await pageAccess()) },
+      pageList: PAGES,
       meta: { today: await store.today(), lastSyncedIso, goalRetentionPct: 60, baselineRetentionPct: 48 },
       rules,
       // The only copy of the rule defaults is on the server; "Reset defaults" uses these
@@ -293,7 +295,7 @@ export function createApp() {
   }));
   // GoSurila app (Sai, 9 Dec): our paid learners matched to their GoSurila account by email. READ-ONLY on GoSurila;
   // answers at once with the in-memory copy (refreshing in the background), names and phones for Admins only.
-  app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer"), withBatch(async (req, res, m) => {
+  app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer"), requirePage("gosurila"), withBatch(async (req, res, m) => {
     const g = await gosurilaNow({ force: req.query.refresh === "1" && req.user.role === "Admin" });
     const out = { configured: g.configured, at: g.at, loading: g.loading, startedAt: g.startedAt, error: g.error, refreshMinutes: g.refreshMinutes, stages: GS_STAGES };
     if (!g.data) return res.json(out);
@@ -309,6 +311,69 @@ export function createApp() {
 
   // Masterclass analytics (meeting 17 Dec, built 18 Dec): one row per masterclass; names and phones for Admins only
   // Masterclass (18 Dec): the saved numbers (built after each Zoom pull / sheet read / daily sync), so a click is instant
+  // CEO command center (Harsh 28 Dec): read only. Numbers for Admin + Viewer (each page by the person's page list);
+  // names and phones behind a number for Admin only; settings and the WhatsApp joins typed by an Admin.
+  const CEO_READ = requireRole("Admin", "Viewer");
+  const ceoDay = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : undefined);
+  const ceoMarket = v => (v === "india" || v === "intl" ? v : null);
+  app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today) })); }));
+  app.get("/api/ceo/marketing", CEO_READ, requirePage("ceo-marketing"), h(async (req, res) => { res.json(await ceo.ceoMarketing({ today: ceoDay(req.query.today), months: req.query.months })); }));
+  app.get("/api/ceo/masterclass", CEO_READ, requirePage("ceo-masterclass"), h(async (req, res) => {
+    res.json(await ceo.ceoMasterclass({ market: ceoMarket(req.query.market) || "india", key: req.query.key ? String(req.query.key) : null }));
+  }));
+  app.get("/api/ceo/diamond", CEO_READ, requirePage("ceo-diamond"), h(async (req, res) => { res.json(await ceo.ceoDiamond({ market: ceoMarket(req.query.market), today: ceoDay(req.query.today) })); }));
+  const oppRange = req => {
+    const today = ceoDay(req.query.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const days = Math.max(1, Math.min(400, Number(req.query.days) || 60));
+    const from = ceoDay(req.query.from) || new Date(Date.parse(today + "T00:00:00Z") - (days - 1) * 864e5).toISOString().slice(0, 10);
+    return { market: ceoMarket(req.query.market), from, to: ceoDay(req.query.to) || today };
+  };
+  app.get("/api/ceo/opportunities", CEO_READ, requirePage("ceo-opportunities"), h(async (req, res) => {
+    const r = oppRange(req);
+    const [counts, seed] = await Promise.all([ceo.opportunityCounts(r), ceo.diamondSeeding({ market: r.market, today: r.to })]);
+    res.json({ ...r, counts, seeding: seed });
+  }));
+  app.get("/api/ceo/ads", CEO_READ, requirePage("ceo-ads"), h(async (req, res) => {
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || "")) ? String(req.query.month) : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+    res.json(await ceo.ceoAds({ from: `${month}-01`, to: ceo.lastDayOf(month), market: ceoMarket(req.query.market), level: String(req.query.level || "campaign"),
+      account: req.query.account || null, campaign: req.query.campaign || null, adset: req.query.adset || null }));
+  }));
+  app.get("/api/ceo/settings", CEO_READ, h(async (req, res) => { res.json(await ceo.ceoSettings()); }));
+  app.put("/api/ceo/settings", ADMIN, h(async (req, res) => {
+    const { name, value } = req.body || {};
+    res.json(await ceo.saveCeoSetting(String(name || ""), value));
+  }));
+  app.put("/api/ceo/whatsapp", ADMIN, h(async (req, res) => { res.json({ whatsapp: await ceo.saveWhatsapp(req.body?.key, req.body?.count) }); }));
+  // The people behind a number (Admin): a masterclass group, an opportunity group or a Diamond seeding group
+  app.get("/api/ceo/people", ADMIN, h(async (req, res) => {
+    const kind = String(req.query.kind || ""), seg = String(req.query.seg || "");
+    let people = [];
+    if (kind === "opp") {
+      if (!ceo.oppTest[seg]) throw bad("Unknown group");
+      people = (await ceo.opportunityPeople(oppRange(req))).filter(ceo.oppTest[seg]).sort((a, b) => b.minutes - a.minutes)
+        .map(p => ({ name: p.name, email: p.email, phone: p.phone, minutes: p.minutes, source: p.source, classes: p.classes }));
+    } else if (kind === "seed") {
+      people = (await ceo.diamondSeeding({ market: ceoMarket(req.query.market), withPeople: true, band: req.query.band === "" || req.query.band == null ? null : Number(req.query.band),
+        kind: seg === "showcase" || seg === "none" ? seg : null })).people;
+    } else if (kind === "mc") {
+      people = await ceo.masterclassPeople(String(req.query.key || ""), seg);
+    } else throw bad("Unknown list");
+    res.json({ people });
+  }));
+  // Per-person page access (Admin & permissions page)
+  app.get("/api/access", ADMIN, h(async (req, res) => {
+    const users = await q(`SELECT id, name, email, role, active FROM users ORDER BY name`);
+    const access = await pageAccess();
+    res.json({ pages: PAGES, rolePages: ROLE_PAGES, users: users.map(u => ({ ...u, own: Array.isArray(access[String(u.id)]) ? access[String(u.id)] : null, effective: pagesFor(u, access) })) });
+  }));
+  app.put("/api/access/:id", ADMIN, h(async (req, res) => {
+    await savePageAccess(req.params.id, req.body?.pages ?? null);
+    res.json({ ok: true });
+  }));
+
+  // Per-person page access (Harsh 28 Dec): the Masterclass and Kit data follow the person's page list too
+  app.use("/api/masterclass", requirePage("masterclass"));
+  app.use("/api/kit", requirePage("kit"));
   app.get("/api/masterclass", requireRole("Admin", "Viewer"), h(async (req, res) => {
     const d = await mc.reportSummary();
     const s = mc.masterclassSyncing();
@@ -485,7 +550,7 @@ export function createApp() {
     res.json({ learners, signups, kit: kitPeople });
   }));
   // Customers: every paid (or refunded) TagMango learner, searchable, filterable and paged (customers.js)
-  app.get("/api/customers", ADMIN, h(async (req, res) => { res.json(await listCustomers(req.query)); }));
+  app.get("/api/customers", ADMIN, requirePage("learners"), h(async (req, res) => { res.json(await listCustomers(req.query)); }));
   // Mark / unmark a learner as staff or test (true / false), or back to the automatic rule (null). Admin only.
   app.post("/api/learners/:id/staff", ADMIN, h(async (req, res) => {
     const id = idOf(req.params.id);
@@ -1194,6 +1259,38 @@ function scheduleNudges() {
   setInterval(() => runDueNudges().catch(e => console.error("Scheduled WhatsApp failed:", e.message)), 60_000);
 }
 
+/**
+ * The masterclass job (18 Dec): new runs from Zoom, the lead sheets that grow, the numbers saved again, Meta, the payment
+ * gateways, Google spend + Daily Stats leads. full = the nightly run, which also reads the ad pictures and Kit.
+ */
+async function masterclassJob({ full = false } = {}) {
+  const started = Date.now();
+  const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
+  const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
+  const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
+  const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
+  // each ad's creative (what the person saw), new ads only; stops in time and carries on the next day
+  const creatives = full && meta.metaConfigured() ? await meta.syncMetaCreatives({ deadline: started + 230_000 }).catch(e => ({ error: e.message })) : null;
+  // Razorpay + Cashfree (Sai 22 Dec, ROAS): read only, from 3 days before the last read; the ROAS line reads them on each view
+  const payments = pay.paymentsConfigured() ? await pay.syncPayments().catch(e => ({ error: e.message })) : null;
+  // Google / YouTube ads spend from Suyash's sheet (Sai 22 Dec, ROAS all = Meta + Google), and his Daily Stats leads (CEO page)
+  const googleSpend = sheets.sheetsConfigured() ? await gspend.syncGoogleSpend().catch(e => ({ error: e.message })) : null;
+  // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
+  const email = full && kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
+  return { zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email };
+}
+let afterRunning = null;
+async function masterclassAfter() {
+  if (afterRunning) return { running: true };
+  const due = await ceo.masterclassDueNow();
+  if (!due) return { due: false };
+  afterRunning = (async () => {
+    await ceo.markAutoPull({ webinarId: String(due.webinar_id), kind: due.kind, start: new Date(due.start_time).toISOString() });
+    return { due: { webinarId: String(due.webinar_id), kind: due.kind }, ...(await masterclassJob({ full: false })) };
+  })().finally(() => { afterRunning = null; });
+  return afterRunning;
+}
+
 // The hourly sync in production is Supabase pg_cron calling /api/cron/sync. A server started on a laptop
 // (npm start) used to sync too, so two laptops + pg_cron ran it three times an hour against the same
 // database. Now a local server only syncs on its own when LOCAL_SYNC=1 is set (e.g. a laptop-only database).
@@ -1206,6 +1303,8 @@ function scheduleSync() {
     try { await runSync("all", { scheduled: true }); } catch (e) { console.error("Scheduled sync failed:", e.message); }
     // Kit (email), read-only: each part refreshes about once a day; the rest of the time this does nothing
     if (kit.kitConfigured()) kit.syncKit().catch(e => console.error("Kit sync failed:", e.message));
+    // a masterclass that just finished: its numbers now, not the next morning (Harsh 28 Dec)
+    masterclassAfter().catch(e => console.error("After-masterclass pull failed:", e.message));
   };
   globalThis.__fgNextSyncAt = Date.now() + 60_000;
   setTimeout(() => { tick(); setInterval(tick, minutes * 60_000); }, 60_000);

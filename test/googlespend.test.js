@@ -147,3 +147,32 @@ test("RULE the page: Setup lists the Google Ads spend sheet; the eye note says w
   assert.match(src, /const googleSpend = sheets\.sheetsConfigured\(\) \? await gspend\.syncGoogleSpend\(\)/, "the nightly job reads it");
   assert.match(src, /pay\.roasReport\(keys, all, \{ src: pay\.roasSrc\(req\.query\.src\) \}\)/);
 });
+
+// CEO page (Harsh 28 Dec): leads per day per platform from Suyash's Daily Stats (his month numbers: Intl Sep 884, Oct 1,199)
+const SH = ["", "FB Spends", "FB Leads", "FB CPL", "YT Spends", "YT Leads"];
+const SI = ["", "FB Spends", "FB Leads", "FB CPL", "GA Spends", "GA Leads"];
+test("RULE Daily Stats: month rows first, then days; the year comes from the first month row and goes up at January", () => {
+  const out = gs.parseStatsTab([SH, ["December 2025", "", "3"], ["January 2026", "", "4"], ["30 December", "₹1,000.50", "1", "", "₹200", "2"], ["31 December", "₹0", "2", "", "", "0"], ["1 January", "₹10", "4", "", "₹5", "1"]], "Daily Stats", "2026-01-01");
+  assert.deepEqual(out.days.map(d => d.day), ["2025-12-30", "2025-12-31", "2026-01-01"]);
+  assert.deepEqual(out.days[0], { day: "2025-12-30", fbSpend: 1000.5, fbLeads: 1, ytSpend: 200, ytLeads: 2 });
+  assert.equal(out.days[1].ytSpend, null, "a blank cell is unknown, never 0");
+  assert.deepEqual(out.months.map(m => m.month), ["2025-12", "2026-01"]);
+  const intl = gs.parseStatsTab([SI, ["March 2026", "", "1"], ["23 March", "1", "1", "", "0", "0"]], "Daily Stats - International", "2026-03-31");
+  assert.deepEqual(intl.days[0], { day: "2026-03-23", fbSpend: 1, fbLeads: 1, ytSpend: 0, ytLeads: 0 }, "International reads the GA columns");
+});
+test("RULE Daily Stats: a gap, a repeat, a start in another month, no month rows or a bad number refuse the tab; days after today are dropped", () => {
+  const t = (rows, today = "2026-12-31") => gs.parseStatsTab([SH, ["December 2026"], ...rows], "Daily Stats", today);
+  assert.throws(() => t([["1 December"], ["3 December"]]), /does not follow/);
+  assert.throws(() => t([["1 December"], ["1 December"]]), /does not follow/);
+  assert.throws(() => t([["5 November"]]), /first month row/);
+  assert.throws(() => gs.parseStatsTab([SH, ["1 December"], ["2 December"]], "Daily Stats", "2026-12-31"), /year is unknown/);
+  assert.throws(() => t([["1 December", "1-2", "1"]]), /not a number/);
+  assert.throws(() => gs.parseStatsTab([["", "FB Spends"], ["December 2026"], ["1 December"]], "Daily Stats", "2026-12-31"), /no "fb leads" column/);
+  assert.deepEqual(t([["1 December", "1", "1"], ["2 December", "0", "0"]], "2026-12-01").days.map(d => d.day), ["2026-12-01"]);
+});
+test("RULE Daily Stats check: each month's day leads add up to its month row; a month that differs is named", () => {
+  const p = gs.parseStatsTab([SH, ["November 2026", "", "3", "", "", "5"], ["30 November", "", "3", "", "", "5"], ["1 December", "", "9", "", "", "1"]], "Daily Stats", "2026-12-01");
+  assert.deepEqual(gs.statsMonthCheck(p), { checked: 1, differ: [] });
+  p.months[0].fbLeads = 4;
+  assert.deepEqual(gs.statsMonthCheck(p).differ, [{ month: "2026-11", sheet: [4, 5], days: [3, 5] }]);
+});

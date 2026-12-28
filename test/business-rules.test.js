@@ -1373,3 +1373,13 @@ test("RULE phone view: no sideways page scroll, nothing under the bottom bar, co
   assert.ok(html.includes("so the rows add up to the card."), "each sale once (23 Dec)");
   assert.ok(html.includes('tabs.filter(x => x.check && !x.error).map(x => `<small class="muted">${esc(x.tab)}: ${esc(x.check)}</small>`)'), "Setup shows the Google sheet cross-check");
 });
+
+// 28 Dec: International 26 Dec ran an hour early (Zoom opened 7:15 pm IST, not 8:15 pm); the 90-minute rule kept 8:30 pm
+test("RULE masterclass start: Zoom 30-90 min off the fixed time = moved slot, class starts 15 min after Zoom opened", () => {
+  const intl = { kind: "intl", startMin: 20 * 60 + 30 };
+  const iso = (z, s) => mcx.classStart(intl, s).toISOString();
+  assert.equal(iso(intl, "2026-12-19T14:45:00Z"), "2026-12-19T15:00:00.000Z", "normal Saturday: doors 8:15, class 8:30 pm");
+  assert.equal(iso(intl, "2026-12-26T13:45:00Z"), "2026-12-26T14:00:00.000Z", "26 Dec: Zoom 7:15 pm -> class 7:30 pm");
+  assert.equal(iso(intl, "2026-10-03T10:00:00Z"), "2026-10-03T10:00:00.000Z", "one-off slot far away (3 Oct): Zoom's start");
+  assert.equal(mcx.classStart({ kind: "india", startMin: 11 * 60 }, "2026-12-21T05:20:00Z").toISOString(), "2026-12-21T05:30:00.000Z", "India 10:50 open: still 11:00");
+});

@@ -4177,6 +4177,49 @@
       .td-h { gap: 6px; } .td-h h2 { font-size: 15px; }
       .td-h .view-toggle button { padding: 4px 8px; font-size: 12px; }
     }
+    /* CEO command center (Harsh 28 Dec): one screen for the morning, then a page per part of the business */
+    .ceo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .ceo-head h2 { margin: 0; font-size: 22px; } .ceo-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
+    .ceo-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .ceo-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .ceo-tiles .gs-tile b { font-size: 22px; } .ceo-tiles .gs-tile small { color: var(--text-muted); }
+    .ceo-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .ceo-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .ceo-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+    .ceo-grid2 > *, .ceo-grid3 > *, .ceo-tiles > *, .ceo-sim > * { min-width: 0; } /* wide tables scroll inside their card, not past the phone's edge */
+    .ceo-card h3 { margin: 0 0 2px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ceo-card h3 a, .ceo-link { font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; background: none; border: 0; cursor: pointer; padding: 0; }
+    .ceo-card .sub { margin: 0 0 10px; color: var(--text-muted); font-size: 12.5px; }
+    .ceo-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .ceo-kv > div, .ceo-kv > button { display: flex; flex-direction: column; gap: 1px; font: inherit; text-align: left; background: none; border: 0; padding: 0; color: inherit; }
+    .ceo-kv > button { cursor: pointer; } .ceo-kv > button:hover b { color: var(--accent); }
+    .ceo-kv span { font-size: 12px; color: var(--text-muted); } .ceo-kv b { font-size: 18px; font-variant-numeric: tabular-nums; } .ceo-kv small { font-size: 12px; color: var(--text-muted); }
+    .ceo-up { color: var(--green); } .ceo-down { color: var(--red); } .ceo-flat { color: var(--text-muted); }
+    .ceo-note { font-size: 12px; color: var(--text-muted); margin: 8px 0 0; line-height: 1.5; }
+    .ceo-warn { font-size: 12.5px; color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; }
+    .ceo-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .ceo-table th { text-align: right; font-weight: 600; color: var(--text-muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+    .ceo-table td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+    .ceo-table th:first-child, .ceo-table td:first-child { text-align: left; }
+    .ceo-table tr.tot td { font-weight: 700; } .ceo-table tr.click { cursor: pointer; } .ceo-table tr.click:hover td { background: var(--bg-surface-hover); }
+    .ceo-table button.num { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
+    .ceo-funnel { display: flex; flex-direction: column; gap: 6px; }
+    .ceo-funnel .row { display: grid; grid-template-columns: 110px 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
+    .ceo-funnel .bar { height: 14px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+    .ceo-funnel .row.par .bar { background: #94A3B8; }
+    .ceo-wa { display: inline-flex; gap: 4px; align-items: center; } .ceo-wa input { width: 84px; }
+    .ceo-sim { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; }
+    .ceo-sim label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-muted); margin-bottom: 8px; }
+    .ceo-sim input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
+    .ceo-crumbs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+    .ceo-soon ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
+    .ceo-access td input { width: 16px; height: 16px; } .ceo-access th { white-space: normal; min-width: 70px; text-align: center; } .ceo-access td { text-align: center; }
+    .ceo-list { margin-bottom: 12px; border-color: var(--accent); }
+    .ceo-set { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .ceo-set label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-muted); }
+    .ceo-set input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
+    @media (max-width: 900px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ceo-grid2, .ceo-sim { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: 1fr; } .ceo-funnel .row { grid-template-columns: 84px 1fr 96px; } }
   </style>
 </head>
 <body>
@@ -4239,9 +4282,9 @@
     const ALL_DATA_KEYS = ["bootstrap", "bootextra", "overview", "journey", "journeydet", "leadjourney", "customers", "sessions", "session", "learners", "learner", "person", "lists", "callstats", "review", "sync", "settings"];
 
     const ROLE_ACCESS = {
-      "Admin": ["overview", "sessions", "session", "journey", "learners", "learner", "person", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass", "kit"],
+      "Admin": ["ceo", "overview", "sessions", "session", "journey", "learners", "learner", "person", "lists", "review", "sync", "settings", "soon", "gosurila", "whatsapp", "masterclass", "kit"],
       "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
-      "Viewer": ["overview", "journey", "soon", "gosurila", "masterclass", "kit"]
+      "Viewer": ["ceo", "overview", "journey", "soon", "gosurila", "masterclass", "kit"]
     };
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
@@ -4328,7 +4371,7 @@
     const fluteLabel = (phase = state.phase) => (FLUTES.find(f => f.phase === phase) || FLUTES[0]).label;
     const CUSTOMER_SCREENS = ["learners", "learner"];
     // GoSurila app (Sai, 9 Dec): its own page, outside the Hackathon tabs, like Customers
-    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass", "person", "kit"];
+    const OWN_SCREENS = [...CUSTOMER_SCREENS, "gosurila", "whatsapp", "masterclass", "person", "kit", "ceo"];
 
     const COMING_SOON = [
       { label: "Leads & Ads", icon: "megaphone" },
@@ -4385,7 +4428,7 @@
       return `Updated ${day === today ? "" : day + ", "}${time}`;
     }
     function pageHeadHtml(screen, lastIso) {
-      if (screen === "soon" || screen === "person") return ""; // the person page has its own header card
+      if (screen === "soon" || screen === "person" || screen === "ceo") return ""; // the person page has its own header card; CEO pages draw their own
       if (screen === "lists" && state.callQueueOpen) return "";
       if (screen === "gosurila") return `
         <div class="page-head">
@@ -4911,7 +4954,7 @@
     }
 
     function getRoute() {
-      const raw = (window.location.hash || "#/overview").replace(/^#\/?/, "");
+      const raw = (window.location.hash || "#/" + ((state.user && allowedScreens()[0]) || "overview")).replace(/^#\/?/, "");
       const parts = raw.split("/").filter(Boolean);
       let param = parts[1] || null;
       if (param) { try { param = decodeURIComponent(param); } catch (_) { /* keep raw */ } }
@@ -4954,7 +4997,17 @@
 
     const userRole = () => (state.user && state.user.role) || null;
     const isAdmin = () => userRole() === "Admin";
-    const allowedScreens = () => ROLE_ACCESS[userRole()] || [];
+    // Per-person pages (Harsh 28 Dec): the role sets the most a person sees; an Admin can narrow it (server sends user.pages)
+    const PAGE_OF_SCREEN = { overview: "overview", sessions: "overview", session: "overview", journey: "overview", lists: "lists", learners: "learners", learner: "learners",
+      gosurila: "gosurila", masterclass: "masterclass", kit: "kit", whatsapp: "whatsapp" };
+    const userPages = () => (state.user && Array.isArray(state.user.pages) ? state.user.pages : null);
+    const allowedScreens = () => (ROLE_ACCESS[userRole()] || []).filter(sc => {
+      const pages = userPages();
+      if (!pages) return true;
+      if (sc === "ceo") return pages.some(p => p.startsWith("ceo")) || isAdmin();
+      const pg = PAGE_OF_SCREEN[sc];
+      return !pg || pages.includes(pg);
+    });
     function canAccessHash(hash) {
       const screen = String(hash || "").replace(/^#\/?/, "").split("/")[0];
       return allowedScreens().includes(screen);
@@ -6041,9 +6094,10 @@
           </table></div>
           <div class="chart-box"><canvas id="dash-ret" role="img" aria-label="Retention curve of every hackathon"></canvas></div>
         </div>`, dashPicker);
-      const mvH = dashMovementHtml(rows, off, boot), engH = dashEngagementHtml();
+      // Harsh 28 Dec "engagement distribution ... we can get rid of this": the Engagement card is off (SHOW_ENGAGEMENT)
+      const mvH = dashMovementHtml(rows, off, boot), engH = SHOW_ENGAGEMENT ? dashEngagementHtml() : "";
       // Both still waiting for week 2: one row, not two half-empty cards
-      html += mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
+      html += engH && mvH.includes("dash-wait") && engH.includes("dash-wait") ? `<section class="grid-2 dash-waits">${mvH}${engH}</section>` : mvH + engH;
       html += dashConcHtml(boot);
       // Kundan: where this week's Side class came from (lower down the page, user 7 Dec)
       if (state.phase !== "Phase 1") html += dashOriginHtml();
@@ -6084,7 +6138,7 @@
         const worst = held.filter(x => x.lost != null).reduce((b, x) => (!b || x.lost > b.lost ? x : b), null);
         if (fl === "straight" && worst && worst.week !== w.week) line(`Biggest drop so far: week ${worst.week + off}, <b>${fmtNum(worst.lost)}</b> lost of ${fmtNum(row.weeks[worst.week - 2].came)} (${dashPct(worst.lost, row.weeks[worst.week - 2].came)}%).`, "", `briefPick('${fl}',${row.batchId},${worst.week},'lost')`);
       }
-      const e = engOf("straight").data;
+      const e = SHOW_ENGAGEMENT ? engOf("straight").data : null;
       if (e && e.total) {
         const lv = k => (e.levels.find(l => l.key === k) || {}).count || 0;
         line(`Straight Flute engagement: <b>${fmtNum(lv("core") + lv("engaged"))}</b> core or engaged (${dashPct(lv("core") + lv("engaged"), e.total)}%) of ${fmtNum(e.total)} who joined any class; ${fmtNum(lv("light"))} light (below 25%).`, "", `briefLevel('straight','core')`);
@@ -6366,6 +6420,7 @@
         </div>`);
     }
 
+    const SHOW_ENGAGEMENT = false; // Harsh 28 Dec: not used; set true to bring the Engagement card back
     /** Engagement levels of the batch's flute: share of its sessions each person joined. */
     function dashEngagementHtml() {
       const r = dashEngagement();
@@ -10757,6 +10812,530 @@
       }
     });
 
+    // ================================================================ CEO command center (Harsh, Google Meet 28 Dec 2026)
+    // The morning overview first (what Harsh needs when he wakes up); each box opens a page for the team. Numbers come from
+    // /api/ceo/* (read only). Missing data is "—", never 0. Every number with people behind it opens them (Admin).
+    const CEO_PAGES = [
+      { id: "", page: "ceo", label: "Morning overview", icon: "grid" },
+      { id: "marketing", page: "ceo-marketing", label: "Marketing & spends", icon: "megaphone" },
+      { id: "masterclass", page: "ceo-masterclass", label: "Masterclass", icon: "calendar" },
+      { id: "diamond", page: "ceo-diamond", label: "Diamond growth", icon: "users" },
+      { id: "opportunities", page: "ceo-opportunities", label: "Opportunity pipeline", icon: "list" },
+      { id: "simulator", page: "ceo-simulator", label: "ROAS simulator", icon: "refresh" },
+      { id: "ads", page: "ceo-ads", label: "Advertising manager", icon: "megaphone" },
+      { id: "creative", page: "ceo-creative", label: "Creative engine", icon: "video" },
+      { id: "dispatch", page: "ceo-dispatch", label: "Flute dispatch", icon: "credit" },
+      { id: "finance", page: "ceo-finance", label: "Finance & bills", icon: "credit" },
+      { id: "support", page: "ceo-support", label: "Support desk", icon: "message" },
+      { id: "admin", page: null, label: "Admin & access", icon: "settings", admin: true }
+    ];
+    const ceoCan = p => (p.admin ? isAdmin() : !userPages() || userPages().includes(p.page) || (isAdmin() && !userPages()));
+    function ceoMenuHtml(screen) {
+      const cur = screen === "ceo" ? (getRoute().param || "") : null;
+      const items = CEO_PAGES.filter(ceoCan);
+      if (!items.length) return "";
+      return `<div class="nav-section-title">CEO</div><nav class="nav-list ceo-nav">${items.map(p => `
+        <a href="#/ceo${p.id ? "/" + p.id : ""}" class="nav-item ${cur === p.id ? "active" : ""}" ${cur === p.id ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="${esc(p.label)}">
+          <span class="nav-icon">${iconSvg(p.icon, 18)}</span><span class="nav-label">${esc(p.label)}</span></a>`).join("")}</nav>`;
+    }
+    const ceoS = { mk: "india", mcKey: null, mcTab: "main", months: 6, oppDays: 60, oppMk: "", mkView: "overall", adsMonth: null, adsMk: "", adsPath: [], simMk: "india", sim: null, dmMk: "", list: null, accessDraft: {} };
+    const cRs = n => (n == null || !Number.isFinite(Number(n)) ? "—" : (n < 0 ? "−₹" : "₹") + Math.round(Math.abs(n)).toLocaleString("en-IN"));
+    const cN = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Math.round(n).toLocaleString("en-IN"));
+    const cP = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Math.round(n) + "%");
+    const cX = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Number(n).toFixed(2) + "×");
+    const cDay = d => (d ? new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "—");
+    const cMonth = m => new Date(m + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+    /** "+14% vs …" in green / red; lowerBetter for costs (CPL). */
+    function cChg(a, b, label, lowerBetter = false) {
+      if (a == null || !b) return label ? `<span class="ceo-flat">— vs ${esc(label)}</span>` : "";
+      const p = ((a - b) / b) * 100, good = lowerBetter ? p < 0 : p > 0, r = Math.round(p);
+      return `<span class="${r === 0 ? "ceo-flat" : good ? "ceo-up" : "ceo-down"}">${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)}%</span>${label ? ` vs ${esc(label)}` : ""}`;
+    }
+    const cTile = (label, value, sub, onclick) => `<button class="gs-tile" ${onclick ? `onclick="${onclick}" title="Open"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`;
+    const cSeg = (opts, cur, fn) => `<div class="gs-seg" role="group">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}" onclick="${fn}('${v}')">${esc(l)}</button>`).join("")}</div>`;
+    const cLoad = (el, r, what) => { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? `Couldn't load ${esc(what)}: ${esc(r.error.message || "error")}. Reload the page.` : SKEL}</p></section>`; };
+    const cOpen = (kind, seg, extra = {}, title = "") => {
+      if (!isAdmin()) { showToast("Names and phones are shown to admins.", "error"); return; }
+      ceoS.list = { kind, seg, extra, title, page: getRoute().param || "" };
+      render();
+      setTimeout(() => document.getElementById("ceo-list")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+    };
+    window.ceoOpen = (kind, seg, extraJson, title) => cOpen(kind, seg, extraJson ? JSON.parse(decodeURIComponent(extraJson)) : {}, title ? decodeURIComponent(title) : "");
+    const cOpenAttr = (kind, seg, extra, title) => `ceoOpen('${kind}','${seg}','${encodeURIComponent(JSON.stringify(extra || {}))}','${encodeURIComponent(title || "")}')`;
+    window.ceoListClose = () => { ceoS.list = null; render(); };
+    function ceoListHtml() {
+      const L = ceoS.list;
+      if (!L) return "";
+      const qs = new URLSearchParams({ kind: L.kind, seg: L.seg, ...Object.fromEntries(Object.entries(L.extra || {}).filter(([, v]) => v != null && v !== "")) });
+      const key = "ceo:people:" + qs.toString();
+      const r = need(key, () => getJSON("/api/ceo/people?" + qs.toString()));
+      const ppl = r.data ? r.data.people : null;
+      const cols = ppl && ppl[0] ? Object.keys(ppl[0]) : ["name", "email", "phone"];
+      const head = { name: "Name", email: "Email", phone: "Phone", minutes: "Minutes", source: "Source", classes: "Masterclasses", region: "Region", sessions: "Sessions (60+ min)", showcase: "Came to a showcase", paid: "Bought" };
+      const cell = (k, v) => k === "showcase" ? (v ? "Yes" : "No") : k === "paid" ? ({ paid: "Bought", already: "Already a customer", none: "No" }[v] || v || "") : v == null ? "" : String(v);
+      const P = ppl ? pg("ceol", ppl, 100) : null;
+      window.ceoListCsv = () => { if (!ppl) return; exportCSV(`ceo-${L.kind}-${L.seg}.csv`, cols.map(c => head[c] || c), ppl.map(p => cols.map(c => cell(c, p[c])))); };
+      return `<section class="ceo-card ceo-list" id="ceo-list">
+        <h3>${esc(L.title || "People")} ${ppl ? `· ${cN(ppl.length)} ${ppl.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        ${!ppl ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !ppl.length ? `<p class="muted">Nobody in this group.</p>` : `
+        <div id="pg-ceol"></div><div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(head[c] || c)}</th>`).join("")}</tr></thead>
+        <tbody>${P.rows.map(p => `<tr>${cols.map(c => `<td>${esc(cell(c, p[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${pager("ceol", ppl.length, P, 100)}`}
+      </section>`;
+    }
+
+    function renderCeo(el, ctx) {
+      const id = ctx.param || "";
+      const page = CEO_PAGES.find(p => p.id === id);
+      if (!page || !ceoCan(page)) { el.innerHTML = renderForbiddenCard(); return; }
+      if (ceoS.list && ceoS.list.page !== id) ceoS.list = null; // a list belongs to the page it was opened on
+      const fn = { "": ceoOverviewPage, marketing: ceoMarketingPage, masterclass: ceoMcPage, diamond: ceoDiamondPage, opportunities: ceoOppPage, simulator: ceoSimPage,
+        ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoSoonPage, finance: ceoSoonPage, support: ceoSoonPage, admin: ceoAdminPage }[id];
+      fn(el, page);
+    }
+    const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
+
+    // ---------------------------------------------------------------- 1. Morning overview
+    function ceoOverviewPage(el) {
+      const r = need("ceo:overview", () => getJSON("/api/ceo/overview"));
+      if (!r.data) return cLoad(el, r, "the overview");
+      const d = r.data, w = d.windows, mtd = d.spend.mtd, same = d.spend.same, full = d.spend.prevFull;
+      const monthName = cMonth(w.month).split(" ")[0], pmName = cMonth(w.prevMonth).split(" ")[0];
+      const days = `1–${Number(d.upTo.slice(8))}`, sameLbl = `${pmName} ${days}`;
+      const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+      const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+      const first = String((state.user && state.user.name) || "").split(" ")[0];
+      const market = (mk, flag, label) => {
+        const m = d.markets[mk], l = m.latest, r30 = m.roas30;
+        return `<section class="ceo-card">
+          <h3>${flag} ${esc(label)} <a href="#/ceo/masterclass" onclick="ceoS.mk='${mk}'">Explore market →</a></h3>
+          <p class="sub">${esc(monthName)} ${days} · ads, leads and the latest masterclass</p>
+          <div class="ceo-kv">
+            <button onclick="ceoS.mkView='${mk}'; navigate('#/ceo/marketing')"><span>Spend this month</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
+            <button onclick="ceoS.mkView='${mk}'; navigate('#/ceo/marketing')"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
+            <div><span>30-day ROAS</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></div>
+            <button onclick="ceoS.mk='${mk}'; ceoS.mcKey=null; navigate('#/ceo/masterclass')"><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
+            <div><span>Latest masterclass ROAS</span><b>${cX(l?.roas)}</b><small>${l ? `${cN(l.paid)} × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></div>
+          </div></section>`;
+      };
+      const h = d.hackathon || {}, g = d.gosurila || {}, dm = d.diamond || {};
+      const hk = h.error ? `<p class="muted">${esc(h.error)}</p>` : `
+        <div class="ceo-kv">
+          <div><span>Straight W${h.straight?.learning?.week ?? "—"} learning</span><b>${cP(h.straight?.learning?.pct)}</b><small>${cN(h.straight?.learning?.came)} of ${cN(h.straight?.learning?.base)} at W${h.straight?.learning?.firstWeek ?? 1} · ${cN(h.straight?.learning?.avgMinutes)} min each</small></div>
+          <div><span>Side W${h.side?.learning?.week ?? "—"} learning</span><b>${cP(h.side?.learning?.pct)}</b><small>${cN(h.side?.learning?.came)} of ${cN(h.side?.learning?.base)} at W${h.side?.learning?.firstWeek ?? 8} · ${cN(h.side?.learning?.avgMinutes)} min each</small></div>
+          <div><span>Learning / Riyaz / Sur (latest week)</span><b>${cN(h.totals?.learning)} / ${cN(h.totals?.riyaz)} / ${cN(h.totals?.sur)}</b><small>both flutes; one person can be in each</small></div>
+          <div><span>Last finished Straight W7</span><b>${cP(h.lastW7?.pct)}</b><small>${h.lastW7 ? `${cN(h.lastW7.w7)} / ${cN(h.lastW7.w1)} of W1 · goal ${cP(h.lastW7.goal)} · ${esc(h.lastW7.batch)}` : ""}</small></div>
+        </div>`;
+      const gs = !g.configured ? `<p class="muted">GoSurila is not connected on this server.</p>` : !g.at ? `<p class="muted">${g.loading ? "Getting the GoSurila copy…" : "No GoSurila copy yet."}</p>` : `
+        <div class="ceo-kv">
+          <div><span>Active ${g.stale ? "" : "yesterday "}(${cDay(g.day)})</span><b>${cN(g.active)}</b><small>${cChg(g.active, g.activeAvg7, "the 7 days before")}</small></div>
+          <div><span>Evaluations ${g.stale ? cDay(g.day) : "yesterday"}</span><b>${cN(g.evals)}</b><small>${cChg(g.evals, g.evalsAvg7, "the 7 days before")}</small></div>
+          <div><span>Active this month</span><b>${cN(g.mau)}</b><small>${cChg(g.mau, g.mauPrev, `${cDay(g.mauPrevWindow.from)}–${cDay(g.mauPrevWindow.to)}`)}</small></div>
+          <div><span>Minutes per active learner</span><b>${g.minutesPerActive == null ? "—" : Math.round(g.minutesPerActive) + " min"}</b><small>yesterday</small></div>
+        </div><p class="ceo-note">GoSurila copy from ${esc(relTime(g.at))}${g.stale ? ` · <b>older than yesterday</b>: showing ${cDay(g.day)}, the last full day in it` : ""}.</p>`;
+      const dmd = `
+        <div class="ceo-kv">
+          <div><span>Diamond show-up${dm.last ? ` · ${cDay(dm.last.day)}` : ""}</span><b>${cP(dm.last?.showPct)}</b><small>${dm.last ? `${cN(dm.last.came)} came of ${cN(dm.last.registered)} registered` : "no showcase found"}</small></div>
+          <div><span>Diamond conversion</span><b>${cP(dm.last?.paidPct)}</b><small>needs dated Diamond payments (deposits)</small></div>
+          <button onclick="${cOpenAttr("opp", "ge60unpaid", { days: 60 }, "Came 60+ min to a masterclass, not bought (last 60 days)")}"><span>60+ min, not bought · 60 days</span><b>${cN(dm.unpaid60)}</b><small>masterclass, India + International</small></button>
+          <button onclick="navigate('#/ceo/diamond')"><span>Active learners, no showcase</span><b>${cN(dm.activeNoShowcase)}</b><small>${cN(dm.active)} active Silver (60+ min, 90 days)</small></button>
+        </div>`;
+      const metaSheet = mtd.meta != null && mtd.sheetFb != null ? Math.round(((mtd.meta - mtd.sheetFb) / mtd.sheetFb) * 1000) / 10 : null;
+      el.innerHTML = `${ceoListHtml()}
+        ${ceoHead(`${greet}${first ? ", " + first : ""}.`, `Where Flute Gandharvas and GoSurila stand · ${esc(monthName)} ${days} (up to ${cDay(d.upTo)}, the last full day)`, `<button class="btn btn-sm" onclick="navigate('#/ceo/simulator')">ROAS simulator</button>`)}
+        <div class="ceo-tiles">
+          ${cTile(`${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)} · full ${pmName} ${cRs(full.spend)}`, "navigate('#/ceo/marketing')")}
+          ${cTile(`${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)} · full ${pmName} ${cN(full.leads)}`, "navigate('#/ceo/marketing')")}
+          ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)} · ${pmName} ${cRs(full.cpl)}`, "navigate('#/ceo/marketing')")}
+          ${cTile("30-day ROAS", cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads`, "ceoS.mcTab='roas'; navigate('#/ceo/masterclass')")}
+        </div>
+        <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
+        <div class="ceo-grid3">
+          <section class="ceo-card"><h3>Hackathon <a href="#/overview">View detail →</a></h3><p class="sub">${esc(h.batch || "")} · latest week vs the start of the flute</p>${hk}</section>
+          <section class="ceo-card"><h3>GoSurila <a href="#/gosurila">View detail →</a></h3><p class="sub">${g.stale ? cDay(g.day) : "Yesterday"} and this month</p>${gs}</section>
+          <section class="ceo-card"><h3>Diamond & opportunities <a href="#/ceo/diamond">View detail →</a></h3><p class="sub">Showcase and high-intent people</p>${dmd}</section>
+        </div>
+        <p class="ceo-note">Spend = Meta (Meta's own numbers) + Google (Suyash's GA sheet). Leads = Suyash's Daily Stats. CPL = spend ÷ leads. ${monthName} is compared with the same days of ${pmName} (${sameLbl}).
+          30-day ROAS = real Silver money ÷ ads of the masterclasses of the last 30 days (each sale once, 7-day window). A masterclass ROAS = buyers × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ its week's ads.
+          Sales minus ads is not profit.${metaSheet != null ? ` Meta's own Facebook spend this month is ${metaSheet >= 0 ? "+" : ""}${metaSheet}% against Suyash's sheet.` : ""}</p>`;
+    }
+
+    // ---------------------------------------------------------------- 2. Marketing & spends
+    window.ceoMkView = v => { ceoS.mkView = v; render(); };
+    function ceoMarketingPage(el) {
+      const r = need(`ceo:marketing:${ceoS.months}`, () => getJSON(`/api/ceo/marketing?months=${ceoS.months}`));
+      if (!r.data) return cLoad(el, r, "marketing");
+      const d = r.data, v = ceoS.mkView, months = d.months, cur = months.at(-1), prev = months.at(-2);
+      const pick = m => m[v === "india" ? "india" : v === "intl" ? "intl" : "overall"];
+      const c = pick(cur), p = prev ? pick(prev) : null;
+      const stats = (d.statsState || []).map(s => `${esc(s.tab)}: ${s.error ? `<span class="bad">${esc(s.error)}</span>` : `${esc(s.check_note || "")}, up to ${cDay(String(s.last).slice(0, 10))}`}`).join(" · ");
+      const row = (m, k) => { const x = m[k]; return `<td>${cRs(x.meta)}</td><td>${cN(x.fbLeads)}</td><td>${cRs(x.fbCpl)}</td><td>${cRs(x.google)}</td><td>${cN(x.ytLeads)}</td><td>${cRs(x.ytCpl)}</td>`; };
+      const mName = m => `${cMonth(m.month)}${m.partial ? ` (to ${cDay(m.to)})` : ""}`;
+      el.innerHTML = `${ceoHead("Marketing & spends", "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
+          <select class="select-control" onchange="ceoS.months=Number(this.value); render()">${[3, 6, 12, 24].map(n => `<option value="${n}" ${ceoS.months === n ? "selected" : ""}>Last ${n} months</option>`).join("")}</select>`)}
+        <div class="ceo-tiles">
+          ${cTile(`${cMonth(cur.month)} spend`, cRs(c.spend), cur.partial ? `to ${cDay(cur.to)} · full ${prev ? cMonth(prev.month) : ""} ${cRs(p?.spend)}` : cChg(c.spend, p?.spend, prev ? cMonth(prev.month) : ""))}
+          ${cTile(`${cMonth(cur.month)} leads`, cN(c.leads), `Facebook ${cN(c.fbLeads)} · YouTube / Google ${cN(c.ytLeads)}`)}
+          ${cTile(`${cMonth(cur.month)} CPL`, cRs(c.cpl), cChg(c.cpl, p?.cpl, prev ? cMonth(prev.month) : "", true))}
+          ${cTile(`${prev ? cMonth(prev.month) : "Last month"} CPL`, cRs(p?.cpl), "full month")}
+        </div>
+        <div class="ceo-grid2">
+          <section class="ceo-card"><h3>Spend and leads</h3><p class="sub">Each month · rupees and Suyash's leads</p>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Month</th><th>Spend</th><th>Leads</th><th>CPL</th><th>India CPL</th><th>Intl CPL</th></tr></thead>
+            <tbody>${[...months].reverse().map(m => `<tr><td>${mName(m)}</td><td>${cRs(pick(m).spend)}</td><td>${cN(pick(m).leads)}</td><td>${cRs(pick(m).cpl)}</td><td>${cRs(m.india.cpl)}</td><td>${cRs(m.intl.cpl)}</td></tr>`).join("")}</tbody></table></div>
+          </section>
+          <section class="ceo-card"><h3>Cost per lead</h3><p class="sub">7-day running CPL · lower is better</p><div class="chart-box" style="height:260px"><canvas id="ceo-cpl" role="img" aria-label="Cost per lead over time"></canvas></div></section>
+        </div>
+        <section class="ceo-card"><h3>Facebook vs YouTube / Google</h3><p class="sub">Spend from Meta and Suyash's GA sheet; leads from Suyash's Daily Stats</p>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market · month</th><th>FB spend</th><th>FB leads</th><th>FB CPL</th><th>YT / Google spend</th><th>YT / Google leads</th><th>YT CPL</th></tr></thead>
+          <tbody>${["india", "intl"].filter(k => v === "overall" || v === k).map(k => [...months].reverse().map(m => `<tr><td>${k === "india" ? "India" : "International"} · ${mName(m)}</td>${row(m, k)}</tr>`).join("")).join("")}</tbody></table></div>
+          <p class="ceo-note">A month before Meta was first read shows "—" for Facebook spend. International Google spend has no leads in the sheet, so it adds to spend but not leads. ${stats}</p>
+        </section>`;
+      requestAnimationFrame(() => {
+        const cv = document.getElementById("ceo-cpl");
+        if (!cv || !window.Chart) return;
+        const L = d.line, sets = [["India", L.india, "#0F766E"], ["International", L.intl, "#1D4ED8"], ["Overall", L.overall, "#94A3B8"]];
+        state.charts.ceoCpl = new Chart(cv, { type: "line", data: { labels: L.days.map(cDay), datasets: sets.map(([label, data, color]) => ({ label, data, borderColor: color, backgroundColor: color, pointRadius: 0, borderWidth: 2, spanGaps: true })) },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${cRs(c.parsed.y)}` } } },
+            scales: { y: { ticks: { callback: x => "₹" + x } }, x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } } } } });
+      });
+    }
+
+    // ---------------------------------------------------------------- 3. Masterclass
+    window.ceoMk = v => { ceoS.mk = v; ceoS.mcKey = null; render(); };
+    window.ceoMcTab = v => { ceoS.mcTab = v; render(); };
+    window.ceoWa = async (key, inputId) => {
+      const v = document.getElementById(inputId)?.value;
+      try { await apiFetch("PUT", "/api/ceo/whatsapp", { key, count: v === "" ? null : Number(v) }); showToast("WhatsApp joins saved"); invalidate("ceo"); }
+      catch (e) { showToast(e.message || "Couldn't save", "error"); }
+    };
+    const waInput = (key, val, i) => isAdmin() ? `<span class="ceo-wa"><input class="search-input" id="wa-${i}" type="number" min="0" step="1" value="${val ?? ""}" placeholder="—" aria-label="WhatsApp joins" /><button class="btn btn-sm" onclick="ceoWa('${key}','wa-${i}')">Save</button></span>` : cN(val);
+    function ceoFunnel(v) {
+      const rows = [["Registered", v.registered, false], ["WhatsApp group", v.whatsapp, true], ["Came", v.came, false], ["At the pitch", v.heard, false], ["When payments opened", v.offer, false], ["Paid", v.paid, false]];
+      return `<div class="ceo-funnel">${rows.map(([l, n, par]) => `<div class="row ${par ? "par" : ""}"><span>${esc(l)}</span><div><div class="bar" style="width:${n == null || !v.registered ? 0 : Math.max(0.5, (n / v.registered) * 100)}%"></div></div><span class="tabular">${cN(n)} · ${cP(n == null ? null : (n / v.registered) * 100)}</span></div>`).join("")}</div>
+        <p class="ceo-note">% of registered. The WhatsApp group runs alongside (people join it before the class), so it is not a step people pass through.</p>`;
+    }
+    function ceoSrcTable(v, withSpend = true) {
+      const t = v.sources.reduce((a, s) => ({ registered: a.registered + s.registered, missed: a.missed + s.missed, came: a.came + s.came, paid: a.paid + s.paid }), { registered: 0, missed: 0, came: 0, paid: 0 });
+      return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Source</th><th>Registered</th><th>Missed</th><th>Came</th><th>Paid</th><th>Came %</th><th>Paid % of came</th><th>Sales value</th>${withSpend ? "<th>Ad spend</th><th>ROAS</th><th>Cost per sign-up</th>" : ""}</tr></thead>
+        <tbody>${v.sources.map(s => `<tr><td>${esc(s.label)}</td><td>${cN(s.registered)}</td><td>${cN(s.missed)}</td><td>${cN(s.came)}</td><td>${cN(s.paid)}</td><td>${cP(s.showPct)}</td><td>${cP(s.paidPct)}</td><td>${cRs(s.revenue)}</td>${withSpend ? `<td>${s.spend == null && (s.ch === "fb" || s.ch === "yt") ? "not read" : cRs(s.spend)}</td><td>${cX(s.roas)}</td><td>${cRs(s.cpl)}</td>` : ""}</tr>`).join("")}
+        <tr class="tot"><td>Total</td><td>${cN(v.registered)}</td><td>${cN(v.missed)}</td><td>${cN(v.came)}</td><td>${cN(v.paid)}</td><td>${cP(v.showPct)}</td><td>${cP(v.paidPct)}</td><td>${cRs(v.revenue)}</td>${withSpend ? `<td>${cRs(v.spend)}</td><td>${cX(v.roas)}</td><td>${cRs(v.cpl)}</td>` : ""}</tr></tbody></table></div>
+        ${t.registered !== v.registered ? `<p class="ceo-note">The source rows add up to ${cN(t.registered)} registered: people with a sign-up in two places count once in the total.</p>` : ""}`;
+    }
+    function ceoAttention(v, key) {
+      const o = (seg, title) => cOpenAttr("mc", seg, { key }, `${title} · ${cDay(v.day)}`);
+      return `<div class="ceo-tiles">
+          ${cTile("45+ min, left before the pitch", cN(v.left45), "stayed 45 min or more, gone by the pitch", o("left45", "45+ min, left before the pitch"))}
+          ${cTile("60+ min, did not buy", cN(v.nobuy60), "already customers left out", o("nobuy60", "60+ min, did not buy"))}
+          ${cTile("At the pitch", cN(v.heard), `${cP(v.pitchPct)} of those who came`, o("heard", "In the room at the pitch"))}
+          ${cTile("When payments opened", cN(v.offer), `${cP(v.offerPct)} of those at the pitch`, o("offer", "In the room when payments opened"))}
+        </div>
+        <div class="ceo-grid2">
+          <section class="ceo-card"><h3>Minutes in the class</h3><p class="sub">Each person once; tap a row for the people</p>
+            <table class="ceo-table"><thead><tr><th>Minutes</th><th>People</th><th>% of came</th></tr></thead><tbody>${(v.bands || []).map(([l, n], i) => `<tr class="click" onclick="${o("band" + i, l)}"><td>${esc(l)}</td><td>${cN(n)}</td><td>${cP(v.came ? (n / v.came) * 100 : null)}</td></tr>`).join("")}</tbody></table></section>
+          <section class="ceo-card"><h3>In the room, minute by minute</h3><p class="sub">Dashed lines: class start, pitch, payments open</p><div class="chart-box" style="height:240px"><canvas id="ceo-curve-${esc(key.replace(/[^a-z0-9]/gi, ""))}" role="img" aria-label="People in the room"></canvas></div></section>
+        </div>`;
+    }
+    function ceoCurve(v, key) {
+      const cv = document.getElementById("ceo-curve-" + key.replace(/[^a-z0-9]/gi, ""));
+      if (!cv || !window.Chart || !v.curve || !v.curve.inRoom) return;
+      const from = Date.parse(v.curve.from), n = v.curve.inRoom.length;
+      const labels = v.curve.inRoom.map((_, i) => new Date(from + i * 60000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }));
+      const at = iso => (iso ? Math.round((Date.parse(iso) - from) / 60000) : null);
+      const marks = [[at(v.start), "Start"], [at(v.pitchAt), "Pitch"], [at(v.payOpen), "Payments"]].filter(([i]) => i != null && i >= 0 && i < n);
+      const markPlugin = { id: "marks", afterDraw(ch) { const { ctx: c, chartArea: a, scales: { x } } = ch; c.save(); c.setLineDash([4, 4]); c.strokeStyle = "#B45309"; c.fillStyle = "#B45309"; c.font = "11px sans-serif";
+        for (const [i, l] of marks) { const px = x.getPixelForValue(i); c.beginPath(); c.moveTo(px, a.top); c.lineTo(px, a.bottom); c.stroke(); c.fillText(l, px + 3, a.top + 10); } c.restore(); } };
+      state.charts["ceoCurve" + key] = new Chart(cv, { type: "line", data: { labels, datasets: [{ label: "In the room", data: v.curve.inRoom, borderColor: "#0F766E", backgroundColor: "rgba(15,118,110,.12)", fill: true, pointRadius: 0, borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true } } }, plugins: [markPlugin] });
+    }
+    function ceoMcPage(el) {
+      const mk = ceoS.mk;
+      const r = need(`ceo:mc:${mk}:${ceoS.mcKey || ""}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.mcKey ? "&key=" + encodeURIComponent(ceoS.mcKey) : ""}`));
+      if (!r.data) return cLoad(el, r, "the masterclass");
+      const d = r.data, v = d.view, tab = ceoS.mcTab;
+      const tabs = [["main", "Latest masterclass"], ["history", "History"], ["roas", "30-day ROAS"], ["attention", "Attention & timeline"], ...(mk === "india" ? [["repeat", "8 pm repeat"]] : [])];
+      const picker = `<select class="select-control" aria-label="Masterclass" onchange="ceoS.mcKey=this.value; render()">${d.keys.map(k => `<option value="${esc(k.key)}" ${v && v.key === k.key ? "selected" : ""}>${cDay(k.day)}</option>`).join("")}</select>`;
+      let body = "";
+      if (!v) body = `<section class="card"><p class="muted">No masterclass yet.</p></section>`;
+      else if (tab === "main") {
+        const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), open = new Date(Date.parse(v.day) + 7 * 864e5).toISOString().slice(0, 10) >= today;
+        body = `${open ? `<p class="ceo-warn">Still selling: the 7 days after this masterclass are not over, so Paid and ROAS will still grow.</p>` : ""}
+          <div class="ceo-tiles">
+            ${cTile("Registered", cN(v.registered), `${cN(v.missed)} missed`)}
+            ${cTile("Came", cN(v.came), `${cP(v.showPct)} show-up`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
+            ${cTile("Paid", cN(v.paid), `${cP(v.paidPct)} of came · ${cN(v.already)} already customers`, cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`))}
+            ${cTile("Masterclass ROAS", cX(v.roas), `${cRs(v.revenue)} sales value · ${cRs(v.spend)} ads`)}
+          </div>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
+          <div class="ceo-grid2">
+            <section class="ceo-card"><h3>Funnel</h3><p class="sub">WhatsApp group: ${waInput(v.key, v.whatsapp, "main")} <span class="muted">(typed by the team from the group count)</span></p>${ceoFunnel(v)}</section>
+            <section class="ceo-card"><h3>Money</h3><p class="sub">This masterclass's week of ads</p><div class="ceo-kv">
+              <div><span>Ad spend</span><b>${cRs(v.spend)}</b><small>Meta ${cRs(v.metaSpend)} · Google ${cRs(v.googleSpend)}</small></div>
+              <div><span>Sales value</span><b>${cRs(v.revenue)}</b><small>${cN(v.paid)} × ${cRs(v.value)}</small></div>
+              <div><span>Cost per buyer</span><b>${cRs(v.cac)}</b><small>ads ÷ paid</small></div>
+              <div><span>Sales value minus ads</span><b class="${v.net >= 0 ? "ceo-up" : "ceo-down"}">${cRs(v.net)}</b><small>not profit: tax, flutes, refunds, salaries are separate</small></div>
+              <div><span>Cost per sign-up</span><b>${cRs(v.cpl)}</b><small>ads ÷ registered</small></div>
+              <div><span>Cost per person who came</span><b>${cRs(v.costPerCame)}</b><small>ads ÷ came</small></div>
+            </div></section>
+          </div>`;
+      } else if (tab === "history") {
+        body = `<div class="ceo-tiles">
+            ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`)}
+            ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`)}
+            ${cTile("At payments open", cP(v.offerPct), `${cN(v.offer)} of ${cN(v.heard)} at the pitch`)}
+            ${cTile("Came → paid", cP(v.paidPct), `${cN(v.paid)} paid`)}
+          </div>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>Show-up, pitch and paid</h3><p class="sub">Each masterclass</p><div class="chart-box" style="height:240px"><canvas id="ceo-hist" role="img" aria-label="Show-up, pitch and paid per masterclass"></canvas></div></section>
+          <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team). Tap a date to open it.</p>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA %</th><th>Came</th><th>Came %</th><th>Cost per came</th><th>Pitch</th><th>Pitch %</th><th>Payments open</th><th>Paid</th><th>Paid %</th><th>ROAS</th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
+            <tbody>${d.history.map((h, i) => `<tr><td><button class="num" onclick="ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; render()">${cDay(h.day)}</button></td><td>${cN(h.registered)}</td><td>${cRs(h.cpl)}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${cP(h.whatsappPct)}</td><td>${cN(h.came)}</td><td>${cP(h.showPct)}</td><td>${cRs(h.costPerCame)}</td><td>${cN(h.heard)}</td><td>${cP(h.pitchPct)}</td><td>${cN(h.offer)}</td><td>${cN(h.paid)}</td><td>${cP(h.paidPct)}</td><td>${cX(h.roas)}</td>${mk === "india" ? `<td>${h.repeat ? `${cN(h.repeat.came)} / ${cN(h.repeat.paid)}` : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+      } else if (tab === "roas") {
+        const o = need("ceo:overview", () => getJSON("/api/ceo/overview"));
+        const m = o.data ? o.data.markets[mk].roas30 : null;
+        body = !o.data ? `<section class="card"><p class="muted">${SKEL}</p></section>` : `<div class="ceo-tiles">
+            ${cTile("30-day ad spend", cRs(m?.spend), `${cN(m?.masterclasses)} masterclasses`)}
+            ${cTile("Silver money came in", cRs(m?.revenue), `${cN(m?.buyers)} buyers, real payments`)}
+            ${cTile("30-day ROAS", cX(m?.roas), "money in ÷ ads")}
+            ${cTile("Money in minus ads", cRs(m && m.revenue != null && m.spend != null ? m.revenue - m.spend : null), "not profit")}
+          </div>
+          <section class="ceo-card"><h3>Weekend by weekend</h3><p class="sub">The Ads money card on the Masterclass page has the table and graph for each weekend.</p><a class="btn btn-sm" href="#/masterclass">Open Masterclass › Ads money</a>
+          <p class="ceo-note">Each sale counts once, for the latest masterclass the buyer was in during the 7 days before buying. India 11 am and 8 pm share one week of ads.${m?.open?.length ? ` Still selling: ${m.open.map(k => cDay(k.split(":")[1])).join(", ")}.` : ""}</p></section>`;
+      } else if (tab === "attention") body = ceoAttention(v, v.key);
+      else if (tab === "repeat") {
+        const rp = d.repeat;
+        body = !rp ? `<section class="card"><p class="muted">No 8 pm repeat on ${cDay(v.day)}.</p></section>` : `<div class="ceo-tiles">
+            ${cTile("Registered", cN(rp.registered), `8 pm · ${cDay(rp.day)}`)}
+            ${cTile("Came", cN(rp.came), `${cP(rp.showPct)} show-up`, cOpenAttr("mc", "came", { key: rp.key }, `Came at 8 pm · ${cDay(rp.day)}`))}
+            ${cTile("Paid", cN(rp.paid), `${cP(rp.paidPct)} of came`, cOpenAttr("mc", "paid", { key: rp.key }, `Bought after 8 pm · ${cDay(rp.day)}`))}
+            ${cTile("Day ROAS with 8 pm", cX(rp.revisedRoas), `11 am alone ${cX(v.roas)} · no extra ads`)}
+          </div>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}</section>
+          ${ceoAttention(rp, rp.key)}`;
+      }
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass performance", "Show-up, staying to the pitch, buying, and money back on ads", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}
+        <nav class="hub-tabs gs-tabs" aria-label="Masterclass">${tabs.map(([id, l]) => `<button class="hub-tab ${tab === id ? "on" : ""}" onclick="ceoMcTab('${id}')">${esc(l)}</button>`).join("")}</nav>${body}`;
+      requestAnimationFrame(() => {
+        if (!v) return;
+        if (tab === "attention") ceoCurve(v, v.key);
+        if (tab === "repeat" && d.repeat) ceoCurve(d.repeat, d.repeat.key);
+        const hc = document.getElementById("ceo-hist");
+        if (hc && window.Chart) {
+          const H = [...d.history].reverse();
+          state.charts.ceoHist = new Chart(hc, { type: "line", data: { labels: H.map(h => cDay(h.day)), datasets: [["Show-up %", H.map(h => h.showPct), "#0F766E"], ["Pitch % of came", H.map(h => h.pitchPct), "#1D4ED8"], ["Paid % of came", H.map(h => h.paidPct), "#B45309"]]
+            .map(([label, data, c]) => ({ label, data: data.map(x => (x == null ? null : Math.round(x))), borderColor: c, backgroundColor: c, spanGaps: false, borderWidth: 2 })) },
+            options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: { y: { min: 0, max: 100, ticks: { callback: x => x + "%" } }, x: { grid: { display: false } } } } });
+        }
+      });
+    }
+
+    // ---------------------------------------------------------------- 4. Diamond growth + 5. Opportunity pipeline
+    window.ceoDmMk = v => { ceoS.dmMk = v; render(); };
+    function seedTable(sd, market) {
+      const band = b => `${b.from}${b.to == null ? "+" : "–" + b.to}`;
+      const o = (i, kind, title) => cOpenAttr("seed", kind, { band: i, market }, title);
+      return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Hackathon sessions (${cN(sd.minMinutes)}+ min)</th><th>Active Silver</th><th>Came to a showcase</th><th>Never came to a showcase</th><th>Gap</th></tr></thead>
+        <tbody>${sd.bands.map((b, i) => `<tr><td>${band(b)}</td><td><button class="num" onclick="${o(i, "all", `Active Silver, ${band(b)} sessions`)}">${cN(b.active)}</button></td><td><button class="num" onclick="${o(i, "showcase", `${band(b)} sessions, came to a showcase`)}">${cN(b.showcase)}</button></td><td><button class="num" onclick="${o(i, "none", `${band(b)} sessions, never at a showcase`)}">${cN(b.none)}</button></td><td>${cP(b.active ? (b.none / b.active) * 100 : null)}</td></tr>`).join("")}
+        <tr class="tot"><td>All</td><td>${cN(sd.active)}</td><td>${cN(sd.showcase)}</td><td>${cN(sd.none)}</td><td>${cP(sd.active ? (sd.none / sd.active) * 100 : null)}</td></tr></tbody></table></div>
+        <p class="ceo-note">Active Silver = a paid Hackathon learner who stayed ${cN(sd.minMinutes)}+ minutes in at least one Learning, Riyaz or Sur session in the last ${cN(sd.days)} days (${cDay(sd.from)}–${cDay(sd.to)}), not a Diamond member. The bands do not overlap. Showcase = any Diamond showcase on Zoom we have. Start with 16+ and 11–15.</p>`;
+    }
+    function ceoDiamondPage(el) {
+      const mk = ceoS.dmMk;
+      const r = need(`ceo:diamond:${mk}`, () => getJSON(`/api/ceo/diamond${mk ? "?market=" + mk : ""}`));
+      if (!r.data) return cLoad(el, r, "Diamond");
+      const d = r.data, last = d.showcases.at(-1) || null;
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Diamond growth", "Showcase show-up and sales, and who to invite next", cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDmMk"))}
+        <div class="ceo-tiles">
+          ${cTile(`Registered${last ? " · " + cDay(last.day) : ""}`, cN(last?.registered), last ? esc(last.topic) : "no showcase found")}
+          ${cTile("Came", cN(last?.came), `${cP(last?.showPct)} show-up`)}
+          ${cTile("Reached the pitch", "—", "the showcase pitch time is not set yet")}
+          ${cTile("Paid Diamond", cN(last?.bought), "needs dated Diamond payments or deposits")}
+        </div>
+        <div class="ceo-grid2">
+          <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
+          <section class="ceo-card"><h3>Every showcase</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & access</a>)` : ""}</p>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Came</th><th>Show-up</th><th>Diamond bought</th><th>Bought %</th></tr></thead>
+            <tbody>${[...d.showcases].reverse().map(s => `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${cN(s.registered)}</td><td>${cN(s.came)}</td><td>${cP(s.showPct)}</td><td>${cN(s.bought)}</td><td>${cP(s.paidPct)}</td></tr>`).join("") || `<tr><td colspan="6">No showcase found.</td></tr>`}</tbody></table></div>
+            <p class="ceo-note">Diamond bought is "—": TagMango gives one date per person (their first payment), not the day they bought Diamond, and the deposits are not in Razorpay / Cashfree or the sales sheets. Send where Diamond payments are recorded and this fills in.</p></section>
+        </div>`;
+    }
+    window.ceoOppMk = v => { ceoS.oppMk = v; render(); };
+    window.ceoOppDays = v => { ceoS.oppDays = Number(v); render(); };
+    function ceoOppPage(el) {
+      const qs = `days=${ceoS.oppDays}${ceoS.oppMk ? "&market=" + ceoS.oppMk : ""}`;
+      const r = need(`ceo:opp:${qs}`, () => getJSON(`/api/ceo/opportunities?${qs}`));
+      if (!r.data) return cLoad(el, r, "the opportunities");
+      const d = r.data, c = d.counts, ex = { days: ceoS.oppDays, market: ceoS.oppMk };
+      const per = `${cDay(d.from)}–${cDay(d.to)}`;
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Opportunity pipeline", "Masterclass people worth a follow-up, and Silver learners to invite to Diamond", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.oppMk, "ceoOppMk")}${cSeg([["30", "30 days"], ["60", "60 days"], ["90", "90 days"]], String(ceoS.oppDays), "ceoOppDays")}`)}
+        <div class="ceo-tiles">
+          ${cTile("Came 60+ min", cN(c.ge60), per, cOpenAttr("opp", "ge60", ex, `Came 60+ min · ${per}`))}
+          ${cTile("Came, under 60 min", cN(c.lt60), per, cOpenAttr("opp", "lt60", ex, `Came under 60 min · ${per}`))}
+          ${cTile("60+ min, not bought", cN(c.ge60unpaid), "not a buyer, not already a customer", cOpenAttr("opp", "ge60unpaid", ex, `60+ min, not bought · ${per}`))}
+          ${cTile("Registered, never came", cN(c.missedAll), "to any masterclass in the period", cOpenAttr("opp", "missedAll", ex, `Registered, never came · ${per}`))}
+        </div>
+        <div class="ceo-grid2">
+          <section class="ceo-card"><h3>What to do</h3><p class="sub">${cN(c.people)} people signed up for a masterclass in ${per}</p>
+            <table class="ceo-table"><thead><tr><th>Group</th><th>People</th><th>Next step</th></tr></thead><tbody>
+              <tr class="click" onclick="${cOpenAttr("opp", "ge60unpaid", ex, `60+ min, not bought · ${per}`)}"><td>60+ min, not bought</td><td>${cN(c.ge60unpaid)}</td><td style="text-align:left">A personal follow-up call</td></tr>
+              <tr class="click" onclick="${cOpenAttr("opp", "lt60", ex, `Came under 60 min · ${per}`)}"><td>Came under 60 min</td><td>${cN(c.lt60)}</td><td style="text-align:left">Invite to the next masterclass</td></tr>
+              <tr class="click" onclick="${cOpenAttr("opp", "missedAll", ex, `Registered, never came · ${per}`)}"><td>Registered, never came</td><td>${cN(c.missedAll)}</td><td style="text-align:left">Invite to the 8 pm repeat or the next one</td></tr>
+            </tbody></table>
+            <p class="ceo-note">One person across all their emails and phones; their most minutes in any one masterclass of the period (11 am, 8 pm or International). 60 counts as 60+.</p></section>
+          <section class="ceo-card"><h3>Diamond seeding gap</h3><p class="sub">Active Silver learners who never came to a showcase</p>${seedTable(d.seeding, ceoS.oppMk)}</section>
+        </div>`;
+    }
+
+    // ---------------------------------------------------------------- 6. ROAS simulator (nothing is saved; actual numbers never change)
+    /** The same formula as the server's ceo.simulate (a test checks both give the same answer). */
+    function ceoSimulate({ spend, cpl, showPct, paidPct, value, extra = 0, other = 0, target = null }) {
+      const n = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
+      spend = n(spend); cpl = n(cpl); showPct = n(showPct); paidPct = n(paidPct); value = n(value); extra = n(extra); other = n(other);
+      const leads = cpl > 0 ? spend / cpl : 0, attendees = leads * showPct / 100, buyers = attendees * paidPct / 100;
+      const revenue = buyers * value + extra, roas = spend > 0 ? revenue / spend : null;
+      const out = { leads, attendees, buyers, revenue, roas, cac: buyers > 0 ? spend / buyers : null, net: revenue - spend, afterOther: revenue - spend - other, need: null };
+      const tg = Number(target);
+      if (tg > 0 && spend > 0) {
+        const want = tg * spend, fromSales = want - extra;
+        const perLead = showPct / 100 * paidPct / 100 * value;
+        out.need = {
+          revenue: want,
+          maxCpl: fromSales <= 0 ? null : perLead > 0 ? spend * perLead / fromSales : null,
+          paidPct: fromSales <= 0 ? 0 : leads * showPct / 100 * value > 0 ? fromSales / (leads * showPct / 100 * value) * 100 : null,
+          showPct: fromSales <= 0 ? 0 : leads * paidPct / 100 * value > 0 ? fromSales / (leads * paidPct / 100 * value) * 100 : null
+        };
+      }
+      return out;
+    }
+    window.ceoSimMk = v => { ceoS.simMk = v; ceoS.sim = null; render(); };
+    window.ceoSimSet = (k, v) => { ceoS.sim[k] = v === "" ? 0 : Number(v); const o = document.getElementById("ceo-sim-out"); if (o) o.innerHTML = ceoSimOut(); };
+    window.ceoSimReset = () => { ceoS.sim = null; render(); };
+    let ceoSimBase = null;
+    function ceoSimOut() {
+      const x = ceoS.sim, o = ceoSimulate(x), b = ceoSimBase;
+      return `<div class="ceo-tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          ${cTile("ROAS", cX(o.roas), `actual ${cDay(b.day)}: ${cX(b.roas)}`)}
+          ${cTile("Leads", cN(o.leads), "spend ÷ CPL")}
+          ${cTile("People who come", cN(o.attendees), "leads × show-up")}
+          ${cTile("Buyers", cN(o.buyers), "came × paid %")}
+          ${cTile("Sales value", cRs(o.revenue), "buyers × value + extra")}
+          ${cTile("Cost per buyer", cRs(o.cac), "spend ÷ buyers")}
+          ${cTile("Sales minus ads", cRs(o.net), "")}
+          ${cTile("After other costs", cRs(o.afterOther), "")}
+        </div>
+        <section class="ceo-card"><h3>To reach ${cX(x.target)}</h3><p class="sub">One change at a time, everything else as above · sales value needed ${cRs(o.need?.revenue)}</p>
+          <div class="ceo-kv"><div><span>Highest CPL allowed</span><b>${o.need ? (o.need.maxCpl == null ? "any" : cRs(o.need.maxCpl)) : "—"}</b></div>
+          <div><span>Paid % of came needed</span><b>${o.need?.paidPct == null ? "—" : Math.round(o.need.paidPct) + "%"}${o.need?.paidPct > 100 ? " (not possible)" : ""}</b></div>
+          <div><span>Show-up needed</span><b>${o.need?.showPct == null ? "—" : Math.round(o.need.showPct) + "%"}${o.need?.showPct > 100 ? " (not possible)" : ""}</b></div></div>
+          <p class="ceo-note">A what-if only: nothing is saved and the real numbers do not change. With the same CPL and rates, more spend gives more of everything but the same ROAS.</p></section>`;
+    }
+    function ceoSimPage(el) {
+      const mk = ceoS.simMk;
+      const r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`));
+      if (!r.data) return cLoad(el, r, "the latest masterclass");
+      const v = r.data.view;
+      if (!v) { el.innerHTML = `<section class="card"><p class="muted">No masterclass yet to start from.</p></section>`; return; }
+      ceoSimBase = { day: v.day, roas: v.roas };
+      if (!ceoS.sim) ceoS.sim = { spend: Math.round(v.spend || 0), cpl: Math.round(v.cpl || 0), showPct: Math.round((v.showPct || 0) * 10) / 10, paidPct: Math.round((v.paidPct || 0) * 10) / 10, value: v.value || 0, extra: 0, other: 0, target: 1.5 };
+      const x = ceoS.sim, f = (k, label) => `<label>${esc(label)}<input type="number" step="any" value="${x[k]}" oninput="ceoSimSet('${k}', this.value)" /></label>`;
+      el.innerHTML = `${ceoHead("ROAS simulator", `Starts from the latest ${mk === "intl" ? "International" : "India"} masterclass (${cDay(v.day)}). Change any number to see what happens.`, cSeg([["india", "India"], ["intl", "International"]], mk, "ceoSimMk"))}
+        <div class="ceo-sim">
+          <section class="ceo-card"><h3>What if…</h3><p class="sub">Spend → CPL → leads → show-up → buyers → sales</p>
+            ${f("spend", "Ad spend (₹)")}${f("cpl", "Cost per sign-up (₹)")}${f("showPct", "Show-up (%)")}${f("paidPct", "Paid % of came")}${f("value", "Value per sale (₹)")}${f("extra", "Extra sales from the repeat / follow-up (₹)")}${f("other", "Other costs (₹)")}${f("target", "Target ROAS (×)")}
+            <button class="btn btn-sm" onclick="ceoSimReset()">Back to the actual numbers</button></section>
+          <div id="ceo-sim-out">${ceoSimOut()}</div>
+        </div>`;
+    }
+
+    // ---------------------------------------------------------------- 7. Advertising manager
+    window.ceoAdsSet = (k, v) => { ceoS[k] = v; if (k !== "adsPath") ceoS.adsPath = []; render(); };
+    window.ceoAdsDown = (id, name) => { const lv = ["account", "campaign", "adset", "ad"][ceoS.adsPath.length]; if (lv === "ad") return; ceoS.adsPath.push({ lv, id, name: decodeURIComponent(name) }); render(); };
+    window.ceoAdsUp = i => { ceoS.adsPath = ceoS.adsPath.slice(0, i); render(); };
+    function ceoAdsPage(el) {
+      const month = ceoS.adsMonth || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+      const level = ["account", "campaign", "adset", "ad"][ceoS.adsPath.length];
+      const qs = new URLSearchParams({ month, level, ...(ceoS.adsMk ? { market: ceoS.adsMk } : {}), ...Object.fromEntries(ceoS.adsPath.map(p => [p.lv, p.id])) }).toString();
+      const r = need(`ceo:ads:${qs}`, () => getJSON(`/api/ceo/ads?${qs}`));
+      if (!r.data) return cLoad(el, r, "the ads");
+      const d = r.data, months = [];
+      for (let i = 0, m = new Date().toISOString().slice(0, 7); i < 6; i++) { months.push(m); const [y, mo] = m.split("-").map(Number); m = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; }
+      const names = { account: "Ad account", campaign: "Campaign", adset: "Ad set", ad: "Ad" };
+      const crumbs = `<div class="ceo-crumbs"><button class="ceo-link" onclick="ceoAdsUp(0)">All accounts</button>${ceoS.adsPath.map((p, i) => ` › <button class="ceo-link" onclick="ceoAdsUp(${i + 1})">${esc(p.name)}</button>`).join("")}</div>`;
+      el.innerHTML = `${ceoHead("Advertising manager", "Meta ads from account to single ad, and the Silver buyers who came from each", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.adsMk, "ceoAdsMk")}
+          <select class="select-control" onchange="ceoAdsSet('adsMonth', this.value)">${months.map(m => `<option value="${m}" ${m === month ? "selected" : ""}>${cMonth(m)}</option>`).join("")}</select>`)}
+        <div class="ceo-tiles">
+          ${cTile("Meta spend", cRs(d.total.spend), cMonth(month))}
+          ${cTile("Meta leads", cN(d.total.leads), "Meta's own count")}
+          ${cTile("CPL", cRs(d.total.cpl), "spend ÷ Meta leads")}
+          ${cTile("Silver buyers from these ads", cN(d.total.buyers), "by the ad ID in the lead sheets")}
+        </div>
+        <section class="ceo-card"><h3>${names[level]}s</h3><p class="sub">Tap a row to go one level down</p>${crumbs}
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>${names[level]}</th><th>Market</th><th>Spend</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Leads</th><th>CPL</th><th>Buyers</th><th>ROAS</th></tr></thead>
+          <tbody>${d.rows.map(x => `<tr class="${level === "ad" ? "" : "click"}" ${level === "ad" ? "" : `onclick="ceoAdsDown('${esc(x.id)}','${encodeURIComponent(x.name)}')"`}><td style="white-space:normal;max-width:340px">${esc(x.name)}</td><td>${x.market === "intl" ? "Intl" : "India"}</td><td>${cRs(x.spend)}</td><td>${cN(x.impressions)}</td><td>${cN(x.clicks)}</td><td>${cP(x.ctr)}</td><td>${cN(x.leads)}</td><td>${cRs(x.cpl)}</td><td>${cN(x.buyers)}</td><td>${cX(x.roas)}</td></tr>`).join("") || `<tr><td colspan="10">No Meta spend in ${cMonth(month)}.</td></tr>`}</tbody></table></div>
+          <p class="ceo-note">ROAS = buyers × value per sale ÷ spend. Buyers = Silver buyers whose sign-up row carries this ad's ID, at masterclasses from ${cDay(d.from)} to 7 days after ${cDay(d.to)}; people with no ad ID (Google, organic) are not here.
+            Google / YouTube (Suyash's sheet, daily totals only, no campaigns): ${d.google.map(g => `${g.market === "intl" ? "International" : "India"} ${cRs(g.spend)}`).join(" · ") || "—"}. Campaign-level Google needs Google Ads API access.</p></section>`;
+    }
+    window.ceoAdsMk = v => ceoAdsSet("adsMk", v);
+
+    // ---------------------------------------------------------------- 8. Creative engine, 9–11. not connected yet
+    function ceoCreativePage(el) {
+      const r = need("ceo:settings", () => getJSON("/api/ceo/settings"));
+      if (!r.data) return cLoad(el, r, "the settings");
+      const url = r.data.creativeUrl;
+      el.innerHTML = `${ceoHead("Creative engine", "Your Masterclass Ad Studio, for new ad ideas", url ? `<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Open Ad Studio ↗</a>` : "")}
+        ${url ? `<section class="ceo-card"><p class="sub">If the studio does not show below (some sites refuse to open inside another page), use Open Ad Studio.</p><iframe src="${esc(url)}" title="Ad Studio" style="width:100%;height:70vh;border:1px solid var(--border-subtle);border-radius:8px" referrerpolicy="no-referrer"></iframe></section>`
+          : `<section class="ceo-card"><h3>Ad Studio link not set</h3><p class="sub">${isAdmin() ? `Add the studio's link in <a href="#/ceo/admin">Admin & access</a>.` : "An admin adds the studio's link."}</p></section>`}`;
+    }
+    const SOON = {
+      dispatch: ["Flute dispatch", "Flutes shipped, delivered, stuck and the vendor bills", ["Flutes shipped (units), India and International", "Delivered vs still on the road, by age (0–7, 8–15, 16–30, 31+ days)", "Each vendor: parcels, bills, on time"], "Needs the dispatch tool's data (export or read access)."],
+      finance: ["Finance & bills", "Bills submitted, approved, paid, for the CA", ["Bills by month and category", "Waiting for approval / approved / paid", "Invoices for buyers (flute cost and course split)"], "Needs where the bills are kept, and the invoice rules (GST, flute cost)."],
+      support: ["Support desk", "Email and WhatsApp support in one place, and the bot's ratings", ["Messages in and replies out today", "Open conversations", "WhatsApp bot rating (CSAT) for 30 days"], "Needs read access to the desk (desk.freedomwithai.com) and the bot's rating feed."]
+    };
+    function ceoSoonPage(el, page) {
+      const [title, sub, items, need_] = SOON[page.id];
+      el.innerHTML = `${ceoHead(title, esc(sub))}<section class="ceo-card ceo-soon"><h3>Not connected yet</h3><p class="sub">No numbers are shown until the real data is connected (nothing is made up).</p>
+        <b style="font-size:13px">What this page will show</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul><p class="ceo-note">${esc(need_)}</p></section>`;
+    }
+
+    // ---------------------------------------------------------------- 12. Admin & access (settings + who sees which page)
+    window.ceoSetSave = async (name, ids) => {
+      const val = ids.length === 1 ? document.getElementById(ids[0]).value : Object.fromEntries(ids.map(i => [i.split("-").pop(), document.getElementById(i).value]));
+      try { await apiFetch("PUT", "/api/ceo/settings", { name, value: val }); showToast("Saved"); invalidate("ceo"); }
+      catch (e) { showToast(e.message || "Couldn't save", "error"); }
+    };
+    window.ceoAccessToggle = (uid, page, on) => { const d = ceoS.accessDraft[uid] || (ceoS.accessDraft[uid] = new Set(ceoAccessCur(uid))); on ? d.add(page) : d.delete(page); };
+    let ceoAccessData = null;
+    const ceoAccessCur = uid => { const u = ceoAccessData?.users.find(x => x.id === uid); return u ? u.effective : []; };
+    window.ceoAccessSave = async (uid, reset) => {
+      try { await apiFetch("PUT", `/api/access/${uid}`, { pages: reset ? null : [...(ceoS.accessDraft[uid] || new Set(ceoAccessCur(uid)))] }); delete ceoS.accessDraft[uid]; showToast(reset ? "Back to the role's pages" : "Access saved"); invalidate("ceo"); }
+      catch (e) { showToast(e.message || "Couldn't save", "error"); }
+    };
+    function ceoAdminPage(el) {
+      const s = need("ceo:settings", () => getJSON("/api/ceo/settings")), a = need("ceo:access", () => getJSON("/api/access"));
+      if (!s.data || !a.data) return cLoad(el, s.data ? a : s, "the settings");
+      const v = s.data; ceoAccessData = a.data;
+      const inp = (id, val, type = "number") => `<input id="${id}" type="${type}" value="${esc(String(val ?? ""))}" />`;
+      const set = (label, name, ids, html) => `<label>${esc(label)}${html}<button class="btn btn-sm" onclick="ceoSetSave('${name}', ${esc(JSON.stringify(ids))})">Save</button></label>`;
+      const pages = a.data.pages;
+      el.innerHTML = `${ceoHead("Admin & access", "The numbers the CEO pages use, and who can open which page")}
+        <section class="ceo-card" style="margin-bottom:12px"><h3>Numbers</h3><p class="sub">Changing one changes the pages at once; nothing else is touched</p>
+          <div class="ceo-set">
+            ${set("Value per Silver sale, India (₹)", "valuePerSale", ["cs-vps-india"], inp("cs-vps-india", v.valuePerSale.india))}
+            ${set("Value per Silver sale, International (₹)", "valuePerSale", ["cs-vps-intl"], inp("cs-vps-intl", v.valuePerSale.intl))}
+            ${set("Diamond showcase Zoom names (words, | between)", "showcasePattern", ["cs-show"], inp("cs-show", v.showcasePattern, "text"))}
+            ${set("Active Silver: minutes in a session", "seedMinMinutes", ["cs-min"], inp("cs-min", v.seedMinMinutes))}
+            ${set("Active Silver: last how many days", "seedDays", ["cs-days"], inp("cs-days", v.seedDays))}
+            ${set("Hackathon week 7 goal (%)", "hackathonGoalPct", ["cs-goal"], inp("cs-goal", v.hackathonGoalPct))}
+            ${set("Masterclass length (min), then its numbers are pulled", "classMinutes", ["cs-len"], inp("cs-len", v.classMinutes))}
+            ${set("Ad Studio link", "creativeUrl", ["cs-url"], inp("cs-url", v.creativeUrl, "url"))}
+          </div>
+          <p class="ceo-note">India ₹5,169 = ₹6,999 less tax and the free flute (Harsh, 28 Dec). International ₹18,445 is the value on Harsh's sample site; change it when he gives the number.</p></section>
+        <section class="ceo-card"><h3>Who sees which page</h3><p class="sub">The role sets the most a person can see; untick to take a page away. "Role's pages" = no list of their own.</p>
+          <div class="table-wrap"><table class="ceo-table ceo-access"><thead><tr><th style="text-align:left">Person</th>${pages.map(p => `<th title="${esc(p[2])}">${esc(p[1])}</th>`).join("")}<th></th></tr></thead>
+          <tbody>${a.data.users.filter(u => u.active).map(u => `<tr><td style="text-align:left;white-space:normal"><b>${esc(u.name)}</b><br><small class="muted">${esc(u.role)}${u.own ? "" : " · role's pages"}</small></td>
+            ${pages.map(([k]) => { const can = (a.data.rolePages[u.role] || []).includes(k), on = (ceoS.accessDraft[u.id] ? ceoS.accessDraft[u.id].has(k) : u.effective.includes(k)); return `<td>${can ? `<input type="checkbox" ${on ? "checked" : ""} onchange="ceoAccessToggle(${u.id}, '${k}', this.checked)" aria-label="${esc(u.name)}: ${esc(k)}" />` : `<span class="muted" title="Not in the ${esc(u.role)} role">–</span>`}</td>`; }).join("")}
+            <td><button class="btn btn-sm" onclick="ceoAccessSave(${u.id})">Save</button> ${u.own ? `<button class="btn btn-sm" onclick="ceoAccessSave(${u.id}, true)">Role's pages</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+          <p class="ceo-note">The server checks this for the CEO pages, Masterclass, Kit, GoSurila and Customers, not only the menu. Settings stay with Admins. Phone numbers on the Customers page will be hidden once calling goes through MyOperator (Kiran is checking).</p></section>`;
+    }
+
     function renderSoon(el, ctx) {
       const hit = findSoon(state.soonSlug);
       if (!hit) { el.innerHTML = `<div class="card"><div class="lw-empty"><b>That page does not exist</b><button class="btn btn-sm btn-primary" style="margin-top:10px;" onclick="navigate('#/overview')">Go to Hackathon</button></div></div>`; return; }
@@ -12455,6 +13034,7 @@
             <aside class="sidebar ${state.sidebarCollapsed ? "collapsed" : ""} ${state.mobileMenuOpen ? "mobile-open" : ""}" aria-label="Primary navigation">
               <div class="sidebar-scroll">
                 <div>
+                  ${allowed.includes("ceo") ? ceoMenuHtml(screen) : ""}
                   <div class="nav-section-title">Ready now</div>
                   <nav class="nav-list">
                     <div class="nav-row">
@@ -12540,7 +13120,7 @@
               <main class="content-area">
                 ${screen === "soon" ? "" : `<div class="page-top">
                   ${pageHeadHtml(screen, lastIso)}
-                  ${screen === "whatsapp" || screen === "masterclass" || screen === "person" || screen === "kit" ? "" : `<div class="page-controls">
+                  ${screen === "whatsapp" || screen === "masterclass" || screen === "person" || screen === "kit" || screen === "ceo" ? "" : `<div class="page-controls">
                     <span class="pc-l">Batch</span><select class="select-control" aria-label="Batch" onchange="changeBatch(this.value)" ${batches.length ? "" : "disabled"}>
                       ${batches.length
                         ? batches.map(b => `<option value="${Number(b.id)}" ${b.id === state.batchId ? "selected" : ""}>${esc(batchOptionLabel(b))}</option>`).join("")
@@ -12793,6 +13373,10 @@
         lastRouteKey = "noaccess";
         return;
       }
+      if (homePending) {
+        homePending = false;
+        if (screen === "overview" && allowed[0] && allowed[0] !== "overview") { history.replaceState(null, "", `#/${allowed[0]}`); render(); return; }
+      }
       if (!allowed.includes(screen)) {
         // Unknown or not-permitted route → the role's first page (the API's 403 card covers the rest).
         window.location.hash = `#/${allowed[0]}`;
@@ -12822,6 +13406,7 @@
       else if (screen === "masterclass") renderMasterclass(contentEl, ctx);
       else if (screen === "kit") renderKit(contentEl, ctx);
       else if (screen === "whatsapp") renderWhatsApp(contentEl, ctx);
+      else if (screen === "ceo") renderCeo(contentEl, ctx);
 
       restoreUi(snap);
       paintDrawer(ctx);
@@ -14171,6 +14756,9 @@
     // Opening the app always starts on the Overview (Sai, 7 Dec, twice: the phone reopened the old tab on Sessions;
     // Chrome counts a restored tab as a refresh, and a saved shortcut can point at Sessions). Only a link to one
     // learner, session or dashboard list (#/learner/12) opens where it points. Coming back to a tab left open 30+ min too.
+    // Harsh 28 Dec: the first screen is the morning overview. "Home" = the person's first page (CEO overview for Admin and
+    // Viewer, the call list for Team members); the startup still writes #/overview and render() moves it once boot is in.
+    var homePending = false;
     const HOME_AFTER_MS = 30 * 60 * 1000;
     const startsHome = (hash, lastSeen, now, isOpen) => {
       const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -14180,13 +14768,13 @@
       return isOpen || !lastSeen || now - lastSeen > HOME_AFTER_MS;
     };
     (() => {
-      if (startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), true)) history.replaceState(null, "", "#/overview");
+      if (startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), true)) { history.replaceState(null, "", "#/overview"); homePending = true; }
       const seen = () => safeSet("fg_last_seen", String(Date.now()));
       seen();
       setInterval(() => { if (!document.hidden) seen(); }, 60_000);
       document.addEventListener("visibilitychange", () => {
         // Back to a tab left open for 30+ min: start on the Overview too
-        if (!document.hidden && startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), false)) navigate("#/overview");
+        if (!document.hidden && startsHome(location.hash, Number(safeGet("fg_last_seen")) || 0, Date.now(), false)) { homePending = true; navigate("#/overview"); }
         seen();
       });
     })();
@@ -14216,7 +14804,7 @@
     // Boot
     document.documentElement.setAttribute("data-theme", state.theme);
     if (!window.location.hash) {
-      history.replaceState(null, "", "#/overview");
+      history.replaceState(null, "", "#/overview"); homePending = true;
     }
     render();
 
