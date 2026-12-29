@@ -161,3 +161,11 @@ test("Silver buyer: an earlier flute doesn't make a new Silver buyer an old cust
   assert.deepEqual(["new", "razor", "free", "old", "near", "nosheet", "only", "days"].map(st), ["paid", "paid", "none", "already", "already", "already", "already", "paid"]);
   assert.ok(ix.ownE.has("free@x.in"), "a free Silver is owned, not bought");
 });
+
+test("Silver buyer: a flute buyer who got Silver free on the class day was not a customer at that class (29 Dec audit)", async () => {
+  const { buildBuyerIndex, paidState } = await import("../server/masterclass.js");
+  const P = "Professional Side Flute - A Scale Bamboo Flute · Upto FFC · Flute Foundation - Silver 0211";
+  const ix = buildBuyerIndex([{ email: "a@x.in", product: P, paymentDate: "2026-09-25", status: "paid" }], [{ email: "a@x.in", paid_on: "2026-09-27", amount: 0, paid_via: "Free coupon", coupon: "CBH" }]);
+  assert.equal(paidState([...(ix.byEmail.get("a@x.in") || [])], "2026-09-27").state, "none");
+  assert.deepEqual([...(ix.ownE.get("a@x.in") || [])], ["2026-09-27"], "owned from the sheet's day, not TagMango's flute day");
+});

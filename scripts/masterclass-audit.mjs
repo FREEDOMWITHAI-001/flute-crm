@@ -157,6 +157,9 @@ for (const key of keys) {
   const { row, people } = saved.get(key), ps = rawByKey.get(key);
   const c = f => ps.filter(f).length, nc = p => p.paid !== "already";
   console.log(`\n-- ${key}`);
+  if (process.env.AUDIT_WHO === key) { // AUDIT_WHO=<key>: print each person whose bought / already state differs from the page
+    for (const p of ps) { const s = people.find(x => (x.ids || []).some(i => p.keys.includes(i))); if (s && (s.paid || "none") !== p.paid) console.log(`   WHO ${p.keys.join(" ")} raw ${p.paid} · page ${s.paid || "none"}`); }
+  }
   // 1. raw recount vs the page
   eq(`${key} registered`, c(p => p.reg), row.registered);
   eq(`${key} came`, c(p => p.came), row.joined);

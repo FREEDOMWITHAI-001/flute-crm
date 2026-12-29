@@ -3357,10 +3357,14 @@
     @media (max-width: 560px) { .fg-tiles { gap: 12px; } .fg-n { font-size: 26px; } }
 
     .hub-tabs { background: none !important; border: 0 !important; border-bottom: 1px solid var(--border-subtle) !important; border-radius: 0 !important; padding: 0 !important; }
-    /* Phones: the page tabs stay, as a strip you swipe (Retention, Showcase invites and Setup had no way in) */
+    /* Phones: the page tabs wrap onto a second line, every tab in sight (Sai 29 Dec "clear screens", no sideways swipe) */
     @media (max-width: 860px) {
-      .hub-tabs { display: flex; margin: 2px -16px 0 !important; padding: 0 10px !important; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
-      .hub-tab { height: 44px; padding: 0 10px; font-size: 14px; }
+      .hub-tabs { display: flex; flex-wrap: wrap; overflow: visible; row-gap: 0; margin: 2px 0 0 !important; padding: 0 !important; }
+      .hub-tab { height: 40px; padding: 0 10px; font-size: 14px; }
+      /* switches and the date bar wrap too, in the same rounded look */
+      .gs-seg, .ceo-dates .gs-seg { flex-wrap: wrap; border-radius: 16px; max-width: 100%; }
+      .gs-seg button { padding: 6px 12px; }
+      .ceo-dates { gap: 8px; } .ceo-date input { max-width: 150px; }
     }
     .nav-pages { display: none; }
     .lw-pick, .lbl-s { display: none; }
@@ -3476,9 +3480,9 @@
       .dash-head > div:first-child p { display: none; }
       .dash-flute-h span { font-size: 11px; white-space: nowrap; }
       .dash-flute-h .dash-paid { font-size: 12px; padding: 2px 8px; }
-      .dash-head-r { width: calc(100% + 16px); margin-right: -16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 16px; }
+      .dash-head-r { width: 100%; flex-wrap: wrap; gap: 6px; } /* Sai 29 Dec: everything visible, no sideways swipe */
       .dash-head-r::-webkit-scrollbar { display: none; }
-      .dash-head-r .trust { flex-wrap: nowrap; gap: 6px; }
+      .dash-head-r .trust { flex-wrap: wrap; gap: 6px; }
       .dash-head-r .trust-i { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
       .dash-head-r > .btn { display: none; }
       .dash-flute-h { flex-wrap: wrap; }
@@ -3978,9 +3982,9 @@
 
     /* Kundan's review 21 Dec, section 13: the filter row - switch, period button, Filters button with a count, chips */
     .fb-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; }
-    .fb-seg { display: inline-flex; border: 1px solid #E0DACE; border-radius: 10px; background: #fff; padding: 2px; }
-    .fb-seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
-    .fb-seg button.on { background: #0A4434; color: #fff; font-weight: 600; }
+    .fb-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--bg-surface); padding: 3px; } /* the same look as every other switch (Sai 29 Dec) */
+    .fb-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .fb-seg button.on { background: var(--accent); color: #fff; }
     .fb-pop { position: relative; }
     .fb-btn { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid #E0DACE; border-radius: 10px; background: #fff; font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
     .fb-btn:hover { background: #FBF6EC; border-color: #C9BFAE; } .fb-btn:focus-visible { outline: 2px solid #0A4434; outline-offset: 2px; }
@@ -4008,7 +4012,7 @@
     .fb-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #E6F1EC; color: #0A4434; font-size: 12px; font-weight: 600; }
     .fb-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #0A4434; padding: 0 4px; }
     @media (max-width: 760px) {
-      .fb-row { flex-wrap: nowrap; overflow-x: auto; } .fb-seg button, .fb-btn { height: 44px; }
+      .fb-row { flex-wrap: wrap; } .fb-seg { flex-wrap: wrap; border-radius: 16px; } .fb-seg button, .fb-btn { height: 40px; }
       .fb-panel { position: fixed; inset: auto 0 0 0; top: 20vh; width: auto; max-height: none; border-radius: 16px 16px 0 0; }
       .fb-chips { flex-wrap: nowrap; overflow-x: auto; }
     }

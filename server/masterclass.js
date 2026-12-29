@@ -156,8 +156,10 @@ export function buildBuyerIndex(learners, sales = []) {
     if (l.status === "refunded") continue;
     if (l.product && !isSilverProduct(l.product)) continue; // a flute, Diamond or a free sign-up is not a Silver purchase (no product name: kept)
     const d = l.paymentDate || l.payment_date;
-    if (d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) { add(ownE, fixEmailTypos(l.email), d); add(ownP, phoneKey(l.phone), d); continue; }
+    // the sheet rows first when the person also holds another product (29 Dec audit: a flute bought on 25 Sep and Silver free on
+    // 27 Sep was "owned since 25 Sep", the TagMango date, so "already a customer" at the 27 Sep class; the sheet says 27 Sep)
     const mine = d && holdsOtherProduct(l.product) ? [...(rowsE.get(fixEmailTypos(l.email)) || []), ...(rowsP.get(phoneKey(l.phone)) || [])] : [];
+    if (!mine.length && d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) { add(ownE, fixEmailTypos(l.email), d); add(ownP, phoneKey(l.phone), d); continue; }
     if (mine.length) {
       for (const s of mine) {
         const free = freeCouponRow(s);
