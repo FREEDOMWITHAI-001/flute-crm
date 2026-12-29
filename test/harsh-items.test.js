@@ -9,7 +9,7 @@ import * as ceo from "../server/ceo.js";
 import { hidePhones, HIDDEN_PHONE } from "../server/privacy.js";
 import { pagesFor } from "../server/access.js";
 import { useGroup, usedAppSince, learnersInGosurila } from "../server/gosurila.js";
-import { sheetDate } from "../server/masterclass.js";
+import { sheetDate, buildBuyerIndex, paidState, holdsOtherProduct } from "../server/masterclass.js";
 import { runTool } from "../server/chat.js";
 
 let server, base, admin, team, viewer, teamId, batchId;
@@ -146,4 +146,18 @@ test("a bare number in a sheet's date cell is no date, not the year 45698", () =
   assert.equal(sheetDate("45698"), null);
   assert.equal(sheetDate("20/11/2026"), "2026-11-20");
   assert.equal(sheetDate("Nov 20, 2026 10:00"), "2026-11-20");
+});
+
+test("Silver buyer: an earlier flute doesn't make a new Silver buyer an old customer (29 Dec)", () => {
+  const FLUTE = "Straight Flute A Scale Premium Bamboo Flute · Upto FFC · Flute Foundation - Silver 0211", ONLY = "December Hackathon · Upto FFC · Flute Foundation - Silver 0211";
+  assert.ok(holdsOtherProduct(FLUTE) && !holdsOtherProduct(ONLY) && !holdsOtherProduct(""));
+  const L = (email, product, d = "2026-11-01") => ({ email: `${email}@x.in`, product, paymentDate: d, status: "paid" });
+  const R = (email, paid_on, o = {}) => ({ email: `${email}@x.in`, paid_on, amount: 6999, paid_via: "TagMango", coupon: "", ...o });
+  const ix = buildBuyerIndex([L("new", FLUTE), L("razor", FLUTE), L("free", FLUTE), L("old", FLUTE), L("near", FLUTE), L("nosheet", FLUTE), L("only", ONLY), L("days", FLUTE, "2026-12-19")], [
+    R("days", "2026-12-20"),
+    R("new", "2026-12-21"), R("razor", "2026-12-21", { amount: 0, paid_via: "Razorpay", coupon: "RAZOR" }), R("free", "2026-12-21", { amount: 0, coupon: "MAGICFAM" }),
+    R("old", "2025-05-01"), R("old", "2026-12-21"), R("near", "2026-11-02"), R("near", "2026-12-21"), R("only", "2026-12-21")]);
+  const st = e => paidState([...(ix.byEmail.get(`${e}@x.in`) || [])], "2026-12-20").state;
+  assert.deepEqual(["new", "razor", "free", "old", "near", "nosheet", "only", "days"].map(st), ["paid", "paid", "none", "already", "already", "already", "already", "paid"]);
+  assert.ok(ix.ownE.has("free@x.in"), "a free Silver is owned, not bought");
 });
