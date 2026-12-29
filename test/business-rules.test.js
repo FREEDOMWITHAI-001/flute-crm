@@ -396,9 +396,10 @@ test("RULE every name in a dashboard people list opens that learner (Sai, 7 Dec)
   assert.equal((trends.match(/learnerId: x\.p\.learnerId \?\? null/g) || []).length, 3, "every people list sends the learner id");
 });
 
-test("RULE phone menu: each flute holds its own pages; Setup once (Sai, 7 Dec)", () => {
-  assert.match(html, /onclick="openMenuFlute\('\$\{f\.phase\}'\)"/);
-  assert.match(html, /\$\{open \? `<div class="nt-pages">/);
+test("RULE flute picked on the Hackathon page, side by side like GoSurila; the menu lists the pages once (Sai 29 Dec)", () => {
+  assert.ok(html.includes('<div class="gs-top"><div class="gs-seg" role="group" aria-label="Flute">${FLUTES.map(f =>'), "Both / Straight / Side on the page");
+  assert.ok(!html.includes('class="flute-kids'), "no flutes in the side menu");
+  assert.ok(html.includes('return `<div class="nt-pages">${pages.map(t =>'), "phone menu: the pages once");
 });
 
 test("RULE phones hide explanation text and extra controls until the eye is tapped (Sai, 7 Dec)", () => {

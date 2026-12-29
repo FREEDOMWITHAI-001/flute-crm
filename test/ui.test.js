@@ -163,12 +163,6 @@ test("ui: 'How this list works' is folded until asked for", () => {
   assert.match(script, /toggleListHelp\(\) \{/);
 });
 
-test("ui: the Hackathon menu group opens and closes, and remembers it", () => {
-  assert.match(script, /<button class="nav-fold" onclick="toggleHackMenu\(\)"/);
-  assert.match(script, /<div class="flute-kids \$\{state\.hackMenuOpen \? "" : "closed"\}"/);
-  assert.match(script, /safeSet\("fg_hack_menu"/);
-});
-
 test("ui: Retention shows a plain summary and folds the week table behind a toggle", () => {
   assert.match(script, /\$\{retSummaryHtml\(weeks, side, paidN\)\}/);
   assert.match(script, /\$\{state\.retDetailOpen\[p\.fl\] \? "Hide week details" : "Show week details"\}/);

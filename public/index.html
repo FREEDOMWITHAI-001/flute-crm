@@ -3307,8 +3307,7 @@
     .grp-kids .nav-item.here { background: rgba(255, 255, 255, .8); color: #1F2D27; box-shadow: inset 0 0 0 1px var(--fg-maple-line); }
     .sidebar.collapsed .soon-groups { display: none; }
     /* Hackathon tabs */
-    .hub-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; scrollbar-width: none; margin-top: -4px; }
-    .hub-tabs::-webkit-scrollbar { display: none; }
+    .hub-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; scrollbar-width: none; margin-top: -4px; }    .hub-tabs::-webkit-scrollbar { display: none; }
     .hub-tab { height: 42px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
     @media (hover: hover) { .hub-tab:hover { color: var(--text-primary); } }
     .hub-tab.on { color: var(--accent-hover); font-weight: 600; border-bottom-color: var(--accent); }
@@ -4508,7 +4507,9 @@
           ${SETUP_PAGES.filter(sp => allowed.includes(sp.screen)).map(sp => `<button class="hub-tab ${screen === sp.screen ? "on" : ""}" ${screen === sp.screen ? 'aria-current="page"' : ""} onclick="navigate('${sp.hash}')">${esc(sp.label)}</button>`).join("")}
           ${allowed.includes("settings") ? `<button class="hub-tab" onclick="openWhatsAppSetup()" title="WhatsApp messages: one approved template per call list">Messages</button>` : ""}
         </nav>`;
+      // Sai 29 Dec: the flute picked on the page (side by side tabs), not in the side menu
       return `
+        <div class="gs-top"><div class="gs-seg" role="group" aria-label="Flute">${FLUTES.map(f => `<button class="${state.phase === f.phase ? "on" : ""}" aria-pressed="${state.phase === f.phase}" onclick="setFlute('${f.phase}', event)" title="${esc(f.hint)}">${esc(f.label)}</button>`).join("")}</div></div>
         <nav class="hub-tabs" aria-label="Hackathon">
           ${tabs.filter(t => t.id !== "setup").map(t => `<button class="hub-tab ${cur && cur.id === t.id ? "on" : ""}" ${cur && cur.id === t.id ? 'aria-current="page"' : ""} onclick="${t.go}">${esc(t.label)}</button>`).join("")}
         </nav>`;
@@ -13398,27 +13399,14 @@
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Hackathon</span>
                       </a>
-                      <button class="nav-fold" onclick="toggleHackMenu()" aria-expanded="${state.hackMenuOpen}" aria-label="${state.hackMenuOpen ? "Close" : "Open"} Hackathon groups" title="${state.hackMenuOpen ? "Close" : "Open"}">${iconSvg("chevronRight", 14)}</button>
                     </div>
-                    <div class="flute-kids ${state.hackMenuOpen ? "" : "closed"}" role="group" aria-label="Hackathon groups">
-                      ${FLUTES.map(f => `
-                        <button class="nav-sub ${hackOn && state.phase === f.phase ? "on" : ""}" ${hackOn && state.phase === f.phase ? 'aria-current="true"' : ""} onclick="setFlute('${f.phase}', event)" title="${esc(f.hint)}">
-                          <span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(f.label)}</span>
-                        </button>`).join("")}
-                    </div>
-                    <div class="nav-pages" role="group" aria-label="Hackathon flutes and pages">
+                    <div class="nav-pages" role="group" aria-label="Hackathon pages">
                       ${(() => {
-                        // Phones (Sai, 7 Dec): each flute holds its own pages, like the desktop menu; Setup once at the end
+                        // Sai 29 Dec: the flute is picked on the page (Both / Straight / Side side by side, like GoSurila), so the
+                        // menu lists Hackathon's pages once (phones); Settings is its own menu item (Sai 23 Dec)
                         const cur = hackOn ? activeHackTab(screen) : null;
                         const pages = HACK_TABS.filter(t => allowed.includes(t.need) && t.id !== "setup");
-                        return FLUTES.map(f => {
-                          const open = state.phase === f.phase;
-                          return `
-                          <button class="nt-flute ${open ? "open" : ""}" onclick="openMenuFlute('${f.phase}')" aria-expanded="${open}">
-                            <span class="nav-label">${esc(f.label)}</span>${iconSvg("chevronRight", 14)}
-                          </button>
-                          ${open ? `<div class="nt-pages">${pages.map(t => `<button class="nav-sub ${cur && cur.id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}</div>` : ""}`;
-                        }).join(""); // Settings is its own menu item now (Sai 23 Dec)
+                        return `<div class="nt-pages">${pages.map(t => `<button class="nav-sub ${cur && cur.id === t.id ? "on" : ""}" onclick="toggleMobileMenu(false); ${t.go}"><span class="dot" aria-hidden="true"></span><span class="nav-label">${esc(t.label)}</span></button>`).join("")}</div>`;
                       })()}
                     </div>
                     ${allowed.includes("gosurila") ? `
