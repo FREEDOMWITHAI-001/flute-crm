@@ -28,18 +28,23 @@ const TABLES = {
 export function buildCatalog(uploads = [], jobs = []) {
   const lv = l => { const m = String(l || "").match(/(\d+)\D+(\d+)/); return m ? Number(m[1]) * 1000 + Number(m[2]) : 0; };
   const sorted = [...uploads].sort((a, b) => lv(a.level) - lv(b.level) || (a.week ?? 0) - (b.week ?? 0) || (a.module_order ?? 0) - (b.module_order ?? 0) || (a.drill_order ?? 0) - (b.drill_order ?? 0));
-  const steps = [], seen = new Set(), exercises = new Map();
+  const steps = [], seen = new Set(), exercises = new Map(), modules = [];
   for (const u of sorted) {
+    const stepIds = [];
     for (const st of Array.isArray(u.steps) ? u.steps : []) {
       const id = st && typeof st === "object" ? st.id : st;
-      if (!id || seen.has(id)) continue;
+      if (!id) continue;
+      stepIds.push(String(id));
+      if (seen.has(id)) continue;
       seen.add(id);
-      steps.push({ id: String(id), name: (st && st.name) || u.display_name || String(id), module: u.display_name || "" });
+      steps.push({ id: String(id), name: (st && st.name) || u.display_name || String(id), module: u.display_name || "", level: u.level || "" });
     }
-    if (u.exercise_id && u.display_name) exercises.set(u.exercise_id, u.display_name);
+    if (u.exercise_id && u.display_name) exercises.set(u.exercise_id, { name: u.display_name, level: u.level || "" });
+    // Harsh 27 Dec (GoSurila Analytics > Modules): each module in course order with its level, for completion and "where students are"
+    if (u.display_name) modules.push({ name: u.display_name, level: u.level || "", ex: u.exercise_id || null, steps: stepIds });
   }
-  for (const j of jobs) if (j.exercise_id && j.display_name && !exercises.has(j.exercise_id)) exercises.set(j.exercise_id, j.display_name);
-  return { steps, exercises: [...exercises].map(([id, name]) => ({ id, name })) };
+  for (const j of jobs) if (j.exercise_id && j.display_name && !exercises.has(j.exercise_id)) exercises.set(j.exercise_id, { name: j.display_name, level: "" });
+  return { steps, exercises: [...exercises].map(([id, x]) => ({ id, name: x.name, level: x.level })), modules };
 }
 
 /** Scored recordings from both tables, one row per attempt: [{ key, student_id, created_at, score }]. */
@@ -149,7 +154,7 @@ export function summarize({ users, watched, evals, activity = [] }) {
     const k = a._id || `${a.user_id}|${a.day}`;
     if (seenAct.has(k)) continue;
     seenAct.add(k);
-    s.act.push([String(a.day).slice(0, 10), Math.round((a.engaged_min || 0) * 10) / 10]);
+    s.act.push([String(a.day).slice(0, 10), Math.round((a.engaged_min || 0) * 10) / 10, a.app_opens || 0]);
   }
   // One email can have more than one account (e.g. videos on one, recordings on the other): one person, so their
   // activity is added together — activated if any account is, videos and evaluations summed, earliest/latest dates kept
@@ -384,9 +389,9 @@ export function packSummary(byEmail, catalog = { steps: [], exercises: [] }) {
     active.push([email, s.activated ? 1 : 0, s.videos, s.evals, s.firstVideoAt, s.lastVideoAt, s.firstEvalAt, s.lastEvalAt, s.createdAt, s.accounts || 1, s.bestScore ?? null,
       (s.vids || []).map(([st, t]) => [stepIdx(st), toMin(t)]),
       (s.evs || []).map(([ex, sc, t]) => [exIdx(ex), sc, toMin(t)]),
-      (s.act || []).map(([d, m]) => [toDayNum(d), m])]);
+      (s.act || []).map(([d, m, o]) => [toDayNum(d), m, o || 0])]);
   }
-  return { v: 2, active, quiet, catalog: { steps, exercises } };
+  return { v: 3, active, quiet, catalog: { steps, exercises, modules: catalog.modules || [] } };
 }
 export function unpackSummary(p) {
   const byEmail = new Map();
@@ -399,7 +404,7 @@ export function unpackSummary(p) {
 // The one database row. LOCK_MIN: a refresh that died (e.g. Vercel stopped it) frees the lock after this long.
 const LOCK_MIN = 8;
 const FAIL_WAIT_MIN = 30; // after a failed read, the next try waits this long (audit 9 Dec)
-const SAVED_FORMAT = 2; // packSummary's v: 2 = with the analytics events and the catalog
+const SAVED_FORMAT = 3; // packSummary's v: 3 = + app opens and each module's level (29 Dec, Harsh's GoSurila Analytics)
 const dbStore = {
   async load() {
     const { q1 } = await import("./db.js");
@@ -505,3 +510,73 @@ export async function gosurilaNow({ force = false } = {}) {
 }
 
 export const _test = { cache, TABLES, dbStore };
+
+/**
+ * GoSurila Analytics the way Harsh's GoSurila panel shows it (his video, 27 Dec), for every GoSurila student (not one batch):
+ *  - yesterday vs an average day of the 7 days before: active learners (opened the app or recorded a take), average
+ *    session time (minutes / app opens), average time per learner per day, evaluations (scored takes), long-notes players;
+ *  - the last 30 days, day by day;
+ *  - each module in course order: of the learners who tried its exercise, how many reached 5 stars (score 100+), and the
+ *    change against the module before it (where people get stuck);
+ *  - takes to reach 5 stars per exercise; "needs a look" when learners usually need 3+ takes, or a quarter or more of its
+ *    learners (at least 5) tried 5+ times without 5 stars (Harsh's own rule on his panel);
+ *  - where students are: the level of the module of each learner's latest take (or latest video).
+ * Practice-button presses are not in GoSurila's read-only tables, so that row is null ("-").
+ */
+export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null } = {}) {
+  const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), nDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const yd = (() => { const y = nDay(dayN(today) - 1); return copyDay && nDay(dayN(copyDay) - 1) < y ? nDay(dayN(copyDay) - 1) : y; })(), yN = dayN(yd);
+  const istDay = t => Math.floor((t + 330) / 1440);
+  const steps = catalog.steps || [], exs = catalog.exercises || [], mods = catalog.modules || [];
+  const longEx = new Set(exs.map((x, i) => (/long\s*note/i.test(x.name || "") ? i : -1)).filter(i => i >= 0));
+  const per = new Map();
+  const at = d => { if (!per.has(d)) per.set(d, { active: new Set(), min: 0, opens: 0, minPeople: new Set(), evals: 0, long: new Set() }); return per.get(d); };
+  const byEx = new Map();
+  const lastLevel = new Map();
+  for (const [email, p] of byEmail) {
+    for (const [d, m, o] of p.a || []) { const x = at(d); x.active.add(email); x.min += m || 0; x.opens += o || 0; if (m > 0) x.minPeople.add(email); }
+    const ev = [...(p.e || [])].sort((a, b) => a[2] - b[2]);
+    for (const [ei, sc, t] of ev) {
+      const x = at(istDay(t)); x.active.add(email); x.evals++; if (longEx.has(ei)) x.long.add(email);
+      if (ei >= 0) { if (!byEx.has(ei)) byEx.set(ei, new Map()); const m = byEx.get(ei); if (!m.has(email)) m.set(email, []); m.get(email).push(sc); }
+    }
+    const lastEv = ev.at(-1), lastV = [...(p.v || [])].sort((a, b) => a[1] - b[1]).at(-1);
+    const lv = (lastEv && exs[lastEv[0]]?.level) || (lastV && steps[lastV[0]]?.level) || "";
+    if (lv) lastLevel.set(email, lv);
+  }
+  const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, long: x.long.size } : { active: 0, session: null, perDay: null, evals: 0, long: 0 }; };
+  const avg = k => { const v = []; for (let n = yN - 7; n < yN; n++) { const x = day(n)[k]; if (x != null) v.push(x); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const y = day(yN);
+  const rows = [
+    ["active", "Active learners", "People who opened the app or recorded a take"],
+    ["session", "Avg session time", "Time in the app per visit (minutes / app opens)"],
+    ["perDay", "Avg time per day", "Time in the app per learner per day, all visits"],
+    ["practice", "Practice plays", "Presses of the Practice button (not in GoSurila's read-only tables yet)"],
+    ["evals", "Evaluations", "Takes recorded and scored"],
+    ["long", "Long notes", "People who recorded a long-notes take"]
+  ].map(([k, label, help]) => ({ key: k, label, help, yesterday: k === "practice" ? null : y[k], avgWeek: k === "practice" ? null : avg(k) }));
+  const trend = []; for (let n = yN - 29; n <= yN; n++) trend.push({ day: nDay(n), ...day(n) });
+  const FIVE = 100;
+  const exRows = [...byEx].map(([ei, m]) => {
+    const takes = []; let reached = 0, stuck = 0;
+    for (const [, scores] of m) { const i = scores.findIndex(sc => typeof sc === "number" && sc >= FIVE); if (i >= 0) { reached++; takes.push(i + 1); } else if (scores.length >= 5) stuck++; }
+    takes.sort((a, b) => a - b);
+    const median = takes.length ? takes[Math.floor((takes.length - 1) / 2)] : null, tried = m.size;
+    return { name: exs[ei]?.name || "Exercise", level: exs[ei]?.level || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
+  }).sort((a, b) => Number(b.needsLook) - Number(a.needsLook) || b.tried - a.tried);
+  const meds = exRows.map(x => x.median).filter(x => x != null).sort((a, b) => a - b);
+  const exIdx = new Map(exs.map((x, i) => [x.id, i]));
+  let prev = null;
+  const modules = mods.filter(m => m.ex != null && exIdx.has(m.ex)).map(m => {
+    const x = byEx.get(exIdx.get(m.ex)) || new Map();
+    let done = 0; for (const [, sc] of x) if (sc.some(v => typeof v === "number" && v >= FIVE)) done++;
+    const pct = x.size ? (done / x.size) * 100 : null, drop = pct != null && prev != null ? pct - prev : null;
+    if (pct != null) prev = pct;
+    return { name: m.name, level: m.level, tried: x.size, done, pct, drop };
+  });
+  const levelOrder = [...new Set(mods.map(m => m.level).filter(Boolean))];
+  const lc = new Map(); for (const lv of lastLevel.values()) lc.set(lv, (lc.get(lv) || 0) + 1);
+  const levels = [...lc].sort((a, b) => (levelOrder.indexOf(a[0]) + 1 || 999) - (levelOrder.indexOf(b[0]) + 1 || 999)).map(([level, n]) => ({ level, students: n }));
+  return { yesterday: yd, week: { from: nDay(yN - 7), to: nDay(yN - 1) }, rows, trend, exercises: exRows, usualTakes: meds.length ? meds[Math.floor((meds.length - 1) / 2)] : null,
+    needLook: exRows.filter(x => x.needsLook).length, modules, levels, students: byEmail.size };
+}

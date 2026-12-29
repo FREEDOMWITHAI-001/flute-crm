@@ -228,31 +228,31 @@ export async function ceoBreakdown({ kind, from, to, market = null, key = null, 
   const DAY_COLS = [["day", "Day", "day"], ["meta", "Meta", "rs"], ["google", "Google", "rs"], ["spend", "Spend", "rs"], ["fbLeads", "Facebook leads", "n"], ["ytLeads", "YouTube leads", "n"], ["leads", "Leads", "n"], ["cpl", "Cost per lead", "rs"]];
   if (kind === "days") {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) throw Object.assign(new Error("from and to are needed"), { status: 400 });
-    return { columns: DAY_COLS, rows: await dayRows(from, to) };
+    return { columns: DAY_COLS, rows: await dayRows(from, to), from, to, market: mk };
   }
   if (kind === "mc") {
     const { rows } = await mcRows();
     const row = rows.find(r => r.key === key);
     if (!row) throw Object.assign(new Error("Masterclass not found"), { status: 404 });
     const sp = (await windowsSpend([groupOf(key)], rows.map(r => r.key))).get(groupOf(key));
-    if (!sp?.from) return { columns: DAY_COLS, rows: [] };
+    if (!sp?.from) return { columns: DAY_COLS, rows: [], from: row.day, to: row.day, market: row.market === "intl" ? "intl" : "india" };
     const m0 = row.market === "intl" ? "intl" : "india";
     const { rows: money } = await dailyMoney(sp.from, sp.to);
     const days = money.filter(r => r.market === m0).sort((a, b) => b.day.localeCompare(a.day)).map(x => {
       const spend = x.meta == null && x.google == null ? null : (x.meta || 0) + (x.google || 0), leads = x.fbLeads == null && x.ytLeads == null ? null : (x.fbLeads || 0) + (x.ytLeads || 0);
       return { day: x.day, meta: x.meta, google: x.google, spend, fbLeads: x.fbLeads, ytLeads: x.ytLeads, leads, cpl: ratio(spend, leads) };
     });
-    return { columns: DAY_COLS, rows: days };
+    return { columns: DAY_COLS, rows: days, from: sp.from, to: sp.to, market: m0 };
   }
   if (kind === "roas") {
     const { rows } = await mcRows();
     const a = from || addDays(today, -29), b = to || today;
     const keys = rows.filter(r => r.day >= a && r.day <= b).map(r => r.key);
-    if (!keys.length) return { columns: [], rows: [] };
+    if (!keys.length) return { columns: [], rows: [], from: a, to: b, market: mk };
     const rep = await roasReport(keys, rows.map(r => r.key), { src: "all" });
     const out = rep.groups.filter(g => !mk || g.market === mk).sort((x, y) => y.day.localeCompare(x.day))
       .map(g => ({ day: g.day, market: g.market === "intl" ? "International" : "India", spend: g.spend || null, revenue: g.revenue, buyers: g.buyers, roas: g.roas, open: g.open ? "still selling" : "" }));
-    return { columns: [["day", "Masterclass", "day"], ["market", "Market", "t"], ["spend", "Ads (its week)", "rs"], ["revenue", "Silver money", "rs"], ["buyers", "Buyers", "n"], ["roas", "ROAS", "x"], ["open", "", "t"]], rows: out };
+    return { columns: [["day", "Masterclass", "day"], ["market", "Market", "t"], ["spend", "Ads (its week)", "rs"], ["revenue", "Silver money", "rs"], ["buyers", "Buyers", "n"], ["roas", "ROAS", "x"], ["open", "", "t"]], rows: out, from: a, to: b, market: mk };
   }
   throw Object.assign(new Error("Unknown breakdown"), { status: 400 });
 }

@@ -13,7 +13,7 @@ import { weekday } from "./time.js";
 import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
-import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured } from "./gosurila.js";
+import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured, gosurilaAnalytics } from "./gosurila.js";
 import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
@@ -304,6 +304,8 @@ export function createApp() {
     out.app = g.data.funnel;
     out.rowCounts = g.data.rowCounts;
     out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople, catalog: g.data.catalog });
+    // Harsh's GoSurila Analytics (27 Dec): every GoSurila student, not only this batch
+    out.analytics = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null });
     // Names only (videos, exercises), for the labels of what a click opened
     out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: x.name })) };
     res.json(out);
@@ -1299,6 +1301,27 @@ async function masterclassAfter() {
   return afterRunning;
 }
 
+/**
+ * The daily job (Meta ads, Google spend + Suyash's Daily Stats leads, Razorpay / Cashfree, the lead sheets, new masterclasses
+ * from Zoom, the numbers saved again, Kit): once a day from 02:30 IST, the same job as /api/cron/masterclass. The day it last
+ * ran is kept in settings, so a restart does not run it twice and a server that was off runs it when it comes back.
+ * Read only on every outside service. Runs only where the hourly sync runs (LOCAL_SYNC=1).
+ */
+let dailyRunning = null;
+async function dailyJobIfDue(now = new Date()) {
+  if (dailyRunning) return dailyRunning;
+  const ist = new Date(now.getTime() + 330 * 60000), day = ist.toISOString().slice(0, 10);
+  if (ist.getUTCHours() * 60 + ist.getUTCMinutes() < 150) return null; // before 02:30 IST
+  const last = await q1(`SELECT value FROM settings WHERE key = 'daily_job_day'`).catch(() => null);
+  const lastDay = last ? (typeof last.value === "string" ? JSON.parse(last.value) : last.value) : null;
+  if (lastDay === day) return null;
+  await q(`INSERT INTO settings (key, value) VALUES ('daily_job_day', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify(day)]);
+  dailyRunning = masterclassJob({ full: true })
+    .then(out => { console.log("Daily masterclass job done", day); return out; })
+    .finally(() => { dailyRunning = null; });
+  return dailyRunning;
+}
+
 // The hourly sync in production is Supabase pg_cron calling /api/cron/sync. A server started on a laptop
 // (npm start) used to sync too, so two laptops + pg_cron ran it three times an hour against the same
 // database. Now a local server only syncs on its own when LOCAL_SYNC=1 is set (e.g. a laptop-only database).
@@ -1313,6 +1336,10 @@ function scheduleSync() {
     if (kit.kitConfigured()) kit.syncKit().catch(e => console.error("Kit sync failed:", e.message));
     // a masterclass that just finished: its numbers now, not the next morning (Harsh 28 Dec)
     masterclassAfter().catch(e => console.error("After-masterclass pull failed:", e.message));
+    // Sai 29 Dec "why you not added cron jobs": the daily job runs inside the server too, so no outside cron is needed
+    dailyJobIfDue().catch(e => console.error("Daily masterclass job failed:", e.message));
+    // GoSurila: a fresh copy every 2 hours even when nobody opens the page (read only)
+    if (gosurilaConfigured()) gosurilaNow().catch(() => {});
   };
   globalThis.__fgNextSyncAt = Date.now() + 60_000;
   setTimeout(() => { tick(); setInterval(tick, minutes * 60_000); }, 60_000);

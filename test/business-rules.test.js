@@ -1401,5 +1401,34 @@ test("RULE every number opens what is behind it (Sai 29 Dec): people for counts,
   // the Hackathon numbers on the CEO pages open the same people page as the Hackathon card
   assert.match(html, /window\.ceoHackPeople = \(batchId, flute, week\) =>/);
   // names open the person journey (as on Masterclass)
-  assert.match(html, /personLink\(p, esc\(cell\(c, p\[c\]\)/);
+  assert.ok(html.includes('c === "name" ? `<td class="cl-name">${personLink(p,'), "the name opens the journey");
+  assert.ok(html.includes(`class="cl-row" onclick="if (!event.target.closest('a')) { const h = personHash(`), "the whole row opens the journey");
+  assert.ok(html.includes('placeholder="Search name, email or phone"'), "every people list has a search and filters (Sai 29 Dec)");
+});
+
+test("RULE GoSurila Analytics like Harsh's panel (29 Dec): yesterday vs last week, 5-star completion per module, where students are", async () => {
+  const { gosurilaAnalytics } = await import("../server/gosurila.js");
+  const dn = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), min = iso => Math.round(Date.parse(iso) / 60000);
+  const catalog = { steps: [{ id: "s1", name: "Intro", level: "Foundation Level 1" }], exercises: [{ id: "e1", name: "Alankar", level: "Foundation Level 1" }, { id: "e2", name: "Long notes Sa", level: "Foundation Level 2" }],
+    modules: [{ name: "Alankar", level: "Foundation Level 1", ex: "e1", steps: [] }, { name: "Long notes Sa", level: "Foundation Level 2", ex: "e2", steps: [] }] };
+  const byEmail = new Map([
+    ["a@x.com", { a: [[dn("2026-12-28"), 30, 2]], e: [[0, 60, min("2026-12-28T05:00:00Z")], [0, 100, min("2026-12-28T05:10:00Z")], [1, 40, min("2026-12-28T06:00:00Z")]], v: [] }],
+    ["b@x.com", { a: [[dn("2026-12-28"), 10, 1], [dn("2026-12-25"), 20, 1]], e: [[0, 50, min("2026-12-25T05:00:00Z")]], v: [[0, min("2026-12-20T05:00:00Z")]] }]
+  ]);
+  const a = gosurilaAnalytics(byEmail, catalog, { today: "2026-12-29" });
+  const row = k => a.rows.find(x => x.key === k);
+  assert.equal(a.yesterday, "2026-12-28");
+  assert.equal(row("active").yesterday, 2);
+  assert.equal(row("session").yesterday, 40 / 3); // 40 minutes over 3 app opens
+  assert.equal(row("perDay").yesterday, 20);
+  assert.equal(row("evals").yesterday, 3);
+  assert.equal(row("long").yesterday, 1);
+  assert.equal(row("practice").yesterday, null, "not in GoSurila's read-only tables: shown as —, never 0");
+  assert.equal(row("active").avgWeek, 1 / 7); // one active day (25 Dec) in the 7 days before
+  // Alankar: 2 tried, 1 reached 5 stars on the 2nd take; Long notes: 1 tried, none
+  assert.deepEqual(a.modules.map(m => [m.name, m.tried, m.done, Math.round(m.pct)]), [["Alankar", 2, 1, 50], ["Long notes Sa", 1, 0, 0]]);
+  assert.equal(a.modules[1].drop, -50);
+  assert.equal(a.exercises.find(x => x.name === "Alankar").median, 2);
+  // where students are: a's latest take is Long notes (Level 2); b's latest take is Alankar (Level 1)
+  assert.deepEqual(a.levels, [{ level: "Foundation Level 1", students: 1 }, { level: "Foundation Level 2", students: 1 }]);
 });

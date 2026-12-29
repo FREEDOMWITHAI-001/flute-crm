@@ -4207,6 +4207,17 @@
     .ceo-table th:first-child, .ceo-table td:first-child { text-align: left; }
     .ceo-table tr.tot td { font-weight: 700; } .ceo-table tr.click { cursor: pointer; } .ceo-table tr.click:hover td { background: var(--bg-surface-hover); }
     button.mc-p-btn { font: inherit; font-size: 11.5px; background: none; border: 0; padding: 0; color: var(--text-muted); cursor: pointer; display: block; margin-left: auto; }
+    .ceo-bf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; } .ceo-bf label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .ceo-bf input { width: 150px; }
+    .gsa-t td small { display: block; } .gsa-chg { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; } .gsa-chg.up { color: #1f6b45; background: #E7F4EC; } .gsa-chg.down { color: #B42318; background: #FDECEA; }
+    .gsa-lv, .gsa-mod { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
+    .gsa-lv i, .gsa-mod i { height: 10px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .gsa-lv i b, .gsa-mod i b { display: block; height: 100%; background: #2457a6; border-radius: 999px; }
+    .gsa-mod span small { display: block; color: var(--text-muted); font-size: 11.5px; } .gsa-mod.drop span small { color: #B42318; } .gsa-mod.drop i b { background: #D9534F; } .gsa-lv em, .gsa-mod em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+    @media (max-width: 560px) { .gsa-mod { grid-template-columns: 1fr auto; } .gsa-mod i { grid-column: 1 / -1; grid-row: 2; } }
+    .cl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; } .cl-bar .search-input { flex: 1 1 220px; max-width: 320px; }
+    .cl-f { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .cl-f input { width: 84px; } .cl-f i { font-style: normal; }
+    .cl-hint { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; } .cl-table td.cl-name b { font-weight: 600; } .cl-row { cursor: pointer; } @media (hover: hover) { .cl-row:hover td { background: #F7F5EF; } }
+    .cl-min { min-width: 120px; } .cl-min i { display: inline-block; width: 70px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; margin-right: 8px; } .cl-min i b { display: block; height: 100%; background: #1f6b45; }
+    .cl-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; font-size: 12px; } .cl-tag.good { background: #E7F4EC; color: #1f6b45; } .cl-tag.info { background: #EAF1FB; color: #2457a6; }
     .ceo-table button.num { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
     .ceo-funnel { display: flex; flex-direction: column; gap: 6px; }
     .ceo-funnel .row { display: grid; grid-template-columns: 110px 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
@@ -8903,7 +8914,7 @@
     const GS_BLUE = "#2a78d6", GS_ORANGE = "#eb6834", GS_BLUE_LIGHT = "#9ec5f4", GS_ORANGE_LIGHT = "#f5b59b"; // Straight, Side (colour-blind checked)
     const GS_FLUTES = [["straight", "Straight Flute"], ["side", "Side Flute"]];
     const GS_FLUTE_PICK = [["both", "Both flutes"], ["straight", "Straight Flute"], ["side", "Side Flute"]];
-    const GS_TABS = [["summary", "Summary"], ["people", "People to help"], ["videos", "Videos"], ["evals", "Evaluations"], ["activity", "Activity"]];
+    const GS_TABS = [["analytics", "Analytics"], ["summary", "Summary"], ["people", "People to help"], ["videos", "Videos"], ["evals", "Evaluations"], ["activity", "Activity"]];
     const GS_WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const istDay = iso => new Date(Date.parse(iso) + 330 * 60000).toISOString().slice(0, 10);
     const fmtShortDay = iso => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -8913,7 +8924,7 @@
     // The same rule as a number, for the graphs (audit 9 Dec: a bar said 100% where the text said 99%)
     const gsPctNum = (a, b) => (!b ? 0 : a === b ? 100 : Math.min(99, Math.max(a > 0 ? 1 : 0, Math.round((a / b) * 100))));
     const gsAgo = n => (n == null ? "Never" : n === 0 ? "Today" : n === 1 ? "Yesterday" : `${fmtNum(n)} days ago`);
-    const gsState = () => (state.gs ||= { flute: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", tab: "summary", filter: "not_activated", limit: 50, q: "" });
+    const gsState = () => (state.gs ||= { flute: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", tab: "analytics", filter: "not_activated", limit: 50, q: "" });
     // A filter id → [label, test, one-line explanation]. Used by the chips and by every clickable number and bar.
     function gsFilterOf(id, d) {
       const cat = (d && d.catalog) || { steps: [], exercises: [] }, stageWord = Object.fromEntries((d && d.stages) || []);
@@ -10577,12 +10588,12 @@
         <nav class="hub-tabs gs-tabs" aria-label="GoSurila">
           ${GS_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="gsTab('${id}')">${esc(l)}</button>`).join("")}
         </nav>`;
-      html += ({ summary: gsSummaryHtml, people: gsPeopleHtml, videos: gsVideosHtml, evals: gsEvalsHtml, activity: gsActivityHtml }[st.tab] || gsSummaryHtml)(d, f);
+      html += ({ analytics: gsAnalyticsHtml, summary: gsSummaryHtml, people: gsPeopleHtml, videos: gsVideosHtml, evals: gsEvalsHtml, activity: gsActivityHtml }[st.tab] || gsSummaryHtml)(d, f);
       el.innerHTML = html;
       // On phones the chips swipe sideways: keep the chosen one in view after a redraw
       const onChip = el.querySelector(".gs-chips .gs-chip.on");
       if (onChip && onChip.parentElement.scrollWidth > onChip.parentElement.clientWidth) onChip.parentElement.scrollLeft = onChip.offsetLeft - onChip.parentElement.offsetLeft - 14;
-      gsDrawCharts(d, f);
+      if (st.tab === "analytics") gsDrawAnalytics(d); else gsDrawCharts(d, f);
     }
     // Big number tiles; each opens its people
     const gsTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, filter]) => `
@@ -10736,6 +10747,52 @@
       }));
       ctx.restore();
     } });
+    /**
+     * Analytics, laid out like Harsh's GoSurila panel (his video, 27 Dec): yesterday vs an average day last week, the last 30
+     * days, where students are, each module's 5-star completion with the drops, and the exercises that need a look.
+     * Every GoSurila student (the whole app), not only this batch.
+     */
+    function gsAnalyticsHtml(d) {
+      const a = d.analytics;
+      if (!a) return `<section class="card"><p class="muted" style="margin:0;">The analytics need a fresh GoSurila copy. Tap <b>Refresh now</b> above.</p></section>`;
+      const fmt = (k, v) => (v == null ? "—" : k === "session" || k === "perDay" ? `${(Math.round(v * 10) / 10).toFixed(1)} min` : fmtNum(Math.round(v)));
+      const chg = (y, w) => { if (y == null || !w) return "—"; const p = Math.round(((y - w) / w) * 100); return `<span class="gsa-chg ${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%</span>`; };
+      const maxL = Math.max(1, ...a.levels.map(x => x.students));
+      const st = gsState(), showAll = st.gsaAll, mods = a.modules, exs = showAll ? a.exercises : a.exercises.filter(x => x.needsLook);
+      return `
+        <p class="gs-say">The whole GoSurila app (${fmtNum(a.students)} students), not only this batch. Yesterday = ${esc(fmtDate(a.yesterday))}; last week = ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
+        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 8px;">Yesterday vs an average day last week</h3>
+          <div class="table-wrap"><table class="data-table gsa-t"><thead><tr><th>Measure</th><th class="num">Yesterday</th><th class="num">Average day last week</th><th class="num">Change</th></tr></thead>
+          <tbody>${a.rows.map(x => `<tr><td><b>${esc(x.label)}</b><small class="gs-sub">${esc(x.help)}</small></td><td class="num">${fmt(x.key, x.yesterday)}</td><td class="num">${fmt(x.key, x.avgWeek)}</td><td class="num">${chg(x.yesterday, x.avgWeek)}</td></tr>`).join("")}</tbody></table></div>
+        </section>
+        <div class="grid-2 gsa-two">
+          ${gsCard("Last 30 days", "Active learners and evaluations, day by day. Hover a day for the numbers.", "gsa-trend", 240)}
+          <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Where students are</h3><p class="gs-say">The level of each student's latest take (or latest video).</p>
+            ${a.levels.length ? a.levels.map(x => `<div class="gsa-lv"><span>${esc(x.level)}</span><i><b style="width:${Math.round((x.students / maxL) * 100)}%"></b></i><em>${fmtNum(x.students)}</em></div>`).join("") : '<p class="muted">No levels in the copy yet.</p>'}
+          </section>
+        </div>
+        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Modules: who reached 5 stars</h3>
+          <p class="gs-say">Each module in course order: of the learners who tried its exercise, how many reached 5 stars (100%+). <b class="text-red">Red</b> = 20+ points lower than the module before it: people get stuck here.</p>
+          ${mods.length ? mods.map(m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the module before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : Math.round(m.pct) + "%"} · ${fmtNum(m.done)} of ${fmtNum(m.tried)}</em></div>`).join("") : '<p class="muted">No modules with an exercise in the copy yet.</p>'}
+        </section>
+        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Takes to reach 5 stars</h3>
+          <p class="gs-say">Per exercise: how many takes learners needed for 5 stars. "Needs a look" when learners usually need 3+ takes, or a quarter or more of its learners (at least 5) tried 5+ times without 5 stars.</p>
+          <div class="gs-chips"><span class="gs-chip">Usually ${a.usualTakes ?? "—"} take${a.usualTakes === 1 ? "" : "s"} to reach 5 stars</span><button class="gs-chip ${showAll ? "" : "on"}" onclick="gsState().gsaAll = false; render()">${fmtNum(a.needLook)} exercises need a look</button><button class="gs-chip ${showAll ? "on" : ""}" onclick="gsState().gsaAll = true; render()">All ${fmtNum(a.exercises.length)}</button></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Exercise</th><th>Level</th><th class="num">Tried</th><th class="num">Reached 5 stars</th><th class="num">Usual takes</th><th class="num">5+ takes, no 5 stars</th></tr></thead>
+          <tbody>${exs.slice(0, 80).map(x => `<tr><td>${esc(x.name)}${x.needsLook ? ' <span class="tag-soft">needs a look</span>' : ""}</td><td>${esc(x.level)}</td><td class="num">${fmtNum(x.tried)}</td><td class="num">${fmtNum(x.reached)}</td><td class="num">${x.median ?? "—"}</td><td class="num">${fmtNum(x.stuck5)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">None.</td></tr>'}</tbody></table></div>
+        </section>
+        <p class="ceo-note">Evaluations count the scored takes GoSurila's read-only tables give us (points and server-scored takes, each take once). GoSurila's own panel counts every take in its sessions table, which is too big to read, so its number is higher. Practice-button presses are not in the read-only tables.</p>`;
+    }
+    function gsDrawAnalytics(d) {
+      const a = d.analytics, cv = document.getElementById("gsa-trend");
+      if (!a || !cv || typeof Chart === "undefined") return;
+      if (state.charts.gsaTrend) { try { state.charts.gsaTrend.destroy(); } catch (_) { /* gone */ } }
+      state.charts.gsaTrend = new Chart(cv, { type: "line", data: { labels: a.trend.map(x => shortDay(x.day)), datasets: [
+        { label: "Active learners", data: a.trend.map(x => x.active), borderColor: "#1f6b45", backgroundColor: "#1f6b45", pointRadius: 2, borderWidth: 2, yAxisID: "y" },
+        { label: "Evaluations", data: a.trend.map(x => x.evals), borderColor: "#2457a6", backgroundColor: "#2457a6", pointRadius: 2, borderWidth: 2, yAxisID: "y1" }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
+          scales: { y: { beginAtZero: true, title: { display: true, text: "Active" } }, y1: { beginAtZero: true, position: "right", grid: { display: false }, title: { display: true, text: "Evaluations" } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } } } } });
+    }
     function gsDrawCharts(d, f) {
       if (typeof Chart === "undefined") return;
       const grid = getCssVar("--chart-grid"), tick = getCssVar("--chart-tick");
@@ -10892,40 +10949,96 @@
     const cOpenAttr = (kind, seg, extra, title) => `ceoOpen('${kind}','${seg}','${encodeURIComponent(JSON.stringify(extra || {}))}','${encodeURIComponent(title || "")}')`;
     window.ceoListClose = () => { ceoS.list = null; render(); };
     /** A money number's rows (spend and leads per day, each masterclass's ROAS) in the same panel as a people list. */
+    const mkWord = m => (m === "india" ? "India" : m === "intl" ? "International" : "India + International");
+    window.ceoBreakDates = (a, b) => {
+      const L = ceoS.list; if (!L) return;
+      const from = a || document.getElementById("ceo-bf-from")?.value, to = b || document.getElementById("ceo-bf-to")?.value;
+      if (!from || !to) { showToast("Pick both dates", "error"); return; }
+      if (from > to) { showToast("From must be before To", "error"); return; }
+      const mk = (L.extra || {}).market ?? (L.seg === "mc" ? (String((L.extra || {}).key || "").startsWith("intl:") ? "intl" : "india") : "");
+      const kind = L.seg === "roas" ? "roas" : "days";
+      ceoS.list = { ...L, seg: kind, extra: { from, to, market: mk }, title: `${mkWord(mk)} · ${kind === "roas" ? "each masterclass" : "spend and leads per day"} · ${cDay(from)}–${cDay(to)}` };
+      render();
+    };
+    window.ceoBreakMk = mk => { const L = ceoS.list; if (!L) return; const d = document; const from = d.getElementById("ceo-bf-from")?.value, to = d.getElementById("ceo-bf-to")?.value; ceoS.list = { ...L, extra: { ...(L.extra || {}), market: mk } }; ceoBreakDates(from, to); };
     function ceoBreakHtml(L) {
       const qs = new URLSearchParams({ kind: L.seg, ...Object.fromEntries(Object.entries(L.extra || {}).filter(([, v]) => v != null && v !== "")) });
       const r = need("ceo:break:" + qs.toString(), () => getJSON("/api/ceo/breakdown?" + qs.toString()));
       const d = r.data, cols = d ? d.columns : [], rows = d ? d.rows : null;
       const fmt = (f, v) => (f === "day" ? cDay(v) : f === "rs" ? cRs(v) : f === "n" ? cN(v) : f === "x" ? cX(v) : v == null ? "" : String(v));
       window.ceoListCsv = () => { if (!rows) return; exportCSV(`ceo-${L.seg}.csv`, cols.map(c => c[1]), rows.map(x => cols.map(([k, , f]) => (f === "day" || f === "t" ? x[k] ?? "" : x[k] == null ? "" : Math.round(x[k] * 100) / 100)))); };
+      // date filters (Sai 29 Dec "add date filters here"): pick the days and the market; a masterclass's ad week becomes a plain
+      // date range once changed, and the money-per-masterclass list (roas) keeps its kind
+      const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), ago = n => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+      const f = d ? d.from : (L.extra || {}).from, t = d ? d.to : (L.extra || {}).to, m = d ? d.market || "" : (L.extra || {}).market || "";
+      const bar = `<div class="ceo-bf" role="group" aria-label="Dates">
+          <label>From <input type="date" class="select-control" id="ceo-bf-from" max="${today}" value="${esc(f || "")}"></label>
+          <label>To <input type="date" class="select-control" id="ceo-bf-to" max="${today}" value="${esc(t || "")}"></label>
+          <button class="btn btn-sm btn-primary" onclick="ceoBreakDates()">Show</button>
+          ${[["7", "Last 7 days", ago(6)], ["30", "Last 30 days", ago(29)], ["m", "This month", today.slice(0, 8) + "01"]].map(([, l, a]) => `<button class="btn btn-sm" onclick="ceoBreakDates('${a}', '${today}')">${l}</button>`).join("")}
+          ${cSeg([["", "Both"], ["india", "India"], ["intl", "International"]], m, "ceoBreakMk")}
+        </div>`;
       return `<section class="ceo-card ceo-list" id="ceo-list">
         <h3>${esc(L.title || "Breakdown")} ${rows ? `· ${cN(rows.length)} ${rows.length === 1 ? "row" : "rows"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${rows ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        ${bar}
         ${!rows ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !rows.length ? `<p class="muted">Nothing in this period.</p>` : `
         <div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(c[1])}</th>`).join("")}</tr></thead>
         <tbody>${rows.map(x => `<tr>${cols.map(([k, l, f]) => `<td data-label="${esc(l)}">${esc(fmt(f, x[k]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
       </section>`;
     }
+    /**
+     * The people behind a number (Sai 29 Dec "this page UI needs to change", "lack of filters"): a search, filters for what the
+     * list has (minutes, source, region, bought, showcase, sessions), the sort, columns with nothing in them hidden, and every
+     * row opens that person's journey (the same journey as on Masterclass). CSV = the filtered rows.
+     */
+    window.ceoLF = (k, v) => { (ceoS.listF ||= {})[k] = v; (state.pg ||= {}).ceol = 1; render();
+      if (k === "q") requestAnimationFrame(() => { const i = document.getElementById("cl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); };
     function ceoListHtml() {
       const L = ceoS.list;
       if (!L) return "";
       if (L.kind === "break") return ceoBreakHtml(L);
       const qs = new URLSearchParams({ kind: L.kind, seg: L.seg, ...Object.fromEntries(Object.entries(L.extra || {}).filter(([, v]) => v != null && v !== "")) });
       const key = "ceo:people:" + qs.toString();
+      if (ceoS.listKey !== key) { ceoS.listKey = key; ceoS.listF = {}; }
+      const F = ceoS.listF || {};
       const r = need(key, () => getJSON("/api/ceo/people?" + qs.toString()));
-      const ppl = r.data ? r.data.people : null;
-      const cols = ppl && ppl[0] ? Object.keys(ppl[0]) : ["name", "email", "phone"];
+      const all = r.data ? r.data.people : null;
       const head = { name: "Name", email: "Email", phone: "Phone", minutes: "Minutes", source: "Source", classes: "Masterclasses", region: "Region", sessions: "Sessions (60+ min)", showcase: "Came to a showcase", paid: "Bought" };
       const cell = (k, v) => k === "showcase" ? (v ? "Yes" : "No") : k === "paid" ? ({ paid: "Bought", already: "Already a customer", none: "No" }[v] || v || "") : v == null ? "" : String(v);
+      const has = k => all && all.some(p => p[k] != null && p[k] !== "");
+      const cols = all && all[0] ? Object.keys(all[0]).filter(c => c === "name" || has(c)) : ["name", "email", "phone"];
+      const opts = k => [...new Set((all || []).map(p => cell(k, p[k])).filter(Boolean))].sort();
+      const q = String(F.q || "").trim().toLowerCase();
+      let ppl = all ? all.filter(p => (!q || [p.name, p.email, p.phone].some(x => String(x || "").toLowerCase().includes(q)))
+        && (F.min == null || F.min === "" || (Number(p.minutes) || 0) >= Number(F.min))
+        && (F.max == null || F.max === "" || (Number(p.minutes) || 0) <= Number(F.max))
+        && ["source", "region", "paid", "showcase"].every(k => !F[k] || cell(k, p[k]) === F[k])) : null;
+      if (ppl && F.sort) { const [k, dir] = F.sort.split(":"); ppl = [...ppl].sort((x, y) => { const a1 = x[k], b1 = y[k]; const c = typeof a1 === "number" || typeof b1 === "number" ? (Number(a1) || 0) - (Number(b1) || 0) : String(a1 || "").localeCompare(String(b1 || "")); return dir === "d" ? -c : c; }); }
       const P = ppl ? pg("ceol", ppl, 100) : null;
+      const maxMin = Math.max(1, ...(all || []).map(p => Number(p.minutes) || 0));
       window.ceoListCsv = () => { if (!ppl) return; exportCSV(`ceo-${L.kind}-${L.seg}.csv`, cols.map(c => head[c] || c), ppl.map(p => cols.map(c => cell(c, p[c])))); };
+      const sel = (k, label) => has(k) && opts(k).length > 1 ? `<label class="cl-f"><span>${label}</span><select class="select-control" onchange="ceoLF('${k}', this.value)"><option value="">All</option>${opts(k).map(o => `<option ${F[k] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>` : "";
+      const sorts = [["", "As listed"], ...(has("minutes") ? [["minutes:d", "Most minutes"], ["minutes:a", "Fewest minutes"]] : []), ...(has("sessions") ? [["sessions:d", "Most sessions"]] : []), ...(has("classes") ? [["classes:d", "Most masterclasses"]] : []), ["name:a", "Name A–Z"]];
+      const on = !!(q || F.min || F.max || ["source", "region", "paid", "showcase"].some(k => F[k]));
+      const td = (p, c) => c === "name" ? `<td class="cl-name">${personLink(p, `<b>${esc(cell(c, p[c]) || p.email || p.phone || "—")}</b>`)}${p.email && !cols.includes("email") ? "" : ""}</td>`
+        : c === "minutes" ? `<td class="cl-min" data-label="Minutes"><i><b style="width:${Math.round(((Number(p.minutes) || 0) / maxMin) * 100)}%"></b></i><span>${esc(cell(c, p[c]))}</span></td>`
+        : c === "paid" ? `<td data-label="Bought"><span class="cl-tag ${p.paid === "paid" ? "good" : p.paid === "already" ? "info" : ""}">${esc(cell(c, p[c]))}</span></td>`
+        : `<td data-label="${esc(head[c] || c)}">${esc(cell(c, p[c]))}</td>`;
       return `<section class="ceo-card ceo-list" id="ceo-list">
-        <h3>${esc(L.title || "People")} ${ppl ? `· ${cN(ppl.length)} ${ppl.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
-        ${!ppl ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !ppl.length ? `<p class="muted">Nobody in this group.</p>` : `
-        <div id="pg-ceol"></div><div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(head[c] || c)}</th>`).join("")}</tr></thead>
-        <tbody>${P.rows.map(p => `<tr>${cols.map(c => `<td data-label="${esc(head[c] || c)}">${c === "name" ? personLink(p, esc(cell(c, p[c]) || p.email || p.phone || "—")) : esc(cell(c, p[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${pager("ceol", ppl.length, P, 100)}`}
+        <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${all.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        ${all && all.length ? `<div class="cl-bar">
+          <input class="search-input" id="cl-q" placeholder="Search name, email or phone" value="${esc(F.q || "")}" oninput="clearTimeout(window.__clT); const v = this.value; window.__clT = setTimeout(() => ceoLF('q', v), 250)">
+          ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="select-control" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="select-control" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
+          ${sel("source", "Source")}${sel("region", "Region")}${sel("paid", "Bought")}${sel("showcase", "Showcase")}
+          <label class="cl-f"><span>Sort</span><select class="select-control" onchange="ceoLF('sort', this.value)">${sorts.map(([v, l]) => `<option value="${v}" ${(F.sort || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          ${on ? `<button class="gs-link" onclick="ceoS.listF = {}; render()">Clear</button>` : ""}
+        </div>` : ""}
+        ${!all ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !all.length ? `<p class="muted">Nobody in this group.</p>` : !ppl.length ? `<p class="muted">Nobody matches these filters.</p>` : `
+        <p class="cl-hint">Tap a name for their whole journey: masterclasses, purchases, Hackathon classes, emails and GoSurila.</p>
+        <div id="pg-ceol"></div><div class="table-wrap"><table class="ceo-table cl-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(head[c] || c)}</th>`).join("")}</tr></thead>
+        <tbody>${P.rows.map(p => `<tr class="cl-row" onclick="if (!event.target.closest('a')) { const h = personHash(${esc(JSON.stringify(p.email || ""))}, ${esc(JSON.stringify(p.phone || ""))}); if (h && isAdmin()) navigate(h); }">${cols.map(c => td(p, c)).join("")}</tr>`).join("")}</tbody></table></div>${pager("ceol", ppl.length, P, 100)}`}
       </section>`;
     }
-
     function renderCeo(el, ctx) {
       const id = ctx.param || "";
       const page = CEO_PAGES.find(p => p.id === id);
