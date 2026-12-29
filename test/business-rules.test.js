@@ -1487,9 +1487,12 @@ test("RULE Flute dispatch (29 Dec check): a Combo is 2 flutes, no country = the 
   assert.equal(r.deliveredIndia, 1);
   const n = seg => rows.filter(segTest(seg, opt)).length;
   for (const v of r.vendors) {
-    assert.equal(n(`vendor:${v.vendor}:shipped`), v.shipped); assert.equal(n(`vendor:${v.vendor}:delivered`), v.delivered);
-    assert.equal(n(`vendor:${v.vendor}:onroad`), v.onRoad); assert.equal(n(`vendor:${v.vendor}:returned`), v.returned);
+    assert.equal(n(`vendor:${v.vendor}:shipped`), v.shipped); assert.equal(n(`vendor:${v.vendor}:sdel`), v.delivered);
+    assert.equal(n(`vendor:${v.vendor}:sroad`), v.onRoad); assert.equal(n(`vendor:${v.vendor}:returned`), v.returned);
+    assert.equal(n(`vendor:${v.vendor}:oldroad`), v.olderOnRoad);
+    assert.equal(v.shipped, v.delivered + v.onRoad + v.returned, "a vendor row adds up (Sai 29 Dec: the numbers must make sense)");
   }
+  for (const x of r.split) assert.equal(x.parcels, x.delivered + x.onRoad + x.returned, "a market row adds up");
   assert.equal(r.vendors.find(v => v.vendor === "Not set").returned, 1);
   for (const [st, c] of Object.entries(r.stages)) assert.equal(n("stage:" + st), c);
   r.aging.forEach((a, i) => assert.equal(n("age:" + i), a.parcels));

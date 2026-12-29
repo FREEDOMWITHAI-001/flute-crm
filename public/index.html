@@ -4247,6 +4247,10 @@
     .ceo-soon ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
     .ceo-access td input { width: 16px; height: 16px; } .ceo-access th { white-space: normal; min-width: 70px; text-align: center; } .ceo-access td { text-align: center; }
     .ceo-list { margin-bottom: 12px; border-color: var(--accent); }
+    .disp-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; } .disp-grp { border-top: 3px solid var(--c); padding-top: 8px; }
+    .disp-gh { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; } .disp-gh b { font-size: 14px; } .disp-gh span { font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+    .disp-st { display: grid; grid-template-columns: minmax(110px, 1.2fr) 1fr auto; gap: 8px; align-items: center; width: 100%; font: inherit; font-size: 13px; text-align: left; background: none; border: 0; padding: 5px 4px; border-radius: 6px; cursor: pointer; color: var(--text); }
+    .disp-st:hover { background: #F3F7F5; } .disp-st i { height: 8px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .disp-st i b { display: block; height: 100%; background: var(--c); border-radius: 999px; } .disp-st em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
     .ceo-pop { position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; overflow-y: auto; }
     .ceo-pop > .ceo-list { width: min(1100px, 100%); margin: 0; max-height: none; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
     body:has(.ceo-pop) { overflow: hidden; }
@@ -7070,7 +7074,7 @@
                 ${pg.rows.map(l => {
                   const att = l.weeks.slice(0, n).filter(w => w.status === "attended").length;
                   const held = l.weeks.slice(0, n).filter(w => !["upcoming", "none"].includes(w.status)).length;
-                  return `<tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="navigate('#/learner/${Number(l.id)}')"` : ""}>
+                  return `<tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="${whoGo(l, l.id)}"` : ""}>
                     <td class="name-cell" title="${esc(l.name)}">${esc(l.name)}</td>
                     <td class="tabular" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                     <td>${esc(l.region || "–")}</td>
@@ -7215,7 +7219,7 @@
                   const att = l.weeks.slice(0, n).filter(w => w.status === "attended").length;
                   const held = l.weeks.slice(0, n).filter(w => !["upcoming", "none"].includes(w.status)).length;
                   return `
-                  <tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="navigate('#/learner/${Number(l.id)}')"` : ""}>
+                  <tr class="${isAdmin() ? "clickable-row" : ""}" ${isAdmin() ? `onclick="${whoGo(l, l.id)}"` : ""}>
                     <td class="name-cell" title="${esc(l.name)}">${esc(l.name)}${l.lateStart ? '<span class="tag-soft">started late</span>' : ""}</td>
                     <td class="tabular" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                     <td>${esc(l.region || "–")}</td>
@@ -7604,7 +7608,7 @@
                       </td>
                       <td onclick="event.stopPropagation()">
                         ${p.learnerId != null
-                          ? `<a href="#/learner/${Number(p.learnerId)}" style="font-weight:600;">${esc(p.learnerName)}</a>`
+                          ? `<a href="${esc(whoHref({ email: p.zoomEmail }, p.learnerId))}" style="font-weight:600;">${esc(p.learnerName)}</a>`
                           : `<a href="#/review" class="badge badge-amber" style="text-decoration:none;">Unmatched → Review</a>`}
                       </td>
                       <td class="num">${addMinutesToTime(s.startTime, p.firstJoinOffset)}</td>
@@ -7778,7 +7782,7 @@
               <thead><tr>${emTickTh("cust")}<th class="cust-name">Name</th><th>Phone</th><th class="cust-email">Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
-                  <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
+                  <tr class="clickable-row" data-hash="${esc(whoHref(r, r.id))}" onclick="navigate(this.dataset.hash)">
                     ${emTickTd("cust", r.id)}<td class="cust-name"><a href="${whoHref(r, r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
                     <td class="cust-email"><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
@@ -7794,7 +7798,7 @@
           </div>
           <div class="cust-cards" role="list">
             ${d.rows.map(r => { const tel = String(r.phone || "").replace(/[^\d+]/g, ""); return `
-              <div class="cust-card" role="listitem" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
+              <div class="cust-card" role="listitem" data-hash="${esc(whoHref(r, r.id))}" onclick="navigate(this.dataset.hash)">
                 <div class="cc-main">
                   <b>${esc(r.name || "Unnamed")}</b>
                   <span>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'} ${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : ""} ${r.batchType === "Repeat" ? '<span class="tag-soft" title="Did Straight Flute in an earlier batch and is doing it again">Doing again</span>' : ""}</span>
@@ -7936,7 +7940,7 @@
                   const score = Number(l.regularityScore) || 0;
                   const scoreCls = score >= 90 ? "" : (score >= 50 ? "slate" : "amber");
                   return `
-                    <tr class="clickable-row ${l.status === "refunded" ? "row-muted" : ""}" onclick="navigate('#/learner/${Number(l.id)}')">
+                    <tr class="clickable-row ${l.status === "refunded" ? "row-muted" : ""}" onclick="${whoGo(l, l.id)}">
                       <td onclick="event.stopPropagation()">
                         <input type="checkbox" aria-label="Select ${esc(l.name)} (${esc(l.phase)})" data-rk="${esc(l.rowKey)}" ${f.selected.has(l.rowKey) ? "checked" : ""} onchange="toggleLearnerSelect(this.dataset.rk, this.checked)" />
                       </td>
@@ -7972,7 +7976,7 @@
 
         <div class="mobile-cards-only">
           ${shown.map(l => `
-            <div class="mobile-card" role="link" tabindex="0" onclick="navigate('#/learner/${Number(l.id)}')" onkeydown="if(event.key==='Enter')navigate('#/learner/${Number(l.id)}')">
+            <div class="mobile-card" role="link" tabindex="0" onclick="${whoGo(l, l.id)}" onkeydown="if(event.key==='Enter'){${whoGo(l, l.id)}}">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div style="min-width:0;">
                   <div style="font-weight:600;word-break:break-word;">${esc(l.name)}</div>
@@ -8010,6 +8014,8 @@
     /** One journey for everyone (Sai 29 Dec "the lead journey must be the same as in the Masterclass tab"): a name opens the
      *  person journey by email / phone; the learner profile only when neither is known. */
     const whoHref = (x, learnerId) => (isAdmin() && personHash(x.email, x.phone)) || (learnerId != null ? `#/learner/${Number(learnerId)}` : "");
+    // a row tap opens the same journey (Sai 29 Dec "the lead journey everywhere, the same UI")
+    const whoGo = (x, learnerId) => `navigate('${String(whoHref(x, learnerId) || "").replace(/'/g, "%27")}')`;
     function personLink(p, text) {
       const h = isAdmin() ? personHash(p.email, p.phone) : "";
       return h ? `<a class="nm" href="${h}" onclick="event.stopPropagation()" title="See ${esc(p.name || "this person")}'s journey">${text}</a>` : text;
@@ -10724,7 +10730,7 @@
             <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("gs", "gsEmailSend()")}</div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("gs")}<th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
-            <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
+            <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button')){${whoGo(p, p.learnerId)}}" title="Open ${esc(p.name || "this learner")}">
               ${emTickTd("gs", p.learnerId)}<td class="gs-c-name"><a href="${whoHref(p, p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
               <td class="gs-c-ph">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${both ? `<td data-l="Flute">${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
@@ -10828,7 +10834,14 @@
       return `${ceoS.list && ceoS.list.page === "@gosurila" ? ceoListHtml() : ""}
         ${cDates("Yesterday")}
         <p class="gs-say">The whole GoSurila app (${go(fmtNum(a.students), "all", "Every GoSurila student", "gs-link")} students), not only this batch · ${a.picked ? "the To date" : "yesterday"} ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
-        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}${a.picked ? ` · ${esc(fmtDate(a.yesterday))}` : ""}</span><b>${x.yesterday == null || x.key === "practice" ? fmt(x.key, x.yesterday) : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)} ${weekWord}`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
+        ${(() => {
+          // Sai 29 Dec "don't show cards like this": one compact table, the day against an average day of the week before;
+          // a measure with no data (Practice plays, Long notes when no exercise is called long notes) is left out, not shown as "—"
+          const shown = a.rows.filter(x => x.key !== "practice" && (x.yesterday != null || x.avgWeek != null));
+          return `<section class="card gsa-cmp"><div class="table-wrap"><table class="data-table"><thead><tr><th></th><th class="num">${a.picked ? esc(fmtDate(a.yesterday)) : `Yesterday · ${esc(fmtDate(a.yesterday))}`}</th><th class="num">Average day, ${esc(weekWord)}</th><th class="num">Change</th></tr></thead>
+            <tbody>${shown.map(x => `<tr title="${esc(x.help)}"><td>${esc(x.label)}</td><td class="num"><b>${x.yesterday == null ? "—" : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b></td><td class="num">${x.avgWeek == null ? "—" : go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)}</td><td class="num">${chg(x.yesterday, x.avgWeek) || "—"}</td></tr>`).join("")}</tbody></table></div>
+            <p class="gs-say" style="margin:6px 0 0;">Practice-button presses are not in GoSurila's read-only data, so they are not shown.</p></section>`;
+        })()}
         <div class="gsa-two">
           ${gsCard(a.picked ? `30 days up to ${fmtDate(a.yesterday)}` : "Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
           <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p>
@@ -11012,7 +11025,8 @@
      * One date filter for the pages (Sai 29 Dec "in every page we need a date filter"): presets or From / To, kept while
      * moving between pages. null = the page's own default (shown first). rangeQ() = the query string for the APIs.
      */
-    const RANGE_PRESETS = [["mtd", "This month"], ["lm", "Last month"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]];
+    // Sai 29 Dec: "Last 30 days" and "This month" are nearly the same, so one of them (This month; Dispatch keeps its Last 30 days default)
+    const RANGE_PRESETS = [["mtd", "This month"], ["lm", "Last month"], ["7", "Last 7 days"], ["90", "Last 90 days"]];
     const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     const dAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     function rangeOfPreset(p, today = istToday()) {
@@ -11630,7 +11644,7 @@
       const mk = ceoS.dispMk || "", per = "30", tab = ceoS.dispTab || "dispatch", R = ceoS.range, dx = R ? { from: R.from, to: R.to } : { days: per };
       const r = need(`ceo:disp:${mk}:${R ? rangeQ() : per}`, () => getJSON(`/api/ceo/dispatch?${R ? rangeQ() : "days=" + per}${mk ? "&market=" + mk : ""}`));
       const d = r.data;
-      const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}`) + cDates("Last 30 days", RANGE_PRESETS.filter(([k]) => k !== "30"));
+      const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}`) + cDates("Last 30 days", RANGE_PRESETS.filter(([k]) => k !== "mtd"));
       if (!d) { el.innerHTML = head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`; return; }
       const ex = { ...dx, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
       const o = (seg, title) => cOpenAttr("disp", seg, ex, title);
@@ -11649,15 +11663,28 @@
         </div>
         ${d.deliveredNoDate ? `<p class="ceo-note" style="margin:-4px 0 12px"><button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> more order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in this period with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the deliveries.</p>` : ""}
         <div class="ceo-grid2">
-          <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Parcels delivered</th><th>Parcels on the road</th></tr></thead>
-            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { ...dx, market: x.market }, `${cN(x.shipped)} flutes in ${cN(x.parcels)} parcels · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { ...dx, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { ...dx, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
+          <section class="ceo-card"><h3>Shipment split</h3><p class="sub">The parcels shipped in ${per0} and where they are now: parcels = delivered + on the road + returned. Older = shipped before these dates, still on the road.</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes</th><th>Parcels</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Older, on the road</th></tr></thead>
+            <tbody>${d.split.map(x => { const sb = (v, seg, what) => `<button class="num" onclick="${cOpenAttr("disp", seg, { ...dx, market: x.market }, `${mkN(x.market)} · ${what}`)}">${cN(v)}</button>`;
+              return row([mkN(x.market), sb(x.shipped, "shipped", `${cN(x.shipped)} flutes in ${cN(x.parcels)} parcels shipped ${per0}`), sb(x.parcels, "shipped", `parcels shipped ${per0}`), sb(x.delivered, "sdel", `shipped ${per0}, delivered`), sb(x.onRoad, "sroad", `shipped ${per0}, still on the road`), sb(x.returned, "returned", `shipped ${per0}, returned`), sb(x.olderOnRoad, "oldroad", `shipped before ${per0}, still on the road`)]); }).join("")}</tbody></table></div></section>
           <section class="ceo-card"><h3>Transit aging</h3><p class="sub">Parcels on the road now, by days since the shipping date${d.noShipDate ? ` · ${cN(d.noShipDate)} have no shipping date` : ""}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th></tr></thead>
             <tbody>${d.aging.map((x, i) => row([`${x.from}${x.to == null ? "+" : "–" + x.to} days`, nb(x.parcels, "age:" + i, `On the road ${x.from}${x.to == null ? "+" : "–" + x.to} days`)])).join("")}</tbody></table></div></section>
         </div>
-        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Each vendor (the order's suggested vendor; "Not set" = no vendor typed on the order): parcels shipped and delivered in ${per0}, on the road now, returns, and the usual days from shipping to delivery.</p>
-          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Parcels shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Usual days to deliver</th></tr></thead>
-          <tbody>${d.vendors.map(v => row([esc(v.vendor), nb(v.shipped, `vendor:${v.vendor}:shipped`, `${v.vendor} · shipped · ${per0}`), nb(v.delivered, `vendor:${v.vendor}:delivered`, `${v.vendor} · delivered · ${per0}`), nb(v.onRoad, `vendor:${v.vendor}:onroad`, `${v.vendor} · on the road now`), nb(v.returned, `vendor:${v.vendor}:returned`, `${v.vendor} · returned (shipped in ${per0})`), v.medianDays == null ? "—" : nb(v.medianDays, `vendor:${v.vendor}:delivered`, `${v.vendor} · delivered · ${per0} (see Days on the way)`)])).join("") || row(['<span class="muted">No vendor in this period.</span>', "", "", "", "", ""])}</tbody></table></div></section>
-        <section class="ceo-card"><h3>Every stage now</h3><div class="ceo-chips">${Object.entries(d.stages).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="gs-chip" onclick="${o("stage:" + k, `Stage now: ${k || "No stage"}`)}">${esc(k || "No stage")} <b>${cN(n)}</b></button>`).join("")}</div></section>` : `
+        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Each vendor (the order's suggested vendor; "Not set" = no vendor typed on the order): the parcels shipped in ${per0} and where they are now (shipped = delivered + on the road + returned), the usual days from shipping to delivery, and older parcels still on the road.</p>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Parcels shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Usual days to deliver</th><th>Older, on the road</th></tr></thead>
+          <tbody>${d.vendors.map(v => row([esc(v.vendor), nb(v.shipped, `vendor:${v.vendor}:shipped`, `${v.vendor} · shipped ${per0}`), nb(v.delivered, `vendor:${v.vendor}:sdel`, `${v.vendor} · shipped ${per0}, delivered`), nb(v.onRoad, `vendor:${v.vendor}:sroad`, `${v.vendor} · shipped ${per0}, still on the road`), nb(v.returned, `vendor:${v.vendor}:returned`, `${v.vendor} · shipped ${per0}, returned`), v.medianDays == null ? "—" : nb(v.medianDays, `vendor:${v.vendor}:sdel`, `${v.vendor} · shipped ${per0}, delivered (see Days on the way)`), nb(v.olderOnRoad, `vendor:${v.vendor}:oldroad`, `${v.vendor} · shipped before ${per0}, still on the road`)])).join("") || row(['<span class="muted">No vendor in this period.</span>', "", "", "", "", "", ""])}</tbody></table></div></section>
+        ${(() => {
+          // Sai 29 Dec "we can have this better": the stages in the order an order moves, grouped, each with a bar and its share
+          const G = [["Before shipping", ["Awaiting Address", "Awaiting Shipping Payment", "Confirm Orders", "Vendor Verified", "Draft"], "#2457a6"], ["On the road", ["Shipped"], "#b8641f"],
+            ["Delivered", ["Delivered"], "#1f6b45"], ["Stopped", ["Returned", "Refund Requested", "Refunded", "Cancelled", "Incompatible"], "#b42318"]];
+          const all = Object.values(d.stages).reduce((t, n) => t + n, 0) || 1, known = new Set(G.flatMap(g => g[1]));
+          const other = Object.keys(d.stages).filter(k => !known.has(k));
+          if (other.length) G.push(["Other", other, "#94a3b8"]);
+          const max = Math.max(1, ...Object.values(d.stages));
+          return `<section class="ceo-card"><h3>Every stage now</h3><p class="sub">All ${cN(all)} orders, in the order they move · tap a number for its orders</p><div class="disp-flow">${G.map(([g, ks, col]) => {
+            const rows = ks.filter(k => d.stages[k]), tot = rows.reduce((t, k) => t + d.stages[k], 0);
+            return rows.length ? `<div class="disp-grp" style="--c:${col}"><div class="disp-gh"><b>${esc(g)}</b><span>${cN(tot)} · ${Math.round((tot / all) * 100)}%</span></div>${rows.map(k => `<button class="disp-st" onclick="${o("stage:" + k, `Stage now: ${k}`)}"><span>${esc(k)}</span><i><b style="width:${Math.max(1, Math.round((d.stages[k] / max) * 100))}%"></b></i><em>${cN(d.stages[k])}</em></button>`).join("")}</div>` : "";
+          }).join("")}</div></section>`;
+        })()}` : `
         <section class="ceo-card"><h3>Vendor bills</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
           <p class="muted">The vendor bills live in the billing Google Sheet from the vendor dashboard. Its link and secret are in the env you shared; reading it is the next step.</p>
           <div class="ceo-bar" style="margin:0"><button class="btn btn-sm" onclick="ceoDispTpl('bills')">${iconSvg("download", 14)} Vendor bills template (CSV)</button></div></section>`}`;
@@ -11831,7 +11858,7 @@
         <aside class="pv" aria-label="Learner preview">
           <div class="pv-head">
             <div class="pv-top">
-              <h2>${isAdmin() ? `<a href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</h2>
+              <h2>${isAdmin() ? `<a href="${esc(whoHref(l, l.id))}">${esc(l.name)}</a>` : esc(l.name)}</h2>
               <button class="icon-btn" onclick="setListsPreview(null)" aria-label="Close preview">${iconSvg("x", 14)}</button>
             </div>
             <div class="pv-sub">${l.weeksAttended ? `${statusBadge(l.status)} ` : ""}${regularityChip(l.regularityScore, l.weeksAttended, l.heldWeeks)} <span>${l.phase ? esc(fluteLabel(l.phase)) : ""}</span></div>
@@ -13068,7 +13095,7 @@
         pane.dataset.for = String(id);
         pane.innerHTML = `<div class="wa-chat-head"></div><div class="wa-banner-slot"></div><div class="wa-msgs" aria-live="polite"></div><div class="wa-compose-slot"></div>`;
       }
-      const prof = t.learnerId && canAccessHash("#/learner") ? `<a href="#/learner/${Number(t.learnerId)}">Open learner profile</a>` : "";
+      const prof = isAdmin() && personHash("", t.phone) ? `<a href="${esc(personHash("", t.phone))}">Open journey</a>` : t.learnerId && canAccessHash("#/learner") ? `<a href="#/learner/${Number(t.learnerId)}">Open learner profile</a>` : "";
       pane.querySelector(".wa-chat-head").innerHTML = `${back}<span class="wa-av" aria-hidden="true">${waInitial(t.name)}</span>
         <div style="min-width:0;flex:1;"><h2>${esc(waName(t))}</h2>
         <div class="wa-sub"><span>${esc(waPhoneShow(t.phone))}</span>${t.waiting ? `<span class="wa-wait ${waitGrade(t.pendingSince)}">${esc(waitText(t.pendingSince))}</span>` : ""}${!t.isLearner ? `<span class="wa-tag">Not a learner</span>` : ""}${prof}</div></div>`;

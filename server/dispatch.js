@@ -135,7 +135,12 @@ export function segTest(seg, { from, to, today }) {
     onroad: r => r.stage === "Shipped",
     returned: r => r.stage === "Returned" && inP(r.ship_date),
     // moved to Delivered with no delivery date typed: not in the deliveries (the date is unknown); the stage moved in the period
-    nodate: r => r.stage === "Delivered" && !r.delivery_date && inP(r.stage_day)
+    nodate: r => r.stage === "Delivered" && !r.delivery_date && inP(r.stage_day),
+    // Sai 29 Dec "the numbers do not make sense": what happened to the parcels SHIPPED in the dates (so a row adds up:
+    // shipped = delivered + on the road + returned), and the older parcels still on the road (shipped outside the dates)
+    sdel: r => r.stage === "Delivered" && inP(r.ship_date),
+    sroad: r => r.stage === "Shipped" && inP(r.ship_date),
+    oldroad: r => r.stage === "Shipped" && !inP(r.ship_date)
   };
   if (T[seg]) return T[seg];
   if (/^age:\d$/.test(seg)) {
@@ -144,7 +149,7 @@ export function segTest(seg, { from, to, today }) {
     return r => { const d = daysBetween(r.ship_date, today); return r.stage === "Shipped" && d != null && d >= a && (b == null || d <= b); };
   }
   if (seg.startsWith("stage:")) { const st = seg.slice(6); return r => (r.stage || "") === st; }
-  const m = seg.match(/^vendor:(.*):(shipped|delivered|onroad|returned)$/);
+  const m = seg.match(/^vendor:(.*):(shipped|delivered|onroad|returned|sdel|sroad|oldroad)$/);
   if (m) { const t = T[m[2]]; return r => (r.vendor || "Not set") === m[1] && t(r); }
   return null;
 }
@@ -163,18 +168,21 @@ export function dispatchReport(rows, { from, to, market = null, today = istDate(
   const shipped = of("shipped"), delivered = of("delivered"), onRoad = of("onroad");
   const split = ["india", "intl"].filter(m => !mk || m === mk).map(m => {
     const s = shipped.filter(r => r.market === m);
-    return { market: m, shipped: units(s), parcels: s.length, delivered: delivered.filter(r => r.market === m).length, outstanding: onRoad.filter(r => r.market === m).length };
+    const mm = a => a.filter(r => r.market === m).length;
+    return { market: m, shipped: units(s), parcels: s.length, delivered: mm(of("sdel")), onRoad: mm(of("sroad")), returned: mm(of("returned")), olderOnRoad: mm(of("oldroad")) };
   });
   const aging = BANDS.map(([a, b], i) => ({ from: a, to: b, parcels: of("age:" + i).length }));
   const vendors = new Map();
   for (const r of R) {
     const v = r.vendor || "Not set";
-    if (!vendors.has(v)) vendors.set(v, { vendor: v, shipped: 0, delivered: 0, onRoad: 0, returned: 0, days: [] });
+    if (!vendors.has(v)) vendors.set(v, { vendor: v, shipped: 0, delivered: 0, onRoad: 0, returned: 0, olderOnRoad: 0, days: [] });
     const x = vendors.get(v);
+    // the vendor row follows its parcels shipped in the dates: shipped = delivered + on the road + returned
     if (t("shipped")(r)) x.shipped++;
-    if (t("delivered")(r)) { x.delivered++; const d = daysBetween(r.ship_date, r.delivery_date); if (d != null && d >= 0) x.days.push(d); }
-    if (t("onroad")(r)) x.onRoad++;
+    if (t("sdel")(r)) { x.delivered++; const d = daysBetween(r.ship_date, r.delivery_date); if (d != null && d >= 0) x.days.push(d); }
+    if (t("sroad")(r)) x.onRoad++;
     if (t("returned")(r)) x.returned++;
+    if (t("oldroad")(r)) x.olderOnRoad++;
   }
   const med = a => { const s = [...a].sort((p, q2) => p - q2); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
   const stages = {}; for (const r of R) stages[r.stage] = (stages[r.stage] || 0) + 1;
@@ -182,7 +190,7 @@ export function dispatchReport(rows, { from, to, market = null, today = istDate(
     from, to, market: mk, shipped: units(shipped), shippedParcels: shipped.length, combos: shipped.filter(r => unitsOf(r) === 2).length,
     deliveredIndia: delivered.filter(r => r.market === "india").length, deliveredIntl: delivered.filter(r => r.market === "intl").length,
     deliveredNoDate: of("nodate").length, undelivered: onRoad.length, split, aging, noShipDate: onRoad.filter(r => !r.ship_date).length,
-    vendors: [...vendors.values()].filter(v => v.shipped || v.delivered || v.onRoad || v.returned).map(({ days: d, ...v }) => ({ ...v, medianDays: med(d) })).sort((a, b) => b.shipped - a.shipped),
+    vendors: [...vendors.values()].filter(v => v.shipped || v.olderOnRoad).map(({ days: d, ...v }) => ({ ...v, medianDays: med(d) })).sort((a, b) => b.shipped - a.shipped),
     stages, deliveryDays: med(delivered.map(r => daysBetween(r.ship_date, r.delivery_date)).filter(d => d != null && d >= 0))
   };
 }
