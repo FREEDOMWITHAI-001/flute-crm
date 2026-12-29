@@ -4214,7 +4214,7 @@
     .gsa-mod span small { display: block; color: var(--text-muted); font-size: 11.5px; } .gsa-mod.drop span small { color: #B42318; } .gsa-mod.drop i b { background: #D9534F; } .gsa-lv em, .gsa-mod em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
     @media (max-width: 560px) { .gsa-mod { grid-template-columns: 1fr auto; } .gsa-mod i { grid-column: 1 / -1; grid-row: 2; } }
     .cl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; } .cl-bar .search-input { flex: 1 1 220px; max-width: 320px; }
-    .cl-f { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .cl-f input { width: 84px; } .cl-f i { font-style: normal; }
+    .cl-f { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .cl-f input.cl-num { width: 92px; min-width: 0; padding-left: 10px; background-image: none; } .cl-f i { font-style: normal; }
     .cl-hint { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; } .cl-table td.cl-name b { font-weight: 600; } .cl-row { cursor: pointer; } @media (hover: hover) { .cl-row:hover td { background: #F7F5EF; } }
     .cl-min { min-width: 120px; } .cl-min i { display: inline-block; width: 70px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; margin-right: 8px; } .cl-min i b { display: block; height: 100%; background: #1f6b45; }
     .cl-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; font-size: 12px; } .cl-tag.good { background: #E7F4EC; color: #1f6b45; } .cl-tag.info { background: #EAF1FB; color: #2457a6; }
@@ -8065,7 +8065,7 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund", "free"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming", "showcase"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund", "free"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
@@ -8099,7 +8099,7 @@
         d.kit ? stat("Emails (Kit)", kt ? `${fmtNum(kt.sent || 0)} sent` : k ? "In Kit" : "Not in Kit", kt ? `${fmtNum(kt.opened || 0)} opened · ${fmtNum(kt.clicked || 0)} clicked${kp.state && kp.state !== "active" ? " · " + (kp.state === "cancelled" ? "unsubscribed" : kp.state) : ""}` : k ? "" : "no Kit emails reach them", kt && kt.opened ? "good" : "",
           k && k.pending ? `${shownMails} one-off emails are in the journey; ${k.pending} more sent since they joined are still being read from Kit` : autoMails ? `${shownMails} one-off emails are in the journey; the other ${autoMails} came from Kit's automatic series (Kit doesn't say which)` : "") : ""
       ].join("");
-      const KIND_C = { signup: "#2457a6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", free: "#94a3b8", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
+      const KIND_C = { signup: "#2457a6", showcase: "#8a5cf6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", free: "#94a3b8", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
       const MAIL_B = { clicked: ["Clicked", "ok"], opened: ["Opened", "ok"], sent: ["Not opened", "no"] };
       const dayHead = x => new Date(x.at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
       let lastDay = "";
@@ -11028,7 +11028,7 @@
         <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${all.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
         ${all && all.length ? `<div class="cl-bar">
           <input class="search-input" id="cl-q" placeholder="Search name, email or phone" value="${esc(F.q || "")}" oninput="clearTimeout(window.__clT); const v = this.value; window.__clT = setTimeout(() => ceoLF('q', v), 250)">
-          ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="select-control" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="select-control" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
+          ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="search-input cl-num" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="search-input cl-num" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
           ${sel("source", "Source")}${sel("region", "Region")}${sel("paid", "Bought")}${sel("showcase", "Showcase")}
           <label class="cl-f"><span>Sort</span><select class="select-control" onchange="ceoLF('sort', this.value)">${sorts.map(([v, l]) => `<option value="${v}" ${(F.sort || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           ${on ? `<button class="gs-link" onclick="ceoS.listF = {}; render()">Clear</button>` : ""}

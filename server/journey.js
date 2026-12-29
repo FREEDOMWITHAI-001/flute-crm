@@ -130,6 +130,21 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
   const waItems = wa.map(m => ({ kind: "whatsapp", at: new Date(m.at).toISOString(),
     title: m.dir === "in" ? `WhatsApp from them: ${String(m.body || "").slice(0, 90)}` : `WhatsApp ${WA_ST[m.status] || "sent"}: ${String(m.template || m.body || "").slice(0, 90)}`,
     detail: [m.dir === "out" && m.byName ? `by ${m.byName}` : "", m.status === "failed" && m.fail ? m.fail : ""].filter(Boolean).join(" · ") }));
-  const items = personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems]);
+  // Diamond showcases (Sai 29 Dec "any lead I open, I need the journey"): registered and came, with minutes
+  let showItems = [];
+  try {
+    const { ceoSettings } = await import("./ceo.js");
+    const re = new RegExp((await ceoSettings()).showcasePattern, "i");
+    const webs = (await q(`SELECT uuid, webinar_id, topic, start_time FROM mc_webinars`)).filter(w => re.test(w.topic || ""));
+    if (webs.length && ems.length) {
+      const regs = await q(`SELECT webinar_id, min(create_time) AS at FROM mc_registrants WHERE webinar_id = ANY($1::text[]) AND lower(trim(email)) = ANY($2::text[]) GROUP BY 1`, [webs.map(w => w.webinar_id), ems]).catch(() => []);
+      const parts = await q(`SELECT uuid, join_time, leave_time FROM mc_participants WHERE uuid = ANY($1::text[]) AND lower(trim(email)) = ANY($2::text[])`, [webs.map(w => w.uuid), ems]);
+      for (const r of regs) { const w = webs.find(x => x.webinar_id === r.webinar_id); showItems.push({ kind: "showcase", tag: "Showcase", at: new Date(r.at || w.start_time).toISOString(), title: `Registered for the Diamond showcase "${w.topic}"` }); }
+      const byRun = new Map();
+      for (const p of parts) { const m = Math.max(0, (Date.parse(p.leave_time) - Date.parse(p.join_time)) / 60000); byRun.set(p.uuid, (byRun.get(p.uuid) || 0) + m); }
+      for (const [uuid, m] of byRun) { if (m < 1) continue; const w = webs.find(x => x.uuid === uuid); showItems.push({ kind: "showcase", tag: "Showcase", at: new Date(w.start_time).toISOString(), title: `Came to the Diamond showcase "${w.topic}"`, detail: `${Math.round(m)} min` }); }
+    }
+  } catch { showItems = []; }
+  const items = personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems]);
   return { name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila };
 }

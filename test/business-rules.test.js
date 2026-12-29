@@ -874,7 +874,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
   const server = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8"); // the /api/person build lives in journey.js since 21 Dec
-  assert.ok(server.includes("personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems])"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec; compared as times 22 Dec)");
+  assert.ok(server.includes("personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems])"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec; compared as times 22 Dec; Diamond showcases 29 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
