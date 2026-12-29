@@ -4211,7 +4211,7 @@
     .gsa-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0 0 12px; } .gsa-tile { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; } .gsa-tile span { display: block; font-size: 12px; color: var(--text-muted); } .gsa-tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; margin: 2px 0; } .gsa-tile small { font-size: 12px; color: var(--text-muted); }
     .gsa-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } @media (max-width: 900px) { .gsa-two { grid-template-columns: 1fr; } }
     .gsa-g { padding: 6px 0; border-bottom: 1px solid var(--border-subtle); } .gsa-gh { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; font-size: 13px; } .gsa-gh i { height: 10px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .gsa-gh i b { display: block; height: 100%; background: #2457a6; } .gsa-gh em { font-style: normal; font-variant-numeric: tabular-nums; }
-    .gsa-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0 0; } .gsa-chips span { font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border-radius: 999px; padding: 1px 8px; } .gsa-chips b { color: var(--text); font-weight: 600; }
+    .gsa-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0 0; } .gsa-chipbtn { font: inherit; font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border: 0; border-radius: 999px; padding: 2px 8px; cursor: pointer; } .gsa-chipbtn:hover { background: #E6EEF0; } .gsa-chips span { font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border-radius: 999px; padding: 1px 8px; } .gsa-chips b { color: var(--text); font-weight: 600; }
     .gsa-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 0 0 10px; } .gsa-lt tr.click { cursor: pointer; } .gsa-lt tr.on td { background: #EEF4EF; font-weight: 600; } .gsa-mini { display: inline-block; width: 90px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; } .gsa-mini b { display: block; height: 100%; background: #2457a6; } .gsa-sub { font-size: 13.5px; margin: 14px 0 4px; }
     .gsa-t td small { display: block; } .gsa-chg { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; } .gsa-chg.up { color: #1f6b45; background: #E7F4EC; } .gsa-chg.down { color: #B42318; background: #FDECEA; }
     .gsa-lv, .gsa-mod { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
@@ -8071,7 +8071,7 @@
       const res = need(key, () => getJSON("/api/person?" + new URLSearchParams(kind === "e:" ? { email: val } : { phone: val })));
       if (gate(el, res, key, { notFoundTitle: "Person not found", backHash: "#/masterclass", backLabel: "Back" })) return;
       const d = res.data, c = d.counts || {};
-      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming", "showcase"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund", "free"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]] };
+      const PF = { all: ["Everything", null], mc: ["Masterclass", ["signup", "masterclass", "missed", "upcoming", "showcase"]], hack: ["Hackathon", ["session", "registered", "batch", "dnc"]], talk: ["Calls & notes", ["call", "whatsapp", "email", "meeting", "note"]], money: ["Payments", ["paid", "refund", "free"]], kit: ["Emails", ["mail"]], app: ["GoSurila", ["app"]], flute: ["Flute order", ["flute"]] };
       const all = d.items || [];
       // Sai 19 Dec "this page is not even understandable": a one-line story on top, then each step as date | tag | what
       // happened, in plain words. Only the filters that have something; no counts on them (Sai's tabs rule).
@@ -8079,7 +8079,7 @@
       const pf = shownPF.some(([k]) => k === state.personFilter) ? state.personFilter : "all";
       const items = all.filter(x => !PF[pf][1] || PF[pf][1].includes(x.kind));
       const tel = String(d.phone || "").replace(/[^\d+]/g, "");
-      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", free: "Free", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", app: "GoSurila", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
+      const TAG = { signup: "Signed up", masterclass: "Came", missed: "Did not come", upcoming: "Next", paid: "Bought", free: "Free", refund: "Refund", session: "Hackathon", registered: "Hackathon", batch: "Hackathon", dnc: "Do not contact", mail: "Email (Kit)", tag: "Kit", app: "GoSurila", flute: "Flute", call: "Call", whatsapp: "WhatsApp", email: "Email", meeting: "Meeting", note: "Note" };
       const day = x => fmtStamp(x.at).split(",")[0], time = x => x.dateOnly ? "" : (fmtStamp(x.at).split(",")[1] || "").trim();
       const first = all.find(x => x.kind === "signup"), buys = all.filter(x => x.kind === "paid");
       const srcOf = x => ((x.detail || "").match(/^From ([^·]+)/) || [])[1];
@@ -8105,7 +8105,7 @@
         d.kit ? stat("Emails (Kit)", kt ? `${fmtNum(kt.sent || 0)} sent` : k ? "In Kit" : "Not in Kit", kt ? `${fmtNum(kt.opened || 0)} opened · ${fmtNum(kt.clicked || 0)} clicked${kp.state && kp.state !== "active" ? " · " + (kp.state === "cancelled" ? "unsubscribed" : kp.state) : ""}` : k ? "" : "no Kit emails reach them", kt && kt.opened ? "good" : "",
           k && k.pending ? `${shownMails} one-off emails are in the journey; ${k.pending} more sent since they joined are still being read from Kit` : autoMails ? `${shownMails} one-off emails are in the journey; the other ${autoMails} came from Kit's automatic series (Kit doesn't say which)` : "") : ""
       ].join("");
-      const KIND_C = { signup: "#2457a6", showcase: "#8a5cf6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", free: "#94a3b8", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
+      const KIND_C = { signup: "#2457a6", showcase: "#8a5cf6", masterclass: "#1f6b45", missed: "#b42318", upcoming: "#8a5cf6", paid: "#1f6b45", free: "#94a3b8", refund: "#b42318", mail: "#2f7fd1", tag: "#94a3b8", app: "#b8641f", flute: "#7a4f1d", session: "#1f6b45", registered: "#2457a6", batch: "#2457a6", dnc: "#b42318", call: "#0A4434", whatsapp: "#25a35a", email: "#2f7fd1", meeting: "#0A4434", note: "#94a3b8" };
       const MAIL_B = { clicked: ["Clicked", "ok"], opened: ["Opened", "ok"], sent: ["Not opened", "no"] };
       const dayHead = x => new Date(x.at).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
       let lastDay = "";
@@ -9720,7 +9720,7 @@
         })()}
         `;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
-      if (st.tab === "overview" && allowedScreens().includes("ceo")) html += ceoHistCard();
+      if (st.tab === "overview" && allowedScreens().includes("ceo")) html += (ceoS.list && ceoS.list.page === "@masterclass" ? ceoListHtml() : "") + ceoHistCard();
       try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P), roas: mcRoasTabHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
@@ -10775,19 +10775,22 @@
       const lvls = [...new Set(a.modules.map(m => m.level))];
       const lf = st.gsaLevel || "stuck";
       const sum = lv => { const ms = a.modules.filter(m => m.level === lv), tried = ms.reduce((t, m) => t + m.tried, 0), done = ms.reduce((t, m) => t + m.done, 0); return { ms, tried, pct: tried ? (done / tried) * 100 : null, drops: ms.filter(m => m.drop != null && m.drop <= -20).length }; };
-      const modRow = m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the one before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : Math.round(m.pct) + "%"} · ${fmtNum(m.done)} of ${fmtNum(m.tried)}</em></div>`;
+      const modRow = m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the one before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : go(Math.round(m.pct) + "%", `mod:${m.ei}:done`, `${m.name} · reached 5 stars`)} · ${go(fmtNum(m.done), `mod:${m.ei}:done`, `${m.name} · reached 5 stars`)} of ${go(fmtNum(m.tried), `mod:${m.ei}:tried`, `${m.name} · tried`)}</em></div>`;
       const shownMods = lf === "stuck" ? a.modules.filter(m => m.drop != null && m.drop <= -20) : a.modules.filter(m => m.level === lf);
       const exAll = a.exercises.filter(x => !st.gsaExLevel || x.level === st.gsaExLevel);
       const exNeed = exAll.filter(x => x.needsLook), exs = st.gsaAll ? exAll : exNeed, exShown = st.gsaMore ? exs : exs.slice(0, 10);
+      const go = (txt, seg, title, cls = "num") => `<button class="${cls}" onclick="${cOpenAttr("gsa", seg, {}, title)}">${txt}</button>`;
+      const TK = { active: "active", session: "time", perDay: "time", evals: "evals", long: "evals" };
+      const WHO = { active: "Active learners", session: "People with time in the app (the average is over them)", perDay: "People with time in the app (the average is over them)", evals: "People who recorded these takes", long: "People who recorded a long-notes take" };
       const levelsSel = (k, cur, withStuck) => `<select class="select-control" onchange="gsState().${k} = this.value; gsState().gsaMore = false; render()">${withStuck ? `<option value="stuck" ${cur === "stuck" ? "selected" : ""}>Where people get stuck</option>` : `<option value="">All levels</option>`}${lvls.map(l => `<option ${cur === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-      return `
-        <p class="gs-say">The whole GoSurila app (${fmtNum(a.students)} students), not only this batch · yesterday ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
-        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}</span><b>${fmt(x.key, x.yesterday)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${fmt(x.key, x.avgWeek)} last week`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
+      return `${ceoS.list && ceoS.list.page === "@gosurila" ? ceoListHtml() : ""}
+        <p class="gs-say">The whole GoSurila app (${go(fmtNum(a.students), "all", "Every GoSurila student", "gs-link")} students), not only this batch · yesterday ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
+        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}</span><b>${x.yesterday == null || x.key === "practice" ? fmt(x.key, x.yesterday) : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)} last week`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
         <div class="gsa-two">
-          ${gsCard("Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers.", "gsa-trend", 260)}
+          ${gsCard("Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
           <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p>
-            ${groups.map(G => `<div class="gsa-g"><div class="gsa-gh"><b>${esc(G.g)}</b><i><b style="width:${Math.round((G.n / maxG) * 100)}%"></b></i><em>${fmtNum(G.n)}</em></div>
-              ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<span>${sub(p.level) ? "Level " + sub(p.level) : "No level"} <b>${fmtNum(p.students)}</b></span>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
+            ${groups.map(G => `<div class="gsa-g"><div class="gsa-gh"><b>${esc(G.g)}</b><i><b style="width:${Math.round((G.n / maxG) * 100)}%"></b></i><em>${go(fmtNum(G.n), "level:" + G.parts.map(p => p.level).join("|"), `Latest take in ${G.g}`)}</em></div>
+              ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<button class="gsa-chipbtn" onclick="${cOpenAttr("gsa", "level:" + p.level, {}, `Latest take in ${p.level}`)}">${sub(p.level) ? "Level " + sub(p.level) : "No level"} <b>${fmtNum(p.students)}</b></button>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
           </section>
         </div>
         <section class="card">
@@ -10801,7 +10804,7 @@
           <div class="gsa-h"><div><h3 class="card-title" style="font-size:15px;margin:0;">Takes to reach 5 stars</h3><p class="gs-say" style="margin:2px 0 0;">"Needs a look" = learners usually need 3+ takes, or a quarter or more of its learners (at least 5) tried 5+ times without 5 stars.</p></div>${levelsSel("gsaExLevel", st.gsaExLevel || "", false)}</div>
           <div class="gs-chips"><span class="gs-chip">Usually ${a.usualTakes ?? "—"} take${a.usualTakes === 1 ? "" : "s"} to reach 5 stars</span><button class="gs-chip ${st.gsaAll ? "" : "on"}" onclick="gsState().gsaAll = false; gsState().gsaMore = false; render()">${fmtNum(exNeed.length)} need a look</button><button class="gs-chip ${st.gsaAll ? "on" : ""}" onclick="gsState().gsaAll = true; gsState().gsaMore = false; render()">All ${fmtNum(exAll.length)}</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Exercise</th><th>Level</th><th class="num">Tried</th><th class="num">Reached 5 stars</th><th class="num">Usual takes</th><th class="num">5+ takes, no 5 stars</th></tr></thead>
-          <tbody>${exShown.map(x => `<tr><td>${esc(x.name)}${x.needsLook && st.gsaAll ? ' <span class="tag-soft">needs a look</span>' : ""}</td><td>${esc(x.level || "—")}</td><td class="num">${fmtNum(x.tried)}</td><td class="num">${fmtNum(x.reached)}</td><td class="num">${x.median ?? "—"}</td><td class="num">${fmtNum(x.stuck5)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">None.</td></tr>'}</tbody></table></div>
+          <tbody>${exShown.map(x => `<tr><td>${esc(x.name)}${x.needsLook && st.gsaAll ? ' <span class="tag-soft">needs a look</span>' : ""}</td><td>${esc(x.level || "—")}</td><td class="num">${go(fmtNum(x.tried), `ex:${x.ei}:tried`, `${x.name} · tried`)}</td><td class="num">${go(fmtNum(x.reached), `ex:${x.ei}:reached`, `${x.name} · reached 5 stars`)}</td><td class="num">${x.median == null ? "—" : go(x.median, `ex:${x.ei}:reached`, `${x.name} · reached 5 stars`)}</td><td class="num">${go(fmtNum(x.stuck5), `ex:${x.ei}:stuck`, `${x.name} · 5+ takes, no 5 stars`)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">None.</td></tr>'}</tbody></table></div>
           ${exs.length > 10 ? `<button class="gs-link" style="margin-top:8px" onclick="gsState().gsaMore = !gsState().gsaMore; render()">${st.gsaMore ? "Show the first 10" : `Show all ${fmtNum(exs.length)}`}</button>` : ""}
         </section>
         <p class="ceo-note">Evaluations = the scored takes in GoSurila's read-only tables (each take once); GoSurila's own panel counts every take in its sessions table, so its number is higher. Practice-button presses are not in the read-only tables.</p>`;
@@ -10814,6 +10817,7 @@
         { label: "Active learners", data: a.trend.map(x => x.active), borderColor: "#1f6b45", backgroundColor: "#1f6b45", pointRadius: 2, borderWidth: 2, yAxisID: "y" },
         { label: "Evaluations", data: a.trend.map(x => x.evals), borderColor: "#2457a6", backgroundColor: "#2457a6", pointRadius: 2, borderWidth: 2, yAxisID: "y1" }] },
         options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
+          onClick: (e, els) => { const i = els && els[0] ? els[0].index : null, x = i == null ? null : a.trend[i]; if (x) setTimeout(() => window.ceoOpen("gsa", `day:${x.day}:${els[0].datasetIndex === 1 ? "evals" : "active"}`, "", encodeURIComponent(`${els[0].datasetIndex === 1 ? "Recorded a take" : "Active"} · ${fmtDate(x.day)}`)), 0); },
           scales: { y: { beginAtZero: true, title: { display: true, text: "Active" } }, y1: { beginAtZero: true, position: "right", grid: { display: false }, title: { display: true, text: "Evaluations" } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } } } } });
     }
     function gsDrawCharts(d, f) {
@@ -10964,7 +10968,7 @@
     const cLoad = (el, r, what) => { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? `Couldn't load ${esc(what)}: ${esc(r.error.message || "error")}. Reload the page.` : SKEL}</p></section>`; };
     const cOpen = (kind, seg, extra = {}, title = "") => {
       if (!isAdmin()) { showToast("Names and phones are shown to admins.", "error"); return; }
-      ceoS.list = { kind, seg, extra, title, page: getRoute().param || "" };
+      ceoS.list = { kind, seg, extra, title, page: getRoute().screen === "ceo" ? getRoute().param || "" : "@" + getRoute().screen }; // a list belongs to the page it was opened on
       render();
       setTimeout(() => document.getElementById("ceo-list")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
     };
@@ -11026,8 +11030,9 @@
       const F = ceoS.listF || {};
       const r = need(key, () => getJSON("/api/ceo/people?" + qs.toString()));
       const all = r.data ? r.data.people : null;
-      const head = { name: "Name", email: "Email", phone: "Phone", minutes: "Minutes", source: "Source", classes: "Masterclasses", region: "Region", sessions: "Sessions (60+ min)", showcase: "Came to a showcase", paid: "Bought" };
-      const cell = (k, v) => k === "showcase" ? (v ? "Yes" : "No") : k === "paid" ? ({ paid: "Bought", already: "Already a customer", none: "No" }[v] || v || "") : v == null ? "" : String(v);
+      const head = { name: "Name", email: "Email", phone: "Phone", minutes: "Minutes", source: "Source", classes: "Masterclasses", region: "Region", sessions: "Sessions (60+ min)", showcase: "Came to a showcase", paid: "Bought",
+        flute: "Flute", flutes: "Flutes", stage: "Stage now", vendor: "Vendor", courier: "Courier", tracking: "Tracking", ordered: "Ordered", shipped: "Shipped", delivered: "Delivered", days: "Days on the way", city: "City", videos: "Videos", takes: "Takes" };
+      const cell = (k, v) => ["ordered", "shipped", "delivered"].includes(k) && /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? cDay(v) : k === "showcase" ? (v ? "Yes" : "No") : k === "paid" ? ({ paid: "Bought", already: "Already a customer", none: "No" }[v] || v || "") : v == null ? "" : String(v);
       const has = k => all && all.some(p => p[k] != null && p[k] !== "");
       const cols = all && all[0] ? Object.keys(all[0]).filter(c => c === "name" || has(c)) : ["name", "email", "phone"];
       const opts = k => [...new Set((all || []).map(p => cell(k, p[k])).filter(Boolean))].sort();
@@ -11035,7 +11040,7 @@
       let ppl = all ? all.filter(p => (!q || [p.name, p.email, p.phone].some(x => String(x || "").toLowerCase().includes(q)))
         && (F.min == null || F.min === "" || (Number(p.minutes) || 0) >= Number(F.min))
         && (F.max == null || F.max === "" || (Number(p.minutes) || 0) <= Number(F.max))
-        && ["source", "region", "paid", "showcase"].every(k => !F[k] || cell(k, p[k]) === F[k])) : null;
+        && ["source", "region", "paid", "showcase", "stage", "vendor", "flute"].every(k => !F[k] || cell(k, p[k]) === F[k])) : null;
       if (ppl && F.sort) { const [k, dir] = F.sort.split(":"); ppl = [...ppl].sort((x, y) => { const a1 = x[k], b1 = y[k]; const c = typeof a1 === "number" || typeof b1 === "number" ? (Number(a1) || 0) - (Number(b1) || 0) : String(a1 || "").localeCompare(String(b1 || "")); return dir === "d" ? -c : c; }); }
       const P = ppl ? pg("ceol", ppl, 100) : null;
       const maxMin = Math.max(1, ...(all || []).map(p => Number(p.minutes) || 0));
@@ -11052,7 +11057,7 @@
         ${all && all.length ? `<div class="cl-bar">
           <input class="search-input" id="cl-q" placeholder="Search name, email or phone" value="${esc(F.q || "")}" oninput="clearTimeout(window.__clT); const v = this.value; window.__clT = setTimeout(() => ceoLF('q', v), 250)">
           ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="search-input cl-num" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="search-input cl-num" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
-          ${sel("source", "Source")}${sel("region", "Region")}${sel("paid", "Bought")}${sel("showcase", "Showcase")}
+          ${sel("source", "Source")}${sel("region", "Region")}${sel("paid", "Bought")}${sel("showcase", "Showcase")}${sel("stage", "Stage")}${sel("vendor", "Vendor")}${sel("flute", "Flute")}
           <label class="cl-f"><span>Sort</span><select class="select-control" onchange="ceoLF('sort', this.value)">${sorts.map(([v, l]) => `<option value="${v}" ${(F.sort || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           ${on ? `<button class="gs-link" onclick="ceoS.listF = {}; render()">Clear</button>` : ""}
         </div>` : ""}
@@ -11253,15 +11258,16 @@
       const d = r.data, v = d.view;
       if (!v) return head + `<section class="card"><p class="muted" style="margin:0">No masterclass yet.</p></section>`;
       return head + `<div class="ceo-tiles">
-            ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`)}
-            ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`)}
-            ${cTile("At payments open", cP(v.offerPct), `${cN(v.offer)} of ${cN(v.heard)} at the pitch`)}
-            ${cTile("Came → paid", cP(v.paidPct), `${cN(v.paid)} paid`)}
+            ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
+            ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`, cOpenAttr("mc", "heard", { key: v.key }, `Stayed to the pitch · ${cDay(v.day)}`))}
+            ${cTile("At payments open", cP(v.offerPct), `${cN(v.offer)} of ${cN(v.heard)} at the pitch`, cOpenAttr("mc", "offer", { key: v.key }, `In the room at payments open · ${cDay(v.day)}`))}
+            ${cTile("Came → paid", cP(v.paidPct), `${cN(v.paid)} paid`, cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`))}
           </div>
           <section class="ceo-card" style="margin-bottom:12px"><h3>Show-up, pitch and paid</h3><p class="sub">Each masterclass</p><div class="chart-box" style="height:240px"><canvas id="ceo-hist" role="img" aria-label="Show-up, pitch and paid per masterclass"></canvas></div></section>
-          <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team). Tap a date to open it.</p>
+          <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team, so no names). Tap a date to open it, any number for its people, a cost or ROAS for the ad week.</p>
             <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA %</th><th>Came</th><th>Came %</th><th>Cost per came</th><th>Pitch</th><th>Pitch %</th><th>Payments open</th><th>Paid</th><th>Paid %</th><th>ROAS</th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
-            <tbody>${d.history.map((h, i) => `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${cN(h.registered)}</td><td>${cRs(h.cpl)}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${cP(h.whatsappPct)}</td><td>${cN(h.came)}</td><td>${cP(h.showPct)}</td><td>${cRs(h.costPerCame)}</td><td>${cN(h.heard)}</td><td>${cP(h.pitchPct)}</td><td>${cN(h.offer)}</td><td>${cN(h.paid)}</td><td>${cP(h.paidPct)}</td><td>${cX(h.roas)}</td>${mk === "india" ? `<td>${h.repeat ? `${cN(h.repeat.came)} / ${cN(h.repeat.paid)}` : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+            <tbody>${d.history.map((h, i) => { const pb = (txt, seg, what, key = h.key) => `<button class="num" onclick="${cOpenAttr("mc", seg, { key }, `${what} · ${cDay(h.day)}`)}">${txt}</button>`, mb = txt => `<button class="num" onclick="${cOpenAttr("break", "mc", { key: h.key }, `Ad week of ${cDay(h.day)} · spend and leads per day`)}">${txt}</button>`;
+              return `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${pb(cN(h.registered), "registered", "Registered")}</td><td>${mb(cRs(h.cpl))}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${pb(cP(h.whatsappPct), "registered", "Registered")}</td><td>${pb(cN(h.came), "came", "Came")}</td><td>${pb(cP(h.showPct), "came", "Came")}</td><td>${mb(cRs(h.costPerCame))}</td><td>${pb(cN(h.heard), "heard", "Stayed to the pitch")}</td><td>${pb(cP(h.pitchPct), "heard", "Stayed to the pitch")}</td><td>${h.offer == null ? "—" : pb(cN(h.offer), "offer", "In the room at payments open")}</td><td>${pb(cN(h.paid), "paid", "Bought Silver")}</td><td>${pb(cP(h.paidPct), "paid", "Bought Silver")}</td><td>${mb(cX(h.roas))}</td>${mk === "india" ? `<td>${h.repeat ? `${pb(cN(h.repeat.came), "came", "Came at 8 pm", h.repeat.key)} / ${pb(cN(h.repeat.paid), "paid", "Bought at 8 pm", h.repeat.key)}` : "—"}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></section>`;
     }
     function ceoHistDraw() {
       const mk = ceoS.mk === "intl" ? "intl" : "india", r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`)), d = r.data;
@@ -11531,28 +11537,29 @@
       const ex = { days: per, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
       const o = (seg, title) => cOpenAttr("disp", seg, ex, title);
       const nb = (v, seg, title) => `<button class="num" onclick="${o(seg, title)}">${cN(v)}</button>`;
-      const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `read ${esc(relTime(d.syncedAt))} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one flute.</p>`;
+      const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `read ${esc(relTime(d.syncedAt))} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one parcel; a Combo (straight + side) is 2 flutes. Tap any number for its orders, and a name for that person's journey.</p>`;
       if (!d.syncedAt) { el.innerHTML = `${head}${status}<section class="card"><p class="muted" style="margin:0">${d.connected ? "Tap <b>Sync now</b> to read the orders (read only)." : "The dispatch keys are not set on this server."}</p></section>`; return; }
       const row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
       const mkN = m => (m === "india" ? "India" : "International");
       el.innerHTML = `${ceoListHtml()}${head}${status}
         ${tab === "dispatch" ? `
         <div class="ceo-tiles">
-          ${cTile("Flutes shipped", cN(d.shipped), `shipping date in ${per0}`, o("shipped", `Flutes shipped · ${per0}`))}
+          ${cTile("Flutes shipped", cN(d.shipped), `units, in ${cN(d.shippedParcels)} parcels${d.combos ? ` (${cN(d.combos)} Combos = 2 flutes each)` : ""} · shipping date in ${per0}`, o("shipped", `${cN(d.shipped)} flutes shipped in ${cN(d.shippedParcels)} parcels · ${per0}`))}
           ${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "india" }, `Delivered in India · ${per0}`)) : ""}
           ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}
           ${cTile("Undelivered parcels", cN(d.undelivered), `on the road now (stage Shipped)${d.deliveryDays != null ? ` · delivery usually takes ${d.deliveryDays} days` : ""}`, o("onroad", "On the road now"))}
         </div>
+        ${d.deliveredNoDate ? `<p class="ceo-note" style="margin:-4px 0 12px"><button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> more order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in this period with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the deliveries.</p>` : ""}
         <div class="ceo-grid2">
-          <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Delivered in period</th><th>Outstanding units</th></tr></thead>
-            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { days: per, market: x.market }, `Shipped · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { days: per, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { days: per, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
+          <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Parcels delivered</th><th>Parcels on the road</th></tr></thead>
+            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { days: per, market: x.market }, `${cN(x.shipped)} flutes in ${cN(x.parcels)} parcels · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { days: per, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { days: per, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
           <section class="ceo-card"><h3>Transit aging</h3><p class="sub">Parcels on the road now, by days since the shipping date${d.noShipDate ? ` · ${cN(d.noShipDate)} have no shipping date` : ""}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th></tr></thead>
             <tbody>${d.aging.map((x, i) => row([`${x.from}${x.to == null ? "+" : "–" + x.to} days`, nb(x.parcels, "age:" + i, `On the road ${x.from}${x.to == null ? "+" : "–" + x.to} days`)])).join("")}</tbody></table></div></section>
         </div>
-        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Each vendor (the order's suggested vendor): flutes shipped and delivered in ${per0}, on the road now, returns, and the usual days from shipping to delivery.</p>
-          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Usual days to deliver</th></tr></thead>
-          <tbody>${d.vendors.map(v => row([esc(v.vendor), nb(v.shipped, "vendor:" + v.vendor, `${v.vendor} · shipped or on the road`), cN(v.delivered), cN(v.onRoad), cN(v.returned), v.medianDays == null ? "—" : v.medianDays])).join("") || row(['<span class="muted">No vendor in this period.</span>', "", "", "", "", ""])}</tbody></table></div></section>
-        <section class="ceo-card"><h3>Every stage now</h3><div class="ceo-chips">${Object.entries(d.stages).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="gs-chip">${esc(k || "No stage")} <b>${cN(n)}</b></span>`).join("")}</div></section>` : `
+        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Each vendor (the order's suggested vendor; "Not set" = no vendor typed on the order): parcels shipped and delivered in ${per0}, on the road now, returns, and the usual days from shipping to delivery.</p>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Parcels shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Usual days to deliver</th></tr></thead>
+          <tbody>${d.vendors.map(v => row([esc(v.vendor), nb(v.shipped, `vendor:${v.vendor}:shipped`, `${v.vendor} · shipped · ${per0}`), nb(v.delivered, `vendor:${v.vendor}:delivered`, `${v.vendor} · delivered · ${per0}`), nb(v.onRoad, `vendor:${v.vendor}:onroad`, `${v.vendor} · on the road now`), nb(v.returned, `vendor:${v.vendor}:returned`, `${v.vendor} · returned (shipped in ${per0})`), v.medianDays == null ? "—" : nb(v.medianDays, `vendor:${v.vendor}:delivered`, `${v.vendor} · delivered · ${per0} (see Days on the way)`)])).join("") || row(['<span class="muted">No vendor in this period.</span>', "", "", "", "", ""])}</tbody></table></div></section>
+        <section class="ceo-card"><h3>Every stage now</h3><div class="ceo-chips">${Object.entries(d.stages).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="gs-chip" onclick="${o("stage:" + k, `Stage now: ${k || "No stage"}`)}">${esc(k || "No stage")} <b>${cN(n)}</b></button>`).join("")}</div></section>` : `
         <section class="ceo-card"><h3>Vendor bills</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
           <p class="muted">The vendor bills live in the billing Google Sheet from the vendor dashboard. Its link and secret are in the env you shared; reading it is the next step.</p>
           <div class="ceo-bar" style="margin:0"><button class="btn btn-sm" onclick="ceoDispTpl('bills')">${iconSvg("download", 14)} Vendor bills template (CSV)</button></div></section>`}`;

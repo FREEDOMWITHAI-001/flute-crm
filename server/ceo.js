@@ -383,7 +383,7 @@ export async function ceoMasterclass({ market = "india", key = null } = {}) {
   const history = mine.map(r => {
     const v = webinarView(r, spend.get(groupOf(r.key)), value, att.get(r.key), s.whatsapp[r.key] ?? null);
     const rp = market === "india" ? repeatOf(r.day) : null;
-    return { ...v, sources: undefined, repeat: rp ? { registered: rp.registered, came: rp.joined, paid: rp.paid } : null };
+    return { ...v, sources: undefined, repeat: rp ? { key: rp.key, registered: rp.registered, came: rp.joined, paid: rp.paid } : null };
   });
   let view = null, repeat = null;
   if (main) {

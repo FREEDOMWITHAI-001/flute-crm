@@ -46,6 +46,14 @@ export function toDay(v) {
   return Number.isFinite(t) ? istDate(new Date(t)) : null;
 }
 
+/** India or abroad: the Country field; with no country (1,328 orders on 29 Dec, mostly not shipped) the phone (+91 = India). */
+export function marketOf(country, phone) {
+  const c = String(country || "").trim();
+  if (c) return /^(india|in|bharat)$/i.test(c) ? "india" : "intl";
+  const p = String(phone || "").replace(/[^\d+]/g, "");
+  return !p || p.startsWith("+91") || (!p.startsWith("+") && p.length === 10) ? "india" : "intl";
+}
+
 /** One opportunity -> one row (exported for the tests). */
 export function orderRow(o, stageName, fieldName) {
   const cf = {};
@@ -53,7 +61,7 @@ export function orderRow(o, stageName, fieldName) {
   const country = String(cf["Country"] || o.contact?.country || "").trim();
   return {
     id: o.id, stage: stageName.get(o.pipelineStageId) || "", country,
-    market: !country || /^(india|in|bharat)$/i.test(country) ? "india" : "intl",
+    market: marketOf(country, o.contact?.phone),
     flute_type: cf["Flute Type"] || "", vendor: cf["Suggested Vendor"] || "", courier: cf["Shipping Company"] || "", tracking: cf["Tracking ID"] || "",
     order_date: toDay(cf["Order Date"]) || toDay(o.createdAt), ship_date: toDay(cf["Shipping Date"]), delivery_date: toDay(cf["Delivery Date"]),
     created_at: o.createdAt || null, stage_changed_at: o.lastStageChangeAt || null,
@@ -111,65 +119,93 @@ export async function syncIfOlder(minutes = 180) {
 }
 
 const SHIPPED = new Set(["Shipped", "Delivered", "Returned"]); // stages that mean the flute left the vendor
+/** Flutes in one order: a Combo (straight + side) is 2 flutes, every other order 1 (Harsh: "units, not parcel count"). */
+export const unitsOf = r => (/combo/i.test(String(r.flute_type || "")) ? 2 : 1);
+const BANDS = [[0, 7], [8, 15], [16, 30], [31, null]];
+const daysBetween = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null);
 /**
- * Harsh's dispatch page for a period (from..to by date) and market: flutes shipped (ship date in the period), India and
- * International deliveries (delivery date in the period), undelivered parcels now (stage Shipped), the split, transit
- * aging of what is still on the road, and each vendor's numbers. Plain functions over the rows (tested).
+ * Which orders are behind each number (one rule for the page and for the list a number opens, so they always match):
+ * shipped / delivered / onroad / returned / nodate / age:N / stage:<name> / vendor:<name>:<shipped|delivered|onroad|returned>.
+ */
+export function segTest(seg, { from, to, today }) {
+  const inP = d => !!d && d >= from && d <= to;
+  const T = {
+    shipped: r => SHIPPED.has(r.stage) && inP(r.ship_date),
+    delivered: r => r.stage === "Delivered" && inP(r.delivery_date),
+    onroad: r => r.stage === "Shipped",
+    returned: r => r.stage === "Returned" && inP(r.ship_date),
+    // moved to Delivered with no delivery date typed: not in the deliveries (the date is unknown); the stage moved in the period
+    nodate: r => r.stage === "Delivered" && !r.delivery_date && inP(r.stage_day)
+  };
+  if (T[seg]) return T[seg];
+  if (/^age:\d$/.test(seg)) {
+    const [a, b] = BANDS[Number(seg.slice(4))] || [];
+    if (a == null) return null;
+    return r => { const d = daysBetween(r.ship_date, today); return r.stage === "Shipped" && d != null && d >= a && (b == null || d <= b); };
+  }
+  if (seg.startsWith("stage:")) { const st = seg.slice(6); return r => (r.stage || "") === st; }
+  const m = seg.match(/^vendor:(.*):(shipped|delivered|onroad|returned)$/);
+  if (m) { const t = T[m[2]]; return r => (r.vendor || "Not set") === m[1] && t(r); }
+  return null;
+}
+
+/**
+ * Harsh's dispatch page for a period (from..to by date) and market: flutes shipped (units; ship date in the period) and
+ * their parcels, India and International deliveries (delivery date in the period), undelivered parcels now (stage
+ * Shipped), the split, transit aging of what is still on the road, and each vendor's numbers. Plain functions (tested).
  */
 export function dispatchReport(rows, { from, to, market = null, today = istDate(new Date()) } = {}) {
   const mk = market === "india" || market === "intl" ? market : null;
   const R = rows.filter(r => !mk || r.market === mk);
-  const inP = d => d && d >= from && d <= to;
-  const shipped = R.filter(r => SHIPPED.has(r.stage) && inP(r.ship_date));
-  const delivered = R.filter(r => r.stage === "Delivered" && inP(r.delivery_date));
-  const onRoad = R.filter(r => r.stage === "Shipped");
-  const days = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null);
-  const split = ["india", "intl"].filter(m => !mk || m === mk).map(m => ({ market: m, shipped: shipped.filter(r => r.market === m).length, delivered: delivered.filter(r => r.market === m).length, outstanding: onRoad.filter(r => r.market === m).length }));
-  const aging = [[0, 7], [8, 15], [16, 30], [31, null]].map(([a, b]) => { const x = onRoad.filter(r => { const d = days(r.ship_date, today); return d != null && d >= a && (b == null || d <= b); }); return { from: a, to: b, parcels: x.length }; });
-  const noDate = onRoad.filter(r => !r.ship_date).length;
+  const t = seg => segTest(seg, { from, to, today });
+  const of = seg => R.filter(t(seg));
+  const units = a => a.reduce((n, r) => n + unitsOf(r), 0);
+  const shipped = of("shipped"), delivered = of("delivered"), onRoad = of("onroad");
+  const split = ["india", "intl"].filter(m => !mk || m === mk).map(m => {
+    const s = shipped.filter(r => r.market === m);
+    return { market: m, shipped: units(s), parcels: s.length, delivered: delivered.filter(r => r.market === m).length, outstanding: onRoad.filter(r => r.market === m).length };
+  });
+  const aging = BANDS.map(([a, b], i) => ({ from: a, to: b, parcels: of("age:" + i).length }));
   const vendors = new Map();
   for (const r of R) {
     const v = r.vendor || "Not set";
     if (!vendors.has(v)) vendors.set(v, { vendor: v, shipped: 0, delivered: 0, onRoad: 0, returned: 0, days: [] });
     const x = vendors.get(v);
-    if (SHIPPED.has(r.stage) && inP(r.ship_date)) x.shipped++;
-    if (r.stage === "Delivered" && inP(r.delivery_date)) { x.delivered++; const d = days(r.ship_date, r.delivery_date); if (d != null && d >= 0) x.days.push(d); }
-    if (r.stage === "Shipped") x.onRoad++;
-    if (r.stage === "Returned" && inP(r.ship_date)) x.returned++;
+    if (t("shipped")(r)) x.shipped++;
+    if (t("delivered")(r)) { x.delivered++; const d = daysBetween(r.ship_date, r.delivery_date); if (d != null && d >= 0) x.days.push(d); }
+    if (t("onroad")(r)) x.onRoad++;
+    if (t("returned")(r)) x.returned++;
   }
   const med = a => { const s = [...a].sort((p, q2) => p - q2); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
   const stages = {}; for (const r of R) stages[r.stage] = (stages[r.stage] || 0) + 1;
   return {
-    from, to, market: mk, shipped: shipped.length, deliveredIndia: delivered.filter(r => r.market === "india").length, deliveredIntl: delivered.filter(r => r.market === "intl").length,
-    undelivered: onRoad.length, split, aging, noShipDate: noDate,
-    vendors: [...vendors.values()].filter(v => v.shipped || v.delivered || v.onRoad).map(({ days: d, ...v }) => ({ ...v, medianDays: med(d) })).sort((a, b) => b.shipped - a.shipped),
-    stages, deliveryDays: med(delivered.map(r => days(r.ship_date, r.delivery_date)).filter(d => d != null && d >= 0))
+    from, to, market: mk, shipped: units(shipped), shippedParcels: shipped.length, combos: shipped.filter(r => unitsOf(r) === 2).length,
+    deliveredIndia: delivered.filter(r => r.market === "india").length, deliveredIntl: delivered.filter(r => r.market === "intl").length,
+    deliveredNoDate: of("nodate").length, undelivered: onRoad.length, split, aging, noShipDate: onRoad.filter(r => !r.ship_date).length,
+    vendors: [...vendors.values()].filter(v => v.shipped || v.delivered || v.onRoad || v.returned).map(({ days: d, ...v }) => ({ ...v, medianDays: med(d) })).sort((a, b) => b.shipped - a.shipped),
+    stages, deliveryDays: med(delivered.map(r => daysBetween(r.ship_date, r.delivery_date)).filter(d => d != null && d >= 0))
   };
 }
+
+const ROW_SQL = `SELECT id, stage, country, vendor, courier, tracking, flute_type, name, email, phone, city, ship_date::text AS ship_date, delivery_date::text AS delivery_date,
+  order_date::text AS order_date, to_char(stage_changed_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS stage_day FROM dispatch_orders`;
 
 /** The page's numbers from the saved copy. */
 export async function ceoDispatch({ from, to, market = null } = {}) {
   await ensureDispatchTables();
   const st = await q1(`SELECT synced_at, rows, error FROM dispatch_state WHERE id = 1`);
-  const rows = (await q(`SELECT id, stage, market, vendor, ship_date::text AS ship_date, delivery_date::text AS delivery_date FROM dispatch_orders`));
+  const rows = (await q(ROW_SQL)).map(r => ({ ...r, market: marketOf(r.country, r.phone) }));
   return { connected: dispatchConfigured(), syncedAt: st?.synced_at || null, error: st?.error || null, total: rows.length, ...dispatchReport(rows, { from, to, market }) };
 }
 
-/** The people behind a dispatch number (Admins): seg shipped / delivered / onroad / age:N / vendor:<name>. */
+/** The orders behind a dispatch number (each name opens the person's journey). */
 export async function dispatchPeople({ from, to, market = null, seg, today = istDate(new Date()) }) {
   await ensureDispatchTables();
-  const rows = await q(`SELECT id, stage, market, vendor, courier, tracking, flute_type, name, email, phone, city, ship_date::text AS ship_date, delivery_date::text AS delivery_date FROM dispatch_orders`);
+  const test = segTest(String(seg || ""), { from, to, today });
+  if (!test) throw Object.assign(new Error("Unknown group"), { status: 400 });
   const mk = market === "india" || market === "intl" ? market : null;
-  const inP = d => d && d >= from && d <= to;
-  const days = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : null);
-  const bands = [[0, 7], [8, 15], [16, 30], [31, null]];
-  let test;
-  if (seg === "shipped") test = r => SHIPPED.has(r.stage) && inP(r.ship_date);
-  else if (seg === "delivered") test = r => r.stage === "Delivered" && inP(r.delivery_date);
-  else if (seg === "onroad") test = r => r.stage === "Shipped";
-  else if (/^age:\d$/.test(seg)) { const [a, b] = bands[Number(seg.slice(4))]; test = r => { const d = days(r.ship_date, today); return r.stage === "Shipped" && d != null && d >= a && (b == null || d <= b); }; }
-  else if (seg.startsWith("vendor:")) { const v = seg.slice(7); test = r => (r.vendor || "Not set") === v && ((SHIPPED.has(r.stage) && inP(r.ship_date)) || r.stage === "Shipped"); }
-  else throw Object.assign(new Error("Unknown group"), { status: 400 });
-  return rows.filter(r => (!mk || r.market === mk) && test(r)).sort((a, b) => String(b.ship_date || "").localeCompare(String(a.ship_date || "")))
-    .map(r => ({ name: r.name, email: r.email, phone: r.phone, stage: r.stage, vendor: r.vendor, courier: r.courier, tracking: r.tracking, shipped: r.ship_date, delivered: r.delivery_date, days: days(r.ship_date, r.delivery_date || today), city: r.city }));
+  const rows = (await q(ROW_SQL)).map(r => ({ ...r, market: marketOf(r.country, r.phone) }));
+  return rows.filter(r => (!mk || r.market === mk) && test(r)).sort((a, b) => String(b.ship_date || b.order_date || "").localeCompare(String(a.ship_date || a.order_date || "")))
+    .map(r => ({ name: r.name, email: r.email, phone: r.phone, flute: r.flute_type, flutes: unitsOf(r), stage: r.stage, vendor: r.vendor, courier: r.courier, tracking: r.tracking,
+      ordered: r.order_date, shipped: r.ship_date, delivered: r.delivery_date, days: r.stage === "Shipped" || r.stage === "Delivered" ? daysBetween(r.ship_date, r.delivery_date || today) : null, city: r.city }));
 }

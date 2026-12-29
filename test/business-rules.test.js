@@ -874,7 +874,7 @@ test("RULE person journey: names open #/person, the page lists oldest first, mat
   assert.ok(html.includes('${personLink(p, esc(p.name || "–"))}'), "masterclass names link to it");
   assert.ok(html.includes("Whole journey, start to end"), "learner page links to it");
   const server = fs.readFileSync(path.join(ROOT, "server", "journey.js"), "utf8"); // the /api/person build lives in journey.js since 21 Dec
-  assert.ok(server.includes("personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems])"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec; compared as times 22 Dec; Diamond showcases 29 Dec)");
+  assert.ok(server.includes("personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems, ...fluteItems])"), "oldest first (Kit email lines too, 19 Dec; GoSurila and WhatsApp 21 Dec; compared as times 22 Dec; Diamond showcases and flute orders 29 Dec)");
   const mcSrc = fs.readFileSync(path.join(ROOT, "server", "masterclass.js"), "utf8");
   const pj = mcSrc.slice(mcSrc.indexOf("async function personJourneyOnce"), mcSrc.indexOf("/** One masterclass minute by minute"));
   assert.ok(!/normName|name\s*=\s*\$/.test(pj), "never matched by name");
@@ -1437,7 +1437,7 @@ test("RULE Masterclass without duplicate tabs (Sai 29 Dec): One masterclass hold
   assert.ok(html.includes('const a = ceoOk ? [["main", "One masterclass"], ...(adsMoney ? [] : [["roas", "30-day ROAS"]])]'), "no History / Attention / 8 pm repeat tabs");
   assert.ok(html.includes('body += `<h3 class="ceo-sec">Attention · ${cDay(v.day)}</h3>${ceoAttention(v, v.key)}`;'), "attention on the same page");
   assert.ok(html.includes('if (mk === "india") body += `<h3 class="ceo-sec">8 pm repeat'), "the 8 pm repeat on India days");
-  assert.ok(html.includes('if (st.tab === "overview" && allowedScreens().includes("ceo")) html += ceoHistCard();'), "Harsh's every-masterclass report on All masterclasses");
+  assert.ok(html.includes('if (st.tab === "overview" && allowedScreens().includes("ceo")) html += (ceoS.list && ceoS.list.page === "@masterclass" ? ceoListHtml() : "") + ceoHistCard();'), "Harsh's every-masterclass report on All masterclasses, with its people lists");
 });
 
 test("RULE Flute dispatch from the FWAI CRM Flute Delivery pipeline (29 Dec): shipped by shipping date, delivered by delivery date, on the road = Shipped now", async () => {
@@ -1461,4 +1461,60 @@ test("RULE Flute dispatch from the FWAI CRM Flute Delivery pipeline (29 Dec): sh
   assert.deepEqual(r.aging.map(x => x.parcels), [0, 1, 0, 1]); // 9 days and 58 days on the road
   assert.equal(r.vendors.find(v => v.vendor === "A").medianDays, 4);
   assert.equal(dispatchReport(rows, { from: "2026-12-01", to: "2026-12-29", market: "intl", today: "2026-12-29" }).undelivered, 1);
+});
+
+test("RULE Flute dispatch (29 Dec check): a Combo is 2 flutes, no country = the phone decides, every number's list has exactly that many orders", async () => {
+  const { dispatchReport, segTest, marketOf, unitsOf } = await import("../server/dispatch.js");
+  assert.equal(unitsOf({ flute_type: "Combo (Straight & Side A Scale Flute)" }), 2);
+  assert.equal(unitsOf({ flute_type: "A Scale Straight Flute" }), 1);
+  assert.equal(marketOf("", "+919876543210"), "india");
+  assert.equal(marketOf("", "+14155550100"), "intl");
+  assert.equal(marketOf(" IN", "+14155550100"), "india"); // the Country field wins
+  assert.equal(marketOf("US", "+919876543210"), "intl");
+  const rows = [
+    { stage: "Delivered", market: "india", vendor: "A", flute_type: "Combo (Straight & Side A Scale Flute)", ship_date: "2026-12-05", delivery_date: "2026-12-09" },
+    { stage: "Shipped", market: "india", vendor: "A", flute_type: "A Scale Straight Flute", ship_date: "2026-12-20", delivery_date: null },
+    { stage: "Returned", market: "intl", vendor: "", flute_type: "A Scale Side Flute", ship_date: "2026-12-10", delivery_date: null },
+    { stage: "Delivered", market: "india", vendor: "A", flute_type: "A Scale Straight Flute", ship_date: "2026-11-01", delivery_date: null, stage_day: "2026-12-03" },
+    { stage: "Refunded", market: "india", vendor: "", flute_type: "Combo (Straight & Side A Scale Flute)", ship_date: null, delivery_date: null }
+  ];
+  const opt = { from: "2026-12-01", to: "2026-12-29", today: "2026-12-29" };
+  const r = dispatchReport(rows, opt);
+  assert.equal(r.shipped, 4); // Combo 2 + straight 1 + returned side 1
+  assert.equal(r.shippedParcels, 3); assert.equal(r.combos, 1);
+  assert.equal(r.deliveredNoDate, 1); // moved to Delivered on 3 Dec with no delivery date: not a delivery, but named
+  assert.equal(r.deliveredIndia, 1);
+  const n = seg => rows.filter(segTest(seg, opt)).length;
+  for (const v of r.vendors) {
+    assert.equal(n(`vendor:${v.vendor}:shipped`), v.shipped); assert.equal(n(`vendor:${v.vendor}:delivered`), v.delivered);
+    assert.equal(n(`vendor:${v.vendor}:onroad`), v.onRoad); assert.equal(n(`vendor:${v.vendor}:returned`), v.returned);
+  }
+  assert.equal(r.vendors.find(v => v.vendor === "Not set").returned, 1);
+  for (const [st, c] of Object.entries(r.stages)) assert.equal(n("stage:" + st), c);
+  r.aging.forEach((a, i) => assert.equal(n("age:" + i), a.parcels));
+  assert.equal(n("shipped"), r.shippedParcels); assert.equal(n("onroad"), r.undelivered);
+  assert.equal(segTest("nonsense", opt), null);
+});
+
+test("RULE GoSurila Analytics (29 Dec): every number opens exactly the students it counts", async () => {
+  const { gosurilaAnalytics } = await import("../server/gosurila.js");
+  const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), t = d => dayN(d) * 1440 + 600; // 10:00 IST-ish minutes
+  const catalog = { steps: [], exercises: [{ id: "x1", name: "Sa Re Ga", level: "foundation_l1" }, { id: "x2", name: "Long notes", level: "l0_level_2" }],
+    modules: [{ name: "Module 1", level: "foundation_l1", ex: "x1" }, { name: "Module 2", level: "l0_level_2", ex: "x2" }] };
+  const by = new Map([
+    ["a@x.com", { a: [[dayN("2026-12-28"), 20, 2]], e: [[0, 60, t("2026-12-28")], [0, 100, t("2026-12-28") + 5]], v: [] }],
+    ["b@x.com", { a: [[dayN("2026-12-25"), 10, 1]], e: [[1, 40, t("2026-12-25")], [1, 50, t("2026-12-25") + 1], [1, 60, t("2026-12-25") + 2], [1, 70, t("2026-12-25") + 3], [1, 80, t("2026-12-25") + 4]], v: [] }],
+    ["c@x.com", { a: [[dayN("2026-12-28"), 5, 1]], e: [], v: [] }]
+  ]);
+  const opt = { today: "2026-12-29" };
+  const r = gosurilaAnalytics(by, catalog, opt), n = seg => gosurilaAnalytics(by, catalog, { ...opt, seg }).length;
+  assert.equal(n("day:y:active"), r.rows.find(x => x.key === "active").yesterday);
+  assert.equal(n("day:y:long"), r.rows.find(x => x.key === "long").yesterday);
+  for (const lv of r.levels) assert.equal(n("level:" + lv.level), lv.students);
+  assert.equal(n("level:" + r.levels.map(l => l.level).join("|")), r.levels.reduce((s, l) => s + l.students, 0));
+  for (const x of r.exercises) { assert.equal(n(`ex:${x.ei}:tried`), x.tried); assert.equal(n(`ex:${x.ei}:reached`), x.reached); assert.equal(n(`ex:${x.ei}:stuck`), x.stuck5); }
+  for (const m of r.modules) { assert.equal(n(`mod:${m.ei}:tried`), m.tried); assert.equal(n(`mod:${m.ei}:done`), m.done); }
+  for (const d of r.trend) assert.equal(n(`day:${d.day}:active`), d.active);
+  assert.equal(n("all"), 3);
+  assert.throws(() => gosurilaAnalytics(by, catalog, { ...opt, seg: "nope" }));
 });

@@ -145,6 +145,22 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
       for (const [uuid, m] of byRun) { if (m < 1) continue; const w = webs.find(x => x.uuid === uuid); showItems.push({ kind: "showcase", tag: "Showcase", at: new Date(w.start_time).toISOString(), title: `Came to the Diamond showcase "${w.topic}"`, detail: `${Math.round(m)} min` }); }
     }
   } catch { showItems = []; }
-  const items = personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems]);
+  // Flute dispatch (Sai 29 Dec "the journey anywhere we click on a person"): each flute order from the FWAI CRM copy -
+  // ordered, shipped (vendor, courier, tracking), delivered / returned / refunded
+  const fluteItems = [];
+  const orders = await q(`SELECT stage, flute_type, vendor, courier, tracking, order_date::text AS order_date, ship_date::text AS ship_date, delivery_date::text AS delivery_date, created_at
+    FROM dispatch_orders WHERE lower(trim(coalesce(email, ''))) = ANY($1::text[]) OR right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ANY($2::text[])`,
+    [ems.length ? ems : ["-"], phs.length ? phs : ["-"]]).catch(() => []);
+  const dayAt = (d, hm) => `${d}T${hm}:00+05:30`;
+  for (const o of orders) {
+    const flute = o.flute_type || "a flute";
+    const ordered = o.order_date || (o.created_at ? istDay(o.created_at) : null);
+    if (ordered) fluteItems.push({ kind: "flute", tag: "Flute", at: dayAt(ordered, "00:01"), dateOnly: true, title: `Flute order: ${flute}`, detail: `now: ${o.stage || "no stage"}` });
+    if (o.ship_date) fluteItems.push({ kind: "flute", tag: "Flute", at: dayAt(o.ship_date, "00:02"), dateOnly: true, title: `Flute shipped: ${flute}`,
+      detail: [o.vendor ? `vendor ${o.vendor}` : "", o.courier, o.tracking ? `tracking ${o.tracking}` : ""].filter(Boolean).join(" · ") });
+    if (o.delivery_date && o.stage === "Delivered") fluteItems.push({ kind: "flute", tag: "Flute", at: dayAt(o.delivery_date, "00:03"), dateOnly: true, title: `Flute delivered: ${flute}`,
+      detail: o.ship_date ? (n => `${n} day${n === 1 ? "" : "s"} after shipping`)(Math.round((Date.parse(o.delivery_date) - Date.parse(o.ship_date)) / 864e5)) : "" });
+  }
+  const items = personOrder([...person.items.filter(x => !x.merged), ...hack, ...kitItems, ...gsItems, ...waItems, ...showItems, ...fluteItems]);
   return { name: person.name || learners[0]?.name || "", email: person.email || email, phone: person.phone || phone, learners, counts: person.counts, items, kit: kitP, gosurila };
 }

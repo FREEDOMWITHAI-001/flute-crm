@@ -368,6 +368,16 @@ export function createApp() {
       people = await ceo.masterclassPeople(String(req.query.key || ""), seg, ch);
     } else if (kind === "disp") {
       people = await dispatch.dispatchPeople({ ...dispRange(req), seg });
+    } else if (kind === "gsa") {
+      // GoSurila Analytics (Sai 29 Dec): the students behind one number; GoSurila keeps no names, so name / phone from our records
+      const g = await gosurilaNow();
+      if (!g.data) throw bad("GoSurila is still loading");
+      const ems = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null, seg });
+      const known = new Map();
+      for (const r of await q(`SELECT lower(trim(email)) AS email, name, phone FROM learners WHERE lower(trim(email)) = ANY($1::text[])
+        UNION ALL SELECT lower(trim(email)), name, phone FROM mc_leads WHERE lower(trim(email)) = ANY($1::text[])`, [ems]).catch(() => [])) if (!known.has(r.email) && (r.name || r.phone)) known.set(r.email, r);
+      people = ems.map(e => { const p = g.data.byEmail.get(e) || {}, k = known.get(e) || {}; return { name: k.name || "", email: e, phone: k.phone || "", videos: p.videos || 0, takes: p.evals || 0 }; })
+        .sort((a, b) => b.takes - a.takes || b.videos - a.videos);
     } else if (kind === "show") {
       people = await ceo.showcasePeople(String(req.query.uuid || ""), seg);
     } else throw bad("Unknown list");

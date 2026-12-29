@@ -532,21 +532,21 @@ export function levelLabel(raw) {
   return t.replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
 }
 const levelRank = l => { const m = String(l).match(/^(Foundation|L(\d))(?: Level (\d+))?$/); return m ? (m[1] === "Foundation" ? 0 : 1 + Number(m[2])) * 1000 + Number(m[3] || 0) : 99999; };
-export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null } = {}) {
+export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null, seg = null } = {}) {
   const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), nDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
   const yd = (() => { const y = nDay(dayN(today) - 1); return copyDay && nDay(dayN(copyDay) - 1) < y ? nDay(dayN(copyDay) - 1) : y; })(), yN = dayN(yd);
   const istDay = t => Math.floor((t + 330) / 1440);
   const steps = catalog.steps || [], exs = catalog.exercises || [], mods = catalog.modules || [];
   const longEx = new Set(exs.map((x, i) => (/long\s*note/i.test(x.name || "") ? i : -1)).filter(i => i >= 0));
   const per = new Map();
-  const at = d => { if (!per.has(d)) per.set(d, { active: new Set(), min: 0, opens: 0, minPeople: new Set(), evals: 0, long: new Set() }); return per.get(d); };
+  const at = d => { if (!per.has(d)) per.set(d, { active: new Set(), min: 0, opens: 0, minPeople: new Set(), evals: 0, evalPeople: new Set(), long: new Set() }); return per.get(d); };
   const byEx = new Map();
   const lastLevel = new Map();
   for (const [email, p] of byEmail) {
     for (const [d, m, o] of p.a || []) { const x = at(d); x.active.add(email); x.min += m || 0; x.opens += o || 0; if (m > 0) x.minPeople.add(email); }
     const ev = [...(p.e || [])].sort((a, b) => a[2] - b[2]);
     for (const [ei, sc, t] of ev) {
-      const x = at(istDay(t)); x.active.add(email); x.evals++; if (longEx.has(ei)) x.long.add(email);
+      const x = at(istDay(t)); x.active.add(email); x.evals++; x.evalPeople.add(email); if (longEx.has(ei)) x.long.add(email);
       if (ei >= 0) { if (!byEx.has(ei)) byEx.set(ei, new Map()); const m = byEx.get(ei); if (!m.has(email)) m.set(email, []); m.get(email).push(sc); }
     }
     const lastEv = ev.at(-1), lastV = [...(p.v || [])].sort((a, b) => a[1] - b[1]).at(-1);
@@ -554,6 +554,21 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     if (lv) lastLevel.set(email, lv);
   }
   const hasLong = longEx.size > 0;
+  // Sai 29 Dec "every number we click shows the people": the emails behind one number, by the same sets the numbers count
+  //   day:<YYYY-MM-DD>:<active|time|evals|long> · week:<...> (anyone in the 7 days) · level:<name> · ex:<i>:<tried|reached|stuck> · mod:<i>:<tried|done> · all
+  if (seg) {
+    const pick = (x, k) => (!x ? [] : k === "time" ? [...x.minPeople] : k === "evals" ? [...x.evalPeople] : k === "long" ? [...x.long] : [...x.active]);
+    let m;
+    if ((m = /^day:(\d{4}-\d{2}-\d{2}|y):(active|time|evals|long)$/.exec(seg))) return pick(per.get(m[1] === "y" ? yN : dayN(m[1])), m[2]);
+    if ((m = /^week:(active|time|evals|long)$/.exec(seg))) { const u = new Set(); for (let n = yN - 7; n < yN; n++) pick(per.get(n), m[1]).forEach(e => u.add(e)); return [...u]; }
+    if (seg.startsWith("level:")) { const lv = new Set(seg.slice(6).split("|")); return [...lastLevel].filter(([, l]) => lv.has(l)).map(([e]) => e); } // a group = its levels, | between
+    if ((m = /^(ex|mod):(\d+):(tried|reached|done|stuck)$/.exec(seg))) {
+      const x = byEx.get(Number(m[2])) || new Map(), five = sc => sc.some(v => typeof v === "number" && v >= 100);
+      return [...x].filter(([, sc]) => m[3] === "tried" || ((m[3] === "reached" || m[3] === "done") && five(sc)) || (m[3] === "stuck" && !five(sc) && sc.length >= 5)).map(([e]) => e);
+    }
+    if (seg === "all") return [...byEmail.keys()];
+    throw Object.assign(new Error("Unknown group"), { status: 400 });
+  }
   const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, long: hasLong ? x.long.size : null } : { active: 0, session: null, perDay: null, evals: 0, long: hasLong ? 0 : null }; };
   const avg = k => { const v = []; for (let n = yN - 7; n < yN; n++) { const x = day(n)[k]; if (x != null) v.push(x); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const y = day(yN);
@@ -573,7 +588,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     takes.sort((a, b) => a - b);
     const median = takes.length ? takes[Math.floor((takes.length - 1) / 2)] : null, tried = m.size;
     const raw = exs[ei]?.name || "Exercise", m0 = /^upload_(.+?)_((?:foundation|l\d)[a-z0-9_]*?)_[0-9a-f]{5,}$/i.exec(raw);
-    return { name: m0 ? m0[1].replace(/_/g, " ") : raw, level: levelLabel(exs[ei]?.level) || (m0 ? levelLabel(m0[2]) : "") || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
+    return { ei, name: m0 ? m0[1].replace(/_/g, " ") : raw, level: levelLabel(exs[ei]?.level) || (m0 ? levelLabel(m0[2]) : "") || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
   }).sort((a, b) => Number(b.needsLook) - Number(a.needsLook) || b.tried - a.tried);
   const meds = exRows.map(x => x.median).filter(x => x != null).sort((a, b) => a - b);
   const exIdx = new Map(exs.map((x, i) => [x.id, i]));
@@ -581,7 +596,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
   const modules = mods.filter(m => m.ex != null && exIdx.has(m.ex) && levelLabel(m.level) && !/\(test\)|\btest\b/i.test(m.name || "")).map((m, i) => {
     const x = byEx.get(exIdx.get(m.ex)) || new Map();
     let done = 0; for (const [, sc] of x) if (sc.some(v => typeof v === "number" && v >= FIVE)) done++;
-    return { name: m.name, level: levelLabel(m.level), tried: x.size, done, pct: x.size ? (done / x.size) * 100 : null, i };
+    return { ei: exIdx.get(m.ex), name: m.name, level: levelLabel(m.level), tried: x.size, done, pct: x.size ? (done / x.size) * 100 : null, i };
   }).filter(m => m.tried > 0).sort((a, b) => levelRank(a.level) - levelRank(b.level) || a.i - b.i)
     .map(({ i, ...m }) => { const drop = m.pct != null && prev != null ? m.pct - prev : null; if (m.pct != null) prev = m.pct; return { ...m, drop }; });
   const lc = new Map(); for (const lv of lastLevel.values()) lc.set(lv, (lc.get(lv) || 0) + 1);
