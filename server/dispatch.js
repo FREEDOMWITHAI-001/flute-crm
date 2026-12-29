@@ -102,6 +102,14 @@ export function syncDispatch({ fetchImpl = fetch } = {}) {
   return syncing;
 }
 
+/** Sync when the last good copy is older than this many minutes (the hourly tick calls it). */
+export async function syncIfOlder(minutes = 180) {
+  await ensureDispatchTables();
+  const st = await q1(`SELECT synced_at FROM dispatch_state WHERE id = 1`);
+  if (st?.synced_at && Date.now() - Date.parse(st.synced_at) < minutes * 60000) return { fresh: true };
+  return syncDispatch();
+}
+
 const SHIPPED = new Set(["Shipped", "Delivered", "Returned"]); // stages that mean the flute left the vendor
 /**
  * Harsh's dispatch page for a period (from..to by date) and market: flutes shipped (ship date in the period), India and

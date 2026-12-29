@@ -1350,6 +1350,8 @@ function scheduleSync() {
     dailyJobIfDue().catch(e => console.error("Daily masterclass job failed:", e.message));
     // GoSurila: a fresh copy every 2 hours even when nobody opens the page (read only)
     if (gosurilaConfigured()) gosurilaNow().catch(() => {});
+    // Flute dispatch (Sai 29 Dec "add cron for this as well"): orders move all day, so every 3 hours, read only
+    if (dispatch.dispatchConfigured()) dispatch.syncIfOlder(180).catch(e => console.error("Dispatch sync failed:", e.message));
   };
   globalThis.__fgNextSyncAt = Date.now() + 60_000;
   setTimeout(() => { tick(); setInterval(tick, minutes * 60_000); }, 60_000);
