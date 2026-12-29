@@ -175,9 +175,10 @@ test("CEO GoSurila box: active yesterday vs the 7 days before, evaluations yeste
 });
 
 // ---------------------------------------------------------------- page access
-test("ACCESS the role is the most a person sees; an Admin's list narrows it; unknown pages refused", async () => {
+test("ACCESS an Admin's list chooses a person's pages, a Team member can be given more than the call lists; unknown pages refused", async () => {
   assert.deepEqual(pagesFor({ id: 5, role: "Team member" }, {}), ["lists", "whatsapp"]);
-  assert.deepEqual(pagesFor({ id: 5, role: "Team member" }, { 5: ["lists", "ceo"] }), ["lists"], "a list can't add a page the role doesn't have");
+  assert.deepEqual(pagesFor({ id: 5, role: "Team member" }, { 5: ["lists", "ceo"] }), ["ceo", "lists"], "a Team member can be given a page (29 Dec)");
+  assert.deepEqual(pagesFor({ id: 5, role: "Team member" }, { 5: ["lists", "learners"] }), ["lists"], "never the Customers directory");
   assert.deepEqual(pagesFor({ id: 2, role: "Viewer" }, { 2: ["gosurila"] }), ["gosurila"]);
   assert.ok(ROLE_PAGES.Admin.length === PAGE_KEYS.length);
   const users = (await call("GET", "/api/access")).json.users, vid = users.find(u => u.role === "Viewer").id;

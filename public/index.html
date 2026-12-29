@@ -4326,9 +4326,11 @@
       "Team member": ["lists", "whatsapp"], // callers: the call lists and the WhatsApp inbox (no learner directory)
       "Viewer": ["ceo", "overview", "journey", "soon", "gosurila", "masterclass", "kit"]
     };
+    // What an Admin can give a Team member on top (server/access.js GRANT_PAGES); the person's page list decides
+    const TEAM_GRANT = ["lists", "whatsapp", "ceo", "gosurila", "masterclass", "kit"];
     const ROLE_SUMMARY = {
       "Admin": "Everything, including Settings",
-      "Team member": "Call lists and WhatsApp (can log calls and reply)",
+      "Team member": "Call lists and WhatsApp, or the pages an Admin gives (Admin & access). No phone numbers",
       "Viewer": "Overview only"
     };
 
@@ -4971,7 +4973,7 @@
     }
 
     function copyNumbers(numbers, what) {
-      const clean = [...new Set((numbers || []).map(n => String(n || "").trim()).filter(Boolean))];
+      const clean = [...new Set((numbers || []).map(n => String(n || "").trim()).filter(n => /\d/.test(n)))]; // "Hidden" is not a number
       if (!clean.length) {
         showToast("No phone numbers to copy");
         return;
@@ -5039,11 +5041,13 @@
 
     const userRole = () => (state.user && state.user.role) || null;
     const isAdmin = () => userRole() === "Admin";
-    // Per-person pages (Harsh 28 Dec): the role sets the most a person sees; an Admin can narrow it (server sends user.pages)
+    // Names behind a number: Admins, and Team members on the pages they were given. Phone numbers: Admins only (the server hides them)
+    const canNames = () => isAdmin() || userRole() === "Team member";
+    // Per-person pages (Harsh 28 Dec): an Admin chooses the pages per person (server sends user.pages)
     const PAGE_OF_SCREEN = { overview: "overview", sessions: "overview", session: "overview", journey: "overview", lists: "lists", learners: "learners", learner: "learners",
       gosurila: "gosurila", masterclass: "masterclass", kit: "kit", whatsapp: "whatsapp" };
     const userPages = () => (state.user && Array.isArray(state.user.pages) ? state.user.pages : null);
-    const allowedScreens = () => (ROLE_ACCESS[userRole()] || []).filter(sc => {
+    const allowedScreens = () => ((userRole() === "Team member" && userPages() ? TEAM_GRANT : ROLE_ACCESS[userRole()]) || []).filter(sc => {
       const pages = userPages();
       if (!pages) return true;
       if (sc === "ceo") return pages.some(p => p.startsWith("ceo")) || isAdmin();
@@ -6543,7 +6547,7 @@
         [title, color, desc] = [`${l} · week ${pick.week + off}${rowLabel ? ` · ${rowLabel}` : ""}`, c, `${d} · ${DASH_TYPE_SHORT[state.dash.type]} · most engaged first`];
       }
       const head = `<div class="card-header"><div><h2 class="card-title" style="color:${color};">${esc(title)}</h2><p class="card-subtitle">${esc(desc)}</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">${r.data && r.data.people.some(x => x.phone) ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}${r.data && r.data.people.length && isAdmin() ? `<button class="btn btn-sm" onclick="downloadDashPeople()" title="Everyone in this list, opens in Excel · Admin only · logged">${iconSvg("download", 14)} Download for Excel</button>` : ""}</div></div>`;
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">${r.data && r.data.people.some(x => x.phone) && isAdmin() ? `<button class="btn btn-sm" onclick="copyDashPhones()">${iconSvg("phone", 14)} Copy phone numbers</button>` : ""}${r.data && r.data.people.length && isAdmin() ? `<button class="btn btn-sm" onclick="downloadDashPeople()" title="Everyone in this list, opens in Excel · Admin only · logged">${iconSvg("download", 14)} Download for Excel</button>` : ""}</div></div>`;
       if (r.error) return `<section class="card" id="dash-people">${head}<p class="muted">Couldn't load the people.</p></section>`;
       if (!r.data) return `<section class="card" id="dash-people">${head}<p class="muted">${SKEL}</p></section>`;
       const ppl = pick.origin ? r.data.people.filter(x => x.origin === pick.origin && (!pick.band || x.band === pick.band)) : r.data.people;
@@ -6603,7 +6607,7 @@
             <div class="pp-card" role="listitem">
               <div class="pp-top"><span class="pp-name">${dashName(x)}</span><b class="pp-min">${fmtNum(x.minutesNow)} min${first ? "" : ` <small>· last week ${fmtNum(x.minutesBefore)}</small>`}</b></div>
               <div class="pp-from"><span class="pp-chip pp-${esc(kind)}">${esc(from(x))}</span>${o && o.straightPattern ? `<span class="pp-weeks">${dots(o)} Straight weeks</span>` : ""}</div>
-              <div class="pp-contact">${x.phone ? `<a href="tel:${esc(String(x.phone).replace(/[^\d+]/g, ""))}">${esc(x.phone)}</a>` : ""}${x.phone && x.email ? " · " : ""}${esc(x.email || "")}</div>
+              <div class="pp-contact">${/\d/.test(x.phone || "") ? `<a href="tel:${esc(String(x.phone).replace(/[^\d+]/g, ""))}">${esc(x.phone)}</a>` : esc(x.phone || "")}${x.phone && x.email ? " · " : ""}${esc(x.email || "")}</div>
             </div>`; }).join("")}</div>
         </section>`;
       }
@@ -8516,8 +8520,8 @@
             <p class="nu-why">${why}</p>
             <div class="nu-open"><b>Open with:</b> ${esc(openWith)}${!l.followUpDue && meta.ask ? `<br><b>Find out:</b> ${esc(meta.ask)}` : ""}</div>
             <div class="nu-acts">
-              ${tel ? `<a class="btn btn-primary nu-call" href="tel:${esc(tel)}">${iconSvg("phone", 18)} Call ${esc(first)}</a>` : `<span class="muted">No phone number on file</span>`}
-              <span class="nu-phone">${esc(l.phone || "")}</span>
+              ${tel ? `<a class="btn btn-primary nu-call" href="tel:${esc(tel)}">${iconSvg("phone", 18)} Call ${esc(first)}</a>` : `<span class="muted">${l.phone ? "The number is hidden: only Admins see phone numbers" : "No phone number on file"}</span>`}
+              <span class="nu-phone">${tel ? esc(l.phone) : ""}</span>
               <button type="button" class="link-quiet" onclick="skipQueueLearner(${id})">Skip ›</button>
             </div>
             ${queue.length > 1 ? `<div class="nu-after"><span>After this:</span> ${queue.slice(1, 4).map(n => `<b>${esc(n.name)}</b>`).join(" ")}${queue.length > 4 ? " <b>and more</b>" : ""}</div>` : ""}
@@ -8965,6 +8969,13 @@
     const gsPctNum = (a, b) => (!b ? 0 : a === b ? 100 : Math.min(99, Math.max(a > 0 ? 1 : 0, Math.round((a / b) * 100))));
     const gsAgo = n => (n == null ? "Never" : n === 0 ? "Today" : n === 1 ? "Yesterday" : `${fmtNum(n)} days ago`);
     const gsState = () => (state.gs ||= { flute: state.phase === "Phase 2" ? "side" : state.phase === "Phase 1" ? "straight" : "both", tab: "analytics", filter: "not_activated", limit: 50, q: "" });
+    // Harsh's four groups (28 Dec): every paid learner is in exactly one (server/gosurila.js useGroup)
+    const GS_USE = [
+      ["both", "Uses both", "Came to a Hackathon class of this batch and used GoSurila since the batch started."],
+      ["app_only", "Only the app", "Used GoSurila since the batch started, but came to no Hackathon class of this batch."],
+      ["hackathon_only", "Only the Hackathon", "Came to a Hackathon class of this batch, but has not used GoSurila since the batch started."],
+      ["neither", "Neither", "Paid, but came to no class of this batch and has not used GoSurila since it started."]
+    ];
     // A filter id → [label, test, one-line explanation]. Used by the chips and by every clickable number and bar.
     function gsFilterOf(id, d) {
       const cat = (d && d.catalog) || { steps: [], exercises: [] }, stageWord = Object.fromEntries((d && d.stages) || []);
@@ -8989,6 +9000,7 @@
       const [kind, a] = String(id).split(":");
       const day = a, n = Number(a);
       const by = {
+        use: () => { const u = GS_USE.find(x => x[0] === a) || GS_USE[3]; return [u[1], p => p.use === u[0], u[2]]; },
         stage: () => [stageWord[a] || a, p => p.stage === a, "Where they are now: the first step they have not done yet."],
         vday: () => [`Watched on ${fmtShortDay(day)}`, p => (p.vd || []).includes(day), "Watched at least one GoSurila video that day (India time)."],
         eday: () => [`Sent a recording on ${fmtShortDay(day)}`, p => (p.ed || []).includes(day), "Sent at least one recording for evaluation that day (India time)."],
@@ -9634,7 +9646,7 @@
     // one lead on a phone (Sai 18 Dec 'show leads better'): status on the right, one line of class + source, then contact; empty parts left out
     function mcPhoneCard(p, chip) {
       const st = p.paidOn && p.paid !== "already" ? ["Bought " + fmtDate(p.paidOn) + (p.joined ? ` · ${mcMin(p.minutes)} min` : ""), "mc-st-paid"] : p.joined ? [mcMin(p.minutes) + " min", p.minutes >= 45 ? "mc-st-stayed" : "mc-st-came"] : p.cameLater ? ["Came at 8 pm" + (p.laterMin != null ? ` · ${mcMin(p.laterMin)} min` : ""), "mc-st-came"] : p.cameAfter ? ["Came " + mcDay(p.cameAfter.day) + (p.cameAfter.minutes != null ? ` · ${mcMin(p.cameAfter.minutes)} min` : ""), "mc-st-came"] : ["Did not come", "mc-st-missed"];
-      const tel = p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "";
+      const tel = /\d/.test(p.phone || "") ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "";
       if (chip) return `<span class="mc-pc mc-pc-st ${st[1]}">${esc(st[0])}</span>`;
       return `<span class="mc-pc">
         <span class="mc-pc-l">${esc(mcDay(p.day))} · ${esc(MC_TYPE_SHORT[p.market] || "")} · ${esc(p.source || "No source")}</span>
@@ -10347,7 +10359,7 @@
             <thead><tr>${emTickTh("mc")}${th("name", "Name")}<th>Phone</th>${many ? "<th>Masterclass</th>" : ""}${th("came", "In the class")}${th("minutes", "Minutes from start", "num")}<th>Next masterclass</th><th>Source</th>${th("bought", "Bought Silver")}</tr></thead>
             <tbody>${shown.map(p => `<tr class="mc-prow${isAdmin() && personHash(p.email, p.phone) ? " clickable-row" : ""}" ${isAdmin() && personHash(p.email, p.phone) ? `onclick="if(!event.target.closest('a,button'))navigate('${personHash(p.email, p.phone)}')"` : ""}>
               ${emTickTd("mc", p.email)}<td class="mc-pname">${mcPhoneCard(p, true)}${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small>${mcPhoneCard(p)}</td>
-              <td data-l="Phone">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              <td data-l="Phone">${/\d/.test(p.phone || "") ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : esc(p.phone || "–")}</td>
               ${many ? `<td data-l="Masterclass"><button class="mc-n" onclick="mcOpenSession('${p.market}:${p.day}')">${esc(mcDay(p.day))}</button><small class="gs-sub">${esc(MC_TYPE_SHORT[p.market] || "")}</small></td>` : ""}
               <td data-l="In the class">${p.joined ? `${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}` : p.cameLater ? "Came at 8 pm instead" : p.cameAfter ? `Did not come · came ${esc(mcDay(p.cameAfter.day))}` : "Did not come"}</td>
               <td class="num" data-l="Minutes">${p.joined ? mcMin(p.minutes) : p.cameLater && p.laterMin != null ? `${mcMin(p.laterMin)} <small class="gs-sub">at 8 pm</small>` : p.cameAfter && p.cameAfter.minutes != null ? `${mcMin(p.cameAfter.minutes)} <small class="gs-sub">${esc(mcDay(p.cameAfter.day))}</small>` : "–"}</td>
@@ -10432,7 +10444,7 @@
       const ppl = (at.data.inRoom || []).filter(p => !st.q || `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(st.q)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
       return `<section class="card gs-flute" id="mc-people"><div class="gs-listhead" id="pg-mcroom"><b>In the room at ${esc(mcTime(st.at))}</b> · ${fmtNum(ppl.length)} people <button class="gs-link" onclick="mcAt(null)">close</button></div>
         <div class="table-wrap"><table class="data-table gs-table"><thead><tr><th>Name</th><th>Phone</th><th>In the class</th><th class="num">Minutes</th><th>Source</th><th>Bought Silver</th></tr></thead>
-        <tbody>${pg("mcroom", ppl, 50).rows.map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+        <tbody>${pg("mcroom", ppl, 50).rows.map(p => `<tr><td>${personLink(p, esc(p.name || "–"))}<small class="gs-sub">${esc(p.email)}</small></td><td>${/\d/.test(p.phone || "") ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : esc(p.phone || "–")}</td>
           <td>${esc(mcTime(p.firstJoin))} – ${esc(mcTime(p.lastLeave))}</td><td class="num">${mcMin(p.minutes)}</td><td>${esc(p.source || "–")}</td><td>${p.paidOn ? esc(fmtDate(p.paidOn)) + (p.paid === "already" ? " (before)" : "") : "–"}</td></tr>`).join("")}</tbody></table></div>
         ${pager("mcroom", ppl.length, pg("mcroom", ppl, 50), 50)}</section>`;
     }
@@ -10669,6 +10681,8 @@
           </div>
           <button class="gsj-active" onclick="gsOpen('active7')" title="See the people"><span>Active last 7 days</span><b class="tabular">${fmtNum(a.active7)}</b><small>${gsPct(a.active7, c.paid)} of paid · ${fmtNum(a.activeToday)} today</small></button>
         </div>
+        ${c.byUse ? `<section class="card gs-use"><h3 style="margin:0 0 2px;">Hackathon and GoSurila together</h3><p class="gs-say">Each paid learner is in one group, counted since this batch started. ${canNames() ? "Tap a group for its people." : ""}</p>
+          ${gsTiles(GS_USE.map(([k, l]) => [l, fmtNum(c.byUse[k]), `${gsPct(c.byUse[k], c.paid)} of paid`, canNames() ? `use:${k}` : null]))}</section>` : ""}
         <div class="gs-grid2">
           ${gsCard(gsBoth() ? "How far have they got? · % of each flute's paid learners" : "How far have they got? · % of paid learners", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
           ${gsCard("Does coming to class help?", lines, "gs-c-came")}
@@ -10709,7 +10723,7 @@
       picked: [...emPick("gs")], all: { learnerIds: gsEmailList.ids }, allN: gsEmailList.ids.length });
     function gsPeopleHtml(d, f) {
       const st = gsState(), c = f.counts;
-      if (!isAdmin() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
+      if (!canNames() || !f.people) return `<section class="card"><p class="muted" style="margin:0;">Names and phones are shown to admins.</p></section>`;
       const [fLabel, fTest, fNote] = gsFilterOf(st.filter, d);
       const chipN = Object.fromEntries(GS_CHIPS.map(id => [id, f.people.filter(gsFilterOf(id, d)[1]).length]));
       const base = f.people.filter(fTest).length;
@@ -10727,12 +10741,12 @@
           <div class="gs-filters">${filters}${nOn ? `<button class="gs-link" onclick="gsPfClear()">Clear ${nOn === 1 ? "filter" : `${nOn} filters`}</button>` : ""}</div>
           <div class="gs-listhead" id="gs-list"><span id="pg-gsp"></span><b>${esc(fLabel)}</b> · ${nOn || st.q ? `${fmtNum(list.length)} of ${fmtNum(base)}` : fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}${GS_CHIPS.includes(st.filter) ? "" : ` <button class="gs-link" onclick="gsOpen('not_activated')">clear</button>`}<p class="gs-note">${esc(fNote)}${nOn ? ` Filtered by: ${GS_PF.filter(([k]) => pf[k] && (k !== "flute" || both)).map(([k, l, o]) => `${l} = ${((o || d.stages || []).find(x => x[0] === pf[k]) || [, pf[k]])[1]}`).join(", ")}.` : ""}</p></div>
           <div class="gs-tools"><input class="search-input" type="search" placeholder="Search name, email or phone" value="${esc(st.q)}" oninput="gsSearch(this.value)" aria-label="Search" />
-            <button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>${emSendBtn("gs", "gsEmailSend()")}</div>
+            ${isAdmin() ? `<button class="btn btn-sm" onclick="gsExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>` : ""}${emSendBtn("gs", "gsEmailSend()")}</div>
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("gs")}<th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button')){${whoGo(p, p.learnerId)}}" title="Open ${esc(p.name || "this learner")}">
               ${emTickTd("gs", p.learnerId)}<td class="gs-c-name"><a href="${whoHref(p, p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
-              <td class="gs-c-ph">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
+              <td class="gs-c-ph">${/\d/.test(p.phone || "") ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : esc(p.phone || "–")}</td>
               ${both ? `<td data-l="Flute">${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
               <td class="gs-c-stage"><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
               <td data-l="Last used" title="${esc(p.lastVideo ? "Last video: " + p.lastVideo : "")}">${esc(gsAgo(p.daysSince))}</td>
@@ -11052,7 +11066,7 @@
     const mcNoneText = d => (d && d.range ? `No masterclass between ${cDay(d.range.from)} and ${cDay(d.range.to)}. Pick other dates.` : "No masterclass yet.");
     const cLoad = (el, r, what) => { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? `Couldn't load ${esc(what)}: ${esc(r.error.message || "error")}. Reload the page.` : SKEL}</p></section>`; };
     const cOpen = (kind, seg, extra = {}, title = "") => {
-      if (!isAdmin()) { showToast("Names and phones are shown to admins.", "error"); return; }
+      if (!canNames()) { showToast("Names are shown to admins and the calling team.", "error"); return; }
       ceoS.list = { kind, seg, extra, title, page: getRoute().screen === "ceo" ? getRoute().param || "" : "@" + getRoute().screen }; // a list belongs to the page it was opened on
       render();
       setTimeout(() => document.getElementById("ceo-list")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
@@ -11142,7 +11156,7 @@
         : c === "paid" ? `<td data-label="Bought"><span class="cl-tag ${p.paid === "paid" ? "good" : p.paid === "already" ? "info" : ""}">${esc(cell(c, p[c]))}</span></td>`
         : `<td data-label="${esc(head[c] || c)}">${esc(cell(c, p[c]))}</td>`;
       return `<section class="ceo-card ceo-list" id="ceo-list">
-        <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${all.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${all.length === 1 ? "person" : "people"}` : ""}<span>${isAdmin() ? `<button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> ` : ""}<button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
         ${all && all.length ? `<div class="cl-bar">
           <input class="search-input" id="cl-q" placeholder="Search name, email or phone" value="${esc(F.q || "")}" oninput="clearTimeout(window.__clT); const v = this.value; window.__clT = setTimeout(() => ceoLF('q', v), 250)">
           ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="search-input cl-num" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="search-input cl-num" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
@@ -11159,6 +11173,9 @@
     function renderCeo(el, ctx) {
       const id = ctx.param || "";
       const page = CEO_PAGES.find(p => p.id === id);
+      // someone given e.g. only Diamond growth starts there, not at a "no access" card
+      const firstOk = id === "" && page && !ceoCan(page) ? CEO_PAGES.find(p => ceoCan(p)) : null;
+      if (firstOk) { navigate("#/ceo/" + firstOk.id); return; }
       if (!page || !ceoCan(page)) { el.innerHTML = renderForbiddenCard(); return; }
       if (ceoS.list && ceoS.list.page !== id) ceoS.list = null; // a list belongs to the page it was opened on
       const fn = { "": ceoOverviewPage, marketing: ceoMarketingPage, masterclass: ceoMcPage, diamond: ceoDiamondPage, opportunities: ceoOppPage, simulator: ceoSimPage,
@@ -11170,6 +11187,16 @@
     /** A Hackathon number on a CEO page opens the same people page as the Hackathon card (who joined that Sunday class). */
     window.ceoHackPeople = (batchId, flute, week) => { state.batchId = batchId; state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket: "came" }); };
     // ---------------------------------------------------------------- 1. Morning overview
+    /** Year to date (Harsh 28 Dec): spend, leads and CPL since 1 January, overall and per market. */
+    function ceoYtdHtml(d) {
+      const y = d.spend.ytd, i = d.markets.india.ytd, x = d.markets.intl.ytd;
+      if (!y) return "";
+      const row = (label, a, mk) => `<tr class="click" onclick="ceoS.mkView='${mk}'; navigate('#/ceo/marketing')"><td>${label}</td><td>${cRs(a.spend)}</td><td>${cN(a.leads)}</td><td>${cRs(a.cpl)}</td><td>${cRs(a.meta)}</td><td>${cRs(a.google)}</td></tr>`;
+      return `<section class="ceo-card" id="ceo-ytd" style="margin-bottom:12px"><h3>Year to date · ${esc(y.from.slice(0, 4))}</h3><p class="sub">${cDay(y.from)} to ${cDay(y.to)}</p>
+        <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Ad spend</th><th>Leads</th><th>CPL</th><th>Facebook</th><th>YouTube / Google</th></tr></thead>
+        <tbody>${row("<b>Overall</b>", y, "overall")}${row("India", i, "india")}${row("International", x, "intl")}</tbody></table></div>
+        <p class="ceo-note">${y.sheetTo ? `Facebook spend up to ${cDay(y.sheetTo)} is from Suyash's sheet, after that from Meta. ` : ""}${x.leadsFrom && x.leadsFrom > x.from ? `International starts on ${cDay(x.leadsFrom)}.` : ""}</p></section>`;
+    }
     function ceoOverviewPage(el) {
       const rq = rangeQ();
       const r = need("ceo:overview:" + rq, () => getJSON("/api/ceo/overview" + (rq ? "?" + rq : "")));
@@ -11229,6 +11256,7 @@
           ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)}${cu ? "" : ` · ${pmName} ${cRs(full.cpl)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile(roasL, cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads · masterclasses of ${roasW}`, cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
         </div>
+        ${ceoYtdHtml(d)}
         <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
         ${cu ? `<p class="ceo-note" style="margin:0 0 10px">The dates above set the ads, leads, ROAS, the latest masterclass and the 60+ min people. Hackathon and GoSurila below show their latest week and yesterday.</p>` : ""}
         <div class="ceo-grid3">
@@ -11729,12 +11757,12 @@
             ${set("Ad Studio link", "creativeUrl", ["cs-url"], inp("cs-url", v.creativeUrl, "url"))}
           </div>
           <p class="ceo-note">India ₹5,169 = ₹6,999 less tax and the free flute (Harsh, 28 Dec). International ₹18,445 is the value on Harsh's sample site; change it when he gives the number.</p></section>
-        <section class="ceo-card"><h3>Who sees which page</h3><p class="sub">The role sets the most a person can see; untick to take a page away. "Role's pages" = no list of their own.</p>
+        <section class="ceo-card"><h3>Who sees which page</h3><p class="sub">Tick the pages a person may open, then Save. A Team member opens only what is ticked, e.g. only GoSurila. "Role's pages" = no list of their own.</p>
           <div class="table-wrap"><table class="ceo-table ceo-access"><thead><tr><th style="text-align:left">Person</th>${pages.map(p => `<th title="${esc(p[2])}">${esc(p[1])}</th>`).join("")}<th></th></tr></thead>
           <tbody>${a.data.users.filter(u => u.active).map(u => `<tr><td style="text-align:left;white-space:normal"><b>${esc(u.name)}</b><br><small class="muted">${esc(u.role)}${u.own ? "" : " · role's pages"}</small></td>
             ${pages.map(([k]) => { const can = (a.data.rolePages[u.role] || []).includes(k), on = (ceoS.accessDraft[u.id] ? ceoS.accessDraft[u.id].has(k) : u.effective.includes(k)); return `<td>${can ? `<input type="checkbox" ${on ? "checked" : ""} onchange="ceoAccessToggle(${u.id}, '${k}', this.checked)" aria-label="${esc(u.name)}: ${esc(k)}" />` : `<span class="muted" title="Not in the ${esc(u.role)} role">–</span>`}</td>`; }).join("")}
             <td><button class="btn btn-sm" onclick="ceoAccessSave(${u.id})">Save</button> ${u.own ? `<button class="btn btn-sm" onclick="ceoAccessSave(${u.id}, true)">Role's pages</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
-          <p class="ceo-note">The server checks this for the CEO pages, Masterclass, Kit, GoSurila and Customers, not only the menu. Settings stay with Admins. Phone numbers on the Customers page will be hidden once calling goes through MyOperator (Kiran is checking).</p></section>`;
+          <p class="ceo-note">The server checks this too, not only the menu. Settings, Customers and downloads stay with Admins. Phone numbers are shown to Admins only.</p></section>`;
     }
 
     function renderSoon(el, ctx) {
@@ -13447,13 +13475,13 @@
                         <span class="nav-label">Masterclass</span>
                       </a>`; })()}
                     ${["diamond"].map(id => ceoNavItem(id, screen, allowed)).join("")}
-                    <div class="nav-row">
+                    <div class="nav-row" ${HACK_TABS.some(t => allowed.includes(t.need)) ? "" : `style="display:none"`}>
                       <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Hackathon</span>
                       </a>
                     </div>
-                    <div class="nav-pages" role="group" aria-label="Hackathon pages">
+                    <div class="nav-pages" role="group" aria-label="Hackathon pages" ${HACK_TABS.some(t => allowed.includes(t.need)) ? "" : `style="display:none"`}>
                       ${(() => {
                         // Sai 29 Dec: the flute is picked on the page (Both / Straight / Side side by side, like GoSurila), so the
                         // menu lists Hackathon's pages once (phones); Settings is its own menu item (Sai 23 Dec)

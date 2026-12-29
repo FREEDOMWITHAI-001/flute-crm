@@ -83,7 +83,8 @@ test("GoSurila: paid learners matched by email; the three lists overlap and add 
   assert.deepEqual(r.counts, {
     paid: 4, hasAccount: 3, activated: 2, watched: 1, evaluated: 1,
     notActivated: 2, noVideo: 3, noEval: 3,
-    byStage: { no_account: 1, not_activated: 1, no_video: 1, no_eval: 0, done: 1 }
+    byStage: { no_account: 1, not_activated: 1, no_video: 1, no_eval: 0, done: 1 },
+    byUse: { both: 1, app_only: 0, hackathon_only: 1, neither: 2 }
   });
   assert.deepEqual(r.people.map(p => p.stage), ["done", "no_video", "not_activated", "no_account"]);
   const sumStages = Object.values(r.counts.byStage).reduce((t, n) => t + n, 0);

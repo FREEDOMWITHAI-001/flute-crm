@@ -27,7 +27,8 @@ import { learnerJourney, personTimeline } from "./journey.js";
 import { listCustomers, REGION_SQL_EXPR } from "./customers.js";
 import * as ceo from "./ceo.js";
 import * as dispatch from "./dispatch.js";
-import { PAGES, ROLE_PAGES, pagesFor, pageAccess, savePageAccess, requirePage } from "./access.js";
+import { PAGES, ROLE_PAGES, GRANT_PAGES, teamPages, pagesFor, pageAccess, savePageAccess, requirePage } from "./access.js";
+import { phonePrivacy } from "./privacy.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = requireRole("Admin");
@@ -183,7 +184,7 @@ export function createApp() {
     if (!secret || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
       return res.status(401).json({ error: "unauthorized" });
     }
-    res.json(await masterclassJob({ full: true }));
+    res.json(await masterclassDaily({ force: true }));
   }));
 
   // Harsh 28 Dec: "I want to have the data as soon as the webinar is over". Called every hour (cron, like /api/cron/sync):
@@ -222,6 +223,8 @@ export function createApp() {
   }));
 
   app.use("/api", loadUser);
+  app.use("/api", phonePrivacy); // phone numbers: Admins only, whatever the route
+  app.use("/api", teamPages);
   app.use("/api", (req, _res, next) => {
     const rebuilt = req.user && waitingFor.get(req.user.id);
     if (rebuilt) rebuilt.then(() => next(), () => next()); else next();
@@ -296,12 +299,12 @@ export function createApp() {
   }));
   // GoSurila app (Sai, 9 Dec): our paid learners matched to their GoSurila account by email. READ-ONLY on GoSurila;
   // answers at once with the in-memory copy (refreshing in the background), names and phones for Admins only.
-  app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer"), requirePage("gosurila"), withBatch(async (req, res, m) => {
+  app.get("/api/batches/:id/gosurila", requireRole("Admin", "Viewer", "Team member"), requirePage("gosurila"), withBatch(async (req, res, m) => {
     const g = await gosurilaNow({ force: req.query.refresh === "1" && req.user.role === "Admin" });
     const out = { configured: g.configured, at: g.at, loading: g.loading, startedAt: g.startedAt, error: g.error, refreshMinutes: g.refreshMinutes, stages: GS_STAGES };
     if (!g.data) return res.json(out);
     const region = ["India", "Overseas"].includes(req.query.region) ? req.query.region : "All";
-    const withPeople = req.user.role === "Admin";
+    const withPeople = req.user.role !== "Viewer"; // Admins, and callers who were given this page (no phone numbers)
     out.app = g.data.funnel;
     out.rowCounts = g.data.rowCounts;
     out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople, catalog: g.data.catalog });
@@ -319,7 +322,7 @@ export function createApp() {
   // Masterclass (18 Dec): the saved numbers (built after each Zoom pull / sheet read / daily sync), so a click is instant
   // CEO command center (Harsh 28 Dec): read only. Numbers for Admin + Viewer (each page by the person's page list);
   // names and phones behind a number for Admin only; settings and the WhatsApp joins typed by an Admin.
-  const CEO_READ = requireRole("Admin", "Viewer");
+  const CEO_READ = requireRole("Admin", "Viewer", "Team member"); // Team members only with a page they were given
   const ceoDay = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : undefined);
   const ceoMarket = v => (v === "india" || v === "intl" ? v : null);
   app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
@@ -352,15 +355,21 @@ export function createApp() {
     res.json(await ceo.ceoAds({ from: picked ? from : `${month}-01`, to: picked ? to : ceo.lastDayOf(month), market: ceoMarket(req.query.market), level: String(req.query.level || "campaign"),
       account: req.query.account || null, campaign: req.query.campaign || null, adset: req.query.adset || null }));
   }));
-  app.get("/api/ceo/settings", CEO_READ, h(async (req, res) => { res.json(await ceo.ceoSettings()); }));
+  app.get("/api/ceo/settings", CEO_READ, requirePage("ceo*"), h(async (req, res) => { res.json(await ceo.ceoSettings()); }));
   app.put("/api/ceo/settings", ADMIN, h(async (req, res) => {
     const { name, value } = req.body || {};
     res.json(await ceo.saveCeoSetting(String(name || ""), value));
   }));
   app.put("/api/ceo/whatsapp", ADMIN, h(async (req, res) => { res.json({ whatsapp: await ceo.saveWhatsapp(req.body?.key, req.body?.count) }); }));
-  // The people behind a number (Admin): a masterclass group, an opportunity group or a Diamond seeding group
-  app.get("/api/ceo/people", ADMIN, h(async (req, res) => {
+  // The people behind a number (Admin, or a Team member who was given that page): a masterclass group, an opportunity
+  // group or a Diamond seeding group. Phone numbers go to Admins only (privacy.js).
+  const PEOPLE_PAGE = { opp: ["ceo-opportunities"], seed: ["ceo-diamond", "ceo-opportunities"], mc: ["ceo-masterclass"] };
+  app.get("/api/ceo/people", requireRole("Admin", "Team member"), h(async (req, res) => {
     const kind = String(req.query.kind || ""), seg = String(req.query.seg || "");
+    if (req.user.role !== "Admin") {
+      const mine = pagesFor(req.user, await pageAccess());
+      if (!(PEOPLE_PAGE[kind] || []).some(p => mine.includes(p))) return res.status(403).json({ error: "You don't have access to this page" });
+    }
     let people = [];
     if (kind === "opp") {
       if (!ceo.oppTest[seg]) throw bad("Unknown group");
@@ -399,7 +408,7 @@ export function createApp() {
   app.get("/api/access", ADMIN, h(async (req, res) => {
     const users = await q(`SELECT id, name, email, role, active FROM users ORDER BY name`);
     const access = await pageAccess();
-    res.json({ pages: PAGES, rolePages: ROLE_PAGES, users: users.map(u => ({ ...u, own: Array.isArray(access[String(u.id)]) ? access[String(u.id)] : null, effective: pagesFor(u, access) })) });
+    res.json({ pages: PAGES, rolePages: GRANT_PAGES, users: users.map(u => ({ ...u, own: Array.isArray(access[String(u.id)]) ? access[String(u.id)] : null, effective: pagesFor(u, access) })) });
   }));
   app.put("/api/access/:id", ADMIN, h(async (req, res) => {
     await savePageAccess(req.params.id, req.body?.pages ?? null);
@@ -409,7 +418,7 @@ export function createApp() {
   // Per-person page access (Harsh 28 Dec): the Masterclass and Kit data follow the person's page list too
   app.use("/api/masterclass", requirePage("masterclass"));
   app.use("/api/kit", requirePage("kit"));
-  app.get("/api/masterclass", requireRole("Admin", "Viewer"), h(async (req, res) => {
+  app.get("/api/masterclass", requireRole("Admin", "Viewer", "Team member"), h(async (req, res) => {
     const d = await mc.reportSummary();
     const s = mc.masterclassSyncing();
     // Pointer 5 (19 Dec): how fresh each source is, not one badge for the whole page
@@ -433,7 +442,7 @@ export function createApp() {
     res.json(await mc.buyersMatch({ from: d(req.query.from), to: d(req.query.to) }));
   }));
   // One masterclass minute by minute (Sessions tab); ?at=<ISO minute> adds who was in the room then (Admins)
-  app.get("/api/masterclass/session", requireRole("Admin", "Viewer"), h(async (req, res) => {
+  app.get("/api/masterclass/session", requireRole("Admin", "Viewer", "Team member"), h(async (req, res) => {
     const out = await mc.reportSession(String(req.query.key || ""), req.query.at && req.user.role === "Admin" ? String(req.query.at) : null);
     if (!out) return res.status(404).json({ error: "Masterclass not found" });
     res.json(out);
@@ -793,8 +802,8 @@ export function createApp() {
     res.json({ counts, items: items.slice(0, 150), total: items.length });
   }));
   // Kit (email), read-only (Sai 19 Dec): numbers, every email, who opened / clicked, and where Kit's tags are wrong
-  app.get("/api/kit", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json(await kit.kitSummary({ from: req.query.from, to: req.query.to })); })); // From / To (29 Dec): checked in kitDates, else as before
-  app.get("/api/kit/emails", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json({ emails: await kit.kitEmails({ all: req.query.all === "1", from: req.query.from, to: req.query.to }) }); }));
+  app.get("/api/kit", requireRole("Admin", "Viewer", "Team member"), h(async (req, res) => { res.json(await kit.kitSummary({ from: req.query.from, to: req.query.to })); })); // From / To (29 Dec): checked in kitDates, else as before
+  app.get("/api/kit/emails", requireRole("Admin", "Viewer", "Team member"), h(async (req, res) => { res.json({ emails: await kit.kitEmails({ all: req.query.all === "1", from: req.query.from, to: req.query.to }) }); }));
   app.get("/api/kit/emails/:id/people", ADMIN, h(async (req, res) => {
     res.json({ people: await kit.kitEmailPeople(Number(req.params.id), req.query.kind === "clicked" ? "clicked" : "opened") });
   }));
@@ -1316,37 +1325,50 @@ async function masterclassJob({ full = false } = {}) {
   const disp = full && dispatch.dispatchConfigured() ? await dispatch.syncDispatch().catch(e => ({ error: e.message })) : null;
   return { zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email, dispatch: disp };
 }
+// One masterclass job at a time in this server: the pull after a class and the daily one never overlap
 let afterRunning = null;
+const DAILY_KEY = "masterclass_daily", HOUR = 3600_000;
+/** Is the daily job due: 20 hours after the last good one, or 1 hour after one where a source failed. Pure, tested. */
+export function dailyDue(last, now = Date.now()) {
+  const at = Date.parse(last?.at || "");
+  return !Number.isFinite(at) || now - at >= (last.ok ? 20 : 1) * HOUR;
+}
+/** The sources that failed in one run of the job (a source that is not connected is not a failure). */
+export function failedParts(r) {
+  const bad = Object.entries(r || {}).filter(([, v]) => v && typeof v === "object" && (v.error || (Array.isArray(v.accounts) && v.accounts.some(a => a.error)))).map(([k]) => k);
+  if (r?.zoom?.errors?.length && !bad.includes("zoom")) bad.push("zoom");
+  return bad;
+}
+/**
+ * The daily job (Zoom masterclasses and the coming ones, lead sheets, Meta, payments, Google spend, Kit). It was only
+ * scheduled on Vercel; on our own server nothing ran it, so the coming classes were not known either and the pull after
+ * a class had nothing to wait for. Now the server's own sync runs it once a day.
+ */
+async function masterclassDaily({ force = false } = {}) {
+  if (afterRunning) return { running: true };
+  if (!force) {
+    const row = await q1(`SELECT value FROM settings WHERE key = $1`, [DAILY_KEY]);
+    if (!dailyDue(row ? (typeof row.value === "string" ? JSON.parse(row.value) : row.value) : null)) return { due: false };
+    if (afterRunning) return { running: true };
+  }
+  afterRunning = (async () => {
+    const out = await masterclassJob({ full: true });
+    const failed = failedParts(out);
+    await saveSetting(DAILY_KEY, { at: new Date().toISOString(), ok: !failed.length, failed });
+    return out;
+  })().finally(() => { afterRunning = null; });
+  return afterRunning;
+}
 async function masterclassAfter() {
   if (afterRunning) return { running: true };
   const due = await ceo.masterclassDueNow();
   if (!due) return { due: false };
+  if (afterRunning) return { running: true };
   afterRunning = (async () => {
     await ceo.markAutoPull({ webinarId: String(due.webinar_id), kind: due.kind, start: new Date(due.start_time).toISOString() });
     return { due: { webinarId: String(due.webinar_id), kind: due.kind }, ...(await masterclassJob({ full: false })) };
   })().finally(() => { afterRunning = null; });
   return afterRunning;
-}
-
-/**
- * The daily job (Meta ads, Google spend + Suyash's Daily Stats leads, Razorpay / Cashfree, the lead sheets, new masterclasses
- * from Zoom, the numbers saved again, Kit): once a day from 02:30 IST, the same job as /api/cron/masterclass. The day it last
- * ran is kept in settings, so a restart does not run it twice and a server that was off runs it when it comes back.
- * Read only on every outside service. Runs only where the hourly sync runs (LOCAL_SYNC=1).
- */
-let dailyRunning = null;
-async function dailyJobIfDue(now = new Date()) {
-  if (dailyRunning) return dailyRunning;
-  const ist = new Date(now.getTime() + 330 * 60000), day = ist.toISOString().slice(0, 10);
-  if (ist.getUTCHours() * 60 + ist.getUTCMinutes() < 150) return null; // before 02:30 IST
-  const last = await q1(`SELECT value FROM settings WHERE key = 'daily_job_day'`).catch(() => null);
-  const lastDay = last ? (typeof last.value === "string" ? JSON.parse(last.value) : last.value) : null;
-  if (lastDay === day) return null;
-  await q(`INSERT INTO settings (key, value) VALUES ('daily_job_day', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify(day)]);
-  dailyRunning = masterclassJob({ full: true })
-    .then(out => { console.log("Daily masterclass job done", day); return out; })
-    .finally(() => { dailyRunning = null; });
-  return dailyRunning;
 }
 
 // The hourly sync in production is Supabase pg_cron calling /api/cron/sync. A server started on a laptop
@@ -1361,10 +1383,9 @@ function scheduleSync() {
     try { await runSync("all", { scheduled: true }); } catch (e) { console.error("Scheduled sync failed:", e.message); }
     // Kit (email), read-only: each part refreshes about once a day; the rest of the time this does nothing
     if (kit.kitConfigured()) kit.syncKit().catch(e => console.error("Kit sync failed:", e.message));
-    // a masterclass that just finished: its numbers now, not the next morning (Harsh 28 Dec)
-    masterclassAfter().catch(e => console.error("After-masterclass pull failed:", e.message));
-    // Sai 29 Dec "why you not added cron jobs": the daily job runs inside the server too, so no outside cron is needed
-    dailyJobIfDue().catch(e => console.error("Daily masterclass job failed:", e.message));
+    // a masterclass that just finished: its numbers now, not the next morning (Harsh 28 Dec); then the once-a-day job (Ganesh 29 Dec: retries a failed source after an hour)
+    masterclassAfter().catch(e => console.error("After-masterclass pull failed:", e.message))
+      .then(() => masterclassDaily()).catch(e => console.error("Daily masterclass job failed:", e.message));
     // GoSurila: a fresh copy every 2 hours even when nobody opens the page (read only)
     if (gosurilaConfigured()) gosurilaNow().catch(() => {});
     // Flute dispatch (Sai 29 Dec "add cron for this as well"): orders move all day, so every 3 hours, read only

@@ -16,6 +16,8 @@ import * as dispatch from "./dispatch.js";
 import { personTimeline } from "./journey.js";
 import { listCustomers } from "./customers.js";
 import { normEmail } from "./match.js";
+import { pagesFor, pageAccess } from "./access.js";
+import { hidePhones } from "./privacy.js";
 
 // OPENAI_BASE_URL is only for local testing against a stand-in server; production leaves it unset
 export const OPENAI_URL = `${(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "")}/chat/completions`;
@@ -650,9 +652,12 @@ async function teamVisibleIds() {
 export async function runTool(name, args, user) {
   const role = user?.role;
   if (!Object.hasOwn(IMPL, name) || !toolsForRole(role).includes(name)) return { error: "not allowed for your role" };
+  // a Team member whose pages an Admin chose: the assistant reads only what those pages show
+  if (role === "Team member" && name !== "app_help" && user?.id != null
+    && !pagesFor(user, await pageAccess()).includes(WA_TOOLS.includes(name) ? "whatsapp" : "lists")) return { error: "not allowed for your pages" };
   try {
     const out = await IMPL[name](args && typeof args === "object" ? args : {}, { role, user });
-    return role === "Admin" || role === "Team member" ? out : stripPii(out);
+    return role === "Admin" ? out : role === "Team member" ? hidePhones(out) : stripPii(out); // phone numbers: Admins only
   } catch (e) {
     return { error: e.expose || (e.status && e.status < 500) ? e.message : "Couldn't get that data right now" };
   }

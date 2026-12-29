@@ -132,6 +132,9 @@ export const isSilverProduct = product => /silver/i.test(String(product || ""));
 export const isOneOffCoupon = c => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(c || "").trim());
 export const paidOutsideRow = s => !(Number(s.amount) > 0) && (/razorpay|direct/i.test(String(s.paid_via || "")) || isOneOffCoupon(s.coupon));
 export const freeCouponRow = s => !(Number(s.amount) > 0) && !paidOutsideRow(s);
+/** Does this TagMango product list hold something sold on its own besides Silver (a flute, Diamond …)? What comes with
+ *  Silver (FFC, the Hackathon, 6 Stages, the introduction) is not one. */
+export const holdsOtherProduct = product => String(product || "").split(" · ").some(t => t.trim() && !/silver|upto ffc|hackathon|6 stages|introduction to flute masterclass/i.test(t));
 /** Buyers index: email and phone → purchase dates. learners = CRM customers; sales = imported Lead Sheet sales. */
 export function buildBuyerIndex(learners, sales = []) {
   const byEmail = new Map(), byPhone = new Map();
@@ -142,11 +145,27 @@ export function buildBuyerIndex(learners, sales = []) {
   const freeE = new Map(), freeP = new Map(), ownE = new Map(), ownP = new Map();
   for (const s of sales) if (s.paid_via !== undefined && freeCouponRow(s)) { add(freeE, fixEmailTypos(s.email), s.paid_on); add(freeP, phoneKey(s.phone), s.paid_on); }
   const near3 = (set, d) => !!set && [...set].some(x => Math.abs(Date.parse(x) - Date.parse(d)) <= 3 * 864e5);
+  // 29 Dec: TagMango gives one date per person, their first purchase of anything. A flute in November and Silver in December
+  // looked like Silver since November, so a new buyer counted as "already a customer" (32-47 people per India class). When
+  // the person also holds another product, the dates of their Silver rows in the sales sheet count instead (many buy the
+  // flute only 1-3 days before Silver). No row in the sheet: the TagMango date stays.
+  const rowsE = new Map(), rowsP = new Map();
+  const addRow = (map, k, s) => { if (k && s.paid_on) { if (!map.has(k)) map.set(k, []); map.get(k).push(s); } };
+  for (const s of sales) { addRow(rowsE, fixEmailTypos(s.email), s); addRow(rowsP, phoneKey(s.phone), s); }
   for (const l of learners) {
     if (l.status === "refunded") continue;
     if (l.product && !isSilverProduct(l.product)) continue; // a flute, Diamond or a free sign-up is not a Silver purchase (no product name: kept)
     const d = l.paymentDate || l.payment_date;
     if (d && (near3(freeE.get(fixEmailTypos(l.email)), d) || near3(freeP.get(phoneKey(l.phone)), d))) { add(ownE, fixEmailTypos(l.email), d); add(ownP, phoneKey(l.phone), d); continue; }
+    const mine = d && holdsOtherProduct(l.product) ? [...(rowsE.get(fixEmailTypos(l.email)) || []), ...(rowsP.get(phoneKey(l.phone)) || [])] : [];
+    if (mine.length) {
+      for (const s of mine) {
+        const free = freeCouponRow(s);
+        add(free ? ownE : byEmail, fixEmailTypos(l.email), s.paid_on);
+        add(free ? ownP : byPhone, phoneKey(l.phone), s.paid_on);
+      }
+      continue;
+    }
     add(byEmail, fixEmailTypos(l.email), d);
     add(byPhone, phoneKey(l.phone), d);
   }
@@ -806,7 +825,8 @@ export function sheetDate(s, { monthFirst = false } = {}) {
     return monthFirst ? ymd(m[3], a, b) : ymd(m[3], b, a);
   }
   const t = Date.parse(v);
-  return Number.isFinite(t) ? istDate(t) : null;
+  // a bare number in the cell ("45698") parses as the year 45698 and made the database refuse the whole sheet: no date
+  return Number.isFinite(t) && t > Date.UTC(2000, 0, 1) && t < Date.UTC(2100, 0, 1) ? istDate(t) : null;
 }
 
 /** Where a sign-up came from, in plain words (Sai: Organic shown on its own). */

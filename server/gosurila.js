@@ -215,7 +215,20 @@ export function appFunnel(students) {
  * Our paid learners (rows from the batch model) matched to GoSurila by email.
  * → { counts, people: [{ learner fields…, stage, videos, evals, … }] }
  */
-export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 28 } = {}) {
+/**
+ * Harsh's four groups (28 Dec): who uses both the Hackathon and the app, only one of them, or neither. Hackathon = came to
+ * a Zoom class of this batch. App = opened GoSurila, watched or recorded since the batch started (the same weeks).
+ */
+export const useGroup = (hackathon, app) => (hackathon ? (app ? "both" : "hackathon_only") : app ? "app_only" : "neither");
+export function usedAppSince(s, since = null) {
+  if (!s) return false;
+  const day = since ? Math.round(Date.parse(since + "T00:00:00Z") / 864e5) : -Infinity;
+  const min = since ? day * 1440 - 330 : -Infinity; // the day starts at midnight in India
+  // a copy just read from GoSurila still has its own dates; the saved copy has the compact events (v / e / a)
+  if (!s.a && !s.v && !s.e) return [s.lastVideoAt, s.lastEvalAt].some(t => t && Date.parse(t) / 60000 >= min) || (s.act || []).some(x => !since || x[0] >= since);
+  return (s.a || []).some(x => x[0] >= day) || (s.v || []).some(x => x[1] >= min) || (s.e || []).some(x => x[2] >= min);
+}
+export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 28, since = null } = {}) {
   const people = rows.map(r => {
     const s = byEmail.get(normEmail(r.email)) || null;
     return {
@@ -225,7 +238,8 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
       videos: s?.videos || 0, evals: s?.evals || 0, lastVideoAt: s?.lastVideoAt || null, lastEvalAt: s?.lastEvalAt || null,
       firstVideoAt: s?.firstVideoAt || null, firstEvalAt: s?.firstEvalAt || null,
       v: s?.v || [], e: s?.e || [], a: s?.a || [],
-      bestScore: s?.bestScore ?? null
+      bestScore: s?.bestScore ?? null,
+      use: useGroup(r.weeksAttended > 0, usedAppSince(s, since))
     };
   });
   const n = f => people.filter(f).length;
@@ -239,7 +253,8 @@ export function learnersInGosurila(rows, byEmail, { today = todayIst(), days = 2
       notActivated: n(p => !p.activated),
       noVideo: n(p => !p.videos),
       noEval: n(p => !p.evals),
-      byStage: Object.fromEntries(GS_STAGES.map(([k]) => [k, n(p => p.stage === k)]))
+      byStage: Object.fromEntries(GS_STAGES.map(([k]) => [k, n(p => p.stage === k)])),
+      byUse: Object.fromEntries(["both", "app_only", "hackathon_only", "neither"].map(k => [k, n(p => p.use === k)]))
     },
     // Graph: people who came to a Zoom class this batch vs those who did not, and how far each got in the app
     cameSplit: Object.fromEntries([["came", p => p.weeksAttended > 0], ["notCame", p => !(p.weeksAttended > 0)]].map(([k, f]) => {
@@ -357,7 +372,7 @@ export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { to
  */
 export function gosurilaReport(model, byEmail, { region = "All", withPeople = false, today, catalog } = {}) {
   const out = {};
-  const opt = today ? { today } : {};
+  const opt = { ...(today ? { today } : {}), since: model.batch?.startDate || null };
   const rowsOf = phase => model.learners.filter(l => l.phase === phase && l.status !== "refunded" && (region === "All" || l.region === region));
   // "both" = Straight and Side together (a learner is in one flute per batch, so nobody is counted twice)
   for (const [key, phases] of [["straight", ["Phase 1"]], ["side", ["Phase 2"]], ["both", ["Phase 1", "Phase 2"]]]) {
