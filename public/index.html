@@ -1361,6 +1361,7 @@
     @media (max-width: 640px) { .mc-roas-3 { grid-template-columns: 1fr; gap: 0; } .mc-roas-3 li { flex-direction: row; justify-content: space-between; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding: 7px 2px; } .mc-roas-big b { font-size: 19px; } }
     .mc-roas-ty-ph { display: none; } .mc-roas-sub { white-space: nowrap; }
     @media (max-width: 640px) { .mc-roas-ty, .mc-roas-cpb { display: none; } .mc-roas-t .mc-roas-ty-ph { display: block; } .mc-roas-t .mc-roas-sub { display: none; } .mc-roas-t { font-size: 12.5px; } .mc-roas-t .mc-n { white-space: nowrap; } } /* phone: Meta / Google split on hover of the graph */
+    .mc-tab-gap { width: 1px; align-self: stretch; margin: 6px 8px; background: var(--border, #E3E0D8); }
     @media (max-width: 480px) { .mc-tabs .mc-tab-long { display: none; } .mc-tabs .hub-tab { padding: 0 8px; } }
     .mc-roas-tiles .gs-tile { cursor: default; } .mc-roas-tiles .gs-tile:first-child b { color: #1f6b45; }
     .mc-roas-card .mc-ads-h { flex-wrap: wrap; } .mc-roas-go { margin-left: auto; font-size: 13px; font-weight: 500; }
@@ -9640,8 +9641,7 @@
         : d.syncedAt ? `Zoom <b>${esc(relTime(d.syncedAt))}</b>` : "No Zoom data yet."}${isAdmin() && !d.syncing ? ` · <button class="gs-link" onclick="mcSync()" title="Read new masterclasses from Zoom (only reads)">Sync</button>` : ""}${mcFreshness(d)}</div>`;
       let html = `
         <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">
-          ${[["overview", "Overview"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads & ROAS"]].filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
-            .map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="mcTab('${id}')" title="${esc(MC_TAB_HELP[id])}">${id === "roas" ? `<span class="mc-tab-long">Ads &amp; </span>ROAS` : esc(l)}</button>`).join("")}
+          ${mcAllTabs("t:" + st.tab, allowedScreens())}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="mcHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button>
         </nav>
         ${st.help ? `<section class="card mc-help"><b>${esc({ overview: "Overview", lists: "Lists", sessions: "Sessions", sources: "Sources", roas: "Ads & ROAS" }[st.tab] || "")}</b><ul>${(MC_TAB_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>${d.syncing ? "" : `<div class="mc-help-fresh">${status}</div>`}</section>` : ""}
@@ -10830,13 +10830,29 @@
       { id: "admin", page: null, label: "Admin & access", icon: "settings", admin: true }
     ];
     const ceoCan = p => (p.admin ? isAdmin() : !userPages() || userPages().includes(p.page) || (isAdmin() && !userPages()));
-    function ceoMenuHtml(screen) {
-      const cur = screen === "ceo" ? (getRoute().param || "") : null;
-      const items = CEO_PAGES.filter(ceoCan);
-      if (!items.length) return "";
-      return `<div class="nav-section-title">CEO</div><nav class="nav-list ceo-nav">${items.map(p => `
-        <a href="#/ceo${p.id ? "/" + p.id : ""}" class="nav-item ${cur === p.id ? "active" : ""}" ${cur === p.id ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="${esc(p.label)}">
-          <span class="nav-icon">${iconSvg(p.icon, 18)}</span><span class="nav-label">${esc(p.label)}</span></a>`).join("")}</nav>`;
+    /** One CEO page as a menu item (Sai 29 Dec: one menu, Harsh's pages and ours together, nothing twice). */
+    function ceoNavItem(id, screen, allowed) {
+      const p = CEO_PAGES.find(x => x.id === id);
+      if (!p || !allowed.includes("ceo") || !ceoCan(p)) return "";
+      const on = screen === "ceo" && (getRoute().param || "") === id;
+      return `<a href="#/ceo${p.id ? "/" + p.id : ""}" class="nav-item ${on ? "active" : ""}" ${on ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="${esc(p.label)}">
+          <span class="nav-icon">${iconSvg(p.icon, 18)}</span><span class="nav-label">${esc(p.label)}</span></a>`;
+    }
+    /**
+     * Masterclass is one menu item with one row of tabs (Sai 29 Dec "we need one only"): Harsh's tabs (latest, history,
+     * 30-day ROAS, attention, 8 pm repeat) and then the team's (every masterclass, lists, sessions, sources, ads money).
+     * The two sets are still two pages underneath; a tab from the other set just moves there.
+     */
+    function mcAllTabs(cur, allowed) {
+      const ceoOk = allowed.includes("ceo") && ceoCan(CEO_PAGES.find(x => x.id === "masterclass"));
+      const teamOk = allowed.includes("masterclass");
+      const a = ceoOk ? [["main", "Latest"], ["history", "History"], ["roas", "30-day ROAS"], ["attention", "Attention & timeline"], ...(ceoS.mk === "india" ? [["repeat", "8 pm repeat"]] : [])]
+        .map(([id, l]) => [`c:${id}`, l, `ceoS.mcTab='${id}'; ${getRoute().screen === "ceo" ? "render()" : "navigate('#/ceo/masterclass')"}`]) : [];
+      const b = teamOk ? [["overview", "All masterclasses"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads money"]]
+        .filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
+        .map(([id, l]) => [`t:${id}`, l, getRoute().screen === "masterclass" ? `mcTab('${id}')` : `Object.assign(mcState(), { tab: '${id}', q: '', limit: 100, at: null }); navigate('#/masterclass')`, MC_TAB_HELP[id]]) : [];
+      const btn = ([k, l, go, help]) => `<button class="hub-tab ${cur === k ? "on" : ""}" ${cur === k ? 'aria-current="page"' : ""} onclick="${go}" ${help ? `title="${esc(help)}"` : ""}>${esc(l)}</button>`;
+      return a.map(btn).join("") + (a.length && b.length ? `<span class="mc-tab-gap" aria-hidden="true"></span>` : "") + b.map(btn).join("");
     }
     const ceoS = { mk: "india", mcKey: null, mcTab: "main", months: 6, oppDays: 60, oppMk: "", mkView: "overall", adsMonth: null, adsMk: "", adsPath: [], simMk: "india", sim: null, dmMk: "", list: null, accessDraft: {} };
     const cRs = n => (n == null || !Number.isFinite(Number(n)) ? "—" : (n < 0 ? "−₹" : "₹") + Math.round(Math.abs(n)).toLocaleString("en-IN"));
@@ -11111,8 +11127,8 @@
           <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}</section>
           ${ceoAttention(rp, rp.key)}`;
       }
-      el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass performance", "Show-up, staying to the pitch, buying, and money back on ads", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}
-        <nav class="hub-tabs gs-tabs" aria-label="Masterclass">${tabs.map(([id, l]) => `<button class="hub-tab ${tab === id ? "on" : ""}" onclick="ceoMcTab('${id}')">${esc(l)}</button>`).join("")}</nav>${body}`;
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass", "Show-up, staying to the pitch, buying, and money back on ads.", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}
+        <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">${mcAllTabs("c:" + tab, allowedScreens())}</nav>${body}`;
       requestAnimationFrame(() => {
         if (!v) return;
         if (tab === "attention") ceoCurve(v, v.key);
@@ -13034,9 +13050,16 @@
             <aside class="sidebar ${state.sidebarCollapsed ? "collapsed" : ""} ${state.mobileMenuOpen ? "mobile-open" : ""}" aria-label="Primary navigation">
               <div class="sidebar-scroll">
                 <div>
-                  ${allowed.includes("ceo") ? ceoMenuHtml(screen) : ""}
-                  <div class="nav-section-title">Ready now</div>
                   <nav class="nav-list">
+                    ${["", "marketing", "ads", "simulator"].map(id => ceoNavItem(id, screen, allowed)).join("")}
+                    ${(() => { // one Masterclass (Sai 29 Dec): Harsh's view first, the team's tabs on the same row
+                      const ceoMc = allowed.includes("ceo") && ceoCan(CEO_PAGES.find(x => x.id === "masterclass"));
+                      if (!ceoMc && !allowed.includes("masterclass")) return "";
+                      const on = screen === "masterclass" || (screen === "ceo" && getRoute().param === "masterclass");
+                      return `<a href="${ceoMc ? "#/ceo/masterclass" : "#/masterclass"}" class="nav-item ${on ? "active" : ""}" ${on ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Masterclass: show-up, pitch, buying, money back on ads, and every list">
+                        <span class="nav-icon">${iconSvg("calendar", 18)}</span>
+                        <span class="nav-label">Masterclass</span>
+                      </a>`; })()}
                     <div class="nav-row">
                       <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
@@ -13065,6 +13088,7 @@
                         }).join(""); // Settings is its own menu item now (Sai 23 Dec)
                       })()}
                     </div>
+                    ${["diamond", "opportunities"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     ${allowed.includes("learners") ? `
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
                         <span class="nav-icon">${iconSvg("users", 18)}</span>
@@ -13074,11 +13098,6 @@
                       <a href="#/gosurila" class="nav-item ${gsOn ? "active" : ""}" ${gsOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="GoSurila app: who activated, watched, did an evaluation">
                         <span class="nav-icon">${iconSvg("video", 18)}</span>
                         <span class="nav-label">GoSurila app</span>
-                      </a>` : ""}
-                    ${allowed.includes("masterclass") ? `
-                      <a href="#/masterclass" class="nav-item ${screen === "masterclass" ? "active" : ""}" ${screen === "masterclass" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Masterclass: registered, came, stayed 45 min, paid">
-                        <span class="nav-icon">${iconSvg("calendar", 18)}</span>
-                        <span class="nav-label">Masterclass</span>
                       </a>` : ""}
                     ${allowed.includes("kit") ? `
                       <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
@@ -13091,22 +13110,31 @@
                         <span class="nav-label">WhatsApp</span>
                         <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
                       </a>` : ""}
+                    ${ceoNavItem("creative", screen, allowed)}
                     ${allowed.includes("settings") || allowed.includes("sync") ? `
                       <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
                         <span class="nav-icon">${iconSvg("settings", 18)}</span>
                         <span class="nav-label">Settings</span>
                       </a>` : ""}
+                    ${ceoNavItem("admin", screen, allowed)}
                   </nav>
                 </div>
-                ${allowed.includes("soon") ? `
-                  <div class="soon-groups">
-                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!state.soonOpen}">Coming soon <span aria-hidden="true">${state.soonOpen ? "▾" : "▸"}</span></button>
-                    ${state.soonOpen ? OFFICE_GROUPS.filter(g => g.id !== "customers").map(g => `
+                ${(() => {
+                  // Coming soon, once: Harsh's pages that wait for data (they open and say what they need), then the office
+                  // groups that no page above already covers (Shop = Flute dispatch, Money = Finance, Support = Support desk)
+                  const harsh = ["dispatch", "finance", "support"].map(id => ceoNavItem(id, screen, allowed)).join("");
+                  const office = allowed.includes("soon") ? OFFICE_GROUPS.filter(g => !["customers", "shop", "money", "support", "marketing"].includes(g.id)) : [];
+                  const onSoonPage = screen === "ceo" && ["dispatch", "finance", "support"].includes(getRoute().param);
+                  if (!harsh && !office.length) return "";
+                  const open = state.soonOpen || onSoonPage;
+                  return `<div class="soon-groups">
+                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!open}">Coming soon <span aria-hidden="true">${open ? "▾" : "▸"}</span></button>
+                    ${open ? `<nav class="nav-list">${harsh}</nav>` + office.map(g => `
                       <span class="nav-item soon-item" aria-disabled="true" title="${esc(g.label)}: coming soon">
                         <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
                         <span class="nav-label">${esc(g.label)}</span>
                       </span>`).join("") : ""}
-                  </div>` : ""}
+                  </div>`; })()}
               </div>
               <div class="rail-foot">
                 <button class="nav-item" onclick="toggleSidebar()" aria-label="${state.sidebarCollapsed ? "Show menu" : "Hide menu"}" title="${state.sidebarCollapsed ? "Show menu" : "Hide menu"}">

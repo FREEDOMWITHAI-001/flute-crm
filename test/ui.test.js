@@ -50,7 +50,8 @@ test("ui: Coming soon modules are plain, non-clickable items with a 'Coming soon
   assert.match(block, /<span class="nav-item soon-item" aria-disabled="true"/);
   assert.doesNotMatch(block, /class="soon-tag"/);
   assert.doesNotMatch(block.slice(block.indexOf("</button>")), /onclick=/, "only the heading folds; the items do nothing");
-  assert.match(block, /g\.id !== "customers"/);
+  // Sai 29 Dec: one menu; office groups that a page already covers (Customers, Shop, Money, Support, Marketing) are not repeated
+  assert.match(script, /OFFICE_GROUPS\.filter\(g => !\["customers", "shop", "money", "support", "marketing"\]\.includes\(g\.id\)\)/);
   assert.match(html, /\.soon-item \.nav-icon, \.soon-item \.nav-label \{ filter: blur/);
 });
 
@@ -342,4 +343,14 @@ test("ui: WhatsApp can be checked from the Dashboard (Sai, 11 Dec): a Today tile
   assert.match(script, /"openWhatsAppStatus\(\)"\);/);
   assert.match(script, /async openWhatsAppStatus\(\)/);
   assert.match(html, /\.td-ts:has\(> :nth-child\(4\)\) \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, "4 tiles = 2 by 2 on a phone");
+});
+
+test("ui: one menu (Sai 29 Dec): no CEO / Ready now headings, Masterclass once with one tab row for Harsh's view and the team's", () => {
+  const side = script.slice(script.indexOf('<aside class="sidebar'), script.indexOf('<div class="rail-foot">'));
+  assert.doesNotMatch(side, /nav-section-title">(CEO|Ready now)</);
+  assert.equal((side.match(/<span class="nav-label">Masterclass<\/span>/g) || []).length, 1);
+  assert.doesNotMatch(side, /href="#\/masterclass" class="nav-item/);
+  assert.match(script, /function mcAllTabs\(cur, allowed\)/);
+  assert.match(script, /mcAllTabs\("t:" \+ st\.tab, allowedScreens\(\)\)/);
+  assert.match(script, /mcAllTabs\("c:" \+ tab, allowedScreens\(\)\)/);
 });

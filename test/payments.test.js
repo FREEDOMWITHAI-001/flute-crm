@@ -238,7 +238,7 @@ test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads 
   assert.match(html, /Google Ads spend \(sheet\)/);
   assert.match(html, /Not connected — add keys/);
   // Sai 22 Dec: its own tab, Admins only, no count on the label; the Overview card opens it; Sources keeps the old box hidden
-  assert.match(html, /\["roas", "Ads & ROAS"\]\]\.filter\(\(\[id\]\) => \(id !== "lists" && id !== "roas"\) \|\| isAdmin\(\)\)/);
+  assert.match(html, /\["roas", "Ads money"\]\]\s*\.filter\(\(\[id\]\) => \(id !== "lists" && id !== "roas"\) \|\| isAdmin\(\)\)/); // one Masterclass tab row (Sai 29 Dec)
   assert.match(html, /onclick="mcTab\('roas'\)"/);
   // 23 Dec (Sai "why are you showing this"): the Razorpay / Cashfree check is under Settings > Data and sync; no Meta ads box on the tab
   assert.ok(html.includes('${isAdmin() ? mcPayCheckHtml() : ""}') && !html.includes("mcAdsHtml(P, true) + mcPayCheckHtml()"));
