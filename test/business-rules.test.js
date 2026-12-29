@@ -268,7 +268,7 @@ test("RULE GoSurila: activated = signed in (is_active), matched to paid learners
   assert.equal(by[5], "not_activated");
   assert.equal(by[6], "no_account");
   const server = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
-  assert.match(server, /const withPeople = req\.user\.role === "Admin";/);
+  assert.match(server, /const withPeople = req\.user\.role !== "Viewer";/);
 });
 
 test("RULE a share that is not everyone never shows as 100% (Sai, 9 Dec: 1,317 of 1,322 showed 100%)", () => {

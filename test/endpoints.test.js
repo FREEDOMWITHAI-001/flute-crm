@@ -1,6 +1,7 @@
 // Endpoint coverage beyond api.test.js: role access per route, users, rules, batches & meetings,
 // calls, activities, the lead journey, profiles, review queue, do-not-contact, sync and input safety.
 // Real HTTP server + in-memory Postgres (PGlite). No network: Zoom/TagMango have no credentials here.
+import { hidePhones } from "../server/privacy.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { initDb, q, q1, insertMany, db } from "../server/db.js";
@@ -811,11 +812,12 @@ test("batch sessions list includes the synced week-1 Sunday", async () => {
   assert.deepEqual([s.status, s.week, s.type], ["Synced", 1, "Sunday Learning"]);
 });
 
-test("batch journey (14 weeks) is the same for Admin and Viewer", async () => {
+test("batch journey (14 weeks) is the same for Admin and Viewer, but the Viewer gets no phone numbers (29 Dec)", async () => {
   const a = await call("GET", `/api/batches/${ids.batch}/journey`);
   const v = await call("GET", `/api/batches/${ids.batch}/journey`, null, { asCookie: viewer });
   assert.equal(a.status, 200);
-  assert.deepEqual(a.json, v.json);
+  assert.deepEqual(hidePhones(a.json), v.json);
+  assert.notDeepEqual(a.json, v.json);
   assert.equal(typeof a.json, "object");
 });
 

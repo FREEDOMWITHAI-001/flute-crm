@@ -131,6 +131,21 @@ export function addUp(rows, from, to, market = null) {
     cpl: ratio(spend, leads), fbCpl: ratio(t.meta, t.fbLeads), ytCpl: ratio(t.google, t.ytLeads) };
 }
 
+/**
+ * Year to date (Harsh 28 Dec): 1 January of upTo's year .. upTo. Our Meta copy starts on 1 Sep 2026 and the International
+ * Google one on 21 Sep, so an earlier day uses the spend Suyash wrote for it in Daily Stats (checked 29 Dec: his Facebook
+ * spend is within 0.5% of Meta's own total in every month of 2026). sheetTo = the last day that used the sheet for Facebook; leadsFrom =
+ * the first day with leads (International starts on 23 Mar 2026).
+ */
+export function yearToDate(rows, upTo, market = null) {
+  const from = `${upTo.slice(0, 4)}-01-01`;
+  const mine = rows.filter(r => r.day >= from && r.day <= upTo && (!market || r.market === market));
+  const sheet = mine.filter(r => r.meta == null && r.sheetFb != null).map(r => r.day).sort();
+  const led = mine.filter(r => r.fbLeads != null || r.ytLeads != null).map(r => r.day).sort();
+  return { ...addUp(mine.map(r => ({ ...r, meta: r.meta ?? r.sheetFb, google: r.google ?? r.sheetYt ?? null })), from, upTo),
+    sheetTo: sheet.at(-1) || null, leadsFrom: led[0] || null };
+}
+
 /** The ROAS simulator (Harsh's site): leads = spend ÷ CPL → attendees → buyers → revenue; and what each lever must be for the target. */
 export function simulate({ spend, cpl, showPct, paidPct, value, extra = 0, other = 0, target = null }) {
   const n = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
@@ -155,7 +170,8 @@ export function simulate({ spend, cpl, showPct, paidPct, value, extra = 0, other
 /**
  * Should the masterclass numbers be pulled now (Harsh: "data as soon as the webinar is over", within the hour)? Yes when a
  * masterclass Zoom listed as upcoming has started more than classMinutes ago (so it is over), not more than 12 hours ago,
- * is not pulled yet (not in mc_webinars), and the last automatic pull is at least 45 minutes old.
+ * is not pulled yet (not in mc_webinars with people in it: a failed or empty pull is tried again), and the last
+ * automatic pull is at least 45 minutes old.
  */
 export function masterclassDue(upcoming, pulledIds, lastRunIso, now = Date.now(), classMinutes = CEO_DEFAULTS.classMinutes) {
   if (lastRunIso && now - Date.parse(lastRunIso) < 45 * 60_000) return null;
@@ -168,7 +184,7 @@ export async function masterclassDueNow(now = Date.now()) {
   const s = await ceoSettings();
   const upcoming = await q(`SELECT webinar_id, kind, start_time FROM mc_upcoming WHERE start_time > now() - interval '1 day'`).catch(() => []);
   if (!upcoming.length) return null;
-  const pulled = new Set((await q(`SELECT webinar_id FROM mc_webinars WHERE webinar_id = ANY($1::text[])`, [upcoming.map(u => String(u.webinar_id))])).map(r => String(r.webinar_id)));
+  const pulled = new Set((await q(`SELECT webinar_id FROM mc_webinars WHERE webinar_id = ANY($1::text[]) AND error IS NULL AND participants_count > 0`, [upcoming.map(u => String(u.webinar_id))])).map(r => String(r.webinar_id)));
   const last = await q1(`SELECT value FROM settings WHERE key = 'ceo_autopull'`);
   return masterclassDue(upcoming, pulled, last ? parse(last.value)?.at : null, now, s.classMinutes);
 }
@@ -185,14 +201,14 @@ export async function dailyMoney(from, to) {
     q(`SELECT a.market, d.day::text AS day, sum(d.spend)::float AS v FROM mc_meta_daily d JOIN mc_meta_accounts a ON a.account_id = d.account_id
        WHERE a.market IS NOT NULL AND d.day BETWEEN $1 AND $2 GROUP BY 1, 2`, [from, to]),
     q(`SELECT market, day::text AS day, spend::float AS v FROM mc_google_daily WHERE day BETWEEN $1 AND $2`, [from, to]),
-    q(`SELECT market, day::text AS day, fb_leads AS fb, yt_leads AS yt, fb_spend::float AS fbs FROM mc_daily_stats WHERE day BETWEEN $1 AND $2`, [from, to]),
+    q(`SELECT market, day::text AS day, fb_leads AS fb, yt_leads AS yt, fb_spend::float AS fbs, yt_spend::float AS yts FROM mc_daily_stats WHERE day BETWEEN $1 AND $2`, [from, to]),
     coverage()
   ]);
   const by = new Map();
-  const at = (m, d) => { const k = `${m}|${d}`; if (!by.has(k)) by.set(k, { day: d, market: m, meta: null, google: null, fbLeads: null, ytLeads: null, sheetFb: null }); return by.get(k); };
+  const at = (m, d) => { const k = `${m}|${d}`; if (!by.has(k)) by.set(k, { day: d, market: m, meta: null, google: null, fbLeads: null, ytLeads: null, sheetFb: null, sheetYt: null }); return by.get(k); };
   for (const r of meta) at(r.market, r.day).meta = r.v;
   for (const r of google) at(r.market, r.day).google = r.v;
-  for (const r of stats) { const x = at(r.market, r.day); x.fbLeads = r.fb; x.ytLeads = r.yt; x.sheetFb = r.fbs; }
+  for (const r of stats) { const x = at(r.market, r.day); x.fbLeads = r.fb; x.ytLeads = r.yt; x.sheetFb = r.fbs; x.sheetYt = r.yts; }
   // a day inside a source's read range with no row is ₹0 / 0 leads for it (e.g. no Meta ad ran), not unknown
   for (const x of by.values()) {
     if (x.meta == null && cover.meta[x.market] && x.day >= cover.meta[x.market].first && x.day <= cover.meta[x.market].last) x.meta = 0;
@@ -203,6 +219,8 @@ export async function dailyMoney(from, to) {
 
 /** First and last day each source holds, per market (null = never read). */
 export async function coverage() {
+  await ensureMetaTables(); // a brand-new database has neither yet: the overview answered 500
+  await ensureGoogleTables();
   const [m, g, s] = await Promise.all([
     q(`SELECT a.market, min(d.day)::text AS first, max(d.day)::text AS last FROM mc_meta_daily d JOIN mc_meta_accounts a ON a.account_id = d.account_id WHERE a.market IS NOT NULL GROUP BY 1`),
     q(`SELECT market, first_day::text AS first, last_day::text AS last FROM mc_google_state WHERE last_day IS NOT NULL`),
@@ -353,9 +371,9 @@ export async function ceoOverview({ today = istDate(new Date()) } = {}) {
   const s = await ceoSettings();
   const cover0 = await coverage();
   const upTo = lastFull(cover0, today), w = monthWindows(upTo);
-  const { rows: money, cover } = await dailyMoney(w.prevFull.from, upTo);
+  const { rows: money, cover } = await dailyMoney([w.prevFull.from, `${upTo.slice(0, 4)}-01-01`].sort()[0], upTo);
   const part = (win, mk = null) => addUp(money, win.from, win.to, mk);
-  const block = mk => ({ mtd: part(w.mtd, mk), same: part(w.same, mk), prevFull: part(w.prevFull, mk) });
+  const block = mk => ({ mtd: part(w.mtd, mk), same: part(w.same, mk), prevFull: part(w.prevFull, mk), ytd: yearToDate(money, upTo, mk) });
   const overall = block(null), india = block("india"), intl = block("intl");
 
   // 30-day ROAS: the Ads money rule over the masterclasses of the last 30 days

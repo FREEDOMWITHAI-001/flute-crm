@@ -806,7 +806,8 @@ export function sheetDate(s, { monthFirst = false } = {}) {
     return monthFirst ? ymd(m[3], a, b) : ymd(m[3], b, a);
   }
   const t = Date.parse(v);
-  return Number.isFinite(t) ? istDate(t) : null;
+  // a bare number in the cell ("45698") parses as the year 45698 and made the database refuse the whole sheet: no date
+  return Number.isFinite(t) && t > Date.UTC(2000, 0, 1) && t < Date.UTC(2100, 0, 1) ? istDate(t) : null;
 }
 
 /** Where a sign-up came from, in plain words (Sai: Organic shown on its own). */
