@@ -1519,6 +1519,53 @@ test("RULE GoSurila Analytics (29 Dec): every number opens exactly the students 
   assert.throws(() => gosurilaAnalytics(by, catalog, { ...opt, seg: "nope" }));
 });
 
+test("RULE GoSurila Analytics with picked dates (29 Dec): the To day vs the 7 days before it, lists = their numbers", async () => {
+  const { gosurilaAnalytics } = await import("../server/gosurila.js");
+  const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), t = d => dayN(d) * 1440 + 600;
+  const catalog = { steps: [], exercises: [{ id: "x1", name: "Sa Re Ga", level: "foundation_l1" }], modules: [] };
+  const by = new Map([
+    ["a@x.com", { a: [[dayN("2026-12-20"), 20, 2], [dayN("2026-12-28"), 5, 1]], e: [[0, 60, t("2026-12-20")]], v: [] }],
+    ["b@x.com", { a: [[dayN("2026-12-18"), 10, 1], [dayN("2026-12-20"), 10, 1]], e: [[0, 40, t("2026-12-18")]], v: [] }],
+    ["c@x.com", { a: [[dayN("2026-12-15"), 5, 1]], e: [], v: [] }]
+  ]);
+  const opt = { today: "2026-12-29", day: "2026-12-20" };
+  const r = gosurilaAnalytics(by, catalog, opt), n = seg => gosurilaAnalytics(by, catalog, { ...opt, seg }).length;
+  assert.equal(r.picked, true);
+  assert.equal(r.yesterday, "2026-12-20");
+  assert.deepEqual(r.week, { from: "2026-12-13", to: "2026-12-19" });
+  const row = k => r.rows.find(x => x.key === k);
+  assert.equal(row("active").yesterday, 2);          // a and b on 20 Dec
+  assert.equal(n("day:y:active"), 2);
+  assert.equal(n("day:y:evals"), row("evals").yesterday);
+  assert.equal(n("week:active"), 2);                  // b on 18 Dec, c on 15 Dec (not a's 28 Dec)
+  assert.equal(row("active").avgWeek, 2 / 7);
+  assert.equal(r.trend.length, 30);
+  assert.equal(r.trend.at(-1).day, "2026-12-20");
+  assert.equal(r.trend[0].day, "2026-11-21");
+  for (const d of r.trend) assert.equal(n(`day:${d.day}:active`), d.active);
+  // no dates (or a bad day) = yesterday as before
+  const d0 = gosurilaAnalytics(by, catalog, { today: "2026-12-29" }), bad = gosurilaAnalytics(by, catalog, { today: "2026-12-29", day: "nope" });
+  assert.equal(d0.picked, false); assert.equal(d0.yesterday, "2026-12-28");
+  assert.equal(bad.picked, false); assert.equal(bad.yesterday, "2026-12-28");
+  assert.equal(d0.rows.find(x => x.key === "active").yesterday, 1);
+});
+
+test("RULE Masterclass date filter (29 Dec): the API and the pages pass From / To, only masterclasses inside the dates", async () => {
+  const fs = await import("node:fs");
+  const ceoSrc = fs.readFileSync(new URL("../server/ceo.js", import.meta.url), "utf8");
+  const idx = fs.readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(ceoSrc, /ceoMasterclass\(\{ market = "india", key = null, from = null, to = null \}/);
+  assert.match(ceoSrc, /!picked \|\| \(r\.day >= from && r\.day <= to\)/);
+  assert.match(idx, /ceo\.ceoMasterclass\(\{[^\n]*from: picked \? from : null, to: picked \? to : null/);
+  const fn = name => html.slice(html.indexOf(`function ${name}(`), html.indexOf("\n    }\n", html.indexOf(`function ${name}(`)));
+  for (const f of ["ceoMcPage", "ceoHistCard", "ceoHistDraw"]) assert.match(fn(f), /\/api\/ceo\/masterclass\?market=\$\{mk\}[^\n]*rangeQ\(\)/, f);
+  assert.match(fn("ceoMcPage"), /cDates\("Latest"\)/);
+  assert.match(fn("ceoHistCard"), /cDates\("All"\)/);
+  assert.match(fn("renderGosurila"), /rangeQ\(\)/);
+  assert.match(fn("gsAnalyticsHtml"), /cDates\("Yesterday"\)/);
+});
+
 test("RULE date filter (Sai 29 Dec 'every page needs a date filter'): dates picked are compared with the same number of days just before", async () => {
   const { rangeWindows, monthWindows } = await import("../server/ceo.js");
   const w = rangeWindows("2026-11-01", "2026-11-30");

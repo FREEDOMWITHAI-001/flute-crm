@@ -306,7 +306,10 @@ export function createApp() {
     out.rowCounts = g.data.rowCounts;
     out.flutes = gosurilaReport(m, g.data.byEmail, { region, withPeople, catalog: g.data.catalog });
     // Harsh's GoSurila Analytics (27 Dec): every GoSurila student, not only this batch
-    out.analytics = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null });
+    // dates picked on the page (29 Dec): the To day vs the 7 days before it; else yesterday
+    const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")), gsFrom = String(req.query.from || ""), gsTo = String(req.query.to || "");
+    const gsDay = isDay(gsFrom) && isDay(gsTo) && gsFrom <= gsTo ? gsTo : null;
+    out.analytics = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null, day: gsDay });
     // Names only (videos, exercises), for the labels of what a click opened
     out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: x.name })) };
     res.json(out);
@@ -322,7 +325,8 @@ export function createApp() {
   app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   app.get("/api/ceo/marketing", CEO_READ, requirePage("ceo-marketing"), h(async (req, res) => { res.json(await ceo.ceoMarketing({ today: ceoDay(req.query.today), months: req.query.months, from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   app.get("/api/ceo/masterclass", CEO_READ, requirePage("ceo-masterclass"), h(async (req, res) => {
-    res.json(await ceo.ceoMasterclass({ market: ceoMarket(req.query.market) || "india", key: req.query.key ? String(req.query.key) : null }));
+    const from = ceoDay(req.query.from), to = ceoDay(req.query.to), picked = from && to && from <= to; // the page's From / To (29 Dec)
+    res.json(await ceo.ceoMasterclass({ market: ceoMarket(req.query.market) || "india", key: req.query.key ? String(req.query.key) : null, from: picked ? from : null, to: picked ? to : null }));
   }));
   app.get("/api/ceo/diamond", CEO_READ, requirePage("ceo-diamond"), h(async (req, res) => { res.json(await ceo.ceoDiamond({ market: ceoMarket(req.query.market), today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   const oppRange = req => {
@@ -374,7 +378,8 @@ export function createApp() {
       // GoSurila Analytics (Sai 29 Dec): the students behind one number; GoSurila keeps no names, so name / phone from our records
       const g = await gosurilaNow();
       if (!g.data) throw bad("GoSurila is still loading");
-      const ems = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null, seg });
+      // day = the page's To date when dates are picked, so the list uses the same days as its number
+      const ems = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null, seg, day: ceoDay(req.query.day) || null });
       const known = new Map();
       for (const r of await q(`SELECT lower(trim(email)) AS email, name, phone FROM learners WHERE lower(trim(email)) = ANY($1::text[])
         UNION ALL SELECT lower(trim(email)), name, phone FROM mc_leads WHERE lower(trim(email)) = ANY($1::text[])`, [ems]).catch(() => [])) if (!known.has(r.email) && (r.name || r.phone)) known.set(r.email, r);

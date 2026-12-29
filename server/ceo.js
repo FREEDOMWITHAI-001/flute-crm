@@ -392,10 +392,12 @@ async function windowsSpend(groupKeys, allKeys) {
 }
 
 /** Masterclass page: the latest (or chosen) masterclass of a market, its 8 pm repeat, and the history table. */
-export async function ceoMasterclass({ market = "india", key = null } = {}) {
+export async function ceoMasterclass({ market = "india", key = null, from = null, to = null } = {}) {
   const s = await ceoSettings(), { rows, builtAt } = await mcRows();
   market = market === "intl" ? "intl" : "india";
-  const mine = rows.filter(r => r.market === market).sort((a, b) => b.start.localeCompare(a.start));
+  // dates picked (29 Dec): only the masterclasses held inside them; the default one = the latest up to the To day
+  const picked = !!(from && to && from <= to);
+  const mine = rows.filter(r => r.market === market && (!picked || (r.day >= from && r.day <= to))).sort((a, b) => b.start.localeCompare(a.start));
   const main = (key && mine.find(r => r.key === key)) || mine.find(r => r.start <= new Date().toISOString()) || null;
   const allKeys = rows.map(r => r.key);
   const groups = [...new Set(mine.map(r => groupOf(r.key)))];
@@ -421,7 +423,7 @@ export async function ceoMasterclass({ market = "india", key = null } = {}) {
       repeat.revisedRoas = ratio(((main.paid || 0) + (rp.paid || 0)) * (value || 0), view.spend);
     }
   }
-  return { market, value, builtAt, view, repeat, history, keys: mine.map(r => ({ key: r.key, day: r.day })) };
+  return { market, value, builtAt, view, repeat, history, keys: mine.map(r => ({ key: r.key, day: r.day })), range: picked ? { from, to } : null };
 }
 async function curveOf(key) {
   const r = await q1(`SELECT curve FROM mc_report WHERE key = $1`, [key]);
