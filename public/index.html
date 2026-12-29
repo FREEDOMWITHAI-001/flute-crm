@@ -1460,6 +1460,16 @@
     .gs-seg button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--text-secondary); padding: 6px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
     .gs-seg button.on { background: var(--accent); color: #fff; }
     .gs-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .gsj { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 10px; margin: 0 0 12px; }
+    .gsj-path { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; background: var(--bg-surface, #fff); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px; gap: 6px; }
+    .gsj-step, .gsj-active, .gsj-stuck { font: inherit; text-align: left; border: 0; background: none; cursor: pointer; color: var(--text); }
+    .gsj-step { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 8px; } .gsj-step:hover, .gsj-active:hover { background: #F3F7F5; }
+    .gsj-step span, .gsj-active span { font-size: 12px; color: var(--text-muted); font-weight: 600; } .gsj-step > b, .gsj-active > b { font-size: 24px; line-height: 1.15; }
+    .gsj-step small, .gsj-active small { font-size: 12px; color: var(--text-muted); } .gsj-step i { display: block; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; margin-top: 6px; } .gsj-step i b { display: block; height: 100%; background: #1f6b45; border-radius: 999px; }
+    .gsj-stuck { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 6px; border-radius: 8px; min-width: 84px; text-align: center; } .gsj-stuck:hover { background: #FDF3F2; }
+    .gsj-stuck span { color: var(--text-muted); font-size: 16px; } .gsj-stuck b { color: #B42318; font-size: 15px; } .gsj-stuck small { font-size: 11px; color: var(--text-muted); line-height: 1.2; max-width: 96px; }
+    .gsj-active { display: flex; flex-direction: column; gap: 2px; padding: 14px; background: var(--bg-surface, #fff); border: 1px solid var(--border-subtle); border-radius: 10px; }
+    @media (max-width: 900px) { .gsj { grid-template-columns: 1fr; } .gsj-path { grid-template-columns: 1fr; } .gsj-stuck { flex-direction: row; gap: 6px; justify-content: flex-start; min-width: 0; padding: 2px 8px; } .gsj-stuck span { transform: rotate(90deg); } .gsj-stuck small { max-width: none; } }
     .gs-tile { font: inherit; text-align: left; color: inherit; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
     .gs-tile:hover:not([disabled]) { border-color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
     .gs-tile[disabled] { cursor: default; }
@@ -10632,15 +10642,23 @@
         const s = d.flutes[k].cameSplit;
         return s ? `<b>${esc(l)}</b>: ${gsPct(s.came.activated, s.came.n)} of the ${fmtNum(s.came.n)} who came to class signed in, against ${gsPct(s.notCame.activated, s.notCame.n)} of the ${fmtNum(s.notCame.n)} who did not.` : "";
       }).join("<br>");
+      // Sai 29 Dec "a better representation": one path, paid -> signed in -> watched -> evaluated, each step with its % of
+      // paid, and between the steps the people who stopped there (the same counts as the People to help chips); all tap to the people
+      const step = (label, n, sub, id, cls = "") => `<button class="gsj-step ${cls}" onclick="gsOpen('${id}')" title="See the people"><span>${esc(label)}</span><b class="tabular">${fmtNum(n)}</b><small>${sub}</small><i><b style="width:${c.paid ? Math.round((n / c.paid) * 100) : 0}%"></b></i></button>`;
+      const stuck = (id, n, say) => `<button class="gsj-stuck" onclick="gsOpen('${id}')" title="See the people"><span aria-hidden="true">→</span><b>${fmtNum(n)}</b><small>${esc(say)}</small></button>`;
       return `
-        ${gsTiles([
-          ["Paid learners", fmtNum(c.paid), c.hasAccount < c.paid ? `${fmtNum(c.paid - c.hasAccount)} with no GoSurila account` : "all have a GoSurila account", "all"],
-          ["Signed in", fmtNum(c.activated), `${gsPct(c.activated, c.paid)} of paid`, "activated"],
-          ["Watched a video", fmtNum(c.watched), `${gsPct(c.watched, c.paid)} of paid`, "watched"],
-          ["Did an evaluation", fmtNum(c.evaluated), `${gsPct(c.evaluated, c.paid)} of paid`, "evaluated"],
-          ["Active last 7 days", fmtNum(a.active7), `of them ${fmtNum(a.activeToday)} active today`, "active7"]
-        ])}
-        <div class="gs-chips">${[["not_activated", c.notActivated], ["no_video", c.byStage?.no_video], ["no_eval", c.byStage?.no_eval]].map(([id, n]) => `<button class="gs-chip" onclick="gsOpen('${id}')">${esc(gsFilterOf(id)[0])} <b>${fmtNum(n)}</b></button>`).join("")}</div>
+        <div class="gsj">
+          <div class="gsj-path">
+            ${step("Paid learners", c.paid, c.hasAccount < c.paid ? `${fmtNum(c.paid - c.hasAccount)} with no GoSurila account` : "all have an account", "all", "first")}
+            ${stuck("not_activated", c.notActivated, "not signed in yet")}
+            ${step("Signed in", c.activated, `${gsPct(c.activated, c.paid)} of paid`, "activated")}
+            ${stuck("no_video", c.byStage?.no_video, "signed in, no video yet")}
+            ${step("Watched a video", c.watched, `${gsPct(c.watched, c.paid)} of paid`, "watched")}
+            ${stuck("no_eval", c.byStage?.no_eval, "watched, no evaluation yet")}
+            ${step("Did an evaluation", c.evaluated, `${gsPct(c.evaluated, c.paid)} of paid`, "evaluated", "last")}
+          </div>
+          <button class="gsj-active" onclick="gsOpen('active7')" title="See the people"><span>Active last 7 days</span><b class="tabular">${fmtNum(a.active7)}</b><small>${gsPct(a.active7, c.paid)} of paid · ${fmtNum(a.activeToday)} today</small></button>
+        </div>
         <div class="gs-grid2">
           ${gsCard(gsBoth() ? "How far have they got? · % of each flute's paid learners" : "How far have they got? · % of paid learners", "Share of paid learners at each step. Tap a bar to see them.", "gs-c-funnel")}
           ${gsCard("Does coming to class help?", lines, "gs-c-came")}
