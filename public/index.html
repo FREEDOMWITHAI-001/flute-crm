@@ -4218,6 +4218,7 @@
     .cl-hint { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; } .cl-table td.cl-name b { font-weight: 600; } .cl-row { cursor: pointer; } @media (hover: hover) { .cl-row:hover td { background: #F7F5EF; } }
     .cl-min { min-width: 120px; } .cl-min i { display: inline-block; width: 70px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; margin-right: 8px; } .cl-min i b { display: block; height: 100%; background: #1f6b45; }
     .cl-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; font-size: 12px; } .cl-tag.good { background: #E7F4EC; color: #1f6b45; } .cl-tag.info { background: #EAF1FB; color: #2457a6; }
+    .ceo-sec { font-size: 15px; margin: 18px 0 10px; }
     .ceo-table button.num { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
     .ceo-funnel { display: flex; flex-direction: column; gap: 6px; }
     .ceo-funnel .row { display: grid; grid-template-columns: 110px 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
@@ -9714,9 +9715,11 @@
         })()}
         `;
       if (!P.cur.length) { el.innerHTML = html + `<section class="card mc-empty"><b>No masterclass in ${esc(P.label)}</b><p class="muted">Pick another period.</p><button class="btn btn-sm" onclick="mcPeriodPick('30')">Show the last 30 days</button></section>`; return; }
+      if (st.tab === "overview" && allowedScreens().includes("ceo")) html += ceoHistCard();
       try { html += ({ overview: mcOverviewHtml, lists: mcListsHtml, sessions: mcSessionsHtml, sources: (d, P) => (isAdmin() ? mcAdsHtml(P) : "") + mcSourcesHtml(d, P), roas: mcRoasTabHtml }[st.tab] || mcOverviewHtml)(d, P, all); }
       catch (e) { console.error("Masterclass tab", e); html += `<section class="card"><p class="muted" style="margin:0 0 8px;">This part could not be drawn.</p><button class="btn btn-sm" onclick="invalidate('masterclass'); render()">Retry</button></section>`; }
       el.innerHTML = html;
+      if (st.tab === "overview") try { ceoHistDraw(); } catch (e) { console.error("History chart", e); }
       try { ({ overview: mcDrawOverview, sessions: mcDrawSession, sources: mcDrawSources, roas: (d, P) => mcDrawRoasLines(P) }[st.tab] || (() => {}))(d, P, all); } catch (e) { console.error("Masterclass charts", e); }
     }
 
@@ -10915,7 +10918,7 @@
       const ceoOk = allowed.includes("ceo") && ceoCan(CEO_PAGES.find(x => x.id === "masterclass"));
       const teamOk = allowed.includes("masterclass");
       const adsMoney = teamOk && isAdmin(); // the team's Ads money tab has the 30-day ROAS and more, so no second ROAS tab (Sai 29 Dec: no duplicates)
-      const a = ceoOk ? [["main", "Latest"], ["history", "History"], ...(adsMoney ? [] : [["roas", "30-day ROAS"]]), ["attention", "Attention & timeline"], ...(ceoS.mk === "india" ? [["repeat", "8 pm repeat"]] : [])]
+      const a = ceoOk ? [["main", "One masterclass"], ...(adsMoney ? [] : [["roas", "30-day ROAS"]])]
         .map(([id, l]) => [`c:${id}`, l, `ceoS.mcTab='${id}'; ${getRoute().screen === "ceo" ? "render()" : "navigate('#/ceo/masterclass')"}`]) : [];
       const b = teamOk ? [["overview", "All masterclasses"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads money"]]
         .filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
@@ -11045,7 +11048,7 @@
       if (!page || !ceoCan(page)) { el.innerHTML = renderForbiddenCard(); return; }
       if (ceoS.list && ceoS.list.page !== id) ceoS.list = null; // a list belongs to the page it was opened on
       const fn = { "": ceoOverviewPage, marketing: ceoMarketingPage, masterclass: ceoMcPage, diamond: ceoDiamondPage, opportunities: ceoOppPage, simulator: ceoSimPage,
-        ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoSoonPage, finance: ceoSoonPage, support: ceoSoonPage, admin: ceoAdminPage }[id];
+        ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoDispatchPage, finance: ceoSoonPage, support: ceoSoonPage, admin: ceoAdminPage }[id];
       fn(el, page);
     }
     const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
@@ -11217,6 +11220,39 @@
       state.charts["ceoCurve" + key] = new Chart(cv, { type: "line", data: { labels, datasets: [{ label: "In the room", data: v.curve.inRoom, borderColor: "#0F766E", backgroundColor: "rgba(15,118,110,.12)", fill: true, pointRadius: 0, borderWidth: 2 }] },
         options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true } } }, plugins: [markPlugin] });
     }
+    /**
+     * Harsh's every-masterclass report (his team's sheet): the latest one's rates, the show-up / pitch / paid graph and the table,
+     * for one market. On All masterclasses since 29 Dec (Sai: "we don't need duplicate ones"); a date opens One masterclass.
+     */
+    window.ceoHistMk = m => { ceoS.mk = m; render(); };
+    function ceoHistCard() {
+      const mk = ceoS.mk === "intl" ? "intl" : "india";
+      const r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`));
+      const head = `<div class="ceo-head" style="margin-top:4px"><div><h2 style="font-size:17px">Every masterclass · Harsh's report</h2><p>Registered, WhatsApp, came, pitch, payments open, paid and ROAS for each one</p></div><div class="ceo-bar" style="margin:0">${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoHistMk")}</div></div>`;
+      if (!r.data) return head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`;
+      const d = r.data, v = d.view;
+      if (!v) return head + `<section class="card"><p class="muted" style="margin:0">No masterclass yet.</p></section>`;
+      return head + `<div class="ceo-tiles">
+            ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`)}
+            ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`)}
+            ${cTile("At payments open", cP(v.offerPct), `${cN(v.offer)} of ${cN(v.heard)} at the pitch`)}
+            ${cTile("Came → paid", cP(v.paidPct), `${cN(v.paid)} paid`)}
+          </div>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>Show-up, pitch and paid</h3><p class="sub">Each masterclass</p><div class="chart-box" style="height:240px"><canvas id="ceo-hist" role="img" aria-label="Show-up, pitch and paid per masterclass"></canvas></div></section>
+          <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team). Tap a date to open it.</p>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA %</th><th>Came</th><th>Came %</th><th>Cost per came</th><th>Pitch</th><th>Pitch %</th><th>Payments open</th><th>Paid</th><th>Paid %</th><th>ROAS</th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
+            <tbody>${d.history.map((h, i) => `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${cN(h.registered)}</td><td>${cRs(h.cpl)}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${cP(h.whatsappPct)}</td><td>${cN(h.came)}</td><td>${cP(h.showPct)}</td><td>${cRs(h.costPerCame)}</td><td>${cN(h.heard)}</td><td>${cP(h.pitchPct)}</td><td>${cN(h.offer)}</td><td>${cN(h.paid)}</td><td>${cP(h.paidPct)}</td><td>${cX(h.roas)}</td>${mk === "india" ? `<td>${h.repeat ? `${cN(h.repeat.came)} / ${cN(h.repeat.paid)}` : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+    }
+    function ceoHistDraw() {
+      const mk = ceoS.mk === "intl" ? "intl" : "india", r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`)), d = r.data;
+      const hc = document.getElementById("ceo-hist");
+      if (!d || !hc || !window.Chart) return;
+      if (state.charts.ceoHist) { try { state.charts.ceoHist.destroy(); } catch (_) { /* gone */ } }
+      const H = [...d.history].reverse();
+      state.charts.ceoHist = new Chart(hc, { type: "line", data: { labels: H.map(x => cDay(x.day)), datasets: [["Show-up %", H.map(x => x.showPct), "#0F766E"], ["Pitch % of came", H.map(x => x.pitchPct), "#1D4ED8"], ["Paid % of came", H.map(x => x.paidPct), "#B45309"]]
+        .map(([label, data, c]) => ({ label, data: data.map(x => (x == null ? null : Math.round(x))), borderColor: c, backgroundColor: c, spanGaps: false, borderWidth: 2 })) },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: { y: { min: 0, max: 100, ticks: { callback: x => x + "%" } }, x: { grid: { display: false } } } } });
+    }
     function ceoMcPage(el) {
       const mk = ceoS.mk;
       const r = need(`ceo:mc:${mk}:${ceoS.mcKey || ""}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.mcKey ? "&key=" + encodeURIComponent(ceoS.mcKey) : ""}`));
@@ -11227,7 +11263,7 @@
       const picker = `<select class="select-control" aria-label="Masterclass" onchange="ceoS.mcKey=this.value; render()">${d.keys.map(k => `<option value="${esc(k.key)}" ${v && v.key === k.key ? "selected" : ""}>${cDay(k.day)}</option>`).join("")}</select>`;
       let body = "";
       if (!v) body = `<section class="card"><p class="muted">No masterclass yet.</p></section>`;
-      else if (tab === "main") {
+      else if (tab === "main" || tab === "attention" || tab === "repeat" || tab === "history") {
         const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), open = new Date(Date.parse(v.day) + 7 * 864e5).toISOString().slice(0, 10) >= today;
         body = `${open ? `<p class="ceo-warn">Still selling: the 7 days after this masterclass are not over, so Paid and ROAS will still grow.</p>` : ""}
           <div class="ceo-tiles">
@@ -11248,17 +11284,17 @@
               <button onclick="${cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`)}"><span>Cost per person who came</span><b>${cRs(v.costPerCame)}</b><small>ads ÷ came</small></button>
             </div></section>
           </div>`;
-      } else if (tab === "history") {
-        body = `<div class="ceo-tiles">
-            ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`)}
-            ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`)}
-            ${cTile("At payments open", cP(v.offerPct), `${cN(v.offer)} of ${cN(v.heard)} at the pitch`)}
-            ${cTile("Came → paid", cP(v.paidPct), `${cN(v.paid)} paid`)}
+        // Sai 29 Dec: one page for one masterclass - its attention (pitch, offer, minute by minute) and, on India days, the 8 pm repeat
+        const rp = d.repeat;
+        body += `<h3 class="ceo-sec">Attention · ${cDay(v.day)}</h3>${ceoAttention(v, v.key)}`;
+        if (mk === "india") body += `<h3 class="ceo-sec">8 pm repeat · ${cDay(v.day)}</h3>` + (!rp ? `<section class="card"><p class="muted" style="margin:0">No 8 pm repeat on ${cDay(v.day)}.</p></section>` : `<div class="ceo-tiles">
+            ${cTile("Registered", cN(rp.registered), `8 pm · ${cDay(rp.day)}`)}
+            ${cTile("Came", cN(rp.came), `${cP(rp.showPct)} show-up`, cOpenAttr("mc", "came", { key: rp.key }, `Came at 8 pm · ${cDay(rp.day)}`))}
+            ${cTile("Paid", cN(rp.paid), `${cP(rp.paidPct)} of came`, cOpenAttr("mc", "paid", { key: rp.key }, `Bought after 8 pm · ${cDay(rp.day)}`))}
+            ${cTile("Day ROAS with 8 pm", cX(rp.revisedRoas), `11 am alone ${cX(v.roas)} · no extra ads`)}
           </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>Show-up, pitch and paid</h3><p class="sub">Each masterclass</p><div class="chart-box" style="height:240px"><canvas id="ceo-hist" role="img" aria-label="Show-up, pitch and paid per masterclass"></canvas></div></section>
-          <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team). Tap a date to open it.</p>
-            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA %</th><th>Came</th><th>Came %</th><th>Cost per came</th><th>Pitch</th><th>Pitch %</th><th>Payments open</th><th>Paid</th><th>Paid %</th><th>ROAS</th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
-            <tbody>${d.history.map((h, i) => `<tr><td><button class="num" onclick="ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; render()">${cDay(h.day)}</button></td><td>${cN(h.registered)}</td><td>${cRs(h.cpl)}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${cP(h.whatsappPct)}</td><td>${cN(h.came)}</td><td>${cP(h.showPct)}</td><td>${cRs(h.costPerCame)}</td><td>${cN(h.heard)}</td><td>${cP(h.pitchPct)}</td><td>${cN(h.offer)}</td><td>${cN(h.paid)}</td><td>${cP(h.paidPct)}</td><td>${cX(h.roas)}</td>${mk === "india" ? `<td>${h.repeat ? `${cN(h.repeat.came)} / ${cN(h.repeat.paid)}` : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></section>`;
+          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}</section>
+          ${ceoAttention(rp, rp.key)}`);
       } else if (tab === "roas") {
         const o = need("ceo:overview", () => getJSON("/api/ceo/overview"));
         const m = o.data ? o.data.markets[mk].roas30 : null;
@@ -11270,24 +11306,13 @@
           </div>
           <section class="ceo-card"><h3>Weekend by weekend</h3><p class="sub">The Ads money card on the Masterclass page has the table and graph for each weekend.</p><a class="btn btn-sm" href="#/masterclass">Open Masterclass › Ads money</a>
           <p class="ceo-note">Each sale counts once, for the latest masterclass the buyer was in during the 7 days before buying. India 11 am and 8 pm share one week of ads.${m?.open?.length ? ` Still selling: ${m.open.map(k => cDay(k.split(":")[1])).join(", ")}.` : ""}</p></section>`;
-      } else if (tab === "attention") body = ceoAttention(v, v.key);
-      else if (tab === "repeat") {
-        const rp = d.repeat;
-        body = !rp ? `<section class="card"><p class="muted">No 8 pm repeat on ${cDay(v.day)}.</p></section>` : `<div class="ceo-tiles">
-            ${cTile("Registered", cN(rp.registered), `8 pm · ${cDay(rp.day)}`)}
-            ${cTile("Came", cN(rp.came), `${cP(rp.showPct)} show-up`, cOpenAttr("mc", "came", { key: rp.key }, `Came at 8 pm · ${cDay(rp.day)}`))}
-            ${cTile("Paid", cN(rp.paid), `${cP(rp.paidPct)} of came`, cOpenAttr("mc", "paid", { key: rp.key }, `Bought after 8 pm · ${cDay(rp.day)}`))}
-            ${cTile("Day ROAS with 8 pm", cX(rp.revisedRoas), `11 am alone ${cX(v.roas)} · no extra ads`)}
-          </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}</section>
-          ${ceoAttention(rp, rp.key)}`;
       }
       el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass", "Show-up, staying to the pitch, buying, and money back on ads.", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}
         <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">${mcAllTabs("c:" + tab, allowedScreens())}</nav>${body}`;
       requestAnimationFrame(() => {
         if (!v) return;
-        if (tab === "attention") ceoCurve(v, v.key);
-        if (tab === "repeat" && d.repeat) ceoCurve(d.repeat, d.repeat.key);
+        ceoCurve(v, v.key);
+        if (mk === "india" && d.repeat) ceoCurve(d.repeat, d.repeat.key);
         const hc = document.getElementById("ceo-hist");
         if (hc && window.Chart) {
           const H = [...d.history].reverse();
@@ -11463,6 +11488,46 @@
       finance: ["Finance & bills", "Bills submitted, approved, paid, for the CA", ["Bills by month and category", "Waiting for approval / approved / paid", "Invoices for buyers (flute cost and course split)"], "Needs where the bills are kept, and the invoice rules (GST, flute cost)."],
       support: ["Support desk", "Email and WhatsApp support in one place, and the bot's ratings", ["Messages in and replies out today", "Open conversations", "WhatsApp bot rating (CSAT) for 30 days"], "Needs read access to the desk (desk.freedomwithai.com) and the bot's rating feed."]
     };
+    /**
+     * Flute dispatch & vendor tracking, laid out like Harsh's page (29 Dec): flutes shipped (units), India / International
+     * deliveries, undelivered parcels, the split by market, vendor performance, transit aging, and the import templates.
+     * No dispatch data is connected yet, so every number is "—" (never 0); Sai will send the dispatch and vendor details.
+     */
+    window.ceoDispMk = v => { ceoS.dispMk = v; render(); };
+    window.ceoDispPer = v => { ceoS.dispPer = v; render(); };
+    window.ceoDispTpl = kind => {
+      const t = { shipments: ["ship_date (YYYY-MM-DD)", "market (India / International)", "order_id", "learner_name", "phone", "email", "flute_units", "vendor", "courier", "tracking_no", "status (shipped / delivered / returned)", "delivered_date"],
+        bills: ["invoice_no", "vendor", "invoice_date", "period_from", "period_to", "flute_units", "amount_inr", "paid (yes / no)"] }[kind];
+      const blob = new Blob([t.join(",") + "\n"], { type: "text/csv" }), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `flute-dispatch-${kind}-template.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    function ceoDispatchPage(el) {
+      const mk = ceoS.dispMk || "", per = ceoS.dispPer || "30", tab = ceoS.dispTab || "dispatch";
+      const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+      const dash = "—", row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
+      el.innerHTML = `${ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}${cSeg([["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], per, "ceoDispPer")}`)}
+        <p class="ceo-warn">No dispatch data yet: every number shows "—" until the shipment and vendor details are imported (nothing is made up).</p>
+        ${tab === "dispatch" ? `
+        <div class="ceo-tiles">
+          ${cTile("Flutes shipped", dash, "units, not parcel count")}
+          ${cTile("India deliveries", dash, "")}
+          ${cTile("International deliveries", dash, "")}
+          ${cTile("Undelivered parcels", dash, `all outstanding as of ${cDay(today)}`)}
+        </div>
+        <div class="ceo-grid2">
+          <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Delivered in period</th><th>Outstanding units</th></tr></thead>
+            <tbody>${row(["India", dash, dash, dash])}${row(["International", dash, dash, dash])}</tbody></table></div></section>
+          <section class="ceo-card"><h3>Transit aging</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th><th>Flute units</th></tr></thead>
+            <tbody>${["0–7 days", "8–15 days", "16–30 days", "31+ days"].map(b => row([b, dash, dash])).join("")}</tbody></table></div></section>
+        </div>` : `
+        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Flutes shipped</th><th>Delivered on time</th><th>Bills</th><th>Amount</th><th>Cost per flute</th></tr></thead>
+          <tbody><tr><td colspan="6" class="muted" style="text-align:left">Import dispatch history and vendor invoices. No source figures supplied.</td></tr></tbody></table></div></section>`}
+        <section class="ceo-card"><h3>Data connections & import templates</h3><p class="sub">Fill these in (one row per parcel, one row per vendor bill) and send them; the page fills in from them. Or give read access to the dispatch tool.</p>
+          <div class="ceo-bar" style="margin:0"><button class="btn btn-sm" onclick="ceoDispTpl('shipments')">${iconSvg("download", 14)} Shipments template (CSV)</button><button class="btn btn-sm" onclick="ceoDispTpl('bills')">${iconSvg("download", 14)} Vendor bills template (CSV)</button></div>
+        </section>`;
+    }
+    window.ceoDispTab = v => { ceoS.dispTab = v; render(); };
     function ceoSoonPage(el, page) {
       const [title, sub, items, need_] = SOON[page.id];
       el.innerHTML = `${ceoHead(title, esc(sub))}<section class="ceo-card ceo-soon"><h3>Not connected yet</h3><p class="sub">No numbers are shown until the real data is connected (nothing is made up).</p>

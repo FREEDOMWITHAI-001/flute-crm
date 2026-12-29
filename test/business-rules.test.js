@@ -1432,3 +1432,10 @@ test("RULE GoSurila Analytics like Harsh's panel (29 Dec): yesterday vs last wee
   // where students are: a's latest take is Long notes (Level 2); b's latest take is Alankar (Level 1)
   assert.deepEqual(a.levels, [{ level: "Foundation Level 1", students: 1 }, { level: "Foundation Level 2", students: 1 }]);
 });
+
+test("RULE Masterclass without duplicate tabs (Sai 29 Dec): One masterclass holds Latest + attention + 8 pm; Harsh's history is on All masterclasses", () => {
+  assert.ok(html.includes('const a = ceoOk ? [["main", "One masterclass"], ...(adsMoney ? [] : [["roas", "30-day ROAS"]])]'), "no History / Attention / 8 pm repeat tabs");
+  assert.ok(html.includes('body += `<h3 class="ceo-sec">Attention · ${cDay(v.day)}</h3>${ceoAttention(v, v.key)}`;'), "attention on the same page");
+  assert.ok(html.includes('if (mk === "india") body += `<h3 class="ceo-sec">8 pm repeat'), "the 8 pm repeat on India days");
+  assert.ok(html.includes('if (st.tab === "overview" && allowedScreens().includes("ceo")) html += ceoHistCard();'), "Harsh's every-masterclass report on All masterclasses");
+});
