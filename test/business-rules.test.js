@@ -1439,3 +1439,26 @@ test("RULE Masterclass without duplicate tabs (Sai 29 Dec): One masterclass hold
   assert.ok(html.includes('if (mk === "india") body += `<h3 class="ceo-sec">8 pm repeat'), "the 8 pm repeat on India days");
   assert.ok(html.includes('if (st.tab === "overview" && allowedScreens().includes("ceo")) html += ceoHistCard();'), "Harsh's every-masterclass report on All masterclasses");
 });
+
+test("RULE Flute dispatch from the FWAI CRM Flute Delivery pipeline (29 Dec): shipped by shipping date, delivered by delivery date, on the road = Shipped now", async () => {
+  const { dispatchReport, orderRow, toDay } = await import("../server/dispatch.js");
+  assert.equal(toDay("27/12/2026"), "2026-12-27");
+  assert.equal(toDay("2026-12-20"), "2026-12-20");
+  const stages = new Map([["s1", "Shipped"], ["s2", "Delivered"], ["s3", "Refunded"]]), fields = new Map([["c", "Country"], ["d", "Shipping Date"], ["e", "Delivery Date"], ["v", "Suggested Vendor"]]);
+  const o = orderRow({ id: "1", pipelineStageId: "s2", customFields: [{ id: "c", fieldValueString: "USA" }, { id: "d", fieldValueDate: "2026-12-10" }, { id: "e", value: "2026-12-18" }, { id: "v", value: "Ravi" }] }, stages, fields);
+  assert.deepEqual([o.stage, o.market, o.ship_date, o.delivery_date, o.vendor], ["Delivered", "intl", "2026-12-10", "2026-12-18", "Ravi"]);
+  const rows = [
+    { stage: "Delivered", market: "india", vendor: "A", ship_date: "2026-12-05", delivery_date: "2026-12-09" },
+    { stage: "Shipped", market: "india", vendor: "A", ship_date: "2026-12-20", delivery_date: null },
+    { stage: "Shipped", market: "intl", vendor: "B", ship_date: "2026-11-01", delivery_date: null },
+    { stage: "Refunded", market: "india", vendor: "A", ship_date: null, delivery_date: null },
+    { stage: "Delivered", market: "intl", vendor: "B", ship_date: "2026-11-20", delivery_date: "2026-12-02" }
+  ];
+  const r = dispatchReport(rows, { from: "2026-12-01", to: "2026-12-29", today: "2026-12-29" });
+  assert.equal(r.shipped, 2); // 5 Dec and 20 Dec (the 1 Nov / 20 Nov ones shipped before the period)
+  assert.equal(r.deliveredIndia, 1); assert.equal(r.deliveredIntl, 1);
+  assert.equal(r.undelivered, 2);
+  assert.deepEqual(r.aging.map(x => x.parcels), [0, 1, 0, 1]); // 9 days and 58 days on the road
+  assert.equal(r.vendors.find(v => v.vendor === "A").medianDays, 4);
+  assert.equal(dispatchReport(rows, { from: "2026-12-01", to: "2026-12-29", market: "intl", today: "2026-12-29" }).undelivered, 1);
+});

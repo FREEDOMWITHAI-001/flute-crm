@@ -11521,31 +11521,41 @@
       const blob = new Blob([t.join(",") + "\n"], { type: "text/csv" }), a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = `flute-dispatch-${kind}-template.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
+    window.ceoDispSync = async () => { try { showToast("Reading the Flute Delivery pipeline…"); const r = await apiFetch("POST", "/api/ceo/dispatch/sync"); showToast(`${fmtNum(r.rows || 0)} orders read`); invalidate("ceo:disp"); render(); } catch (e) { showToast(e.message || "Couldn't read", "error"); } };
     function ceoDispatchPage(el) {
       const mk = ceoS.dispMk || "", per = ceoS.dispPer || "30", tab = ceoS.dispTab || "dispatch";
-      const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-      const dash = "—", row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
-      el.innerHTML = `${ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}${cSeg([["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], per, "ceoDispPer")}`)}
-        <p class="ceo-warn">No dispatch data yet: every number shows "—" until the shipment and vendor details are imported (nothing is made up).</p>
+      const r = need(`ceo:disp:${mk}:${per}`, () => getJSON(`/api/ceo/dispatch?days=${per}${mk ? "&market=" + mk : ""}`));
+      const d = r.data;
+      const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}${cSeg([["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], per, "ceoDispPer")}`);
+      if (!d) { el.innerHTML = head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`; return; }
+      const ex = { days: per, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
+      const o = (seg, title) => cOpenAttr("disp", seg, ex, title);
+      const nb = (v, seg, title) => `<button class="num" onclick="${o(seg, title)}">${cN(v)}</button>`;
+      const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `read ${esc(relTime(d.syncedAt))} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one flute.</p>`;
+      if (!d.syncedAt) { el.innerHTML = `${head}${status}<section class="card"><p class="muted" style="margin:0">${d.connected ? "Tap <b>Sync now</b> to read the orders (read only)." : "The dispatch keys are not set on this server."}</p></section>`; return; }
+      const row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
+      const mkN = m => (m === "india" ? "India" : "International");
+      el.innerHTML = `${ceoListHtml()}${head}${status}
         ${tab === "dispatch" ? `
         <div class="ceo-tiles">
-          ${cTile("Flutes shipped", dash, "units, not parcel count")}
-          ${cTile("India deliveries", dash, "")}
-          ${cTile("International deliveries", dash, "")}
-          ${cTile("Undelivered parcels", dash, `all outstanding as of ${cDay(today)}`)}
+          ${cTile("Flutes shipped", cN(d.shipped), `shipping date in ${per0}`, o("shipped", `Flutes shipped · ${per0}`))}
+          ${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "india" }, `Delivered in India · ${per0}`)) : ""}
+          ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}
+          ${cTile("Undelivered parcels", cN(d.undelivered), `on the road now (stage Shipped)${d.deliveryDays != null ? ` · delivery usually takes ${d.deliveryDays} days` : ""}`, o("onroad", "On the road now"))}
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Delivered in period</th><th>Outstanding units</th></tr></thead>
-            <tbody>${row(["India", dash, dash, dash])}${row(["International", dash, dash, dash])}</tbody></table></div></section>
-          <section class="ceo-card"><h3>Transit aging</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th><th>Flute units</th></tr></thead>
-            <tbody>${["0–7 days", "8–15 days", "16–30 days", "31+ days"].map(b => row([b, dash, dash])).join("")}</tbody></table></div></section>
-        </div>` : `
-        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
-          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Flutes shipped</th><th>Delivered on time</th><th>Bills</th><th>Amount</th><th>Cost per flute</th></tr></thead>
-          <tbody><tr><td colspan="6" class="muted" style="text-align:left">Import dispatch history and vendor invoices. No source figures supplied.</td></tr></tbody></table></div></section>`}
-        <section class="ceo-card"><h3>Data connections & import templates</h3><p class="sub">Fill these in (one row per parcel, one row per vendor bill) and send them; the page fills in from them. Or give read access to the dispatch tool.</p>
-          <div class="ceo-bar" style="margin:0"><button class="btn btn-sm" onclick="ceoDispTpl('shipments')">${iconSvg("download", 14)} Shipments template (CSV)</button><button class="btn btn-sm" onclick="ceoDispTpl('bills')">${iconSvg("download", 14)} Vendor bills template (CSV)</button></div>
-        </section>`;
+            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { days: per, market: x.market }, `Shipped · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { days: per, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { days: per, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
+          <section class="ceo-card"><h3>Transit aging</h3><p class="sub">Parcels on the road now, by days since the shipping date${d.noShipDate ? ` · ${cN(d.noShipDate)} have no shipping date` : ""}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th></tr></thead>
+            <tbody>${d.aging.map((x, i) => row([`${x.from}${x.to == null ? "+" : "–" + x.to} days`, nb(x.parcels, "age:" + i, `On the road ${x.from}${x.to == null ? "+" : "–" + x.to} days`)])).join("")}</tbody></table></div></section>
+        </div>
+        <section class="ceo-card"><h3>Vendor performance</h3><p class="sub">Each vendor (the order's suggested vendor): flutes shipped and delivered in ${per0}, on the road now, returns, and the usual days from shipping to delivery.</p>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Vendor</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th><th>Usual days to deliver</th></tr></thead>
+          <tbody>${d.vendors.map(v => row([esc(v.vendor), nb(v.shipped, "vendor:" + v.vendor, `${v.vendor} · shipped or on the road`), cN(v.delivered), cN(v.onRoad), cN(v.returned), v.medianDays == null ? "—" : v.medianDays])).join("") || row(['<span class="muted">No vendor in this period.</span>', "", "", "", "", ""])}</tbody></table></div></section>
+        <section class="ceo-card"><h3>Every stage now</h3><div class="ceo-chips">${Object.entries(d.stages).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="gs-chip">${esc(k || "No stage")} <b>${cN(n)}</b></span>`).join("")}</div></section>` : `
+        <section class="ceo-card"><h3>Vendor bills</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
+          <p class="muted">The vendor bills live in the billing Google Sheet from the vendor dashboard. Its link and secret are in the env you shared; reading it is the next step.</p>
+          <div class="ceo-bar" style="margin:0"><button class="btn btn-sm" onclick="ceoDispTpl('bills')">${iconSvg("download", 14)} Vendor bills template (CSV)</button></div></section>`}`;
     }
     window.ceoDispTab = v => { ceoS.dispTab = v; render(); };
     function ceoSoonPage(el, page) {

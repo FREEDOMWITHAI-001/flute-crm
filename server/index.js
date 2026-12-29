@@ -26,6 +26,7 @@ import * as dc from "./datacheck.js";
 import { learnerJourney, personTimeline } from "./journey.js";
 import { listCustomers, REGION_SQL_EXPR } from "./customers.js";
 import * as ceo from "./ceo.js";
+import * as dispatch from "./dispatch.js";
 import { PAGES, ROLE_PAGES, pagesFor, pageAccess, savePageAccess, requirePage } from "./access.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -335,6 +336,11 @@ export function createApp() {
     const [counts, seed] = await Promise.all([ceo.opportunityCounts(r), ceo.diamondSeeding({ market: r.market, today: r.to })]);
     res.json({ ...r, counts, seeding: seed });
   }));
+  // Flute dispatch (Sai 29 Dec): the FWAI CRM Flute Delivery pipeline, copied read only
+  const dispRange = req => { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    return { from: new Date(Date.parse(today) - (days - 1) * 864e5).toISOString().slice(0, 10), to: today, market: ["india", "intl"].includes(req.query.market) ? req.query.market : null }; };
+  app.get("/api/ceo/dispatch", CEO_READ, requirePage("ceo-dispatch"), h(async (req, res) => { res.json(await dispatch.ceoDispatch(dispRange(req))); }));
+  app.post("/api/ceo/dispatch/sync", ADMIN, h(async (req, res) => { res.json(await dispatch.syncDispatch()); }));
   app.get("/api/ceo/ads", CEO_READ, requirePage("ceo-ads"), h(async (req, res) => {
     const month = /^\d{4}-\d{2}$/.test(String(req.query.month || "")) ? String(req.query.month) : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
     res.json(await ceo.ceoAds({ from: `${month}-01`, to: ceo.lastDayOf(month), market: ceoMarket(req.query.market), level: String(req.query.level || "campaign"),
@@ -360,6 +366,8 @@ export function createApp() {
     } else if (kind === "mc") {
       const ch = ["fb", "yt", "organic", "zoom", "other"].includes(req.query.ch) ? req.query.ch : null;
       people = await ceo.masterclassPeople(String(req.query.key || ""), seg, ch);
+    } else if (kind === "disp") {
+      people = await dispatch.dispatchPeople({ ...dispRange(req), seg });
     } else if (kind === "show") {
       people = await ceo.showcasePeople(String(req.query.uuid || ""), seg);
     } else throw bad("Unknown list");
@@ -1287,7 +1295,9 @@ async function masterclassJob({ full = false } = {}) {
   const googleSpend = sheets.sheetsConfigured() ? await gspend.syncGoogleSpend().catch(e => ({ error: e.message })) : null;
   // Kit last (read-only): whatever is left of the 5 minutes; a long first read carries on the next day
   const email = full && kit.kitConfigured() ? await kit.syncKit({ deadline: started + 270_000 }).catch(e => ({ error: e.message })) : null;
-  return { zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email };
+  // Flute dispatch (FWAI CRM, read only), once a day with the rest
+  const disp = full && dispatch.dispatchConfigured() ? await dispatch.syncDispatch().catch(e => ({ error: e.message })) : null;
+  return { zoom, leadSheets, numbers, ads, creatives, payments, googleSpend, kit: email, dispatch: disp };
 }
 let afterRunning = null;
 async function masterclassAfter() {
