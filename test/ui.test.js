@@ -295,7 +295,7 @@ test("ui: the first screen doesn't wait for the heavy numbers (alerts and unmatc
 test("ui: Side Flute lists people it couldn't match, says they aren't counted, and hides the list until asked", () => {
   const sideUnmatchedHtml = lift("sideUnmatchedHtml");
   Object.assign(globalThis, {
-    state: { sideUnmatchedOpen: false }, isAdmin: () => true,
+    state: { sideUnmatchedOpen: false }, isAdmin: () => true, whoHref: (x, id) => `#/learner/${id}`,
     esc: s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
     fmtNum: n => Number(n).toLocaleString("en-IN"), fmtDate: d => d
   });

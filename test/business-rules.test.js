@@ -389,7 +389,9 @@ test("RULE Side week lists show where each person came from and their Straight w
 });
 
 test("RULE every name in a dashboard people list opens that learner (Sai, 7 Dec)", () => {
-  assert.match(html, /const dashName = x => `\$\{x\.learnerId != null && allowedScreens\(\)\.includes\("learner"\) \? `<a href="#\/learner\//);
+  // Sai 29 Dec: the same journey as the Masterclass tab - by email / phone, the learner profile only when neither is known
+  assert.match(html, /const whoHref = \(x, learnerId\) => \(isAdmin\(\) && personHash\(x\.email, x\.phone\)\) \|\| \(learnerId != null \? `#\/learner\//);
+  assert.match(html, /const dashName = x => .*href="\$\{whoHref\(x, x\.learnerId\)\}"/);
   const trends = fs.readFileSync(path.join(ROOT, "server", "trends.js"), "utf8");
   assert.equal((trends.match(/learnerId: x\.p\.learnerId \?\? null/g) || []).length, 3, "every people list sends the learner id");
 });

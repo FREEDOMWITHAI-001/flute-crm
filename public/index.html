@@ -1242,6 +1242,7 @@
     /* Calendar Session Grid */
     /* 14-week journey */
     .jr-funnel { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    button.jr-step { font: inherit; color: inherit; text-align: left; cursor: pointer; }
     .jr-step { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px; background: var(--bg-surface); }
     .jr-step .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .jr-step .l { font-size: 12.5px; color: var(--text-muted); }
@@ -1650,6 +1651,7 @@
     .pj-row.pj-sub .pj-body { padding-left: 10px; border-left: 2px solid #E3EAF4; }
     @media (max-width: 640px) { .pj-row { grid-template-columns: 48px 12px minmax(0, 1fr); gap: 0 8px; } .pj-row::before { left: 61px; } .pj-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Sai 21 Dec "text not started from one line": labels in a row of boxes stay on one line, so the boxes line up */
+    button.dash-conv { font: inherit; color: inherit; cursor: pointer; text-align: left; width: 100%; } @media (hover: hover) { button.dash-conv:hover { filter: brightness(.97); } }
     .dash-cols .dash-conv { align-items: center !important; } .dash-cols .dash-conv span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dash-cols .dash-conv .k-wk { display: inline; margin-left: 4px; }
     /* Sai 21 Dec "text not started from one line": the call-list names fit on one line (the column was 196 px) */
@@ -6279,7 +6281,8 @@
             <span class="k-s">${c.came == null ? "Not held" : c.week === c.firstWeek ? "First week" : `W${c.firstWeek + off}: ${fmtNum(c.base)}`}${type === "learning" && c.paid != null && c.came != null ? `<br><span title="${fmtNum(c.came)} joined the Zoom class (1+ min); ${fmtNum(c.paid)} of them are this flute's paid learners, the number Sessions and Retention count">${fmtNum(c.paid)}${paidTotal != null ? ` of ${fmtNum(paidTotal)}` : ""} paid</span>` : ""}${d != null ? ` <b class="${d >= 0 ? "good" : "bad"}" title="vs last week">${d >= 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d))}</b>` : ""}</span>
           </button>`;
         };
-        const conv = (x, l) => `<div class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></div>`;
+        // tap = the people at both classes that week (29 Dec: every number opens its people)
+        const conv = (x, l, base, bucket) => `<${x && canDashPeople() ? `button onclick="state.dash = { ...state.dash, flute: '${key}', type: '${base}' }; showDashPick({ batchId: state.batchId, week: ${x.week}, bucket: '${bucket}' })"` : "div"} class="dash-conv" title="${x ? `Week ${x.week + off}: ${fmtNum(x.both)} of ${fmtNum(x.of)}` : ""}"><span>${l}${x && x.week !== h.week ? ` <i class="k-wk">W${x.week + off}</i>` : ""}</span><b>${x ? `${dashPct(x.both, x.of)}%` : "–"}</b></${x && canDashPeople() ? "button" : "div"}>`;
         return `
           <section class="card dash-flute">
             <div class="dash-flute-h"><h3>${label}</h3>${paidTotal != null ? `<b class="dash-paid" title="Everyone who paid for ${esc(label)} in this batch${state.region !== "All" ? ` (${esc(state.region)})` : ""}">${fmtNum(paidTotal)} paid</b>` : ""}${key === "side" ? sideAlsoHtml() : ""}<span>Week ${h.week + off} of ${7 + off}</span></div>
@@ -6287,7 +6290,7 @@
               ? `<div class="dash-kpis two">${card("learning")}<div class="dash-nh"><span class="k-l">Practice · Q&amp;A</span><b>Not held yet</b><small>Tue and Thu of week ${h.week + off}</small></div></div>`
               : `<div class="dash-kpis">${card("learning")}${card("practice")}${card("qa")}</div>`}
 
-            ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A")}${conv(h.conversion.learningToQa, "Learning → Q&A")}</div>` : ""}
+            ${h.conversion.learningToPractice || h.conversion.practiceToQa || h.conversion.learningToQa ? `<div class="dash-convs">${conv(h.conversion.learningToPractice, "Learning → Practice", "learning", "both-practice")}${conv(h.conversion.practiceToQa, "Practice → Q&A", "practice", "both-qa")}${conv(h.conversion.learningToQa, "Learning → Q&A", "learning", "both-qa")}</div>` : ""}
           </section>`;
       };
       if (!r.data.straight && !r.data.side) return head + `<section class="card dash-empty"><b>${batch.startDate ? `Starts ${esc(fmtDate(batch.startDate))}` : "Not started yet"}</b><span>This week's numbers appear after the first class. Earlier hackathons are below.</span></section>`;
@@ -6335,7 +6338,7 @@
         const k = prev ? dashPct(w.retained, prev.came) : null, net = prev ? w.came - prev.came : null;
         prev = w;
         const brkRow = (moveBreaks.find(b => b.before === w.week) || {}).d;
-        return `${brkRow ? `<tr class="brk-row"><td colspan="8">Break · ${esc(shortDay(brkRow))} · no classes (week ${w.week + off} is compared with week ${w.week - 1 + off})</td></tr>` : ""}<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${k == null ? "–" : k + "%"}</td><td class="num">${net == null ? "–" : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
+        return `${brkRow ? `<tr class="brk-row"><td colspan="8">Break · ${esc(shortDay(brkRow))} · no classes (week ${w.week + off} is compared with week ${w.week - 1 + off})</td></tr>` : ""}<tr><td>W${w.week + off}</td>${num(w, "came")}${num(w, "retained")}${num(w, "firstTime")}${num(w, "returning")}${num(w, "lost")}<td class="num">${k == null ? "–" : people ? `<button class="link-btn" onclick="pickDash(${row.batchId},${w.week},'retained')" title="The people who stayed from last week">${k}%</button>` : k + "%"}</td><td class="num">${net == null ? "–" : people ? `<button class="link-btn" onclick="pickDash(${row.batchId},${w.week},'came')" title="Everyone who joined this week">${(net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</button>` : (net > 0 ? "+" : net < 0 ? "−" : "") + fmtNum(Math.abs(net))}</td></tr>`;
       }).join("");
       const legend = Object.values(DASH_MOVE).map(([l, c, d]) => `<span title="${esc(d)}"><i style="background:${c};"></i>${l}</span>`).join("");
       return dashSection("dash-move-sec", "Who stayed, who left", esc(row.label), `
@@ -6468,7 +6471,7 @@
     }
 
     // A name in a people list opens that learner (Sai, 7 Dec: "unable to open that student")
-    const dashName = x => `${x.learnerId != null && allowedScreens().includes("learner") ? `<a href="#/learner/${Number(x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}${x.paid === false ? ` <small class="muted">not matched</small>` : ""}`;
+    const dashName = x => `${(x.learnerId != null && allowedScreens().includes("learner")) || (isAdmin() && (x.email || x.phone)) ? `<a href="${whoHref(x, x.learnerId)}">${esc(x.name)}</a>` : esc(x.name)}${x.paid === false ? ` <small class="muted">not matched</small>` : ""}`;
     // Side Flute weeks: where each person came from and their Straight weeks 1–7 (from the "where they came from" data)
     const DASH_FROM = { side: o => `${o.fromGroup || "last batch"} group`, older: o => `older batch · ${o.fromGroup || ""}`, newStraight: () => "this batch's Straight", otherPaid: () => "paid, in no batch", unmatched: () => "not matched" };
     function dashSideWeek(p) {
@@ -6494,7 +6497,7 @@
       else if (pick.level) [title, color, desc] = [...DASH_LEVELS[pick.level].slice(0, 2), `${DASH_LEVELS[pick.level][2]} of the classes so far`];
       else if (pick.sessions) [title, color, desc] = [`Joined ${pick.sessions} class${pick.sessions === 1 ? "" : "es"}`, "var(--accent)", "So far in this flute"];
       else {
-        const [l, c, d] = DASH_MOVE[pick.bucket] || ["Joined", "var(--accent)", "Joined the class this week"];
+        const [l, c, d] = DASH_MOVE[pick.bucket] || (pick.bucket === "both-practice" ? ["Learning and Practice", "var(--accent)", "Came to the Sunday class and the Tuesday Practice that week"] : pick.bucket === "both-qa" ? ["Learning and Q&A", "var(--accent)", "Came to the Sunday class and the Thursday Q&A that week"] : ["Joined", "var(--accent)", "Joined the class this week"]);
         const rowLabel = ((dashTrend().r.data || { rows: [] }).rows.find(x => x.batchId === pick.batchId) || {}).label || "";
         [title, color, desc] = [`${l} · week ${pick.week + off}${rowLabel ? ` · ${rowLabel}` : ""}`, c, `${d} · ${DASH_TYPE_SHORT[state.dash.type]} · most engaged first`];
       }
@@ -6905,7 +6908,7 @@
             <div class="table-wrap" style="margin-top:12px;"><table class="data-table">
               <thead><tr><th>Name</th><th>Paid on</th><th style="text-align:right;">Side Flute min</th><th style="text-align:right;">Straight Flute min</th></tr></thead>
               <tbody>${u.map(x => `<tr>
-                <td class="name-cell" title="${esc(x.name)}">${isAdmin() ? `<a class="nm" href="#/learner/${Number(x.id)}">${esc(x.name)}</a>` : esc(x.name)}</td>
+                <td class="name-cell" title="${esc(x.name)}">${isAdmin() ? `<a class="nm" href="${whoHref(x, x.id)}">${esc(x.name)}</a>` : esc(x.name)}</td>
                 <td>${x.paymentDate ? esc(fmtDate(x.paymentDate)) : "–"}</td>
                 <td style="text-align:right;">${fmtNum(x.sideMinutes)}</td>
                 <td style="text-align:right;">${fmtNum(x.straightMinutes)}</td></tr>`).join("")}</tbody>
@@ -7055,7 +7058,8 @@
       const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "–");
       const heldW = i => weeks[i] && weeks[i].held;
       // a week not held yet shows no empty "– not reached yet" box (UI audit, 21 Dec)
-      const step = (label, v, held, note) => (held ? `<div class="jr-step"><div class="l">${label}</div><div class="n">${fmtNum(v)}</div><div class="p">${note}</div></div>` : "");
+      // tap = the people behind the card (29 Dec): go = the retPick arguments, e.g. ['attended', 0] or ['all', 6, [0, 6]]
+      const step = (label, v, held, note, go) => (held ? `<${go && withPeople !== false ? `button onclick="retPick('${p.fl}','${go[0]}',${go[1]},'',${go[2] ? JSON.stringify(go[2]) : "null"})"` : "div"} class="jr-step" title="Show these people"><div class="l">${label}</div><div class="n">${fmtNum(v)}</div><div class="p">${note}</div></${go && withPeople !== false ? "button" : "div"}>` : "");
       const paidN = f.learners; // review 2 Dec: the paid group is 100%
       const fl = p.fl;
       (state.retCombineLearners ||= {})[fl] = j.learners;
@@ -7105,12 +7109,12 @@
           </div></div>
           <div class="jr-funnel">
             ${side ? `
-              ${step("Paid learners who came in week 8", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of ${fmtNum(f.learners)} paid Side learners`)}
-              ${step(`Still coming in week ${f.latestSideWeek > 8 ? f.latestSideWeek : "14"}`, f.latestSideRetained, f.latestSideWeek > 8, `${pct(f.latestSideRetained, f.startedSide)} of the ${fmtNum(f.startedSide)} who came in week 8 · ${fmtNum(f.latestSideAttended)} came in all`)}
-              ${step("Finished (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of ${fmtNum(f.learners)} paid Side learners`)}`
+              ${step("Paid learners who came in week 8", f.startedSide, heldW(7), `${pct(f.startedSide, f.learners)} of ${fmtNum(f.learners)} paid Side learners`, ["attended", 7])}
+              ${step(`Still coming in week ${f.latestSideWeek > 8 ? f.latestSideWeek : "14"}`, f.latestSideRetained, f.latestSideWeek > 8, `${pct(f.latestSideRetained, f.startedSide)} of the ${fmtNum(f.startedSide)} who came in week 8 · ${fmtNum(f.latestSideAttended)} came in all`, f.latestSideWeek > 8 ? ["all", f.latestSideWeek - 1, [7, f.latestSideWeek - 1]] : null)}
+              ${step("Finished (came in week 14)", f.reachedW14, heldW(13), `${pct(f.reachedW14, f.learners)} of ${fmtNum(f.learners)} paid Side learners`, ["attended", 13])}`
             : `
-              <div class="jr-step" title="Retention follows this flute's paid learners. The dashboard's 'joined' also counts people from the other flute and Zoom names not matched to a learner."><div class="l">Paid learners who came in week 1</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">${pct(f.startedW1, f.learners)} of ${fmtNum(f.learners)} paid learners</div></div>
-              ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of the ${fmtNum(f.startedW1)} who came in week 1`)}`}
+              <button class="jr-step" onclick="retPick('${p.fl}','attended',0)" title="Retention follows this flute's paid learners. The dashboard's 'joined' also counts people from the other flute and Zoom names not matched to a learner."><div class="l">Paid learners who came in week 1</div><div class="n">${fmtNum(f.startedW1)}</div><div class="p">${pct(f.startedW1, f.learners)} of ${fmtNum(f.learners)} paid learners</div></button>
+              ${step("Still coming in week 7", f.reachedW7, heldW(6), `${pct(f.reachedW7, f.startedW1)} of the ${fmtNum(f.startedW1)} who came in week 1`, ["all", 6, [0, 6]])}`}
           </div>
           <details class="how jr-how"><summary>How this is counted</summary>
             <p class="jr-defn">"Came" = ${esc(boot.rules.attendedMinMinutes)}+ min in any session that week (Sunday, Tuesday or Thursday). ${esc(retentionRule())}</p>
@@ -7726,7 +7730,7 @@
               <tbody>
                 ${d.rows.map(r => `
                   <tr class="clickable-row" data-hash="#/learner/${Number(r.id)}" onclick="navigate(this.dataset.hash)">
-                    ${emTickTd("cust", r.id)}<td class="cust-name"><a href="#/learner/${Number(r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
+                    ${emTickTd("cust", r.id)}<td class="cust-name"><a href="${whoHref(r, r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
                     <td class="cust-email"><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
                     <td>${esc(r.region || "–")}</td>
@@ -7954,6 +7958,9 @@
     // ---- One person, start to end (Sai 18 Dec: "if I open a lead from any page we need his journey from start to end")
     // #/person/e:<email> or #/person/p:<phone>; matched by email or phone only. Oldest first.
     const personHash = (email, phone) => email ? "#/person/" + encodeURIComponent("e:" + String(email).trim().toLowerCase()) : phone ? "#/person/" + encodeURIComponent("p:" + String(phone).replace(/[^\d+]/g, "")) : "";
+    /** One journey for everyone (Sai 29 Dec "the lead journey must be the same as in the Masterclass tab"): a name opens the
+     *  person journey by email / phone; the learner profile only when neither is known. */
+    const whoHref = (x, learnerId) => (isAdmin() && personHash(x.email, x.phone)) || (learnerId != null ? `#/learner/${Number(learnerId)}` : "");
     function personLink(p, text) {
       const h = isAdmin() ? personHash(p.email, p.phone) : "";
       return h ? `<a class="nm" href="${h}" onclick="event.stopPropagation()" title="See ${esc(p.name || "this person")}'s journey">${text}</a>` : text;
@@ -8798,7 +8805,7 @@
               <tbody>${shown.map(l => `
                 <tr>
                   <td><input type="checkbox" aria-label="Invite ${esc(l.name)}" ${sel.has(Number(l.id)) ? "checked" : ""} onchange="diamondPick(${Number(l.id)}, this.checked)" /></td>
-                  <td class="name-cell">${isAdmin() ? `<a class="nm" href="#/learner/${Number(l.id)}">${esc(l.name)}</a>` : esc(l.name)}</td>
+                  <td class="name-cell">${isAdmin() ? `<a class="nm" href="${whoHref(l, l.id)}">${esc(l.name)}</a>` : esc(l.name)}</td>
                   <td class="tabular pv-hide-sm">${esc(l.phone || "–")}</td>
                   <td class="pv-hide">${esc(fluteLabel(l.phase))}</td>
                   <td class="num"><strong>${fmtNum(l.regularityScore)}</strong></td>
@@ -8836,7 +8843,7 @@
                   const admin = isAdmin();
                   return `
                     <tr class="clickable-row ${pvRow && Number(pvRow.id) === Number(l.id) ? "cur" : ""}" onclick="setListsPreview(${Number(l.id)})">
-                      ${emTickTd("cl-" + activeTab.id, l.id)}<td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="#/learner/${Number(l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))}`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
+                      ${emTickTd("cl-" + activeTab.id, l.id)}<td class="name-cell" title="${esc(l.name)}">${admin ? `<a class="nm" href="${whoHref(l, l.id)}" onclick="event.stopPropagation()">${esc(l.name)}</a>` : esc(l.name)}${l.practiceSinceLastSunday && activeTab.callList ? `<span class="tag-soft" title="Attended a Tue/Thu practice after their last Sunday">came to practice</span>` : ""}${false /* Sai, 7 Dec: no "Doing again" tag on call lists, nobody asked */ ? againTag(l.repeatOf) : ""}${activeTab.callList && l.callWhy ? `<div class="sub-cell">${esc(l.callWhy)}</div>` : ""}<div class="nc-meta">${esc(fluteLabel(l.phase))}${activeTab.callList && callerFor(res.data, l.id) ? ` · caller ${esc(callerShort(res.data, callerFor(res.data, l.id)))}` : ""}${["never_started", "came_before"].includes(activeTab.id) ? (l.paymentDate ? ` · paid ${esc(fmtDate(l.paymentDate))}` : "") : ` · ${esc(String(l.status || "").replace(/_/g, " "))}`}${l.phone ? `<span class="nc-ph"> · ${esc(l.phone)}</span>` : ""}</div></td>
                       <td class="tabular pv-hide-sm" style="white-space:nowrap;">${esc(l.phone || "–")}</td>
                       <td class="email-cell col-mid">${esc(l.email || "–")}</td>
                       <td class="col-lo">${esc(l.country || "–")}</td>
@@ -9262,7 +9269,7 @@
       return `
         <div class="kit-cards">
           ${card("People in Kit", fmtNum(c.people || 0), `${fmtNum(c.active || 0)} get our emails · ${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`, "#1f6b45", isAdmin() ? "kitPeopleGo('all')" : "")}
-          ${card("Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "#2457a6", "")}
+          ${card("Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "#2457a6", "kitTab('emails')", "Every email, with who opened and clicked")}
           ${card("Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} opens of ${fmtNum(e.recipients || 0)} sent`, "#2457a6", isAdmin() ? "kitPeopleGo('opened')" : "")}
           ${card("Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "#2457a6", isAdmin() ? "kitPeopleGo('clicked')" : "")}
           ${card("Opened, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email (Kit's count)", "#6941C6", "", "Kit's own count, including the automatic email series")}
@@ -9271,7 +9278,7 @@
         <section class="card">
           <div class="kit-eff-head"><h3>Did the people who opened the emails come to the masterclass?</h3>
             ${types.length ? `<label class="mc-f"><span>Masterclass</span><select class="select-control" onchange="kitEffType(this.value)">${types.map(([k, l]) => `<option value="${k}" ${k === type ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}</div>
-          ${xs.length ? `<p class="kit-eff-sum">All ${fmtNum(xs.length)} ${esc(KIT_MARKET[type])} masterclasses: <b>${kitPct(sum.oc, sum.o)}</b> of those who opened an email came, <b>${kitPct(sum.nc, sum.n)}</b> of those who opened none.</p>
+          ${xs.length ? `<p class="kit-eff-sum">All ${fmtNum(xs.length)} ${esc(KIT_MARKET[type])} masterclasses: <button class="gs-link" onclick="kitState().effTable = true; render()" title="The numbers for each masterclass"><b>${kitPct(sum.oc, sum.o)}</b></button> of those who opened an email came, <button class="gs-link" onclick="kitState().effTable = true; render()" title="The numbers for each masterclass"><b>${kitPct(sum.nc, sum.n)}</b></button> of those who opened none.</p>
           <div class="kit-eff-box"><canvas id="kit-eff-c" aria-label="Came, opened an email or not, by masterclass"></canvas></div>
           <button class="gs-link" style="margin-top:8px;" onclick="kitEffTable()">${st.effTable ? "Hide" : "See"} the numbers for each masterclass</button>
           ${st.effTable ? `<div class="table-wrap" style="margin-top:8px;"><table class="data-table kit-eff"><thead><tr><th>Masterclass</th><th class="num">In Kit</th><th>Opened an email → came</th><th>Did not open → came</th></tr></thead><tbody>
@@ -10655,7 +10662,7 @@
           <div class="table-wrap"><table class="data-table gs-table">
             <thead><tr>${emTickTh("gs")}<th>Name</th><th>Phone</th>${both ? "<th>Flute</th>" : ""}<th>Where they are</th><th>Last used</th><th class="num">Videos</th><th class="num">Recordings</th><th class="num">Best score</th><th class="num">Classes came</th></tr></thead>
             <tbody>${shown.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button'))navigate('#/learner/${Number(p.learnerId)}')" title="Open ${esc(p.name || "this learner")}">
-              ${emTickTd("gs", p.learnerId)}<td class="gs-c-name"><a href="#/learner/${Number(p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
+              ${emTickTd("gs", p.learnerId)}<td class="gs-c-name"><a href="${whoHref(p, p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
               <td class="gs-c-ph">${p.phone ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : "–"}</td>
               ${both ? `<td data-l="Flute">${p.phase === "Phase 2" ? "Side" : "Straight"}</td>` : ""}
               <td class="gs-c-stage"><button class="gs-stage s-${esc(p.stage)}" onclick="gsOpen('stage:${esc(p.stage)}')" title="Show everyone at this step">${esc(stageWord[p.stage] || p.stage)}</button></td>
@@ -10879,9 +10886,24 @@
     window.ceoOpen = (kind, seg, extraJson, title) => cOpen(kind, seg, extraJson ? JSON.parse(decodeURIComponent(extraJson)) : {}, title ? decodeURIComponent(title) : "");
     const cOpenAttr = (kind, seg, extra, title) => `ceoOpen('${kind}','${seg}','${encodeURIComponent(JSON.stringify(extra || {}))}','${encodeURIComponent(title || "")}')`;
     window.ceoListClose = () => { ceoS.list = null; render(); };
+    /** A money number's rows (spend and leads per day, each masterclass's ROAS) in the same panel as a people list. */
+    function ceoBreakHtml(L) {
+      const qs = new URLSearchParams({ kind: L.seg, ...Object.fromEntries(Object.entries(L.extra || {}).filter(([, v]) => v != null && v !== "")) });
+      const r = need("ceo:break:" + qs.toString(), () => getJSON("/api/ceo/breakdown?" + qs.toString()));
+      const d = r.data, cols = d ? d.columns : [], rows = d ? d.rows : null;
+      const fmt = (f, v) => (f === "day" ? cDay(v) : f === "rs" ? cRs(v) : f === "n" ? cN(v) : f === "x" ? cX(v) : v == null ? "" : String(v));
+      window.ceoListCsv = () => { if (!rows) return; exportCSV(`ceo-${L.seg}.csv`, cols.map(c => c[1]), rows.map(x => cols.map(([k, , f]) => (f === "day" || f === "t" ? x[k] ?? "" : x[k] == null ? "" : Math.round(x[k] * 100) / 100)))); };
+      return `<section class="ceo-card ceo-list" id="ceo-list">
+        <h3>${esc(L.title || "Breakdown")} ${rows ? `· ${cN(rows.length)} ${rows.length === 1 ? "row" : "rows"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${rows ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        ${!rows ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !rows.length ? `<p class="muted">Nothing in this period.</p>` : `
+        <div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(c[1])}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(x => `<tr>${cols.map(([k, l, f]) => `<td data-label="${esc(l)}">${esc(fmt(f, x[k]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+      </section>`;
+    }
     function ceoListHtml() {
       const L = ceoS.list;
       if (!L) return "";
+      if (L.kind === "break") return ceoBreakHtml(L);
       const qs = new URLSearchParams({ kind: L.kind, seg: L.seg, ...Object.fromEntries(Object.entries(L.extra || {}).filter(([, v]) => v != null && v !== "")) });
       const key = "ceo:people:" + qs.toString();
       const r = need(key, () => getJSON("/api/ceo/people?" + qs.toString()));
@@ -10895,7 +10917,7 @@
         <h3>${esc(L.title || "People")} ${ppl ? `· ${cN(ppl.length)} ${ppl.length === 1 ? "person" : "people"}` : ""}<span><button class="btn btn-sm" onclick="ceoListCsv()" ${ppl ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> <button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
         ${!ppl ? `<p class="muted">${r.error ? esc(r.error.message) : SKEL}</p>` : !ppl.length ? `<p class="muted">Nobody in this group.</p>` : `
         <div id="pg-ceol"></div><div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr>${cols.map(c => `<th>${esc(head[c] || c)}</th>`).join("")}</tr></thead>
-        <tbody>${P.rows.map(p => `<tr>${cols.map(c => `<td>${esc(cell(c, p[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${pager("ceol", ppl.length, P, 100)}`}
+        <tbody>${P.rows.map(p => `<tr>${cols.map(c => `<td data-label="${esc(head[c] || c)}">${c === "name" ? personLink(p, esc(cell(c, p[c]) || p.email || p.phone || "—")) : esc(cell(c, p[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${pager("ceol", ppl.length, P, 100)}`}
       </section>`;
     }
 
@@ -10910,6 +10932,8 @@
     }
     const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
 
+    /** A Hackathon number on a CEO page opens the same people page as the Hackathon card (who joined that Sunday class). */
+    window.ceoHackPeople = (batchId, flute, week) => { state.batchId = batchId; state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket: "came" }); };
     // ---------------------------------------------------------------- 1. Morning overview
     function ceoOverviewPage(el) {
       const r = need("ceo:overview", () => getJSON("/api/ceo/overview"));
@@ -10926,43 +10950,45 @@
           <h3>${flag} ${esc(label)} <a href="#/ceo/masterclass" onclick="ceoS.mk='${mk}'">Explore market →</a></h3>
           <p class="sub">${esc(monthName)} ${days} · ads, leads and the latest masterclass</p>
           <div class="ceo-kv">
-            <button onclick="ceoS.mkView='${mk}'; navigate('#/ceo/marketing')"><span>Spend this month</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
-            <button onclick="ceoS.mkView='${mk}'; navigate('#/ceo/marketing')"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
-            <div><span>30-day ROAS</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></div>
-            <button onclick="ceoS.mk='${mk}'; ceoS.mcKey=null; navigate('#/ceo/masterclass')"><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
-            <div><span>Latest masterclass ROAS</span><b>${cX(l?.roas)}</b><small>${l ? `${cN(l.paid)} × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></div>
+            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${monthName} ${days}`)}"><span>Spend this month</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
+            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${monthName} ${days}`)}"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
+            <button onclick="${cOpenAttr("break", "roas", { market: mk }, `${label} · each masterclass of the last 30 days`)}"><span>30-day ROAS</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></button>
+            <button ${l ? `onclick="${cOpenAttr("mc", "came", { key: l.key }, `Came · ${label} · ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
+            <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass ROAS</span><b>${cX(l?.roas)}</b><small>${l ? `${cN(l.paid)} × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></button>
           </div></section>`;
       };
       const h = d.hackathon || {}, g = d.gosurila || {}, dm = d.diamond || {};
       const hk = h.error ? `<p class="muted">${esc(h.error)}</p>` : `
         <div class="ceo-kv">
-          <div><span>Straight W${h.straight?.learning?.week ?? "—"} learning</span><b>${cP(h.straight?.learning?.pct)}</b><small>${cN(h.straight?.learning?.came)} of ${cN(h.straight?.learning?.base)} at W${h.straight?.learning?.firstWeek ?? 1} · ${cN(h.straight?.learning?.avgMinutes)} min each</small></div>
-          <div><span>Side W${h.side?.learning?.week ?? "—"} learning</span><b>${cP(h.side?.learning?.pct)}</b><small>${cN(h.side?.learning?.came)} of ${cN(h.side?.learning?.base)} at W${h.side?.learning?.firstWeek ?? 8} · ${cN(h.side?.learning?.avgMinutes)} min each</small></div>
-          <div><span>Learning / Riyaz / Sur (latest week)</span><b>${cN(h.totals?.learning)} / ${cN(h.totals?.riyaz)} / ${cN(h.totals?.sur)}</b><small>both flutes; one person can be in each</small></div>
-          <div><span>Last finished Straight W7</span><b>${cP(h.lastW7?.pct)}</b><small>${h.lastW7 ? `${cN(h.lastW7.w7)} / ${cN(h.lastW7.w1)} of W1 · goal ${cP(h.lastW7.goal)} · ${esc(h.lastW7.batch)}` : ""}</small></div>
+          <button ${h.straight?.learning ? `onclick="ceoHackPeople(${h.batchId},'straight',${h.straight.learning.week})"` : "disabled"}><span>Straight W${h.straight?.learning?.week ?? "—"} learning</span><b>${cP(h.straight?.learning?.pct)}</b><small>${cN(h.straight?.learning?.came)} of ${cN(h.straight?.learning?.base)} at W${h.straight?.learning?.firstWeek ?? 1} · ${cN(h.straight?.learning?.avgMinutes)} min each</small></button>
+          <button ${h.side?.learning ? `onclick="ceoHackPeople(${h.batchId},'side',${h.side.learning.week - 7})"` : "disabled"}><span>Side W${h.side?.learning?.week ?? "—"} learning</span><b>${cP(h.side?.learning?.pct)}</b><small>${cN(h.side?.learning?.came)} of ${cN(h.side?.learning?.base)} at W${h.side?.learning?.firstWeek ?? 8} · ${cN(h.side?.learning?.avgMinutes)} min each</small></button>
+          <button onclick="navigate('#/sessions')"><span>Learning / Riyaz / Sur (latest week)</span><b>${cN(h.totals?.learning)} / ${cN(h.totals?.riyaz)} / ${cN(h.totals?.sur)}</b><small>both flutes; one person can be in each · open the sessions</small></button>
+          <button ${h.lastW7?.batchId ? `onclick="ceoHackPeople(${h.lastW7.batchId},'straight',7)"` : "disabled"}><span>Last finished Straight W7</span><b>${cP(h.lastW7?.pct)}</b><small>${h.lastW7 ? `${cN(h.lastW7.w7)} / ${cN(h.lastW7.w1)} of W1 · goal ${cP(h.lastW7.goal)} · ${esc(h.lastW7.batch)}` : ""}</small></button>
+          ${h.byRegion ? (() => { const R = h.byRegion, line = (fl, l) => { const a = R.india?.[fl], b = R.intl?.[fl]; return a || b ? `<div><span>${l} W${(a || b).week} learning · India vs International</span><b>${cP(a?.pct)} · ${cP(b?.pct)}</b><small>${cN(a?.came)} of ${cN(a?.base)} · ${cN(b?.came)} of ${cN(b?.base)} (International = Overseas phones)</small></div>` : ""; };
+            return line("straight", "Straight") + line("side", "Side"); })() : ""}
         </div>`;
       const gs = !g.configured ? `<p class="muted">GoSurila is not connected on this server.</p>` : !g.at ? `<p class="muted">${g.loading ? "Getting the GoSurila copy…" : "No GoSurila copy yet."}</p>` : `
         <div class="ceo-kv">
-          <div><span>Active ${g.stale ? "" : "yesterday "}(${cDay(g.day)})</span><b>${cN(g.active)}</b><small>${cChg(g.active, g.activeAvg7, "the 7 days before")}</small></div>
-          <div><span>Evaluations ${g.stale ? cDay(g.day) : "yesterday"}</span><b>${cN(g.evals)}</b><small>${cChg(g.evals, g.evalsAvg7, "the 7 days before")}</small></div>
-          <div><span>Active this month</span><b>${cN(g.mau)}</b><small>${cChg(g.mau, g.mauPrev, `${cDay(g.mauPrevWindow.from)}–${cDay(g.mauPrevWindow.to)}`)}</small></div>
-          <div><span>Minutes per active learner</span><b>${g.minutesPerActive == null ? "—" : Math.round(g.minutesPerActive) + " min"}</b><small>yesterday</small></div>
+          <button onclick="navigate('#/gosurila')" title="Open GoSurila for the people"><span>Active ${g.stale ? "" : "yesterday "}(${cDay(g.day)})</span><b>${cN(g.active)}</b><small>${cChg(g.active, g.activeAvg7, "the 7 days before")}</small></button>
+          <button onclick="navigate('#/gosurila')" title="Open GoSurila for the people"><span>Evaluations ${g.stale ? cDay(g.day) : "yesterday"}</span><b>${cN(g.evals)}</b><small>${cChg(g.evals, g.evalsAvg7, "the 7 days before")}</small></button>
+          <button onclick="navigate('#/gosurila')" title="Open GoSurila for the people"><span>Active this month</span><b>${cN(g.mau)}</b><small>${cChg(g.mau, g.mauPrev, `${cDay(g.mauPrevWindow.from)}–${cDay(g.mauPrevWindow.to)}`)}</small></button>
+          <button onclick="navigate('#/gosurila')" title="Open GoSurila for the people"><span>Minutes per active learner</span><b>${g.minutesPerActive == null ? "—" : Math.round(g.minutesPerActive) + " min"}</b><small>yesterday</small></button>
         </div><p class="ceo-note">GoSurila copy from ${esc(relTime(g.at))}${g.stale ? ` · <b>older than yesterday</b>: showing ${cDay(g.day)}, the last full day in it` : ""}.</p>`;
       const dmd = `
         <div class="ceo-kv">
-          <div><span>Diamond show-up${dm.last ? ` · ${cDay(dm.last.day)}` : ""}</span><b>${cP(dm.last?.showPct)}</b><small>${dm.last ? `${cN(dm.last.came)} came of ${cN(dm.last.registered)} registered` : "no showcase found"}</small></div>
+          <button ${dm.last?.uuid ? `onclick="${cOpenAttr("show", "came", { uuid: dm.last.uuid }, `Came to the showcase · ${cDay(dm.last.day)}`)}"` : "disabled"}><span>Diamond show-up${dm.last ? ` · ${cDay(dm.last.day)}` : ""}</span><b>${cP(dm.last?.showPct)}</b><small>${dm.last ? `${cN(dm.last.came)} came of ${cN(dm.last.registered)} registered` : "no showcase found"}</small></button>
           <div><span>Diamond conversion</span><b>${cP(dm.last?.paidPct)}</b><small>needs dated Diamond payments (deposits)</small></div>
           <button onclick="${cOpenAttr("opp", "ge60unpaid", { days: 60 }, "Came 60+ min to a masterclass, not bought (last 60 days)")}"><span>60+ min, not bought · 60 days</span><b>${cN(dm.unpaid60)}</b><small>masterclass, India + International</small></button>
-          <button onclick="navigate('#/ceo/diamond')"><span>Active learners, no showcase</span><b>${cN(dm.activeNoShowcase)}</b><small>${cN(dm.active)} active Silver (60+ min, 90 days)</small></button>
+          <button onclick="${cOpenAttr("seed", "none", {}, "Active Silver learners who never came to a showcase")}"><span>Active learners, no showcase</span><b>${cN(dm.activeNoShowcase)}</b><small>${cN(dm.active)} active Silver (60+ min, 90 days)</small></button>
         </div>`;
       const metaSheet = mtd.meta != null && mtd.sheetFb != null ? Math.round(((mtd.meta - mtd.sheetFb) / mtd.sheetFb) * 1000) / 10 : null;
       el.innerHTML = `${ceoListHtml()}
         ${ceoHead(`${greet}${first ? ", " + first : ""}.`, `Where Flute Gandharvas and GoSurila stand · ${esc(monthName)} ${days} (up to ${cDay(d.upTo)}, the last full day)`, `<button class="btn btn-sm" onclick="navigate('#/ceo/simulator')">ROAS simulator</button>`)}
         <div class="ceo-tiles">
-          ${cTile(`${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)} · full ${pmName} ${cRs(full.spend)}`, "navigate('#/ceo/marketing')")}
-          ${cTile(`${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)} · full ${pmName} ${cN(full.leads)}`, "navigate('#/ceo/marketing')")}
-          ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)} · ${pmName} ${cRs(full.cpl)}`, "navigate('#/ceo/marketing')")}
-          ${cTile("30-day ROAS", cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads`, "ceoS.mcTab='roas'; navigate('#/ceo/masterclass')")}
+          ${cTile(`${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)} · full ${pmName} ${cRs(full.spend)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
+          ${cTile(`${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)} · full ${pmName} ${cN(full.leads)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
+          ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)} · ${pmName} ${cRs(full.cpl)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
+          ${cTile("30-day ROAS", cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads`, cOpenAttr("break", "roas", {}, "Each masterclass of the last 30 days"))}
         </div>
         <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
         <div class="ceo-grid3">
@@ -10984,20 +11010,25 @@
       const pick = m => m[v === "india" ? "india" : v === "intl" ? "intl" : "overall"];
       const c = pick(cur), p = prev ? pick(prev) : null;
       const stats = (d.statsState || []).map(s => `${esc(s.tab)}: ${s.error ? `<span class="bad">${esc(s.error)}</span>` : `${esc(s.check_note || "")}, up to ${cDay(String(s.last).slice(0, 10))}`}`).join(" · ");
-      const row = (m, k) => { const x = m[k]; return `<td>${cRs(x.meta)}</td><td>${cN(x.fbLeads)}</td><td>${cRs(x.fbCpl)}</td><td>${cRs(x.google)}</td><td>${cN(x.ytLeads)}</td><td>${cRs(x.ytCpl)}</td>`; };
+      // every cell opens that month's days (spend and leads per day) for its market (Sai 29 Dec: every number opens what is behind it)
+      const mRange = m => { const [y, mo] = m.month.split("-").map(Number); return { from: `${m.month}-01`, to: m.partial && m.to ? m.to : new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) }; };
+      const mkName = k => (k === "india" ? "India" : k === "intl" ? "International" : "India + International");
+      const db = (txt, m, k) => `<button class="num" onclick="${cOpenAttr("break", "days", { ...mRange(m), market: k }, `${mkName(k)} · ${cMonth(m.month)} · spend and leads per day`)}">${txt}</button>`;
+      const vk = v === "india" || v === "intl" ? v : "";
+      const row = (m, k) => { const x = m[k]; return [cRs(x.meta), cN(x.fbLeads), cRs(x.fbCpl), cRs(x.google), cN(x.ytLeads), cRs(x.ytCpl)].map(t => `<td>${db(t, m, k)}</td>`).join(""); };
       const mName = m => `${cMonth(m.month)}${m.partial ? ` (to ${cDay(m.to)})` : ""}`;
-      el.innerHTML = `${ceoHead("Marketing & spends", "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Marketing & spends", "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
           <select class="select-control" onchange="ceoS.months=Number(this.value); render()">${[3, 6, 12, 24].map(n => `<option value="${n}" ${ceoS.months === n ? "selected" : ""}>Last ${n} months</option>`).join("")}</select>`)}
         <div class="ceo-tiles">
-          ${cTile(`${cMonth(cur.month)} spend`, cRs(c.spend), cur.partial ? `to ${cDay(cur.to)} · full ${prev ? cMonth(prev.month) : ""} ${cRs(p?.spend)}` : cChg(c.spend, p?.spend, prev ? cMonth(prev.month) : ""))}
-          ${cTile(`${cMonth(cur.month)} leads`, cN(c.leads), `Facebook ${cN(c.fbLeads)} · YouTube / Google ${cN(c.ytLeads)}`)}
-          ${cTile(`${cMonth(cur.month)} CPL`, cRs(c.cpl), cChg(c.cpl, p?.cpl, prev ? cMonth(prev.month) : "", true))}
-          ${cTile(`${prev ? cMonth(prev.month) : "Last month"} CPL`, cRs(p?.cpl), "full month")}
+          ${cTile(`${cMonth(cur.month)} spend`, cRs(c.spend), cur.partial ? `to ${cDay(cur.to)} · full ${prev ? cMonth(prev.month) : ""} ${cRs(p?.spend)}` : cChg(c.spend, p?.spend, prev ? cMonth(prev.month) : ""), cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
+          ${cTile(`${cMonth(cur.month)} leads`, cN(c.leads), `Facebook ${cN(c.fbLeads)} · YouTube / Google ${cN(c.ytLeads)}`, cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
+          ${cTile(`${cMonth(cur.month)} CPL`, cRs(c.cpl), cChg(c.cpl, p?.cpl, prev ? cMonth(prev.month) : "", true), cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
+          ${cTile(`${prev ? cMonth(prev.month) : "Last month"} CPL`, cRs(p?.cpl), "full month", prev ? cOpenAttr("break", "days", { ...mRange(prev), market: vk }, `${mkName(vk)} · ${cMonth(prev.month)} · spend and leads per day`) : "")}
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Spend and leads</h3><p class="sub">Each month · rupees and Suyash's leads</p>
             <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Month</th><th>Spend</th><th>Leads</th><th>CPL</th><th>India CPL</th><th>Intl CPL</th></tr></thead>
-            <tbody>${[...months].reverse().map(m => `<tr><td>${mName(m)}</td><td>${cRs(pick(m).spend)}</td><td>${cN(pick(m).leads)}</td><td>${cRs(pick(m).cpl)}</td><td>${cRs(m.india.cpl)}</td><td>${cRs(m.intl.cpl)}</td></tr>`).join("")}</tbody></table></div>
+            <tbody>${[...months].reverse().map(m => `<tr><td>${mName(m)}</td><td>${db(cRs(pick(m).spend), m, vk)}</td><td>${db(cN(pick(m).leads), m, vk)}</td><td>${db(cRs(pick(m).cpl), m, vk)}</td><td>${db(cRs(m.india.cpl), m, "india")}</td><td>${db(cRs(m.intl.cpl), m, "intl")}</td></tr>`).join("")}</tbody></table></div>
           </section>
           <section class="ceo-card"><h3>Cost per lead</h3><p class="sub">7-day running CPL · lower is better</p><div class="chart-box" style="height:260px"><canvas id="ceo-cpl" role="img" aria-label="Cost per lead over time"></canvas></div></section>
         </div>
@@ -11032,9 +11063,14 @@
     }
     function ceoSrcTable(v, withSpend = true) {
       const t = v.sources.reduce((a, s) => ({ registered: a.registered + s.registered, missed: a.missed + s.missed, came: a.came + s.came, paid: a.paid + s.paid }), { registered: 0, missed: 0, came: 0, paid: 0 });
+      // every cell opens what is behind it (Sai 29 Dec): counts and % open the people of that row; money opens the ad week
+      const nb = (txt, seg, ch, what, label) => `<button class="num" onclick="${cOpenAttr("mc", seg, { key: v.key, ch }, `${what} · ${label} · ${cDay(v.day)}`)}">${txt}</button>`;
+      const mb = txt => `<button class="num" onclick="${cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`)}">${txt}</button>`;
+      const cells = (x, ch, label) => `<td>${nb(cN(x.registered), "registered", ch, "Registered", label)}</td><td>${nb(cN(x.missed), "missed", ch, "Missed", label)}</td><td>${nb(cN(x.came), "came", ch, "Came", label)}</td><td>${nb(cN(x.paid), "paid", ch, "Bought Silver", label)}</td>
+          <td>${nb(cP(x.showPct), "came", ch, "Came", label)}</td><td>${nb(cP(x.paidPct), "paid", ch, "Bought Silver", label)}</td><td>${nb(cRs(x.revenue), "paid", ch, "Bought Silver", label)}</td>`;
       return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Source</th><th>Registered</th><th>Missed</th><th>Came</th><th>Paid</th><th>Came %</th><th>Paid % of came</th><th>Sales value</th>${withSpend ? "<th>Ad spend</th><th>ROAS</th><th>Cost per sign-up</th>" : ""}</tr></thead>
-        <tbody>${v.sources.map(s => `<tr><td>${esc(s.label)}</td><td>${cN(s.registered)}</td><td>${cN(s.missed)}</td><td>${cN(s.came)}</td><td>${cN(s.paid)}</td><td>${cP(s.showPct)}</td><td>${cP(s.paidPct)}</td><td>${cRs(s.revenue)}</td>${withSpend ? `<td>${s.spend == null && (s.ch === "fb" || s.ch === "yt") ? "not read" : cRs(s.spend)}</td><td>${cX(s.roas)}</td><td>${cRs(s.cpl)}</td>` : ""}</tr>`).join("")}
-        <tr class="tot"><td>Total</td><td>${cN(v.registered)}</td><td>${cN(v.missed)}</td><td>${cN(v.came)}</td><td>${cN(v.paid)}</td><td>${cP(v.showPct)}</td><td>${cP(v.paidPct)}</td><td>${cRs(v.revenue)}</td>${withSpend ? `<td>${cRs(v.spend)}</td><td>${cX(v.roas)}</td><td>${cRs(v.cpl)}</td>` : ""}</tr></tbody></table></div>
+        <tbody>${v.sources.map(s => `<tr><td>${esc(s.label)}</td>${cells(s, s.ch, s.label)}${withSpend ? (s.ch === "fb" || s.ch === "yt" ? `<td>${s.spend == null ? "not read" : mb(cRs(s.spend))}</td><td>${s.roas == null ? "—" : mb(cX(s.roas))}</td><td>${s.cpl == null ? "—" : mb(cRs(s.cpl))}</td>` : "<td>—</td><td>—</td><td>—</td>") : ""}</tr>`).join("")}
+        <tr class="tot"><td>Total</td>${cells(v, "", "all sources")}${withSpend ? `<td>${mb(cRs(v.spend))}</td><td>${mb(cX(v.roas))}</td><td>${mb(cRs(v.cpl))}</td>` : ""}</tr></tbody></table></div>
         ${t.registered !== v.registered ? `<p class="ceo-note">The source rows add up to ${cN(t.registered)} registered: people with a sign-up in two places count once in the total.</p>` : ""}`;
     }
     function ceoAttention(v, key) {
@@ -11076,21 +11112,21 @@
         const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), open = new Date(Date.parse(v.day) + 7 * 864e5).toISOString().slice(0, 10) >= today;
         body = `${open ? `<p class="ceo-warn">Still selling: the 7 days after this masterclass are not over, so Paid and ROAS will still grow.</p>` : ""}
           <div class="ceo-tiles">
-            ${cTile("Registered", cN(v.registered), `${cN(v.missed)} missed`)}
+            ${cTile("Registered", cN(v.registered), `${cN(v.missed)} missed`, cOpenAttr("mc", "registered", { key: v.key }, `Registered · ${cDay(v.day)}`))}
             ${cTile("Came", cN(v.came), `${cP(v.showPct)} show-up`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
             ${cTile("Paid", cN(v.paid), `${cP(v.paidPct)} of came · ${cN(v.already)} already customers`, cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`))}
-            ${cTile("Masterclass ROAS", cX(v.roas), `${cRs(v.revenue)} sales value · ${cRs(v.spend)} ads`)}
+            ${cTile("Masterclass ROAS", cX(v.roas), `${cRs(v.revenue)} sales value · ${cRs(v.spend)} ads`, cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`))}
           </div>
           <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
           <div class="ceo-grid2">
             <section class="ceo-card"><h3>Funnel</h3><p class="sub">WhatsApp group: ${waInput(v.key, v.whatsapp, "main")} <span class="muted">(typed by the team from the group count)</span></p>${ceoFunnel(v)}</section>
             <section class="ceo-card"><h3>Money</h3><p class="sub">This masterclass's week of ads</p><div class="ceo-kv">
-              <div><span>Ad spend</span><b>${cRs(v.spend)}</b><small>Meta ${cRs(v.metaSpend)} · Google ${cRs(v.googleSpend)}</small></div>
-              <div><span>Sales value</span><b>${cRs(v.revenue)}</b><small>${cN(v.paid)} × ${cRs(v.value)}</small></div>
-              <div><span>Cost per buyer</span><b>${cRs(v.cac)}</b><small>ads ÷ paid</small></div>
-              <div><span>Sales value minus ads</span><b class="${v.net >= 0 ? "ceo-up" : "ceo-down"}">${cRs(v.net)}</b><small>not profit: tax, flutes, refunds, salaries are separate</small></div>
-              <div><span>Cost per sign-up</span><b>${cRs(v.cpl)}</b><small>ads ÷ registered</small></div>
-              <div><span>Cost per person who came</span><b>${cRs(v.costPerCame)}</b><small>ads ÷ came</small></div>
+              <button onclick="${cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`)}"><span>Ad spend</span><b>${cRs(v.spend)}</b><small>Meta ${cRs(v.metaSpend)} · Google ${cRs(v.googleSpend)}</small></button>
+              <button onclick="${cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`)}"><span>Sales value</span><b>${cRs(v.revenue)}</b><small>${cN(v.paid)} × ${cRs(v.value)}</small></button>
+              <button onclick="${cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`)}"><span>Cost per buyer</span><b>${cRs(v.cac)}</b><small>ads ÷ paid</small></button>
+              <button onclick="${cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`)}"><span>Sales value minus ads</span><b class="${v.net >= 0 ? "ceo-up" : "ceo-down"}">${cRs(v.net)}</b><small>not profit: tax, flutes, refunds, salaries are separate</small></button>
+              <button onclick="${cOpenAttr("mc", "registered", { key: v.key }, `Registered · ${cDay(v.day)}`)}"><span>Cost per sign-up</span><b>${cRs(v.cpl)}</b><small>ads ÷ registered</small></button>
+              <button onclick="${cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`)}"><span>Cost per person who came</span><b>${cRs(v.costPerCame)}</b><small>ads ÷ came</small></button>
             </div></section>
           </div>`;
       } else if (tab === "history") {
@@ -11149,8 +11185,8 @@
       const band = b => `${b.from}${b.to == null ? "+" : "–" + b.to}`;
       const o = (i, kind, title) => cOpenAttr("seed", kind, { band: i, market }, title);
       return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Hackathon sessions (${cN(sd.minMinutes)}+ min)</th><th>Active Silver</th><th>Came to a showcase</th><th>Never came to a showcase</th><th>Gap</th></tr></thead>
-        <tbody>${sd.bands.map((b, i) => `<tr><td>${band(b)}</td><td><button class="num" onclick="${o(i, "all", `Active Silver, ${band(b)} sessions`)}">${cN(b.active)}</button></td><td><button class="num" onclick="${o(i, "showcase", `${band(b)} sessions, came to a showcase`)}">${cN(b.showcase)}</button></td><td><button class="num" onclick="${o(i, "none", `${band(b)} sessions, never at a showcase`)}">${cN(b.none)}</button></td><td>${cP(b.active ? (b.none / b.active) * 100 : null)}</td></tr>`).join("")}
-        <tr class="tot"><td>All</td><td>${cN(sd.active)}</td><td>${cN(sd.showcase)}</td><td>${cN(sd.none)}</td><td>${cP(sd.active ? (sd.none / sd.active) * 100 : null)}</td></tr></tbody></table></div>
+        <tbody>${sd.bands.map((b, i) => `<tr><td>${band(b)}</td><td><button class="num" onclick="${o(i, "all", `Active Silver, ${band(b)} sessions`)}">${cN(b.active)}</button></td><td><button class="num" onclick="${o(i, "showcase", `${band(b)} sessions, came to a showcase`)}">${cN(b.showcase)}</button></td><td><button class="num" onclick="${o(i, "none", `${band(b)} sessions, never at a showcase`)}">${cN(b.none)}</button></td><td><button class="num" onclick="${o(i, "none", `${band(b)} sessions, never at a showcase`)}">${cP(b.active ? (b.none / b.active) * 100 : null)}</button></td></tr>`).join("")}
+        <tr class="tot"><td>All</td><td><button class="num" onclick="${o("", "all", "Active Silver, all")}">${cN(sd.active)}</button></td><td><button class="num" onclick="${o("", "showcase", "Active Silver who came to a showcase")}">${cN(sd.showcase)}</button></td><td><button class="num" onclick="${o("", "none", "Active Silver, never at a showcase")}">${cN(sd.none)}</button></td><td><button class="num" onclick="${o("", "none", "Active Silver, never at a showcase")}">${cP(sd.active ? (sd.none / sd.active) * 100 : null)}</button></td></tr></tbody></table></div>
         <p class="ceo-note">Active Silver = a paid Hackathon learner who stayed ${cN(sd.minMinutes)}+ minutes in at least one Learning, Riyaz or Sur session in the last ${cN(sd.days)} days (${cDay(sd.from)}–${cDay(sd.to)}), not a Diamond member. The bands do not overlap. Showcase = any Diamond showcase on Zoom we have. Start with 16+ and 11–15.</p>`;
     }
     function ceoDiamondPage(el) {
@@ -11160,17 +11196,18 @@
       const d = r.data, last = d.showcases.at(-1) || null;
       el.innerHTML = `${ceoListHtml()}${ceoHead("Diamond growth", "Showcase show-up and sales, and who to invite next", cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDmMk"))}
         <div class="ceo-tiles">
-          ${cTile(`Registered${last ? " · " + cDay(last.day) : ""}`, cN(last?.registered), last ? esc(last.topic) : "no showcase found")}
-          ${cTile("Came", cN(last?.came), `${cP(last?.showPct)} show-up`)}
-          ${cTile("Reached the pitch", "—", "the showcase pitch time is not set yet")}
+          ${cTile(`Registered${last ? " · " + cDay(last.day) : ""}`, cN(last?.registered), last ? esc(last.topic) : "no showcase found", last ? cOpenAttr("show", "registered", { uuid: last.uuid }, `Registered for the showcase · ${cDay(last.day)}`) : "")}
+          ${cTile("Came", cN(last?.came), `${cP(last?.showPct)} show-up`, last ? cOpenAttr("show", "came", { uuid: last.uuid }, `Came to the showcase · ${cDay(last.day)}`) : "")}
+          ${cTile("Came, not Diamond yet", cN(last?.notDiamond), "came to this showcase, not a paid Diamond member", last ? cOpenAttr("show", "notdiamond", { uuid: last.uuid }, `Came, not Diamond yet · ${cDay(last.day)}`) : "")}
           ${cTile("Paid Diamond", cN(last?.bought), "needs dated Diamond payments or deposits")}
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
-          <section class="ceo-card"><h3>Every showcase</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & access</a>)` : ""}</p>
-            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Came</th><th>Show-up</th><th>Diamond bought</th><th>Bought %</th></tr></thead>
-            <tbody>${[...d.showcases].reverse().map(s => `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${cN(s.registered)}</td><td>${cN(s.came)}</td><td>${cP(s.showPct)}</td><td>${cN(s.bought)}</td><td>${cP(s.paidPct)}</td></tr>`).join("") || `<tr><td colspan="6">No showcase found.</td></tr>`}</tbody></table></div>
-            <p class="ceo-note">Diamond bought is "—": TagMango gives one date per person (their first payment), not the day they bought Diamond, and the deposits are not in Razorpay / Cashfree or the sales sheets. Send where Diamond payments are recorded and this fills in.</p></section>
+          <section class="ceo-card"><h3>Every showcase</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & permissions</a>)` : ""}</p>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Came</th><th>Show-up</th><th>Came, not Diamond yet</th><th>Diamond bought</th></tr></thead>
+            <tbody>${[...d.showcases].reverse().map(s => { const b = (txt, seg, t) => `<button class="num" onclick="${cOpenAttr("show", seg, { uuid: s.uuid }, `${t} · ${cDay(s.day)}`)}">${txt}</button>`;
+              return `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${b(cN(s.registered), "registered", "Registered for the showcase")}</td><td>${b(cN(s.came), "came", "Came to the showcase")}</td><td>${b(cP(s.showPct), "came", "Came to the showcase")}</td><td>${b(cN(s.notDiamond), "notdiamond", "Came, not Diamond yet")}</td><td>${cN(s.bought)}</td></tr>`; }).join("") || `<tr><td colspan="6">No showcase found.</td></tr>`}</tbody></table></div>
+            <p class="ceo-note">Came, not Diamond yet = came to that showcase (1+ min) and is not a paid Diamond member in TagMango today (by email or phone). The showcase pitch time is not set yet, so "reached the pitch" is not shown. Diamond bought is "—": TagMango gives one date per person (their first payment), not the day they bought Diamond, and the deposits are not in Razorpay / Cashfree or the sales sheets. Send where Diamond payments are recorded and this fills in.</p></section>
         </div>`;
     }
     window.ceoOppMk = v => { ceoS.oppMk = v; render(); };
@@ -11298,7 +11335,7 @@
       const url = r.data.creativeUrl;
       el.innerHTML = `${ceoHead("Creative engine", "Your Masterclass Ad Studio, for new ad ideas", url ? `<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Open Ad Studio ↗</a>` : "")}
         ${url ? `<section class="ceo-card"><p class="sub">If the studio does not show below (some sites refuse to open inside another page), use Open Ad Studio.</p><iframe src="${esc(url)}" title="Ad Studio" style="width:100%;height:70vh;border:1px solid var(--border-subtle);border-radius:8px" referrerpolicy="no-referrer"></iframe></section>`
-          : `<section class="ceo-card"><h3>Ad Studio link not set</h3><p class="sub">${isAdmin() ? `Add the studio's link in <a href="#/ceo/admin">Admin & access</a>.` : "An admin adds the studio's link."}</p></section>`}`;
+          : `<section class="ceo-card"><h3>Ad Studio link not set</h3><p class="sub">${isAdmin() ? `Add the studio's link in <a href="#/ceo/admin">Admin & permissions</a>.` : "An admin adds the studio's link."}</p></section>`}`;
     }
     const SOON = {
       dispatch: ["Flute dispatch", "Flutes shipped, delivered, stuck and the vendor bills", ["Flutes shipped (units), India and International", "Delivered vs still on the road, by age (0–7, 8–15, 16–30, 31+ days)", "Each vendor: parcels, bills, on time"], "Needs the dispatch tool's data (export or read access)."],
@@ -11331,7 +11368,7 @@
       const inp = (id, val, type = "number") => `<input id="${id}" type="${type}" value="${esc(String(val ?? ""))}" />`;
       const set = (label, name, ids, html) => `<label>${esc(label)}${html}<button class="btn btn-sm" onclick="ceoSetSave('${name}', ${esc(JSON.stringify(ids))})">Save</button></label>`;
       const pages = a.data.pages;
-      el.innerHTML = `${ceoHead("Admin & access", "The numbers the CEO pages use, and who can open which page")}
+      el.innerHTML = `${ceoHead("Admin & permissions", "The numbers the CEO pages use, and who can open which page")}
         <section class="ceo-card" style="margin-bottom:12px"><h3>Numbers</h3><p class="sub">Changing one changes the pages at once; nothing else is touched</p>
           <div class="ceo-set">
             ${set("Value per Silver sale, India (₹)", "valuePerSale", ["cs-vps-india"], inp("cs-vps-india", v.valuePerSale.india))}

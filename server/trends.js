@@ -245,6 +245,10 @@ export function movementPeople(m, { flute = "straight", type = "learning", regio
   else if (bucket === "firstTime") keys = [...now.keys()].filter(k => !earlier.has(k));
   else if (bucket === "returning") keys = [...now.keys()].filter(k => !before.has(k) && earlier.has(k));
   else if (bucket === "lost") keys = [...before.keys()].filter(k => !now.has(k));
+  else if (/^both-(practice|qa)$/.test(bucket)) { // Learning → Practice / → Q&A (29 Dec): of this class that week, also at the other class
+    const other = pick(weekPeople(m, phase, week, TREND_TYPES[bucket.slice(5)]));
+    keys = [...now.keys()].filter(k => other.has(k));
+  }
   else keys = [];
   const weeksCame = new Map();
   for (let w = 1; w <= week; w++) for (const k of weekPeople(m, phase, w, types).keys()) weeksCame.set(k, (weeksCame.get(k) || 0) + 1);

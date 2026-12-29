@@ -16,6 +16,7 @@ import { reportSummary, PAID_DAYS, channelOf } from "./masterclass.js";
 import { roasReport, spendOf, groupOf } from "./payments.js";
 import * as store from "./store.js";
 import { gosurilaNow } from "./gosurila.js";
+import { isStaffEmail } from "./model.js";
 
 // ---------------------------------------------------------------- settings (Admin can change every one on the page)
 export const CEO_DEFAULTS = {
@@ -201,6 +202,61 @@ export async function dailyMoney(from, to) {
   return { rows: [...by.values()], cover };
 }
 
+/**
+ * What is behind a money number (Sai 29 Dec "every number opens what is behind it"; money is not people, so it opens its
+ * rows): days = spend and leads per day for from..to (market null = both); roas = each masterclass in the period with its
+ * ads, sales and buyers (the same rows the 30-day ROAS adds up); mc = the days of one masterclass's ad week.
+ */
+export async function ceoBreakdown({ kind, from, to, market = null, key = null, today = istDate(new Date()) }) {
+  const mk = market === "india" || market === "intl" ? market : null;
+  const dayRows = async (a, b) => {
+    const { rows } = await dailyMoney(a, b);
+    const by = new Map();
+    for (const r of rows) {
+      if (mk && r.market !== mk) continue;
+      const x = by.get(r.day) || { day: r.day, meta: null, google: null, fbLeads: null, ytLeads: null };
+      const add = (k, v) => { if (v != null) x[k] = (x[k] || 0) + v; };
+      add("meta", r.meta); add("google", r.google); add("fbLeads", r.fbLeads); add("ytLeads", r.ytLeads);
+      by.set(r.day, x);
+    }
+    return [...by.values()].sort((p, q2) => q2.day.localeCompare(p.day)).map(x => {
+      const spend = x.meta == null && x.google == null ? null : (x.meta || 0) + (x.google || 0);
+      const leads = x.fbLeads == null && x.ytLeads == null ? null : (x.fbLeads || 0) + (x.ytLeads || 0);
+      return { day: x.day, meta: x.meta, google: x.google, spend, fbLeads: x.fbLeads, ytLeads: x.ytLeads, leads, cpl: ratio(spend, leads) };
+    });
+  };
+  const DAY_COLS = [["day", "Day", "day"], ["meta", "Meta", "rs"], ["google", "Google", "rs"], ["spend", "Spend", "rs"], ["fbLeads", "Facebook leads", "n"], ["ytLeads", "YouTube leads", "n"], ["leads", "Leads", "n"], ["cpl", "Cost per lead", "rs"]];
+  if (kind === "days") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || "") || !/^\d{4}-\d{2}-\d{2}$/.test(to || "")) throw Object.assign(new Error("from and to are needed"), { status: 400 });
+    return { columns: DAY_COLS, rows: await dayRows(from, to) };
+  }
+  if (kind === "mc") {
+    const { rows } = await mcRows();
+    const row = rows.find(r => r.key === key);
+    if (!row) throw Object.assign(new Error("Masterclass not found"), { status: 404 });
+    const sp = (await windowsSpend([groupOf(key)], rows.map(r => r.key))).get(groupOf(key));
+    if (!sp?.from) return { columns: DAY_COLS, rows: [] };
+    const m0 = row.market === "intl" ? "intl" : "india";
+    const { rows: money } = await dailyMoney(sp.from, sp.to);
+    const days = money.filter(r => r.market === m0).sort((a, b) => b.day.localeCompare(a.day)).map(x => {
+      const spend = x.meta == null && x.google == null ? null : (x.meta || 0) + (x.google || 0), leads = x.fbLeads == null && x.ytLeads == null ? null : (x.fbLeads || 0) + (x.ytLeads || 0);
+      return { day: x.day, meta: x.meta, google: x.google, spend, fbLeads: x.fbLeads, ytLeads: x.ytLeads, leads, cpl: ratio(spend, leads) };
+    });
+    return { columns: DAY_COLS, rows: days };
+  }
+  if (kind === "roas") {
+    const { rows } = await mcRows();
+    const a = from || addDays(today, -29), b = to || today;
+    const keys = rows.filter(r => r.day >= a && r.day <= b).map(r => r.key);
+    if (!keys.length) return { columns: [], rows: [] };
+    const rep = await roasReport(keys, rows.map(r => r.key), { src: "all" });
+    const out = rep.groups.filter(g => !mk || g.market === mk).sort((x, y) => y.day.localeCompare(x.day))
+      .map(g => ({ day: g.day, market: g.market === "intl" ? "International" : "India", spend: g.spend || null, revenue: g.revenue, buyers: g.buyers, roas: g.roas, open: g.open ? "still selling" : "" }));
+    return { columns: [["day", "Masterclass", "day"], ["market", "Market", "t"], ["spend", "Ads (its week)", "rs"], ["revenue", "Silver money", "rs"], ["buyers", "Buyers", "n"], ["roas", "ROAS", "x"], ["open", "", "t"]], rows: out };
+  }
+  throw Object.assign(new Error("Unknown breakdown"), { status: 400 });
+}
+
 /** First and last day each source holds, per market (null = never read). */
 export async function coverage() {
   const [m, g, s] = await Promise.all([
@@ -259,16 +315,17 @@ export async function attentionOf(keys) {
 
 /** The people behind one attention number of a masterclass (the same tests as attentionOf). */
 export const MC_SEGS = {
+  registered: p => p.registered, missed: p => p.registered && !p.joined, // the By source table's Registered / Missed (29 Dec)
   came: p => p.joined, heard: p => p.pitch === "heard",
   left45: p => p.joined && p.minutes >= 45 && p.pitch !== "heard",
   nobuy60: p => p.joined && p.minutes >= 60 && p.paid !== "paid" && p.paid !== "already",
   paid: p => p.paid === "paid"
 };
 export const MC_BANDS = [[0, 14], [15, 29], [30, 44], [45, 59], [60, 89], [90, null]];
-export async function masterclassPeople(key, seg) {
+export async function masterclassPeople(key, seg, ch = null) {
   const r = await q1(`SELECT row, people FROM mc_report WHERE key = $1`, [key]);
   if (!r) return [];
-  const row = parse(r.row), ppl = parse(r.people) || [];
+  const row = parse(r.row), ppl = (parse(r.people) || []).filter(p => !ch || channelOf(p.source) === ch); // ch = one row of By source
   let test = MC_SEGS[seg];
   if (seg === "offer") { const t = Date.parse(row.payOpen); test = p => p.joined && (p.iv || []).some(([a, b]) => a <= t && b > t); }
   const bm = /^band(\d)$/.exec(seg);
@@ -436,11 +493,19 @@ async function hackathonBox(s) {
   for (const b of [...batches].reverse()) {
     if (b.startDate >= (cur?.startDate || "9999")) continue;
     const ph = await store.health(b.id, "All"), c = ph?.straight?.cards?.learning;
-    if (c && c.week === 7 && c.base) { lastW7 = { batch: b.name, w7: c.came, w1: c.base, pct: pctOf(c.came, c.base), goal: s.hackathonGoalPct }; break; }
+    if (c && c.week === 7 && c.base) { lastW7 = { batch: b.name, batchId: b.id, w7: c.came, w1: c.base, pct: pctOf(c.came, c.base), goal: s.hackathonGoalPct }; break; }
   }
   const sum = k => [straight?.[k]?.came, side?.[k]?.came].filter(x => x != null);
   const tot = k => (sum(k).length ? sum(k).reduce((a, b) => a + b, 0) : null);
-  return { batch: cur?.name || null, batchId: curId, straight, side, w2, lastW7, totals: { learning: tot("learning"), riyaz: tot("riyaz"), sur: tot("sur") } };
+  // Harsh: "is the retention better in international markets, within India how is the behaviour?" - the same learning
+  // cards with the Region filter (India / Overseas, by phone), so each side is counted exactly like the Hackathon page
+  const byRegion = {};
+  for (const rg of ["India", "Overseas"]) {
+    const hr = await store.health(curId, rg).catch(() => null);
+    const rc = (fl, off) => { const c = hr?.[fl]?.cards?.learning; return c && c.week ? { week: c.week + off, came: c.came, base: c.base, firstWeek: c.firstWeek + off, pct: pctOf(c.came, c.base) } : null; };
+    byRegion[rg === "India" ? "india" : "intl"] = { straight: rc("straight", 0), side: rc("side", 7) };
+  }
+  return { batch: cur?.name || null, batchId: curId, straight, side, w2, lastW7, byRegion, totals: { learning: tot("learning"), riyaz: tot("riyaz"), sur: tot("sur") } };
 }
 
 /**
@@ -493,7 +558,9 @@ export async function showcases(pattern) {
   const webs = (await q(`SELECT uuid, webinar_id, topic, start_time FROM mc_webinars ORDER BY start_time`)).filter(w => re.test(w.topic || ""));
   if (!webs.length) return [];
   const regs = await q(`SELECT webinar_id, email, phone FROM mc_registrants WHERE webinar_id = ANY($1::text[])`, [webs.map(w => w.webinar_id)]);
-  const parts = await q(`SELECT uuid, email, join_time, leave_time FROM mc_participants WHERE uuid = ANY($1::text[])`, [webs.map(w => w.uuid)]);
+  const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_participants WHERE uuid = ANY($1::text[])`, [webs.map(w => w.uuid)]);
+  const regInfo = new Map(); // email -> { name, phone } from the registrations, for the people lists
+  for (const r of await q(`SELECT email, name, phone FROM mc_registrants WHERE webinar_id = ANY($1::text[])`, [webs.map(w => w.webinar_id)])) { const e = normEmail(r.email); if (e && !regInfo.has(e)) regInfo.set(e, { name: r.name, phone: r.phone }); }
   // one showcase = one webinar on one day (13 Dec ran twice under one ID: the people of both runs, its registrants once)
   const runs = new Map();
   for (const w of webs) { const k = `${w.webinar_id}|${istDate(w.start_time)}`; if (!runs.has(k)) runs.set(k, { ...w, uuids: [] }); runs.get(k).uuids.push(w.uuid); }
@@ -502,14 +569,16 @@ export async function showcases(pattern) {
     const day = istDate(w.start_time);
     const reg = usedReg.has(w.webinar_id) ? [] : regs.filter(r => r.webinar_id === w.webinar_id);
     usedReg.add(w.webinar_id);
-    const mins = new Map();
-    for (const p of parts.filter(x => w.uuids.includes(x.uuid))) { const e = normEmail(p.email); if (!e) continue; mins.set(e, (mins.get(e) || 0) + Math.max(0, (Date.parse(p.leave_time) - Date.parse(p.join_time)) / 60000)); }
+    const mins = new Map(), names = new Map();
+    for (const p of parts.filter(x => w.uuids.includes(x.uuid))) { const e = normEmail(p.email); if (!e || isStaffEmail(e)) continue; /* our own hosts never count */ mins.set(e, (mins.get(e) || 0) + Math.max(0, (Date.parse(p.leave_time) - Date.parse(p.join_time)) / 60000)); if (p.name && !names.has(e)) names.set(e, p.name); }
     const came = new Set([...mins].filter(([, m]) => m >= 1).map(([e]) => e));
-    const regSet = new Set(reg.map(r => normEmail(r.email)).filter(Boolean));
+    const regSet = new Set(reg.map(r => normEmail(r.email)).filter(e => e && !isStaffEmail(e)));
+    const person = e => ({ name: regInfo.get(e)?.name || names.get(e) || "", email: e, phone: regInfo.get(e)?.phone || "", minutes: Math.round(mins.get(e) || 0) });
+    const lists = { registered: () => [...regSet].map(person), came: () => [...came].map(person), missed: () => [...regSet].filter(e => !came.has(e)).map(person) };
     // Diamond bought: unknown (null), never 0. A TagMango learner row lists all their products with ONE date, their first
     // payment (checked 28 Dec), the payment gateways show no Diamond payments, and the sales sheets are Silver only, so
     // there is no dated Diamond purchase to tie to a showcase yet (Harsh takes deposits).
-    return { uuid: w.uuid, topic: w.topic, day, registered: regSet.size || null, came: came.size, bought: null, showPct: pctOf(came.size, regSet.size), paidPct: null, attendees: came };
+    return { uuid: w.uuid, topic: w.topic, day, registered: regSet.size || null, came: came.size, bought: null, showPct: pctOf(came.size, regSet.size), paidPct: null, attendees: came, lists };
   });
 }
 
@@ -564,13 +633,30 @@ async function diamondBox(s, today) {
   const shows = await showcases(s.showcasePattern);
   const last = shows.filter(x => x.day <= today).at(-1) || null;
   const seed = await diamondSeeding({ today }).catch(() => null);
-  return { last: last ? { day: last.day, topic: last.topic, registered: last.registered, came: last.came, bought: last.bought, showPct: last.showPct, paidPct: last.paidPct } : null,
+  return { last: last ? { uuid: last.uuid, day: last.day, topic: last.topic, registered: last.registered, came: last.came, bought: last.bought, showPct: last.showPct, paidPct: last.paidPct } : null,
     activeNoShowcase: seed ? seed.none : null, active: seed ? seed.active : null };
 }
+/**
+ * Came to a showcase but not Diamond yet (Harsh: "how many have joined our Diamond showcase but not yet paid"): the people
+ * who came, minus TagMango's paid Diamond members (by email or phone). Needs no purchase dates, so it is known now.
+ */
+const notDiamond = (diamond, p) => !diamond.has(`e:${normEmail(p.email)}`) && !(phoneKey(p.phone) && diamond.has(`p:${phoneKey(p.phone)}`));
 export async function ceoDiamond({ market = null, today = istDate(new Date()) } = {}) {
   const s = await ceoSettings();
-  const shows = (await showcases(s.showcasePattern)).map(({ attendees, ...x }) => x);
+  const diamond = await diamondMembers();
+  const shows = (await showcases(s.showcasePattern)).map(({ attendees, lists, ...x }) => ({ ...x, notDiamond: lists.came().filter(p => notDiamond(diamond, p)).length }));
   return { pattern: s.showcasePattern, showcases: shows, seeding: await diamondSeeding({ market, today }) };
+}
+/** The people behind one showcase number: registered, came, missed, or came and not Diamond yet. */
+export async function showcasePeople(uuid, seg) {
+  const s = await ceoSettings();
+  const x = (await showcases(s.showcasePattern)).find(w => w.uuid === uuid);
+  if (!x) return [];
+  let ppl;
+  if (seg === "notdiamond") { const diamond = await diamondMembers(); ppl = x.lists.came().filter(p => notDiamond(diamond, p)); }
+  else if (x.lists[seg]) ppl = x.lists[seg]();
+  else throw Object.assign(new Error("Unknown group"), { status: 400 });
+  return ppl.sort((a, b) => b.minutes - a.minutes || String(a.name).localeCompare(String(b.name)));
 }
 
 // ---------------------------------------------------------------- opportunity pipeline

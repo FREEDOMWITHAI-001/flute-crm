@@ -287,7 +287,7 @@ export function createApp() {
   // Who is behind a weekly-movement number (names and phones: for the callers)
   app.get("/api/batches/:id/trend-people", requireRole("Admin", "Team member"), h(async (req, res) => {
     const week = Number.parseInt(req.query.week, 10);
-    const bucket = ["came", "retained", "firstTime", "returning", "lost"].includes(req.query.bucket) ? req.query.bucket : null;
+    const bucket = ["came", "retained", "firstTime", "returning", "lost", "both-practice", "both-qa"].includes(req.query.bucket) ? req.query.bucket : null;
     if (!(week >= 1 && week <= 7) || !bucket) return res.status(400).json({ error: "week 1–7 and bucket are required" });
     const people = await store.trendPeople(Number(req.params.id), { ...trendOpts(req.query), week, bucket });
     if (!people) return res.status(404).json({ error: "Batch not found" });
@@ -356,9 +356,17 @@ export function createApp() {
       people = (await ceo.diamondSeeding({ market: ceoMarket(req.query.market), withPeople: true, band: req.query.band === "" || req.query.band == null ? null : Number(req.query.band),
         kind: seg === "showcase" || seg === "none" ? seg : null })).people;
     } else if (kind === "mc") {
-      people = await ceo.masterclassPeople(String(req.query.key || ""), seg);
+      const ch = ["fb", "yt", "organic", "zoom", "other"].includes(req.query.ch) ? req.query.ch : null;
+      people = await ceo.masterclassPeople(String(req.query.key || ""), seg, ch);
+    } else if (kind === "show") {
+      people = await ceo.showcasePeople(String(req.query.uuid || ""), seg);
     } else throw bad("Unknown list");
     res.json({ people });
+  }));
+  // What is behind a money number (spend, leads, ROAS): its rows, not people (Sai 29 Dec)
+  app.get("/api/ceo/breakdown", ADMIN, h(async (req, res) => {
+    res.json(await ceo.ceoBreakdown({ kind: String(req.query.kind || ""), from: req.query.from ? String(req.query.from) : null, to: req.query.to ? String(req.query.to) : null,
+      market: req.query.market ? String(req.query.market) : null, key: req.query.key ? String(req.query.key) : null }));
   }));
   // Per-person page access (Admin & permissions page)
   app.get("/api/access", ADMIN, h(async (req, res) => {
