@@ -4251,6 +4251,8 @@
     .ceo-soon ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
     .ceo-access td input { width: 16px; height: 16px; } .ceo-access th { white-space: normal; min-width: 70px; text-align: center; } .ceo-access td { text-align: center; }
     .ceo-list { margin-bottom: 12px; border-color: var(--accent); }
+    .spend-ok { font-size: 13px; color: #1f6b45; background: #EEF7F1; border: 1px solid #CFE7D8; border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; }
+    .spend-alert { background: #FFF7ED; border: 1px solid #F5C98B; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; font-size: 13.5px; } .spend-alert ul { margin: 6px 0; padding-left: 18px; } .spend-alert li { margin: 3px 0; } .spend-alert small { color: var(--text-muted); }
     .ceo-wa-edit { font: inherit; font-size: 13px; border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; white-space: nowrap; } .ceo-wa-edit:hover { background: #F3F7F5; color: var(--text); } .ceo-wa-edit span { font-size: 11px; opacity: .7; }
     .ceo-wa input { width: 90px !important; min-width: 0; }
     .ceo-hist th:first-child, .ceo-hist td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-surface, #fff); box-shadow: 1px 0 0 var(--border-subtle); }
@@ -10831,7 +10833,7 @@
       const a = d.analytics;
       if (!a) return `<section class="card"><p class="muted" style="margin:0;">The analytics need a fresh GoSurila copy. Tap <b>Refresh now</b> above.</p></section>`;
       const st = gsState();
-      const fmt = (k, v) => (v == null ? "—" : k === "session" || k === "perDay" ? `${(Math.round(v * 10) / 10).toFixed(1)} min` : fmtNum(Math.round(v)));
+      const fmt = (k, v) => (v == null ? "—" : k === "session" || k === "perDay" ? `${(Math.round(v * 10) / 10).toFixed(1)} min` : k === "score" ? `${Math.round(v)}%` : fmtNum(Math.round(v)));
       const chg = (y, w) => { if (y == null || !w) return ""; const p = Math.round(((y - w) / w) * 100); return `<span class="gsa-chg ${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%</span>`; };
       const group = lv => (String(lv || "").match(/^(Foundation|L\d)/) || [, lv || "Other"])[1];
       const sub = lv => (String(lv || "").match(/Level (\d+)$/) || [, ""])[1];
@@ -10849,8 +10851,8 @@
       // dates picked: the To day vs the 7 days before it; its lists use the same day (day = the To date)
       const gx = a.picked ? { day: a.yesterday } : {}, weekWord = a.picked ? "the 7 days before" : "last week";
       const go = (txt, seg, title, cls = "num") => `<button class="${cls}" onclick="${cOpenAttr("gsa", seg, gx, title)}">${txt}</button>`;
-      const TK = { active: "active", session: "time", perDay: "time", evals: "evals", long: "evals" };
-      const WHO = { active: "Active learners", session: "People with time in the app (the average is over them)", perDay: "People with time in the app (the average is over them)", evals: "People who recorded these takes", long: "People who recorded a long-notes take" };
+      const TK = { active: "active", session: "time", perDay: "time", evals: "evals", score: "evals", long: "evals" };
+      const WHO = { active: "Active learners", session: "People with time in the app (the average is over them)", perDay: "People with time in the app (the average is over them)", evals: "People who recorded these takes", score: "People whose takes make this average", long: "People who recorded a long-notes take" };
       const levelsSel = (k, cur, withStuck) => `<select class="select-control" onchange="gsState().${k} = this.value; gsState().gsaMore = false; render()">${withStuck ? `<option value="stuck" ${cur === "stuck" ? "selected" : ""}>Where people get stuck</option>` : `<option value="">All levels</option>`}${lvls.map(l => `<option ${cur === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `${ceoS.list && ceoS.list.page === "@gosurila" ? ceoListHtml() : ""}
         ${cDates("Yesterday")}
@@ -10861,7 +10863,7 @@
           const shown = a.rows.filter(x => x.key !== "practice" && (x.yesterday != null || x.avgWeek != null));
           return `<section class="card gsa-cmp"><div class="table-wrap"><table class="data-table"><thead><tr><th></th><th class="num">${a.picked ? esc(fmtDate(a.yesterday)) : `Yesterday · ${esc(fmtDate(a.yesterday))}`}</th><th class="num">Average day, ${esc(weekWord)}</th><th class="num">Change</th></tr></thead>
             <tbody>${shown.map(x => `<tr title="${esc(x.help)}"><td>${esc(x.label)}</td><td class="num"><b>${x.yesterday == null ? "—" : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b></td><td class="num">${x.avgWeek == null ? "—" : go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)}</td><td class="num">${chg(x.yesterday, x.avgWeek) || "—"}</td></tr>`).join("")}</tbody></table></div>
-            <p class="gs-say" style="margin:6px 0 0;">Practice-button presses are not in GoSurila's read-only data, so they are not shown.</p></section>`;
+            <p class="gs-say" style="margin:6px 0 0;">Practice-button presses are not in GoSurila's read-only data, so they are not shown.${(() => { const sr = a.rows.find(x => x.key === "score"); return sr && sr.yesterday == null && sr.avgWeek == null ? (a.lastScoreDay ? ` <b>Avg score ${a.lastScoreAvg == null ? "—" : Math.round(a.lastScoreAvg) + "%"}</b> in the 7 days up to ${esc(fmtDate(a.lastScoreDay))}, the newest day with scores: GoSurila's read-only data has no score for takes after that (worth asking the GoSurila team).` : " Avg score: no take in GoSurila's read-only data carries a score.") : ""; })()}</p></section>`;
         })()}
         <div class="gsa-two">
           ${gsCard(a.picked ? `30 days up to ${fmtDate(a.yesterday)}` : "Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
@@ -11048,6 +11050,7 @@
      */
     // Sai 29 Dec: "Last 30 days" and "This month" are nearly the same, so one of them (This month; Dispatch keeps its Last 30 days default)
     const RANGE_PRESETS = [["mtd", "This month"], ["lm", "Last month"], ["7", "Last 7 days"], ["90", "Last 90 days"]];
+    const addDaysUi = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     const dAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     function rangeOfPreset(p, today = istToday()) {
@@ -11257,6 +11260,14 @@
       el.innerHTML = `${ceoListHtml()}
         ${ceoHead(`${greet}${first ? ", " + first : ""}.`, `Where Flute Gandharvas and GoSurila stand · ${esc(per)}${cu ? "" : ` (up to ${cDay(d.upTo)}, the last full day)`}`, `<button class="btn btn-sm" onclick="navigate('#/ceo/simulator')">ROAS simulator</button>`)}
         ${cDates("This month", RANGE_PRESETS.filter(([k]) => k !== "mtd"))}
+        ${(() => {
+          // Harsh 27 Dec "if something is broken in the spends I should know quickly": the spend check, always the latest days
+          const sc = d.spendCheck; if (!sc) return "";
+          if (sc.error) return `<p class="ceo-note">Spend check could not run: ${esc(sc.error)}</p>`;
+          const win = `${cDay(sc.days[0])}–${cDay(sc.days[1])}`;
+          if (!sc.alerts.length) return `<div class="spend-ok">✓ Spend check: India and International spend, leads and cost per lead look normal for ${win}, and every source is up to date.</div>`;
+          return `<section class="spend-alert"><b>Spend check · ${sc.alerts.length} thing${sc.alerts.length === 1 ? "" : "s"} to look at</b><ul>${sc.alerts.map(a => `<li>${a.day && (a.market === "india" || a.market === "intl") ? `<button class="gs-link" onclick="${cOpenAttr("break", "days", { from: addDaysUi(a.day, -7), to: a.day, market: a.market }, `${a.market === "intl" ? "International" : "India"} · spend and leads per day up to ${cDay(a.day)}`)}">${esc(a.text)}</button>` : esc(a.text)}</li>`).join("")}</ul><small>Each day is compared with the usual day: the 7 days before it. Tap a line for the days.</small></section>`;
+        })()}
         <div class="ceo-tiles">
           ${cTile(cu ? "Ad spend" : `${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)}${cu ? "" : ` · full ${pmName} ${cRs(full.spend)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile(cu ? "Leads" : `${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)}${cu ? "" : ` · full ${pmName} ${cN(full.leads)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}

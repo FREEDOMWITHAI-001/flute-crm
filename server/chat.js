@@ -618,7 +618,7 @@ const IMPL = {
     if (!g.data) return { note: g.loading ? "GoSurila is still loading, ask again in a minute." : "GoSurila is not connected." };
     const a = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null });
     return { copiedAt: g.at, students: a.students, yesterday: a.yesterday, lastWeek: a.week, tiles: a.rows.map(({ key, help, ...r }) => r), last30Days: a.trend, whereStudentsAre: a.levels,
-      modules: a.modules.map(({ ei, ...m }) => m), usualTakesTo5Stars: a.usualTakes, exercisesNeedingALook: a.needLook,
+      modules: a.modules.map(({ ei, ...m }) => m), usualTakesTo5Stars: a.usualTakes, exercisesNeedingALook: a.needLook, scoresStopAt: a.lastScoreDay, avgScoreLastScoredWeek: a.lastScoreAvg == null ? null : Math.round(a.lastScoreAvg),
       exercises: a.exercises.slice(0, 25).map(({ ei, ...x }) => x),
       note: "Evaluations = scored takes in GoSurila's read-only tables (each take once); GoSurila's own panel counts every take, so its number is higher. Practice-button presses are not in the read-only tables." };
   },

@@ -1630,3 +1630,33 @@ test("RULE Flute dispatch opens with no dates picked (29 Dec: a replace made the
   assert.ok(html.includes('dx = R ? { from: R.from, to: R.to } : { days: per };'), "no dates = the last 30 days");
   assert.ok(!html.includes("{ ...dx };"), "never reads itself");
 });
+
+test("RULE spend check (Harsh 27 Dec 'if something is broken in the spends I should know quickly')", async () => {
+  const { spendChecks } = await import("../server/ceo.js");
+  const day = n => new Date(Date.parse("2026-12-28T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const rows = [];
+  for (let i = -12; i <= 0; i++) {
+    rows.push({ day: day(i), market: "india", meta: 100000, google: 100000, fbLeads: 300, ytLeads: 300 });
+    rows.push({ day: day(i), market: "intl", meta: 50000, google: 0, fbLeads: 70, ytLeads: 0 });
+  }
+  const cover = { meta: { india: { last: day(0) }, intl: { last: day(0) } }, google: { india: { last: day(0) }, intl: { last: day(0) } }, stats: { india: { last: day(0) }, intl: { last: day(0) } }, statsState: [] };
+  assert.deepEqual(spendChecks(rows, cover, "2026-12-29").alerts, [], "a normal week: nothing to look at");
+  const bad = rows.map(r => ({ ...r }));
+  bad.find(r => r.market === "india" && r.day === day(0)).google = 0;                 // Google not spent
+  bad.find(r => r.market === "intl" && r.day === day(-1)).fbLeads = null;             // leads missing in the sheet
+  Object.assign(bad.find(r => r.market === "india" && r.day === day(-2)), { meta: 20000, google: 20000 }); // spend fell
+  const kinds = spendChecks(bad, cover, "2026-12-29").alerts.map(x => x.kind).sort();
+  assert.ok(kinds.includes("google0") && kinds.includes("noleads") && kinds.includes("drop"), kinds.join(","));
+  // a source that stopped is named, and the days checked go back to the last day every source has
+  const st = spendChecks(rows, { ...cover, meta: { ...cover.meta, intl: { last: day(-3) } } }, "2026-12-29");
+  assert.ok(st.alerts.some(x => x.kind === "stale" && x.text.includes("International")));
+  assert.equal(st.days[1], day(-3));
+});
+
+test("RULE GoSurila average score (Harsh's Guru panel): the day's scored takes, a take with no score left out", async () => {
+  const { gosurilaAnalytics } = await import("../server/gosurila.js");
+  const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), t = d => dayN(d) * 1440 + 600;
+  const by = new Map([["a@x.com", { a: [], v: [], e: [[0, 60, t("2026-12-28")], [0, 80, t("2026-12-28")], [0, null, t("2026-12-28")]] }]]);
+  const r = gosurilaAnalytics(by, { steps: [], exercises: [{ id: "x", name: "Sa", level: "foundation_l1" }], modules: [] }, { today: "2026-12-29" });
+  assert.equal(r.rows.find(x => x.key === "score").yesterday, 70);
+});

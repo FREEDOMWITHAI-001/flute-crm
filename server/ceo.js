@@ -312,6 +312,47 @@ export async function coverage() {
   for (const r of metaTo) if (meta[r.market] && r.last && r.last > meta[r.market].last) meta[r.market].last = r.last;
   return { meta, google: map(g), stats: map(s), statsState: s };
 }
+/**
+ * Spend check (Harsh 27 Dec: "if something is broken in the spends I should know quickly"). For India and International,
+ * the last 3 full days against the usual day (the 7 days before each): a source that stopped (Meta, Google, the Daily
+ * Stats leads more than a day behind, or a read error), no spend, Meta or Google at Rs 0 when they usually spend, spend
+ * under half or over double, spend with no leads, cost per lead over 1.6 times the usual. Pure (tested).
+ */
+export function spendChecks(rows, cover, today) {
+  const yday = addDays(today, -1), alerts = [];
+  const NAME = { meta: "Meta (Facebook) spend", google: "Google spend", stats: "The Daily Stats leads sheet" }, MK = { india: "India", intl: "International" };
+  for (const src of ["meta", "google", "stats"]) for (const mk of ["india", "intl"]) {
+    const c = cover[src]?.[mk];
+    if (!c) continue;
+    const behind = Math.round((Date.parse(yday) - Date.parse(c.last)) / 864e5);
+    if (behind >= 2) alerts.push({ kind: "stale", market: mk, day: c.last, text: `${NAME[src]} for ${MK[mk]} stops at ${c.last} (${behind} days behind)` });
+  }
+  for (const s of cover.statsState || []) if (s.error) alerts.push({ kind: "error", market: s.market || s.tab, day: null, text: `The Daily Stats sheet could not be read: ${String(s.error).slice(0, 120)}` });
+  const ends = [yday, ...["meta", "google", "stats"].flatMap(k => ["india", "intl"].map(m => cover[k]?.[m]?.last).filter(Boolean))].sort();
+  const last = ends[0];
+  const days = [addDays(last, -2), addDays(last, -1), last];
+  const tot = r => (r.meta == null && r.google == null ? null : (r.meta || 0) + (r.google || 0)), leads = r => (r.fbLeads == null && r.ytLeads == null ? null : (r.fbLeads || 0) + (r.ytLeads || 0));
+  const fmt = n => "₹" + Math.round(n).toLocaleString("en-IN");
+  for (const mk of ["india", "intl"]) {
+    const R = new Map(rows.filter(r => r.market === mk).map(r => [r.day, r]));
+    for (const d of days) {
+      const r = R.get(d) || { meta: null, google: null, fbLeads: null, ytLeads: null };
+      const before = [...Array(7)].map((_, i) => R.get(addDays(d, -(i + 1)))).filter(Boolean);
+      const avg = f => { const v = before.map(f).filter(x => x != null); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+      const aS = avg(tot), aM = avg(x => x.meta), aG = avg(x => x.google), aC = avg(x => { const s = tot(x), l = leads(x); return s && l ? s / l : null; });
+      const s = tot(r), l = leads(r), at = { market: mk, day: d };
+      if (aS != null && aS > 20000 && !s) { alerts.push({ ...at, kind: "nospend", text: `${MK[mk]}: no ad spend on ${d} (usually ${fmt(aS)} a day)` }); continue; }
+      if (aM != null && aM > 10000 && !r.meta) alerts.push({ ...at, kind: "meta0", text: `${MK[mk]}: Meta spend ₹0 on ${d} (usually ${fmt(aM)})` });
+      if (aG != null && aG > 10000 && !r.google) alerts.push({ ...at, kind: "google0", text: `${MK[mk]}: Google spend ₹0 on ${d} (usually ${fmt(aG)})` });
+      if (aS != null && s != null && s > 0 && s < aS * 0.5) alerts.push({ ...at, kind: "drop", text: `${MK[mk]}: spend fell to ${fmt(s)} on ${d} (usually ${fmt(aS)})` });
+      if (aS != null && s != null && s > aS * 2) alerts.push({ ...at, kind: "jump", text: `${MK[mk]}: spend jumped to ${fmt(s)} on ${d} (usually ${fmt(aS)})` });
+      if (s > 0 && !l && (cover.stats?.[mk]?.last || "") >= d) alerts.push({ ...at, kind: "noleads", text: `${MK[mk]}: ${fmt(s)} spent on ${d} but no leads in the Daily Stats sheet` });
+      if (aC != null && s && l && s / l > aC * 1.6) alerts.push({ ...at, kind: "cpl", text: `${MK[mk]}: cost per lead ${fmt(s / l)} on ${d} (usually ${fmt(aC)})` });
+    }
+  }
+  return { days: [days[0], last], alerts };
+}
+
 const lastFull = (cover, today) => {
   // the morning view counts up to yesterday, or the last day every source has, whichever is earlier
   const ends = ["meta", "google", "stats"].flatMap(k => ["india", "intl"].map(m => cover[k][m]?.last).filter(Boolean));
@@ -492,6 +533,7 @@ export async function ceoOverview({ today = istDate(new Date()), from = null, to
     spend: overall, markets: { india: { ...india, roas30: r30(roas30?.byMarket?.india), latest: latest.india }, intl: { ...intl, roas30: r30(roas30?.byMarket?.intl), latest: latest.intl } },
     roas30: r30(roas30?.total), roas30Error: roas30?.error || null,
     roasWindow: { from: from30, to: to30 },
+    spendCheck: await (async () => { try { const t = full0; const { rows: r } = await dailyMoney(addDays(t, -12), addDays(today, -1)); return spendChecks(r, cover0, today); } catch (e) { return { error: e.message, alerts: [] }; } })(),
     hackathon, gosurila, diamond: { ...diamond, unpaid60: opps?.ge60unpaid ?? null, unpaidWindow: { from: custom ? from : addDays(today, -59), to: custom ? to : today } },
     valuePerSale: s.valuePerSale
   };

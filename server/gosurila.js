@@ -556,7 +556,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
   const steps = catalog.steps || [], exs = catalog.exercises || [], mods = catalog.modules || [];
   const longEx = new Set(exs.map((x, i) => (/long\s*note/i.test(x.name || "") ? i : -1)).filter(i => i >= 0));
   const per = new Map();
-  const at = d => { if (!per.has(d)) per.set(d, { active: new Set(), min: 0, opens: 0, minPeople: new Set(), evals: 0, evalPeople: new Set(), long: new Set() }); return per.get(d); };
+  const at = d => { if (!per.has(d)) per.set(d, { active: new Set(), min: 0, opens: 0, minPeople: new Set(), evals: 0, evalPeople: new Set(), long: new Set(), scoreSum: 0, scoreN: 0 }); return per.get(d); };
   const byEx = new Map();
   const lastLevel = new Map();
   for (const [email, p] of byEmail) {
@@ -564,6 +564,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     const ev = [...(p.e || [])].sort((a, b) => a[2] - b[2]);
     for (const [ei, sc, t] of ev) {
       const x = at(istDay(t)); x.active.add(email); x.evals++; x.evalPeople.add(email); if (longEx.has(ei)) x.long.add(email);
+      if (typeof sc === "number") { x.scoreSum += sc; x.scoreN++; } // Harsh 27 Dec (his Guru panel): average score of the scored takes
       if (ei >= 0) { if (!byEx.has(ei)) byEx.set(ei, new Map()); const m = byEx.get(ei); if (!m.has(email)) m.set(email, []); m.get(email).push(sc); }
     }
     const lastEv = ev.at(-1), lastV = [...(p.v || [])].sort((a, b) => a[1] - b[1]).at(-1);
@@ -586,7 +587,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     if (seg === "all") return [...byEmail.keys()];
     throw Object.assign(new Error("Unknown group"), { status: 400 });
   }
-  const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, long: hasLong ? x.long.size : null } : { active: 0, session: null, perDay: null, evals: 0, long: hasLong ? 0 : null }; };
+  const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, score: x.scoreN ? x.scoreSum / x.scoreN : null, long: hasLong ? x.long.size : null } : { active: 0, session: null, perDay: null, evals: 0, score: null, long: hasLong ? 0 : null }; };
   const avg = k => { const v = []; for (let n = yN - 7; n < yN; n++) { const x = day(n)[k]; if (x != null) v.push(x); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const y = day(yN);
   const rows = [
@@ -595,9 +596,16 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     ["perDay", "Avg time per day", "Time in the app per learner per day, all visits"],
     ["practice", "Practice plays", "Presses of the Practice button (not in GoSurila's read-only tables yet)"],
     ["evals", "Evaluations", "Takes recorded and scored"],
+    ["score", "Avg score", "Average score of the takes that have a score (5 stars = 100)"],
     ["long", "Long notes", "People who recorded a long-notes take"]
   ].map(([k, label, help]) => ({ key: k, label, help, yesterday: k === "practice" ? null : y[k], avgWeek: k === "practice" ? null : avg(k) }));
   const trend = []; for (let n = yN - 29; n <= yN; n++) trend.push({ day: nDay(n), ...day(n) });
+  // the last day with a scored take (GoSurila scores only the takes in its xp_ledger table; newer takes can have none yet)
+  let lastScoreN = null; for (const [n, x] of per) if (x.scoreN && (lastScoreN == null || n > lastScoreN)) lastScoreN = n;
+  const lastScoreDay = lastScoreN == null ? null : nDay(lastScoreN);
+  // the average score of the scored takes in the 7 days up to that day (every take once, not an average of days)
+  let lsS = 0, lsN = 0; if (lastScoreN != null) for (let n = lastScoreN - 6; n <= lastScoreN; n++) { const x = per.get(n); if (x) { lsS += x.scoreSum; lsN += x.scoreN; } }
+  const lastScoreAvg = lsN ? lsS / lsN : null;
   const FIVE = 100;
   const exRows = [...byEx].map(([ei, m]) => {
     const takes = []; let reached = 0, stuck = 0;
@@ -619,5 +627,5 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
   const lc = new Map(); for (const lv of lastLevel.values()) lc.set(lv, (lc.get(lv) || 0) + 1);
   const levels = [...lc].sort((a, b) => levelRank(a[0]) - levelRank(b[0]) || a[0].localeCompare(b[0])).map(([level, n]) => ({ level, students: n }));
   return { yesterday: yd, picked, week: { from: nDay(yN - 7), to: nDay(yN - 1) }, rows, trend, exercises: exRows, usualTakes: meds.length ? meds[Math.floor((meds.length - 1) / 2)] : null,
-    needLook: exRows.filter(x => x.needsLook).length, modules, levels, students: byEmail.size };
+    needLook: exRows.filter(x => x.needsLook).length, lastScoreDay, lastScoreAvg, modules, levels, students: byEmail.size };
 }
