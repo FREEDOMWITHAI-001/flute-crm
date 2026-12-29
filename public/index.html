@@ -10827,7 +10827,7 @@
       { id: "dispatch", page: "ceo-dispatch", label: "Flute dispatch", icon: "credit" },
       { id: "finance", page: "ceo-finance", label: "Finance & bills", icon: "credit" },
       { id: "support", page: "ceo-support", label: "Support desk", icon: "message" },
-      { id: "admin", page: null, label: "Admin & access", icon: "settings", admin: true }
+      { id: "admin", page: null, label: "Admin & permissions", icon: "settings", admin: true }
     ];
     const ceoCan = p => (p.admin ? isAdmin() : !userPages() || userPages().includes(p.page) || (isAdmin() && !userPages()));
     /** One CEO page as a menu item (Sai 29 Dec: one menu, Harsh's pages and ours together, nothing twice). */
@@ -13050,8 +13050,9 @@
             <aside class="sidebar ${state.sidebarCollapsed ? "collapsed" : ""} ${state.mobileMenuOpen ? "mobile-open" : ""}" aria-label="Primary navigation">
               <div class="sidebar-scroll">
                 <div>
-                  <nav class="nav-list">
-                    ${["", "marketing", "ads", "simulator"].map(id => ceoNavItem(id, screen, allowed)).join("")}
+                  <!-- One menu in Harsh's order and sections (Sai 29 Dec, his CEO Command Center): our extra pages sit in the section they belong to -->
+                  ${(() => { const items = `
+                    ${["","marketing"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     ${(() => { // one Masterclass (Sai 29 Dec): Harsh's view first, the team's tabs on the same row
                       const ceoMc = allowed.includes("ceo") && ceoCan(CEO_PAGES.find(x => x.id === "masterclass"));
                       if (!ceoMc && !allowed.includes("masterclass")) return "";
@@ -13060,6 +13061,7 @@
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
                         <span class="nav-label">Masterclass</span>
                       </a>`; })()}
+                    ${["diamond"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     <div class="nav-row">
                       <a href="#/overview" class="nav-item ${hackOn ? "active" : ""}" ${hackOn ? 'aria-current="page"' : ""} onclick="setFlute('All', event)" title="Hackathon">
                         <span class="nav-icon">${iconSvg("calendar", 18)}</span>
@@ -13088,17 +13090,22 @@
                         }).join(""); // Settings is its own menu item now (Sai 23 Dec)
                       })()}
                     </div>
-                    ${["diamond", "opportunities"].map(id => ceoNavItem(id, screen, allowed)).join("")}
-                    ${allowed.includes("learners") ? `
-                      <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
-                        <span class="nav-icon">${iconSvg("users", 18)}</span>
-                        <span class="nav-label">Customers</span>
-                      </a>` : ""}
                     ${allowed.includes("gosurila") ? `
                       <a href="#/gosurila" class="nav-item ${gsOn ? "active" : ""}" ${gsOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="GoSurila app: who activated, watched, did an evaluation">
                         <span class="nav-icon">${iconSvg("video", 18)}</span>
                         <span class="nav-label">GoSurila app</span>
                       </a>` : ""}
+                    ${allowed.includes("learners") ? `
+                      <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
+                        <span class="nav-icon">${iconSvg("users", 18)}</span>
+                        <span class="nav-label">Customers</span>
+                      </a>` : ""}
+                  `; return items.trim() ? `<div class="nav-section-title">Executive</div><nav class="nav-list">${items}</nav>` : ""; })()}
+                  ${(() => { const items = `
+                    ${["opportunities","simulator","ads","creative"].map(id => ceoNavItem(id, screen, allowed)).join("")}
+                  `; return items.trim() ? `<div class="nav-section-title">Growth tools</div><nav class="nav-list">${items}</nav>` : ""; })()}
+                  ${(() => { const items = `
+                    ${["dispatch","finance","support"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     ${allowed.includes("kit") ? `
                       <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
                         <span class="nav-icon">${iconSvg("inbox", 18)}</span>
@@ -13110,26 +13117,23 @@
                         <span class="nav-label">WhatsApp</span>
                         <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
                       </a>` : ""}
-                    ${ceoNavItem("creative", screen, allowed)}
+                  `; return items.trim() ? `<div class="nav-section-title">Operations</div><nav class="nav-list">${items}</nav>` : ""; })()}
+                  ${(() => { const items = `
+                    ${["admin"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     ${allowed.includes("settings") || allowed.includes("sync") ? `
                       <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
                         <span class="nav-icon">${iconSvg("settings", 18)}</span>
                         <span class="nav-label">Settings</span>
                       </a>` : ""}
-                    ${ceoNavItem("admin", screen, allowed)}
-                  </nav>
+                  `; return items.trim() ? `<div class="nav-section-title">Configuration</div><nav class="nav-list">${items}</nav>` : ""; })()}
                 </div>
                 ${(() => {
-                  // Coming soon, once: Harsh's pages that wait for data (they open and say what they need), then the office
-                  // groups that no page above already covers (Shop = Flute dispatch, Money = Finance, Support = Support desk)
-                  const harsh = ["dispatch", "finance", "support"].map(id => ceoNavItem(id, screen, allowed)).join("");
+                  // Coming soon: only the office groups no page above covers (Shop = Flute dispatch, Money = Finance, Support = Support desk)
                   const office = allowed.includes("soon") ? OFFICE_GROUPS.filter(g => !["customers", "shop", "money", "support", "marketing"].includes(g.id)) : [];
-                  const onSoonPage = screen === "ceo" && ["dispatch", "finance", "support"].includes(getRoute().param);
-                  if (!harsh && !office.length) return "";
-                  const open = state.soonOpen || onSoonPage;
+                  if (!office.length) return "";
                   return `<div class="soon-groups">
-                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!open}">Coming soon <span aria-hidden="true">${open ? "▾" : "▸"}</span></button>
-                    ${open ? `<nav class="nav-list">${harsh}</nav>` + office.map(g => `
+                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!state.soonOpen}">Coming soon <span aria-hidden="true">${state.soonOpen ? "▾" : "▸"}</span></button>
+                    ${state.soonOpen ? office.map(g => `
                       <span class="nav-item soon-item" aria-disabled="true" title="${esc(g.label)}: coming soon">
                         <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
                         <span class="nav-label">${esc(g.label)}</span>

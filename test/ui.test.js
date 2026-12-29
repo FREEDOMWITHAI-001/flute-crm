@@ -351,6 +351,9 @@ test("ui: one menu (Sai 29 Dec): no CEO / Ready now headings, Masterclass once w
   assert.equal((side.match(/<span class="nav-label">Masterclass<\/span>/g) || []).length, 1);
   assert.doesNotMatch(side, /href="#\/masterclass" class="nav-item/);
   assert.match(script, /function mcAllTabs\(cur, allowed\)/);
+  // Harsh's sections, in his order (29 Dec)
+  const order = ["Executive", "Growth tools", "Operations", "Configuration"].map(t => side.indexOf(`nav-section-title">${t}<`));
+  assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), "Executive, Growth tools, Operations, Configuration");
   assert.match(script, /mcAllTabs\("t:" \+ st\.tab, allowedScreens\(\)\)/);
   assert.match(script, /mcAllTabs\("c:" \+ tab, allowedScreens\(\)\)/);
 });
