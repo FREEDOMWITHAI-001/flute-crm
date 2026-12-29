@@ -320,11 +320,11 @@ export function createApp() {
   const ceoDay = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : undefined);
   const ceoMarket = v => (v === "india" || v === "intl" ? v : null);
   app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
-  app.get("/api/ceo/marketing", CEO_READ, requirePage("ceo-marketing"), h(async (req, res) => { res.json(await ceo.ceoMarketing({ today: ceoDay(req.query.today), months: req.query.months })); }));
+  app.get("/api/ceo/marketing", CEO_READ, requirePage("ceo-marketing"), h(async (req, res) => { res.json(await ceo.ceoMarketing({ today: ceoDay(req.query.today), months: req.query.months, from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   app.get("/api/ceo/masterclass", CEO_READ, requirePage("ceo-masterclass"), h(async (req, res) => {
     res.json(await ceo.ceoMasterclass({ market: ceoMarket(req.query.market) || "india", key: req.query.key ? String(req.query.key) : null }));
   }));
-  app.get("/api/ceo/diamond", CEO_READ, requirePage("ceo-diamond"), h(async (req, res) => { res.json(await ceo.ceoDiamond({ market: ceoMarket(req.query.market), today: ceoDay(req.query.today) })); }));
+  app.get("/api/ceo/diamond", CEO_READ, requirePage("ceo-diamond"), h(async (req, res) => { res.json(await ceo.ceoDiamond({ market: ceoMarket(req.query.market), today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   const oppRange = req => {
     const today = ceoDay(req.query.today) || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     const days = Math.max(1, Math.min(400, Number(req.query.days) || 60));

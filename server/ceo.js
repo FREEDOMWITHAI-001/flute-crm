@@ -123,6 +123,22 @@ export function rangeWindows(from, to) {
 }
 
 /**
+ * The months that overlap from..to, the first and last cut to the dates (Marketing with dates picked):
+ * [{ month: "YYYY-MM", from, to, partial }], partial = not the whole month. Empty when from > to.
+ */
+export function monthsInRange(from, to) {
+  const out = [];
+  if (!from || !to || from > to) return out;
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7); ) {
+    const a = `${m}-01` < from ? from : `${m}-01`, b = lastDayOf(m) > to ? to : lastDayOf(m);
+    out.push({ month: m, from: a, to: b, partial: a !== `${m}-01` || b !== lastDayOf(m) });
+    const [y, mo] = m.split("-").map(Number);
+    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+  }
+  return out;
+}
+
+/**
  * Add up daily rows { day, market, meta, google, fbLeads, ytLeads, sheetFb } from..to (market null = both).
  * Spend parts stay null when no day had that source; leads null when no Daily Stats day was there.
  */
@@ -462,28 +478,36 @@ export async function ceoOverview({ today = istDate(new Date()), from = null, to
 }
 
 /** Marketing & spends: each month's spend / leads / CPL, per market and per platform, and the daily CPL line. */
-export async function ceoMarketing({ today = istDate(new Date()), months = 6 } = {}) {
+export async function ceoMarketing({ today = istDate(new Date()), months = 6, from = null, to = null } = {}) {
   const cover0 = await coverage();
-  const upTo = lastFull(cover0, today);
-  const n = Math.max(1, Math.min(24, Number(months) || 6));
-  const list = [upTo.slice(0, 7)];
-  while (list.length < n) list.unshift(prevMonth(list[0]));
-  const { rows: money, cover } = await dailyMoney(`${list[0]}-01`, upTo);
+  const full0 = lastFull(cover0, today), custom = !!(from && to && from <= to);
+  // dates picked: up to the To day, but not past the last full day of spend (same rule as the Morning overview)
+  const upTo = custom ? (to < full0 ? to : from > full0 ? to : full0) : full0;
+  let cuts;
+  if (custom) cuts = monthsInRange(from, upTo);
+  else {
+    const n = Math.max(1, Math.min(24, Number(months) || 6));
+    const list = [upTo.slice(0, 7)];
+    while (list.length < n) list.unshift(prevMonth(list[0]));
+    cuts = list.map(m => ({ month: m, from: `${m}-01`, to: m === upTo.slice(0, 7) ? upTo : lastDayOf(m) }));
+  }
+  const start = cuts[0].from;
+  const { rows: money, cover } = await dailyMoney(start, upTo);
   const metaFirst = ["india", "intl"].map(m => cover.meta[m]?.first).filter(Boolean).sort()[0] || null;
-  const monthsOut = list.map(m => {
-    const to = m === upTo.slice(0, 7) ? upTo : lastDayOf(m), from = `${m}-01`;
-    const o = addUp(money, from, to), i = addUp(money, from, to, "india"), x = addUp(money, from, to, "intl");
-    // a month before Meta was read has an unknown Facebook spend (never a too-small total)
-    const metaKnown = metaFirst && metaFirst <= from;
-    const fix = a => (metaKnown ? a : { ...a, meta: null, spend: null, cpl: null, fbCpl: null });
-    return { month: m, partial: to !== lastDayOf(m), from, to, overall: fix(o), india: fix(i), intl: fix(x) };
-  });
+  // a period that starts before Meta was read has an unknown Facebook spend (never a too-small total)
+  const block = (a, b) => {
+    const metaKnown = metaFirst && metaFirst <= a;
+    const fix = x => (metaKnown ? x : { ...x, meta: null, spend: null, cpl: null, fbCpl: null });
+    return { overall: fix(addUp(money, a, b)), india: fix(addUp(money, a, b, "india")), intl: fix(addUp(money, a, b, "intl")) };
+  };
+  const monthsOut = cuts.map(c => ({ month: c.month, partial: c.from !== `${c.month}-01` || c.to !== lastDayOf(c.month), from: c.from, to: c.to, ...block(c.from, c.to) }));
   // daily CPL line (7-day running) per market, for the graph
   const days = [];
-  for (let d = `${list[0]}-01`; d <= upTo; d = addDays(d, 1)) days.push(d);
+  for (let d = start; d <= upTo; d = addDays(d, 1)) days.push(d);
   // a 7-day window that starts before Meta was read has an unknown spend: no point (never a Google-only CPL)
   const roll = mk => days.map(d => { if (!metaFirst || addDays(d, -6) < metaFirst) return null; const a = addUp(money, addDays(d, -6), d, mk); return a.cpl == null ? null : Math.round(a.cpl); });
-  return { upTo, months: monthsOut, cover, statsState: cover.statsState, line: { days, india: roll("india"), intl: roll("intl"), overall: roll(null) } };
+  return { upTo, months: monthsOut, cover, statsState: cover.statsState,
+    range: custom ? { from, to: upTo, asked: to, ...block(from, upTo) } : null, line: { days, india: roll("india"), intl: roll("intl"), overall: roll(null) } };
 }
 
 // ---------------------------------------------------------------- Hackathon + GoSurila boxes
@@ -652,11 +676,16 @@ async function diamondBox(s, today) {
  * who came, minus TagMango's paid Diamond members (by email or phone). Needs no purchase dates, so it is known now.
  */
 const notDiamond = (diamond, p) => !diamond.has(`e:${normEmail(p.email)}`) && !(phoneKey(p.phone) && diamond.has(`p:${phoneKey(p.phone)}`));
-export async function ceoDiamond({ market = null, today = istDate(new Date()) } = {}) {
+/** Showcases whose day is inside from..to (both needed and from <= to; otherwise all of them). */
+export function showcasesInRange(list, from, to) {
+  return from && to && from <= to ? list.filter(x => x.day >= from && x.day <= to) : list;
+}
+export async function ceoDiamond({ market = null, today = istDate(new Date()), from = null, to = null } = {}) {
   const s = await ceoSettings();
   const diamond = await diamondMembers();
-  const shows = (await showcases(s.showcasePattern)).map(({ attendees, lists, ...x }) => ({ ...x, notDiamond: lists.came().filter(p => notDiamond(diamond, p)).length }));
-  return { pattern: s.showcasePattern, showcases: shows, seeding: await diamondSeeding({ market, today }) };
+  const custom = !!(from && to && from <= to);
+  const shows = showcasesInRange(await showcases(s.showcasePattern), from, to).map(({ attendees, lists, ...x }) => ({ ...x, notDiamond: lists.came().filter(p => notDiamond(diamond, p)).length }));
+  return { pattern: s.showcasePattern, showcases: shows, range: custom ? { from, to } : null, seeding: await diamondSeeding({ market, today }) };
 }
 /** The people behind one showcase number: registered, came, missed, or came and not Diamond yet. */
 export async function showcasePeople(uuid, seg) {

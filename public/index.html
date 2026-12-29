@@ -11182,31 +11182,44 @@
     // ---------------------------------------------------------------- 2. Marketing & spends
     window.ceoMkView = v => { ceoS.mkView = v; render(); };
     function ceoMarketingPage(el) {
-      const r = need(`ceo:marketing:${ceoS.months}`, () => getJSON(`/api/ceo/marketing?months=${ceoS.months}`));
+      const rq = rangeQ();
+      const r = need(`ceo:marketing:${ceoS.months}:${rq}`, () => getJSON(`/api/ceo/marketing?months=${ceoS.months}${rq ? "&" + rq : ""}`));
       if (!r.data) return cLoad(el, r, "marketing");
-      const d = r.data, v = ceoS.mkView, months = d.months, cur = months.at(-1), prev = months.at(-2);
+      const d = r.data, v = ceoS.mkView, months = d.months, cur = months.at(-1), prev = months.at(-2), T = d.range;
       const pick = m => m[v === "india" ? "india" : v === "intl" ? "intl" : "overall"];
       const c = pick(cur), p = prev ? pick(prev) : null;
       const stats = (d.statsState || []).map(s => `${esc(s.tab)}: ${s.error ? `<span class="bad">${esc(s.error)}</span>` : `${esc(s.check_note || "")}, up to ${cDay(String(s.last).slice(0, 10))}`}`).join(" · ");
-      // every cell opens that month's days (spend and leads per day) for its market (Sai 29 Dec: every number opens what is behind it)
-      const mRange = m => { const [y, mo] = m.month.split("-").map(Number); return { from: `${m.month}-01`, to: m.partial && m.to ? m.to : new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) }; };
+      // every cell opens that month's days (spend and leads per day) for its market (Sai 29 Dec: every number opens what is behind it);
+      // with dates picked the first and last month are cut to the dates, and so are the days they open
+      const mRange = m => ({ from: m.from, to: m.to });
       const mkName = k => (k === "india" ? "India" : k === "intl" ? "International" : "India + International");
-      const db = (txt, m, k) => `<button class="num" onclick="${cOpenAttr("break", "days", { ...mRange(m), market: k }, `${mkName(k)} · ${cMonth(m.month)} · spend and leads per day`)}">${txt}</button>`;
+      const mName = m => `${cMonth(m.month)}${m.partial ? (T ? ` (${cDay(m.from)}–${cDay(m.to)})` : ` (to ${cDay(m.to)})`) : ""}`;
+      const db = (txt, m, k) => `<button class="num" onclick="${cOpenAttr("break", "days", { ...mRange(m), market: k }, `${mkName(k)} · ${mName(m)} · spend and leads per day`)}">${txt}</button>`;
       const vk = v === "india" || v === "intl" ? v : "";
       const row = (m, k) => { const x = m[k]; return [cRs(x.meta), cN(x.fbLeads), cRs(x.fbCpl), cRs(x.google), cN(x.ytLeads), cRs(x.ytCpl)].map(t => `<td>${db(t, m, k)}</td>`).join(""); };
-      const mName = m => `${cMonth(m.month)}${m.partial ? ` (to ${cDay(m.to)})` : ""}`;
-      el.innerHTML = `${ceoListHtml()}${ceoHead("Marketing & spends", "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
-          <select class="select-control" onchange="ceoS.months=Number(this.value); render()">${[3, 6, 12, 24].map(n => `<option value="${n}" ${ceoS.months === n ? "selected" : ""}>Last ${n} months</option>`).join("")}</select>`)}
-        <div class="ceo-tiles">
+      const tl = T ? `${cDay(T.from)}–${cDay(T.to)}` : "", t = T ? pick(T) : null;
+      const tOpen = T ? cOpenAttr("break", "days", { from: T.from, to: T.to, market: vk }, `${mkName(vk)} · ${tl} · spend and leads per day`) : "";
+      const tiles = T ? `
+          ${cTile(`Spend · ${tl}`, cRs(t.spend), `Facebook ${cRs(t.meta)} · YouTube / Google ${cRs(t.google)}`, tOpen)}
+          ${cTile(`Leads · ${tl}`, cN(t.leads), `Facebook ${cN(t.fbLeads)} · YouTube / Google ${cN(t.ytLeads)}`, tOpen)}
+          ${cTile(`CPL · ${tl}`, cRs(t.cpl), "spend ÷ leads", tOpen)}
+          ${cTile(`Facebook CPL · ${tl}`, cRs(t.fbCpl), `YouTube / Google CPL ${cRs(t.ytCpl)}`, tOpen)}` : `
           ${cTile(`${cMonth(cur.month)} spend`, cRs(c.spend), cur.partial ? `to ${cDay(cur.to)} · full ${prev ? cMonth(prev.month) : ""} ${cRs(p?.spend)}` : cChg(c.spend, p?.spend, prev ? cMonth(prev.month) : ""), cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
           ${cTile(`${cMonth(cur.month)} leads`, cN(c.leads), `Facebook ${cN(c.fbLeads)} · YouTube / Google ${cN(c.ytLeads)}`, cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
           ${cTile(`${cMonth(cur.month)} CPL`, cRs(c.cpl), cChg(c.cpl, p?.cpl, prev ? cMonth(prev.month) : "", true), cOpenAttr("break", "days", { ...mRange(cur), market: vk }, `${mkName(vk)} · ${cMonth(cur.month)} · spend and leads per day`))}
-          ${cTile(`${prev ? cMonth(prev.month) : "Last month"} CPL`, cRs(p?.cpl), "full month", prev ? cOpenAttr("break", "days", { ...mRange(prev), market: vk }, `${mkName(vk)} · ${cMonth(prev.month)} · spend and leads per day`) : "")}
+          ${cTile(`${prev ? cMonth(prev.month) : "Last month"} CPL`, cRs(p?.cpl), "full month", prev ? cOpenAttr("break", "days", { ...mRange(prev), market: vk }, `${mkName(vk)} · ${cMonth(prev.month)} · spend and leads per day`) : "")}`;
+      const tRow = T ? (() => { const tm = { ...T, month: "", partial: false }, tb = (txt, k) => `<button class="num" onclick="${cOpenAttr("break", "days", { from: T.from, to: T.to, market: k }, `${mkName(k)} · ${tl} · spend and leads per day`)}">${txt}</button>`;
+        return `<tr><td><b>All of ${tl}</b></td><td>${tb(cRs(pick(tm).spend), vk)}</td><td>${tb(cN(pick(tm).leads), vk)}</td><td>${tb(cRs(pick(tm).cpl), vk)}</td><td>${tb(cRs(T.india.cpl), "india")}</td><td>${tb(cRs(T.intl.cpl), "intl")}</td></tr>`; })() : "";
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Marketing & spends", T ? `Money spent, leads in and cost per lead · ${tl}` : "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
+          ${T ? "" : `<select class="select-control" onchange="ceoS.months=Number(this.value); render()">${[3, 6, 12, 24].map(n => `<option value="${n}" ${ceoS.months === n ? "selected" : ""}>Last ${n} months</option>`).join("")}</select>`}`)}
+        ${cDates(`Last ${ceoS.months} months`)}
+        ${T && T.asked > T.to ? `<p class="ceo-note" style="margin:0 0 10px">Counted up to ${cDay(T.to)}, the last full day with spend.</p>` : ""}
+        <div class="ceo-tiles">${tiles}
         </div>
         <div class="ceo-grid2">
-          <section class="ceo-card"><h3>Spend and leads</h3><p class="sub">Each month · rupees and Suyash's leads</p>
+          <section class="ceo-card"><h3>Spend and leads</h3><p class="sub">${T ? `Each month inside ${tl} (first and last month cut to the dates)` : "Each month"} · rupees and Suyash's leads</p>
             <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Month</th><th>Spend</th><th>Leads</th><th>CPL</th><th>India CPL</th><th>Intl CPL</th></tr></thead>
-            <tbody>${[...months].reverse().map(m => `<tr><td>${mName(m)}</td><td>${db(cRs(pick(m).spend), m, vk)}</td><td>${db(cN(pick(m).leads), m, vk)}</td><td>${db(cRs(pick(m).cpl), m, vk)}</td><td>${db(cRs(m.india.cpl), m, "india")}</td><td>${db(cRs(m.intl.cpl), m, "intl")}</td></tr>`).join("")}</tbody></table></div>
+            <tbody>${tRow}${[...months].reverse().map(m => `<tr><td>${mName(m)}</td><td>${db(cRs(pick(m).spend), m, vk)}</td><td>${db(cN(pick(m).leads), m, vk)}</td><td>${db(cRs(pick(m).cpl), m, vk)}</td><td>${db(cRs(m.india.cpl), m, "india")}</td><td>${db(cRs(m.intl.cpl), m, "intl")}</td></tr>`).join("")}</tbody></table></div>
           </section>
           <section class="ceo-card"><h3>Cost per lead</h3><p class="sub">7-day running CPL · lower is better</p><div class="chart-box" style="height:260px"><canvas id="ceo-cpl" role="img" aria-label="Cost per lead over time"></canvas></div></section>
         </div>
@@ -11393,10 +11406,13 @@
     }
     function ceoDiamondPage(el) {
       const mk = ceoS.dmMk;
-      const r = need(`ceo:diamond:${mk}`, () => getJSON(`/api/ceo/diamond${mk ? "?market=" + mk : ""}`));
+      const rq = rangeQ(), qs = [mk ? "market=" + mk : "", rq].filter(Boolean).join("&");
+      const r = need(`ceo:diamond:${mk}:${rq}`, () => getJSON(`/api/ceo/diamond${qs ? "?" + qs : ""}`));
       if (!r.data) return cLoad(el, r, "Diamond");
-      const d = r.data, last = d.showcases.at(-1) || null;
+      const d = r.data, last = d.showcases.at(-1) || null, R = d.range, rl = R ? `${cDay(R.from)}–${cDay(R.to)}` : "";
       el.innerHTML = `${ceoListHtml()}${ceoHead("Diamond growth", "Showcase show-up and sales, and who to invite next", cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDmMk"))}
+        ${cDates("All showcases")}
+        ${R ? `<p class="ceo-note" style="margin:0 0 10px">Showcases from ${rl}${last ? ` · the boxes show the last one in these dates (${cDay(last.day)})` : ""}. "Who should be invited?" is for now (the last ${cN(d.seeding?.days)} days), not these dates.</p>` : ""}
         <div class="ceo-tiles">
           ${cTile(`Registered${last ? " · " + cDay(last.day) : ""}`, cN(last?.registered), last ? esc(last.topic) : "no showcase found", last ? cOpenAttr("show", "registered", { uuid: last.uuid }, `Registered for the showcase · ${cDay(last.day)}`) : "")}
           ${cTile("Came", cN(last?.came), `${cP(last?.showPct)} show-up`, last ? cOpenAttr("show", "came", { uuid: last.uuid }, `Came to the showcase · ${cDay(last.day)}`) : "")}
@@ -11404,11 +11420,11 @@
           ${cTile("Paid Diamond", cN(last?.bought), "needs dated Diamond payments or deposits")}
         </div>
         <div class="ceo-grid2">
-          <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
-          <section class="ceo-card"><h3>Every showcase</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & permissions</a>)` : ""}</p>
+          <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">${R ? "Now · " : ""}Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
+          <section class="ceo-card"><h3>${R ? `Showcases · ${rl}` : "Every showcase"}</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & permissions</a>)` : ""}</p>
             <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Came</th><th>Show-up</th><th>Came, not Diamond yet</th><th>Diamond bought</th></tr></thead>
             <tbody>${[...d.showcases].reverse().map(s => { const b = (txt, seg, t) => `<button class="num" onclick="${cOpenAttr("show", seg, { uuid: s.uuid }, `${t} · ${cDay(s.day)}`)}">${txt}</button>`;
-              return `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${b(cN(s.registered), "registered", "Registered for the showcase")}</td><td>${b(cN(s.came), "came", "Came to the showcase")}</td><td>${b(cP(s.showPct), "came", "Came to the showcase")}</td><td>${b(cN(s.notDiamond), "notdiamond", "Came, not Diamond yet")}</td><td>${cN(s.bought)}</td></tr>`; }).join("") || `<tr><td colspan="6">No showcase found.</td></tr>`}</tbody></table></div>
+              return `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${b(cN(s.registered), "registered", "Registered for the showcase")}</td><td>${b(cN(s.came), "came", "Came to the showcase")}</td><td>${b(cP(s.showPct), "came", "Came to the showcase")}</td><td>${b(cN(s.notDiamond), "notdiamond", "Came, not Diamond yet")}</td><td>${cN(s.bought)}</td></tr>`; }).join("") || `<tr><td colspan="6">${R ? "No showcase in these dates." : "No showcase found."}</td></tr>`}</tbody></table></div>
             <p class="ceo-note">Came, not Diamond yet = came to that showcase (1+ min) and is not a paid Diamond member in TagMango today (by email or phone). The showcase pitch time is not set yet, so "reached the pitch" is not shown. Diamond bought is "—": TagMango gives one date per person (their first payment), not the day they bought Diamond, and the deposits are not in Razorpay / Cashfree or the sales sheets. Send where Diamond payments are recorded and this fills in.</p></section>
         </div>`;
     }

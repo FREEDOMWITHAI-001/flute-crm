@@ -1528,3 +1528,28 @@ test("RULE date filter (Sai 29 Dec 'every page needs a date filter'): dates pick
   const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
   assert.ok(html.includes('getJSON("/api/ceo/overview" + (rq ? "?" + rq : ""))'), "the overview asks for the dates picked");
 });
+
+test("Marketing and Diamond take the date filter (Sai 29 Dec): months cut to the dates, showcases inside the dates", async () => {
+  const { monthsInRange, showcasesInRange, addUp } = await import("../server/ceo.js");
+  assert.deepEqual(monthsInRange("2026-10-15", "2026-12-10"), [
+    { month: "2026-10", from: "2026-10-15", to: "2026-10-31", partial: true },
+    { month: "2026-11", from: "2026-11-01", to: "2026-11-30", partial: false },
+    { month: "2026-12", from: "2026-12-01", to: "2026-12-10", partial: true }
+  ]);
+  assert.deepEqual(monthsInRange("2026-11-01", "2026-11-30"), [{ month: "2026-11", from: "2026-11-01", to: "2026-11-30", partial: false }]);
+  assert.deepEqual(monthsInRange("2026-12-20", "2027-01-05").map(m => m.month), ["2026-12", "2027-01"]); // over the new year
+  assert.deepEqual(monthsInRange("2026-12-10", "2026-12-01"), []);
+  // the cut months add up to the whole dates (no day counted twice or missed)
+  const rows = [];
+  for (let i = 0; i < 70; i++) rows.push({ day: new Date(Date.UTC(2026, 9, 1) + i * 864e5).toISOString().slice(0, 10), market: "india", meta: 100, google: 10, fbLeads: 2, ytLeads: 1, sheetFb: null });
+  const cut = monthsInRange("2026-10-15", "2026-12-08"), all = addUp(rows, "2026-10-15", "2026-12-08");
+  assert.equal(cut.reduce((a, m) => a + addUp(rows, m.from, m.to).spend, 0), all.spend);
+  assert.equal(cut.reduce((a, m) => a + addUp(rows, m.from, m.to).leads, 0), all.leads);
+  const shows = [{ day: "2026-11-29" }, { day: "2026-12-13" }, { day: "2026-12-27" }];
+  assert.deepEqual(showcasesInRange(shows, "2026-12-01", "2026-12-20").map(x => x.day), ["2026-12-13"]);
+  assert.equal(showcasesInRange(shows, null, null).length, 3); // no dates: every showcase, as before
+  assert.equal(showcasesInRange(shows, "2026-12-20", "2026-12-01").length, 3); // From after To: ignored
+  const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+  assert.ok(html.includes('getJSON(`/api/ceo/marketing?months=${ceoS.months}${rq ? "&" + rq : ""}`)'), "Marketing asks for the dates picked");
+  assert.ok(html.includes("need(`ceo:diamond:${mk}:${rq}`"), "Diamond keeps a copy per dates");
+});
