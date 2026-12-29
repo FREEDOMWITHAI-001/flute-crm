@@ -1621,3 +1621,9 @@ test("RULE date filter part 2 (Sai 29 Dec): Email (Kit) counts the one-off email
   const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
   assert.ok(idx.includes("kit.kitSummary({ from: req.query.from, to: req.query.to })"));
 });
+
+test("RULE Flute dispatch opens with no dates picked (29 Dec: a replace made the date setting read itself and the page went blank)", () => {
+  const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+  assert.ok(html.includes('dx = R ? { from: R.from, to: R.to } : { days: per };'), "no dates = the last 30 days");
+  assert.ok(!html.includes("{ ...dx };"), "never reads itself");
+});

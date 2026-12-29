@@ -11627,7 +11627,7 @@
     };
     window.ceoDispSync = async () => { try { showToast("Reading the Flute Delivery pipeline…"); const r = await apiFetch("POST", "/api/ceo/dispatch/sync"); showToast(`${fmtNum(r.rows || 0)} orders read`); invalidate("ceo:disp"); render(); } catch (e) { showToast(e.message || "Couldn't read", "error"); } };
     function ceoDispatchPage(el) {
-      const mk = ceoS.dispMk || "", per = "30", tab = ceoS.dispTab || "dispatch", R = ceoS.range, dx = R ? { from: R.from, to: R.to } : { ...dx };
+      const mk = ceoS.dispMk || "", per = "30", tab = ceoS.dispTab || "dispatch", R = ceoS.range, dx = R ? { from: R.from, to: R.to } : { days: per };
       const r = need(`ceo:disp:${mk}:${R ? rangeQ() : per}`, () => getJSON(`/api/ceo/dispatch?${R ? rangeQ() : "days=" + per}${mk ? "&market=" + mk : ""}`));
       const d = r.data;
       const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}`) + cDates("Last 30 days", RANGE_PRESETS.filter(([k]) => k !== "30"));
