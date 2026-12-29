@@ -1359,6 +1359,25 @@ async function masterclassDaily({ force = false } = {}) {
   })().finally(() => { afterRunning = null; });
   return afterRunning;
 }
+/**
+ * Every hour (Sai 29 Dec "integrate the sheets as well, every one hour sync for everything"): the masterclass job without the
+ * slow parts (ad pictures, Kit; they refresh once a day): Zoom masterclass runs, the lead sheets, Meta, Razorpay / Cashfree,
+ * Google spend and the Daily Stats leads, then the numbers again. Read only everywhere. Never two jobs at once.
+ */
+const HOURLY_KEY = "masterclass_hourly";
+export const hourlyDue = (lastIso, now = Date.now()) => { const at = Date.parse(lastIso || ""); return !Number.isFinite(at) || now - at >= 55 * 60_000; };
+async function masterclassHourly() {
+  if (afterRunning) return { running: true };
+  const row = await q1(`SELECT value FROM settings WHERE key = $1`, [HOURLY_KEY]);
+  const last = row ? (typeof row.value === "string" ? JSON.parse(row.value) : row.value) : null;
+  if (!hourlyDue(last?.at)) return { due: false };
+  afterRunning = (async () => {
+    const out = await masterclassJob({ full: false });
+    await saveSetting(HOURLY_KEY, { at: new Date().toISOString(), failed: failedParts(out) });
+    return out;
+  })().finally(() => { afterRunning = null; });
+  return afterRunning;
+}
 async function masterclassAfter() {
   if (afterRunning) return { running: true };
   const due = await ceo.masterclassDueNow();
@@ -1385,11 +1404,12 @@ function scheduleSync() {
     if (kit.kitConfigured()) kit.syncKit().catch(e => console.error("Kit sync failed:", e.message));
     // a masterclass that just finished: its numbers now, not the next morning (Harsh 28 Dec); then the once-a-day job (Ganesh 29 Dec: retries a failed source after an hour)
     masterclassAfter().catch(e => console.error("After-masterclass pull failed:", e.message))
-      .then(() => masterclassDaily()).catch(e => console.error("Daily masterclass job failed:", e.message));
+      .then(() => masterclassDaily()).catch(e => console.error("Daily masterclass job failed:", e.message))
+      .then(() => masterclassHourly()).catch(e => console.error("Hourly sheets / spend / payments read failed:", e.message));
     // GoSurila: a fresh copy every 2 hours even when nobody opens the page (read only)
     if (gosurilaConfigured()) gosurilaNow().catch(() => {});
-    // Flute dispatch (Sai 29 Dec "add cron for this as well"): orders move all day, so every 3 hours, read only
-    if (dispatch.dispatchConfigured()) dispatch.syncIfOlder(180).catch(e => console.error("Dispatch sync failed:", e.message));
+    // Flute dispatch (Sai 29 Dec "add cron for this as well", then "every one hour"): every hour, read only
+    if (dispatch.dispatchConfigured()) dispatch.syncIfOlder(55).catch(e => console.error("Dispatch sync failed:", e.message));
   };
   globalThis.__fgNextSyncAt = Date.now() + 60_000;
   setTimeout(() => { tick(); setInterval(tick, minutes * 60_000); }, 60_000);

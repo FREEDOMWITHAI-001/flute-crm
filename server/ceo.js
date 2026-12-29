@@ -327,6 +327,12 @@ export function spendChecks(rows, cover, today) {
     const behind = Math.round((Date.parse(yday) - Date.parse(c.last)) / 864e5);
     if (behind >= 2) alerts.push({ kind: "stale", market: mk, day: c.last, text: `${NAME[src]} for ${MK[mk]} stops at ${c.last} (${behind} days behind)` });
   }
+  // a source never read at all for a market that spends (29 Dec, first live run: no Daily Stats rows, the check said "up to date")
+  for (const mk of ["india", "intl"]) {
+    const spends = rows.some(r => r.market === mk && ((r.meta || 0) + (r.google || 0)) > 0);
+    if (spends && !cover.stats?.[mk]) alerts.push({ kind: "unread", market: mk, day: null, text: `Leads for ${MK[mk]}: the Daily Stats sheet has not been read yet, so leads and cost per lead show —` });
+    if (spends && !cover.meta?.[mk]) alerts.push({ kind: "unread", market: mk, day: null, text: `Meta (Facebook) spend for ${MK[mk]} has not been read yet` });
+  }
   for (const s of cover.statsState || []) if (s.error) alerts.push({ kind: "error", market: s.market || s.tab, day: null, text: `The Daily Stats sheet could not be read: ${String(s.error).slice(0, 120)}` });
   const ends = [yday, ...["meta", "google", "stats"].flatMap(k => ["india", "intl"].map(m => cover[k]?.[m]?.last).filter(Boolean))].sort();
   const last = ends[0];

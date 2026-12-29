@@ -1660,3 +1660,20 @@ test("RULE GoSurila average score (Harsh's Guru panel): the day's scored takes, 
   const r = gosurilaAnalytics(by, { steps: [], exercises: [{ id: "x", name: "Sa", level: "foundation_l1" }], modules: [] }, { today: "2026-12-29" });
   assert.equal(r.rows.find(x => x.key === "score").yesterday, 70);
 });
+
+test("RULE spend check names a source that was never read (29 Dec: live had no Daily Stats rows and said 'up to date')", async () => {
+  const { spendChecks } = await import("../server/ceo.js");
+  const rows = [{ day: "2026-12-28", market: "india", meta: 100000, google: 100000, fbLeads: null, ytLeads: null }];
+  const cover = { meta: { india: { last: "2026-12-28" } }, google: { india: { last: "2026-12-28" } }, stats: {}, statsState: [] };
+  const a = spendChecks(rows, cover, "2026-12-29").alerts;
+  assert.ok(a.some(x => x.kind === "unread" && /Daily Stats/.test(x.text)), JSON.stringify(a));
+});
+
+test("RULE every hour: sheets, Meta, payments, Google spend and Daily Stats leads read again (Sai 29 Dec)", async () => {
+  const src = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.ok(src.includes(".then(() => masterclassHourly())"), "the hourly tick runs it after the daily job");
+  assert.ok(src.includes("const out = await masterclassJob({ full: false });"), "the job without ad pictures and Kit");
+  assert.ok(src.includes("dispatch.syncIfOlder(55)"), "dispatch every hour too");
+  const { hourlyDue } = await import("../server/index.js").catch(() => ({}));
+  if (hourlyDue) { const t = Date.parse("2026-12-29T10:00:00Z"); assert.equal(hourlyDue(null, t), true); assert.equal(hourlyDue("2026-12-29T09:30:00Z", t), false); assert.equal(hourlyDue("2026-12-29T09:00:00Z", t), true); }
+});
