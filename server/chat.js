@@ -11,7 +11,8 @@ import * as mc from "./masterclass.js";
 import * as ceo from "./ceo.js";
 import * as kit from "./kit.js";
 import * as wa from "./whatsapp.js";
-import { gosurilaNow, gosurilaReport, GS_STAGES } from "./gosurila.js";
+import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaAnalytics } from "./gosurila.js";
+import * as dispatch from "./dispatch.js";
 import { personTimeline } from "./journey.js";
 import { listCustomers } from "./customers.js";
 import { normEmail } from "./match.js";
@@ -41,7 +42,8 @@ const fail = (status, message) => Object.assign(new Error(message), { status, ex
 // Customers, a person's whole journey and the WhatsApp inbox. Each tool reads what its page reads, with the page's roles.
 // Sai 29 Dec "the chatbot can answer everything": the CEO pages too (spend, leads, CPL, ROAS, each masterclass the way
 // Harsh's team reports it, Diamond, opportunities, Meta ads, money per day, the simulator). Read only, like the pages.
-const CEO_TOOLS = ["ceo_overview", "ceo_marketing", "ceo_masterclass", "ceo_diamond", "ceo_opportunities", "ceo_ads", "ceo_money", "roas_simulator"];
+// Sai 29 Dec "any info we have, the chatbot answers": Flute dispatch and the whole-app GoSurila Analytics too
+const CEO_TOOLS = ["ceo_overview", "ceo_marketing", "ceo_masterclass", "ceo_diamond", "ceo_opportunities", "ceo_ads", "ceo_money", "roas_simulator", "flute_dispatch", "gosurila_analytics"];
 const ALL_TOOLS = ["list_batches", "batch_overview", "list_counts", "week_query", "retention_detail", "find_learner", "learner_details", "session_summary",
   "call_stats", "masterclass_list", "masterclass_detail", "email_summary", "email_list", "email_person", "gosurila_summary", "customers_search", "person_journey",
   "whatsapp_inbox", "whatsapp_chat", "whatsapp_stats", "app_help", ...CEO_TOOLS];
@@ -176,6 +178,8 @@ export const TOOL_DEFS = {
   ceo_ads: { description: "Meta ads for a month by account, campaign, ad set or ad: spend, impressions, clicks, Meta's leads, CPL, Silver buyers from those ads (by ad ID) and ROAS.", parameters: P({ month: { type: "string", description: "YYYY-MM (default this month)" }, market: { type: "string", enum: ["india", "intl"] }, level: { type: "string", enum: ["account", "campaign", "adset", "ad"] } }) },
   ceo_money: { description: "Money behind a number: kind days = spend (Meta, Google) and leads per day from..to; roas = each masterclass in a period with its ads, Silver money, buyers and ROAS; mc = the days of one masterclass's ad week (give key).", parameters: P({ kind: { type: "string", enum: ["days", "roas", "mc"] }, from: dateProp, to: dateProp, market: { type: "string", enum: ["india", "intl"] }, key: { type: "string" } }, ["kind"]) },
   roas_simulator: { description: "What-if: with an ad spend, cost per lead, show-up % and paid % of those who came (and value per sale, default the setting), how many leads, people who came, buyers, revenue and ROAS; and what each lever must be for a target ROAS.", parameters: P({ spend: { type: "number" }, cpl: { type: "number" }, showPct: { type: "number" }, paidPct: { type: "number" }, market: { type: "string", enum: ["india", "intl"] }, value: { type: "number" }, target: { type: "number" } }, ["spend", "cpl", "showPct", "paidPct"]) },
+  flute_dispatch: { description: "Flute dispatch (the FWAI CRM Flute Delivery pipeline, read only) for a period: flutes shipped (units: a Combo order = 2 flutes) and parcels by shipping date, India and International deliveries by delivery date, parcels on the road now (stage Shipped) by days since shipping, each vendor (parcels shipped, delivered, on the road, returned, usual days to deliver), every stage now, and orders moved to Delivered with no delivery date. Admins can also look up a person's flute orders (name, email, phone or tracking ID): flute, stage, vendor, courier, tracking, ship and delivery dates.", parameters: P({ from: dateProp, to: dateProp, market: { type: "string", enum: ["india", "intl"] }, query: { type: "string", description: "Find orders by name, email, phone or tracking ID (Admins)" } }) },
+  gosurila_analytics: { description: "GoSurila Analytics for the whole app (every GoSurila student, not one batch), like Harsh's panel: yesterday vs the average day last week (active learners, average session time, time per day, evaluations = scored takes, people with a long-notes take), the last 30 days, where students are (level of their latest take), each module's 5-star completion in course order with 20+ point drops, and the exercises that need a look (usual takes to reach 5 stars).", parameters: P({}) },
   app_help: { description: "How the app works: pages, tabs, groups, rules and roles. Topic e.g. overview, call list, retention, setup, rules, log call, roles.", parameters: P({ topic: { type: "string" } }) }
 };
 
@@ -580,7 +584,7 @@ const IMPL = {
     return { from, to: today, counts: await ceo.opportunityCounts({ market: mk, from, to: today }) };
   },
   async ceo_ads({ month, market, level }) {
-    const m = /^d{4}-d{2}$/.test(String(month || "")) ? month : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+    const m = /^\d{4}-\d{2}$/.test(String(month || "")) ? month : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
     const [y, mo] = m.split("-").map(Number), to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
     const d = await ceo.ceoAds({ from: m + "-01", to, market: market === "india" || market === "intl" ? market : null, level: level || "campaign" });
     return { ...d, rows: (d.rows || []).slice(0, 25) };
@@ -589,6 +593,32 @@ const IMPL = {
   async roas_simulator(a) {
     const st = await ceo.ceoSettings();
     return ceo.simulate({ spend: a.spend, cpl: a.cpl, showPct: a.showPct, paidPct: a.paidPct, value: a.value ?? st.valuePerSale[a.market === "intl" ? "intl" : "india"], target: a.target ?? null });
+  },
+  async flute_dispatch({ from, to, market, query }, ctx = {}) {
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const t = isDay(to) ? to : today, f = isDay(from) ? from : new Date(Date.parse(t) - 29 * 864e5).toISOString().slice(0, 10);
+    const d = await dispatch.ceoDispatch({ from: f, to: t, market: market === "india" || market === "intl" ? market : null });
+    const out = { readAt: d.syncedAt, totalOrders: d.total, from: f, to: t, market: d.market || "both", flutesShipped: d.shipped, parcelsShipped: d.shippedParcels, comboOrders: d.combos,
+      deliveredIndia: d.deliveredIndia, deliveredInternational: d.deliveredIntl, movedToDeliveredWithNoDate: d.deliveredNoDate, onTheRoadNow: d.undelivered, usualDaysToDeliver: d.deliveryDays,
+      split: d.split, onTheRoadByDays: d.aging, vendors: d.vendors, stagesNow: d.stages };
+    const qq = String(query || "").trim().toLowerCase();
+    if (qq && ctx.role === "Admin") {
+      const digits = qq.replace(/\D/g, "");
+      const rows = await q(`SELECT name, email, phone, flute_type, stage, vendor, courier, tracking, order_date::text AS ordered, ship_date::text AS shipped, delivery_date::text AS delivered FROM dispatch_orders
+        WHERE lower(name) LIKE $1 OR lower(email) = $2 OR lower(tracking) = $2 OR ($3 <> '' AND right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = $3) ORDER BY ship_date DESC NULLS LAST LIMIT 10`,
+        ["%" + qq + "%", qq, digits.length >= 10 ? digits.slice(-10) : ""]);
+      out.orders = rows;
+    }
+    return out;
+  },
+  async gosurila_analytics() {
+    const g = await gosurilaNow();
+    if (!g.data) return { note: g.loading ? "GoSurila is still loading, ask again in a minute." : "GoSurila is not connected." };
+    const a = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null });
+    return { copiedAt: g.at, students: a.students, yesterday: a.yesterday, lastWeek: a.week, tiles: a.rows.map(({ key, help, ...r }) => r), last30Days: a.trend, whereStudentsAre: a.levels,
+      modules: a.modules.map(({ ei, ...m }) => m), usualTakesTo5Stars: a.usualTakes, exercisesNeedingALook: a.needLook,
+      exercises: a.exercises.slice(0, 25).map(({ ei, ...x }) => x),
+      note: "Evaluations = scored takes in GoSurila's read-only tables (each take once); GoSurila's own panel counts every take, so its number is higher. Practice-button presses are not in the read-only tables." };
   },
   async app_help({ topic }) {
     return { help: helpFor(topic) };
