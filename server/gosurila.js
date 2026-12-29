@@ -523,6 +523,15 @@ export const _test = { cache, TABLES, dbStore };
  *  - where students are: the level of the module of each learner's latest take (or latest video).
  * Practice-button presses are not in GoSurila's read-only tables, so that row is null ("-").
  */
+/** GoSurila's level keys (foundation_l1, l0_level_2_testing, l2_level_5) as Harsh's panel names them: "Foundation Level 1", "L0 Level 2". */
+export function levelLabel(raw) {
+  const t = String(raw || "").trim().toLowerCase().replace(/[_\s-]*(testing|test)$/, "");
+  if (!t || t === "test") return null;
+  const m = t.match(/^(foundation|l[0-9])(?:[_\s-]*(?:level|l))?[_\s-]*(\d+)?/);
+  if (m) { const g = m[1] === "foundation" ? "Foundation" : m[1].toUpperCase(); return m[2] ? `${g} Level ${Number(m[2])}` : g; }
+  return t.replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
+}
+const levelRank = l => { const m = String(l).match(/^(Foundation|L(\d))(?: Level (\d+))?$/); return m ? (m[1] === "Foundation" ? 0 : 1 + Number(m[2])) * 1000 + Number(m[3] || 0) : 99999; };
 export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null } = {}) {
   const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), nDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
   const yd = (() => { const y = nDay(dayN(today) - 1); return copyDay && nDay(dayN(copyDay) - 1) < y ? nDay(dayN(copyDay) - 1) : y; })(), yN = dayN(yd);
@@ -541,10 +550,11 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
       if (ei >= 0) { if (!byEx.has(ei)) byEx.set(ei, new Map()); const m = byEx.get(ei); if (!m.has(email)) m.set(email, []); m.get(email).push(sc); }
     }
     const lastEv = ev.at(-1), lastV = [...(p.v || [])].sort((a, b) => a[1] - b[1]).at(-1);
-    const lv = (lastEv && exs[lastEv[0]]?.level) || (lastV && steps[lastV[0]]?.level) || "";
+    const lv = levelLabel((lastEv && exs[lastEv[0]]?.level) || (lastV && steps[lastV[0]]?.level) || "");
     if (lv) lastLevel.set(email, lv);
   }
-  const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, long: x.long.size } : { active: 0, session: null, perDay: null, evals: 0, long: 0 }; };
+  const hasLong = longEx.size > 0;
+  const day = n => { const x = per.get(n); return x ? { active: x.active.size, session: x.opens ? x.min / x.opens : null, perDay: x.minPeople.size ? x.min / x.minPeople.size : null, evals: x.evals, long: hasLong ? x.long.size : null } : { active: 0, session: null, perDay: null, evals: 0, long: hasLong ? 0 : null }; };
   const avg = k => { const v = []; for (let n = yN - 7; n < yN; n++) { const x = day(n)[k]; if (x != null) v.push(x); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const y = day(yN);
   const rows = [
@@ -562,21 +572,19 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     for (const [, scores] of m) { const i = scores.findIndex(sc => typeof sc === "number" && sc >= FIVE); if (i >= 0) { reached++; takes.push(i + 1); } else if (scores.length >= 5) stuck++; }
     takes.sort((a, b) => a - b);
     const median = takes.length ? takes[Math.floor((takes.length - 1) / 2)] : null, tried = m.size;
-    return { name: exs[ei]?.name || "Exercise", level: exs[ei]?.level || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
+    return { name: exs[ei]?.name || "Exercise", level: levelLabel(exs[ei]?.level) || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
   }).sort((a, b) => Number(b.needsLook) - Number(a.needsLook) || b.tried - a.tried);
   const meds = exRows.map(x => x.median).filter(x => x != null).sort((a, b) => a - b);
   const exIdx = new Map(exs.map((x, i) => [x.id, i]));
   let prev = null;
-  const modules = mods.filter(m => m.ex != null && exIdx.has(m.ex)).map(m => {
+  const modules = mods.filter(m => m.ex != null && exIdx.has(m.ex) && levelLabel(m.level) && !/\(test\)|\btest\b/i.test(m.name || "")).map((m, i) => {
     const x = byEx.get(exIdx.get(m.ex)) || new Map();
     let done = 0; for (const [, sc] of x) if (sc.some(v => typeof v === "number" && v >= FIVE)) done++;
-    const pct = x.size ? (done / x.size) * 100 : null, drop = pct != null && prev != null ? pct - prev : null;
-    if (pct != null) prev = pct;
-    return { name: m.name, level: m.level, tried: x.size, done, pct, drop };
-  });
-  const levelOrder = [...new Set(mods.map(m => m.level).filter(Boolean))];
+    return { name: m.name, level: levelLabel(m.level), tried: x.size, done, pct: x.size ? (done / x.size) * 100 : null, i };
+  }).filter(m => m.tried > 0).sort((a, b) => levelRank(a.level) - levelRank(b.level) || a.i - b.i)
+    .map(({ i, ...m }) => { const drop = m.pct != null && prev != null ? m.pct - prev : null; if (m.pct != null) prev = m.pct; return { ...m, drop }; });
   const lc = new Map(); for (const lv of lastLevel.values()) lc.set(lv, (lc.get(lv) || 0) + 1);
-  const levels = [...lc].sort((a, b) => (levelOrder.indexOf(a[0]) + 1 || 999) - (levelOrder.indexOf(b[0]) + 1 || 999)).map(([level, n]) => ({ level, students: n }));
+  const levels = [...lc].sort((a, b) => levelRank(a[0]) - levelRank(b[0]) || a[0].localeCompare(b[0])).map(([level, n]) => ({ level, students: n }));
   return { yesterday: yd, week: { from: nDay(yN - 7), to: nDay(yN - 1) }, rows, trend, exercises: exRows, usualTakes: meds.length ? meds[Math.floor((meds.length - 1) / 2)] : null,
     needLook: exRows.filter(x => x.needsLook).length, modules, levels, students: byEmail.size };
 }

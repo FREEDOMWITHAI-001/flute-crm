@@ -10772,7 +10772,7 @@
           </section>
         </div>
         <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Modules: who reached 5 stars</h3>
-          <p class="gs-say">Each module in course order: of the learners who tried its exercise, how many reached 5 stars (100%+). <b class="text-red">Red</b> = 20+ points lower than the module before it: people get stuck here.</p>
+          <p class="gs-say">Each module by level (Foundation, then L0, L1, L2): of everyone who ever tried its exercise, how many reached 5 stars (100%+). Test modules and modules nobody tried are left out. <b class="text-red">Red</b> = 20+ points lower than the module before it: people get stuck here.</p>
           ${mods.length ? mods.map(m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the module before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : Math.round(m.pct) + "%"} · ${fmtNum(m.done)} of ${fmtNum(m.tried)}</em></div>`).join("") : '<p class="muted">No modules with an exercise in the copy yet.</p>'}
         </section>
         <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Takes to reach 5 stars</h3>
