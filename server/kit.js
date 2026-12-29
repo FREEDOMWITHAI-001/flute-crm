@@ -392,22 +392,36 @@ function buyersOf(d) {
 }
 
 /** The Kit page: numbers, sync state, and how many people each tag check finds. */
-export async function kitSummary() {
+/**
+ * The page's From / To (Sai 29 Dec "in every page we need a date filter"): both real YYYY-MM-DD days and From <= To,
+ * else null (= no dates picked, the page stays as it was). An email is in the dates when its send day in India is.
+ */
+export function kitDates(from, to) {
+  const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(Date.parse(v + "T00:00:00Z"));
+  return ok(from) && ok(to) && String(from) <= String(to) ? { from: String(from), to: String(to) } : null;
+}
+export const sendDay = at => (at ? new Date(new Date(at).getTime() + 330 * 60000).toISOString().slice(0, 10) : null);
+export const sentInDates = (e, range) => !range || (!!e.send_at && sendDay(e.send_at) >= range.from && sendDay(e.send_at) <= range.to);
+export async function kitSummary({ from = null, to = null } = {}) {
   const state = Object.fromEntries((await q(`SELECT key, done_at, error, info FROM kit_state`)).map(r => [r.key, r]));
   if (!state.people) return { configured: kitConfigured(), synced: false, syncing: kitSyncing(), state };
   const d = await loadAll();
   const counts = { people: d.byId.size };
   for (const p of d.byId.values()) counts[p.state] = (counts[p.state] || 0) + 1;
-  const since = KIT_SINCE();
-  const recent = d.emails.filter(e => e.status === "completed" && e.send_at && new Date(e.send_at).toISOString().slice(0, 10) >= since);
+  const since = KIT_SINCE(), range = kitDates(from, to);
+  // dates picked: only the one-off emails sent in those days (still since KIT_SINCE, the days we read who opened); else as before
+  const allRecent = d.emails.filter(e => e.status === "completed" && e.send_at && new Date(e.send_at).toISOString().slice(0, 10) >= since);
+  const recent = allRecent.filter(e => sentInDates(e, range));
   const sum = k => recent.reduce((a, e) => a + (Number(e[k]) || 0), 0);
   const tagCount = new Map();
   for (const p of d.byId.values()) for (const t of p.tags.values()) tagCount.set(t.name, (tagCount.get(t.name) || 0) + 1);
   const check = tagCheck({ mcPeople: mcPeopleOf(d), buyers: buyersOf(d), tmEmails: d.learners, kit: d.byEmail });
-  const ops = await opensIndex(recent.map(e => Number(e.id)));
-  const effect = emailEffect({ mcPeople: mcPeopleOf(d), emails: recent, opensByPerson: ops, kit: d.byEmail });
+  // opened-then-came: every email before each masterclass as before; with dates picked, only the masterclasses on those days
+  const ops = await opensIndex(allRecent.map(e => Number(e.id)));
+  const effect = emailEffect({ mcPeople: mcPeopleOf(d), emails: allRecent, opensByPerson: ops, kit: d.byEmail })
+    .filter(x => !range || (String(x.key).split(":")[1] >= range.from && String(x.key).split(":")[1] <= range.to));
   return {
-    configured: kitConfigured(), synced: true, syncing: kitSyncing(), since, state,
+    configured: kitConfigured(), synced: true, syncing: kitSyncing(), since, range, state,
     counts, footprints: state.emails?.info || {},
     emails: { sent: recent.length, recipients: sum("recipients"), opened: sum("opened"), clicks: sum("clicks"), unsubscribes: sum("unsubscribes"), withPeople: recent.filter(e => e.people_at).length },
     tags: [...tagCount].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n),
@@ -421,11 +435,11 @@ export async function kitCheckPeople(key) {
   return tagCheck({ mcPeople: mcPeopleOf(d), buyers: buyersOf(d), tmEmails: d.learners, kit: d.byEmail })[key];
 }
 /** Every email (newest first) with its numbers and who it was meant for. */
-export async function kitEmails({ all = false } = {}) {
+export async function kitEmails({ all = false, from = null, to = null } = {}) {
   const d = await loadAll();
   const tagNames = new Map(d.tags.filter(t => t.kind === "tag").map(t => [Number(t.id), t.name])), segNames = new Map(d.tags.filter(t => t.kind === "segment").map(t => [Number(t.id), t.name]));
-  const since = KIT_SINCE();
-  return d.emails.filter(e => all || (e.send_at && new Date(e.send_at).toISOString().slice(0, 10) >= since))
+  const since = KIT_SINCE(), range = kitDates(from, to);
+  return d.emails.filter(e => (all || (e.send_at && new Date(e.send_at).toISOString().slice(0, 10) >= since)) && sentInDates(e, range))
     .sort((a, b) => (b.send_at ? new Date(b.send_at).getTime() : 0) - (a.send_at ? new Date(a.send_at).getTime() : 0))
     .map(e => ({ id: Number(e.id), subject: plainSubject(e.subject), sendAt: e.send_at ? new Date(e.send_at).toISOString() : null, status: e.status,
       audience: audienceOf(typeof e.audience === "string" ? JSON.parse(e.audience) : e.audience, tagNames, segNames),
