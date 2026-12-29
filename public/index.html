@@ -4208,6 +4208,11 @@
     .ceo-table tr.tot td { font-weight: 700; } .ceo-table tr.click { cursor: pointer; } .ceo-table tr.click:hover td { background: var(--bg-surface-hover); }
     button.mc-p-btn { font: inherit; font-size: 11.5px; background: none; border: 0; padding: 0; color: var(--text-muted); cursor: pointer; display: block; margin-left: auto; }
     .ceo-bf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; } .ceo-bf label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .ceo-bf input { width: 150px; }
+    .gsa-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0 0 12px; } .gsa-tile { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; } .gsa-tile span { display: block; font-size: 12px; color: var(--text-muted); } .gsa-tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; margin: 2px 0; } .gsa-tile small { font-size: 12px; color: var(--text-muted); }
+    .gsa-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } @media (max-width: 900px) { .gsa-two { grid-template-columns: 1fr; } }
+    .gsa-g { padding: 6px 0; border-bottom: 1px solid var(--border-subtle); } .gsa-gh { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; font-size: 13px; } .gsa-gh i { height: 10px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .gsa-gh i b { display: block; height: 100%; background: #2457a6; } .gsa-gh em { font-style: normal; font-variant-numeric: tabular-nums; }
+    .gsa-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0 0; } .gsa-chips span { font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border-radius: 999px; padding: 1px 8px; } .gsa-chips b { color: var(--text); font-weight: 600; }
+    .gsa-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 0 0 10px; } .gsa-lt tr.click { cursor: pointer; } .gsa-lt tr.on td { background: #EEF4EF; font-weight: 600; } .gsa-mini { display: inline-block; width: 90px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; } .gsa-mini b { display: block; height: 100%; background: #2457a6; } .gsa-sub { font-size: 13.5px; margin: 14px 0 4px; }
     .gsa-t td small { display: block; } .gsa-chg { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; } .gsa-chg.up { color: #1f6b45; background: #E7F4EC; } .gsa-chg.down { color: #B42318; background: #FDECEA; }
     .gsa-lv, .gsa-mod { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
     .gsa-lv i, .gsa-mod i { height: 10px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .gsa-lv i b, .gsa-mod i b { display: block; height: 100%; background: #2457a6; border-radius: 999px; }
@@ -10758,33 +10763,48 @@
     function gsAnalyticsHtml(d) {
       const a = d.analytics;
       if (!a) return `<section class="card"><p class="muted" style="margin:0;">The analytics need a fresh GoSurila copy. Tap <b>Refresh now</b> above.</p></section>`;
+      const st = gsState();
       const fmt = (k, v) => (v == null ? "—" : k === "session" || k === "perDay" ? `${(Math.round(v * 10) / 10).toFixed(1)} min` : fmtNum(Math.round(v)));
-      const chg = (y, w) => { if (y == null || !w) return "—"; const p = Math.round(((y - w) / w) * 100); return `<span class="gsa-chg ${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%</span>`; };
-      const maxL = Math.max(1, ...a.levels.map(x => x.students));
-      const st = gsState(), showAll = st.gsaAll, mods = a.modules, exs = showAll ? a.exercises : a.exercises.filter(x => x.needsLook);
+      const chg = (y, w) => { if (y == null || !w) return ""; const p = Math.round(((y - w) / w) * 100); return `<span class="gsa-chg ${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%</span>`; };
+      const group = lv => (String(lv || "").match(/^(Foundation|L\d)/) || [, lv || "Other"])[1];
+      const sub = lv => (String(lv || "").match(/Level (\d+)$/) || [, ""])[1];
+      // where students are: one bar per group (Foundation, L0, L1, L2, others), its levels as chips
+      const groups = []; for (const x of a.levels) { const g = group(x.level); let G = groups.find(y => y.g === g); if (!G) groups.push(G = { g, n: 0, parts: [] }); G.n += x.students; G.parts.push(x); }
+      const maxG = Math.max(1, ...groups.map(x => x.n));
+      // modules by level: a summary row per level; pick a level to see its modules; "stuck" = the drops
+      const lvls = [...new Set(a.modules.map(m => m.level))];
+      const lf = st.gsaLevel || "stuck";
+      const sum = lv => { const ms = a.modules.filter(m => m.level === lv), tried = ms.reduce((t, m) => t + m.tried, 0), done = ms.reduce((t, m) => t + m.done, 0); return { ms, tried, pct: tried ? (done / tried) * 100 : null, drops: ms.filter(m => m.drop != null && m.drop <= -20).length }; };
+      const modRow = m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the one before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : Math.round(m.pct) + "%"} · ${fmtNum(m.done)} of ${fmtNum(m.tried)}</em></div>`;
+      const shownMods = lf === "stuck" ? a.modules.filter(m => m.drop != null && m.drop <= -20) : a.modules.filter(m => m.level === lf);
+      const exAll = a.exercises.filter(x => !st.gsaExLevel || x.level === st.gsaExLevel);
+      const exNeed = exAll.filter(x => x.needsLook), exs = st.gsaAll ? exAll : exNeed, exShown = st.gsaMore ? exs : exs.slice(0, 10);
+      const levelsSel = (k, cur, withStuck) => `<select class="select-control" onchange="gsState().${k} = this.value; gsState().gsaMore = false; render()">${withStuck ? `<option value="stuck" ${cur === "stuck" ? "selected" : ""}>Where people get stuck</option>` : `<option value="">All levels</option>`}${lvls.map(l => `<option ${cur === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `
-        <p class="gs-say">The whole GoSurila app (${fmtNum(a.students)} students), not only this batch. Yesterday = ${esc(fmtDate(a.yesterday))}; last week = ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
-        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 8px;">Yesterday vs an average day last week</h3>
-          <div class="table-wrap"><table class="data-table gsa-t"><thead><tr><th>Measure</th><th class="num">Yesterday</th><th class="num">Average day last week</th><th class="num">Change</th></tr></thead>
-          <tbody>${a.rows.map(x => `<tr><td><b>${esc(x.label)}</b><small class="gs-sub">${esc(x.help)}</small></td><td class="num">${fmt(x.key, x.yesterday)}</td><td class="num">${fmt(x.key, x.avgWeek)}</td><td class="num">${chg(x.yesterday, x.avgWeek)}</td></tr>`).join("")}</tbody></table></div>
-        </section>
-        <div class="grid-2 gsa-two">
-          ${gsCard("Last 30 days", "Active learners and evaluations, day by day. Hover a day for the numbers.", "gsa-trend", 240)}
-          <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Where students are</h3><p class="gs-say">The level of each student's latest take (or latest video).</p>
-            ${a.levels.length ? a.levels.map(x => `<div class="gsa-lv"><span>${esc(x.level)}</span><i><b style="width:${Math.round((x.students / maxL) * 100)}%"></b></i><em>${fmtNum(x.students)}</em></div>`).join("") : '<p class="muted">No levels in the copy yet.</p>'}
+        <p class="gs-say">The whole GoSurila app (${fmtNum(a.students)} students), not only this batch · yesterday ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
+        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}</span><b>${fmt(x.key, x.yesterday)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${fmt(x.key, x.avgWeek)} last week`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
+        <div class="gsa-two">
+          ${gsCard("Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers.", "gsa-trend", 260)}
+          <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p>
+            ${groups.map(G => `<div class="gsa-g"><div class="gsa-gh"><b>${esc(G.g)}</b><i><b style="width:${Math.round((G.n / maxG) * 100)}%"></b></i><em>${fmtNum(G.n)}</em></div>
+              ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<span>${sub(p.level) ? "Level " + sub(p.level) : "No level"} <b>${fmtNum(p.students)}</b></span>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
           </section>
         </div>
-        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Modules: who reached 5 stars</h3>
-          <p class="gs-say">Each module by level (Foundation, then L0, L1, L2): of everyone who ever tried its exercise, how many reached 5 stars (100%+). Test modules and modules nobody tried are left out. <b class="text-red">Red</b> = 20+ points lower than the module before it: people get stuck here.</p>
-          ${mods.length ? mods.map(m => `<div class="gsa-mod ${m.drop != null && m.drop <= -20 ? "drop" : ""}"><span><b>${esc(m.name)}</b><small>${esc(m.level)}${m.drop != null && m.drop <= -20 ? ` · ${Math.round(-m.drop)} points lower than the module before` : ""}</small></span><i><b style="width:${Math.round(m.pct || 0)}%"></b></i><em>${m.pct == null ? "—" : Math.round(m.pct) + "%"} · ${fmtNum(m.done)} of ${fmtNum(m.tried)}</em></div>`).join("") : '<p class="muted">No modules with an exercise in the copy yet.</p>'}
+        <section class="card">
+          <div class="gsa-h"><div><h3 class="card-title" style="font-size:15px;margin:0;">Modules: who reached 5 stars</h3><p class="gs-say" style="margin:2px 0 0;">Of everyone who tried a module's exercise, how many reached 5 stars (100%+). Red = 20+ points lower than the module before it.</p></div>${levelsSel("gsaLevel", lf, true)}</div>
+          <div class="table-wrap"><table class="data-table gsa-lt"><thead><tr><th>Level</th><th class="num">Modules</th><th class="num">Tries</th><th>Reached 5 stars</th><th class="num">Drops</th></tr></thead>
+            <tbody>${lvls.map(l => { const x = sum(l); return `<tr class="click ${lf === l ? "on" : ""}" onclick="gsState().gsaLevel = '${esc(l)}'; render()"><td>${esc(l)}</td><td class="num">${fmtNum(x.ms.length)}</td><td class="num">${fmtNum(x.tried)}</td><td><span class="gsa-mini"><b style="width:${Math.round(x.pct || 0)}%"></b></span> ${x.pct == null ? "—" : Math.round(x.pct) + "%"}</td><td class="num">${x.drops ? `<span class="bad">${x.drops}</span>` : "—"}</td></tr>`; }).join("")}</tbody></table></div>
+          <h4 class="gsa-sub">${lf === "stuck" ? `Where people get stuck · ${fmtNum(shownMods.length)} modules` : `${esc(lf)} · ${fmtNum(shownMods.length)} modules`}</h4>
+          ${shownMods.map(modRow).join("") || '<p class="muted">Nothing here.</p>'}
         </section>
-        <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 4px;">Takes to reach 5 stars</h3>
-          <p class="gs-say">Per exercise: how many takes learners needed for 5 stars. "Needs a look" when learners usually need 3+ takes, or a quarter or more of its learners (at least 5) tried 5+ times without 5 stars.</p>
-          <div class="gs-chips"><span class="gs-chip">Usually ${a.usualTakes ?? "—"} take${a.usualTakes === 1 ? "" : "s"} to reach 5 stars</span><button class="gs-chip ${showAll ? "" : "on"}" onclick="gsState().gsaAll = false; render()">${fmtNum(a.needLook)} exercises need a look</button><button class="gs-chip ${showAll ? "on" : ""}" onclick="gsState().gsaAll = true; render()">All ${fmtNum(a.exercises.length)}</button></div>
+        <section class="card">
+          <div class="gsa-h"><div><h3 class="card-title" style="font-size:15px;margin:0;">Takes to reach 5 stars</h3><p class="gs-say" style="margin:2px 0 0;">"Needs a look" = learners usually need 3+ takes, or a quarter or more of its learners (at least 5) tried 5+ times without 5 stars.</p></div>${levelsSel("gsaExLevel", st.gsaExLevel || "", false)}</div>
+          <div class="gs-chips"><span class="gs-chip">Usually ${a.usualTakes ?? "—"} take${a.usualTakes === 1 ? "" : "s"} to reach 5 stars</span><button class="gs-chip ${st.gsaAll ? "" : "on"}" onclick="gsState().gsaAll = false; gsState().gsaMore = false; render()">${fmtNum(exNeed.length)} need a look</button><button class="gs-chip ${st.gsaAll ? "on" : ""}" onclick="gsState().gsaAll = true; gsState().gsaMore = false; render()">All ${fmtNum(exAll.length)}</button></div>
           <div class="table-wrap"><table class="data-table"><thead><tr><th>Exercise</th><th>Level</th><th class="num">Tried</th><th class="num">Reached 5 stars</th><th class="num">Usual takes</th><th class="num">5+ takes, no 5 stars</th></tr></thead>
-          <tbody>${exs.slice(0, 80).map(x => `<tr><td>${esc(x.name)}${x.needsLook ? ' <span class="tag-soft">needs a look</span>' : ""}</td><td>${esc(x.level)}</td><td class="num">${fmtNum(x.tried)}</td><td class="num">${fmtNum(x.reached)}</td><td class="num">${x.median ?? "—"}</td><td class="num">${fmtNum(x.stuck5)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">None.</td></tr>'}</tbody></table></div>
+          <tbody>${exShown.map(x => `<tr><td>${esc(x.name)}${x.needsLook && st.gsaAll ? ' <span class="tag-soft">needs a look</span>' : ""}</td><td>${esc(x.level || "—")}</td><td class="num">${fmtNum(x.tried)}</td><td class="num">${fmtNum(x.reached)}</td><td class="num">${x.median ?? "—"}</td><td class="num">${fmtNum(x.stuck5)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">None.</td></tr>'}</tbody></table></div>
+          ${exs.length > 10 ? `<button class="gs-link" style="margin-top:8px" onclick="gsState().gsaMore = !gsState().gsaMore; render()">${st.gsaMore ? "Show the first 10" : `Show all ${fmtNum(exs.length)}`}</button>` : ""}
         </section>
-        <p class="ceo-note">Evaluations count the scored takes GoSurila's read-only tables give us (points and server-scored takes, each take once). GoSurila's own panel counts every take in its sessions table, which is too big to read, so its number is higher. Practice-button presses are not in the read-only tables.</p>`;
+        <p class="ceo-note">Evaluations = the scored takes in GoSurila's read-only tables (each take once); GoSurila's own panel counts every take in its sessions table, so its number is higher. Practice-button presses are not in the read-only tables.</p>`;
     }
     function gsDrawAnalytics(d) {
       const a = d.analytics, cv = document.getElementById("gsa-trend");

@@ -572,7 +572,8 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     for (const [, scores] of m) { const i = scores.findIndex(sc => typeof sc === "number" && sc >= FIVE); if (i >= 0) { reached++; takes.push(i + 1); } else if (scores.length >= 5) stuck++; }
     takes.sort((a, b) => a - b);
     const median = takes.length ? takes[Math.floor((takes.length - 1) / 2)] : null, tried = m.size;
-    return { name: exs[ei]?.name || "Exercise", level: levelLabel(exs[ei]?.level) || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
+    const raw = exs[ei]?.name || "Exercise", m0 = /^upload_(.+?)_((?:foundation|l\d)[a-z0-9_]*?)_[0-9a-f]{5,}$/i.exec(raw);
+    return { name: m0 ? m0[1].replace(/_/g, " ") : raw, level: levelLabel(exs[ei]?.level) || (m0 ? levelLabel(m0[2]) : "") || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
   }).sort((a, b) => Number(b.needsLook) - Number(a.needsLook) || b.tried - a.tried);
   const meds = exRows.map(x => x.median).filter(x => x != null).sort((a, b) => a - b);
   const exIdx = new Map(exs.map((x, i) => [x.id, i]));
