@@ -179,7 +179,7 @@ test("ui: Region dropdown and chart chips are one filter; the flute in the menu 
 });
 
 test("ui: phones reach every page (tab strip + More menu) and the header no longer sticks (phone test MAJOR 1)", () => {
-  assert.match(html, /\.hub-tabs \{ display: flex; margin: 2px -16px 0 !important;/);
+  assert.match(html, /\.hub-tabs \{ display: flex; flex-wrap: wrap;/); // 29 Dec: the tabs wrap on phones (Sai: no sideways swipe)
   assert.match(script, /<div class="nav-pages" role="group" aria-label="Hackathon pages"/); // 29 Dec: the flute is picked on the page, the menu lists the pages once
   assert.match(html, /\.page-top \{ gap: 8px; position: relative;/);
 });
