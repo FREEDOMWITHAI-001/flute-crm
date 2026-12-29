@@ -4211,6 +4211,7 @@
     .gsa-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0 0 12px; } .gsa-tile { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; } .gsa-tile span { display: block; font-size: 12px; color: var(--text-muted); } .gsa-tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; margin: 2px 0; } .gsa-tile small { font-size: 12px; color: var(--text-muted); }
     .gsa-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; } @media (max-width: 900px) { .gsa-two { grid-template-columns: 1fr; } }
     .gsa-g { padding: 6px 0; border-bottom: 1px solid var(--border-subtle); } .gsa-gh { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; font-size: 13px; } .gsa-gh i { height: 10px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .gsa-gh i b { display: block; height: 100%; background: #2457a6; } .gsa-gh em { font-style: normal; font-variant-numeric: tabular-nums; }
+    .ceo-dates { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: -4px 0 14px; } .ceo-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); } .ceo-date input { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface, #fff); color: var(--text); }
     .gsa-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0 0; } .gsa-chipbtn { font: inherit; font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border: 0; border-radius: 999px; padding: 2px 8px; cursor: pointer; } .gsa-chipbtn:hover { background: #E6EEF0; } .gsa-chips span { font-size: 11.5px; color: var(--text-muted); background: #F4F6F8; border-radius: 999px; padding: 1px 8px; } .gsa-chips b { color: var(--text); font-weight: 600; }
     .gsa-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 0 0 10px; } .gsa-lt tr.click { cursor: pointer; } .gsa-lt tr.on td { background: #EEF4EF; font-weight: 600; } .gsa-mini { display: inline-block; width: 90px; height: 6px; background: #EEF2F6; border-radius: 999px; overflow: hidden; vertical-align: middle; } .gsa-mini b { display: block; height: 100%; background: #2457a6; } .gsa-sub { font-size: 13.5px; margin: 14px 0 4px; }
     .gsa-t td small { display: block; } .gsa-chg { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #EEF2F6; } .gsa-chg.up { color: #1f6b45; background: #E7F4EC; } .gsa-chg.down { color: #B42318; background: #FDECEA; }
@@ -10965,6 +10966,32 @@
     }
     const cTile = (label, value, sub, onclick) => `<button class="gs-tile" ${onclick ? `onclick="${onclick}" title="Open"` : "disabled"}><span class="k-l">${esc(label)}</span><b class="tabular">${value}</b><small>${sub || ""}</small></button>`;
     const cSeg = (opts, cur, fn) => `<div class="gs-seg" role="group">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}" onclick="${fn}('${v}')">${esc(l)}</button>`).join("")}</div>`;
+    /**
+     * One date filter for the pages (Sai 29 Dec "in every page we need a date filter"): presets or From / To, kept while
+     * moving between pages. null = the page's own default (shown first). rangeQ() = the query string for the APIs.
+     */
+    const RANGE_PRESETS = [["mtd", "This month"], ["lm", "Last month"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]];
+    const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const dAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+    function rangeOfPreset(p, today = istToday()) {
+      if (p === "mtd") return { from: today.slice(0, 8) + "01", to: today };
+      if (p === "lm") { const first = today.slice(0, 8) + "01", end = dAdd(first, -1); return { from: end.slice(0, 8) + "01", to: end }; }
+      const n = Number(p); return n ? { from: dAdd(today, -(n - 1)), to: today } : null;
+    }
+    window.ceoRange = p => { ceoS.range = p === "def" ? null : { preset: p, ...rangeOfPreset(p) }; ceoS.list = null; render(); };
+    window.ceoRangeDay = (k, v) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+      const cur = ceoS.range || { from: dAdd(istToday(), -29), to: istToday() }, nx = { ...cur, preset: "custom", [k]: v };
+      if (nx.from > nx.to) { if (k === "from") nx.to = nx.from; else nx.from = nx.to; }
+      ceoS.range = nx; ceoS.list = null; render();
+    };
+    const rangeQ = () => (ceoS.range ? `from=${ceoS.range.from}&to=${ceoS.range.to}` : "");
+    const cDates = (defLabel, presets = RANGE_PRESETS) => {
+      const R = ceoS.range, cur = R ? R.preset : "def";
+      return `<div class="ceo-dates">${cSeg([["def", defLabel], ...presets], cur, "ceoRange")}
+        <label class="ceo-date"><span>From</span><input type="date" value="${R ? R.from : ""}" max="${istToday()}" onchange="ceoRangeDay('from', this.value)" aria-label="From date" /></label>
+        <label class="ceo-date"><span>To</span><input type="date" value="${R ? R.to : ""}" max="${istToday()}" onchange="ceoRangeDay('to', this.value)" aria-label="To date" /></label></div>`;
+    };
     const cLoad = (el, r, what) => { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? `Couldn't load ${esc(what)}: ${esc(r.error.message || "error")}. Reload the page.` : SKEL}</p></section>`; };
     const cOpen = (kind, seg, extra = {}, title = "") => {
       if (!isAdmin()) { showToast("Names and phones are shown to admins.", "error"); return; }
@@ -11082,11 +11109,14 @@
     window.ceoHackPeople = (batchId, flute, week) => { state.batchId = batchId; state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket: "came" }); };
     // ---------------------------------------------------------------- 1. Morning overview
     function ceoOverviewPage(el) {
-      const r = need("ceo:overview", () => getJSON("/api/ceo/overview"));
+      const rq = rangeQ();
+      const r = need("ceo:overview:" + rq, () => getJSON("/api/ceo/overview" + (rq ? "?" + rq : "")));
       if (!r.data) return cLoad(el, r, "the overview");
-      const d = r.data, w = d.windows, mtd = d.spend.mtd, same = d.spend.same, full = d.spend.prevFull;
-      const monthName = cMonth(w.month).split(" ")[0], pmName = cMonth(w.prevMonth).split(" ")[0];
-      const days = `1–${Number(d.upTo.slice(8))}`, sameLbl = `${pmName} ${days}`;
+      const d = r.data, w = d.windows, mtd = d.spend.mtd, same = d.spend.same, full = d.spend.prevFull, cu = !!w.custom;
+      const monthName = cu ? "" : cMonth(w.month).split(" ")[0], pmName = cu ? "" : cMonth(w.prevMonth).split(" ")[0];
+      // dates picked: "1 Dec–28 Dec" against the same number of days before; else this month against the same days of last month
+      const days = cu ? `${cDay(w.mtd.from)}–${cDay(w.mtd.to)}` : `1–${Number(d.upTo.slice(8))}`, sameLbl = cu ? `${cDay(w.same.from)}–${cDay(w.same.to)}` : `${pmName} ${days}`;
+      const per = cu ? days : `${monthName} ${days}`, roasL = cu ? "ROAS" : "30-day ROAS", roasW = `${cDay(d.roasWindow.from)}–${cDay(d.roasWindow.to)}`;
       const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
       const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
       const first = String((state.user && state.user.name) || "").split(" ")[0];
@@ -11094,11 +11124,11 @@
         const m = d.markets[mk], l = m.latest, r30 = m.roas30;
         return `<section class="ceo-card">
           <h3>${flag} ${esc(label)} <a href="#/ceo/masterclass" onclick="ceoS.mk='${mk}'">Explore market →</a></h3>
-          <p class="sub">${esc(monthName)} ${days} · ads, leads and the latest masterclass</p>
+          <p class="sub">${esc(per)} · ads, leads and the latest masterclass${cu ? " up to " + cDay(w.mtd.to) : ""}</p>
           <div class="ceo-kv">
-            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${monthName} ${days}`)}"><span>Spend this month</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
-            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${monthName} ${days}`)}"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
-            <button onclick="${cOpenAttr("break", "roas", { market: mk }, `${label} · each masterclass of the last 30 days`)}"><span>30-day ROAS</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></button>
+            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>${cu ? "Spend" : "Spend this month"}</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
+            <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
+            <button onclick="${cOpenAttr("break", "roas", { market: mk, from: d.roasWindow.from, to: d.roasWindow.to }, `${label} · each masterclass of ${roasW}`)}"><span>${roasL}</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></button>
             <button ${l ? `onclick="${cOpenAttr("mc", "came", { key: l.key }, `Came · ${label} · ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
             <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass ROAS</span><b>${cX(l?.roas)}</b><small>${l ? `${cN(l.paid)} × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></button>
           </div></section>`;
@@ -11124,26 +11154,28 @@
         <div class="ceo-kv">
           <button ${dm.last?.uuid ? `onclick="${cOpenAttr("show", "came", { uuid: dm.last.uuid }, `Came to the showcase · ${cDay(dm.last.day)}`)}"` : "disabled"}><span>Diamond show-up${dm.last ? ` · ${cDay(dm.last.day)}` : ""}</span><b>${cP(dm.last?.showPct)}</b><small>${dm.last ? `${cN(dm.last.came)} came of ${cN(dm.last.registered)} registered` : "no showcase found"}</small></button>
           <div><span>Diamond conversion</span><b>${cP(dm.last?.paidPct)}</b><small>needs dated Diamond payments (deposits)</small></div>
-          <button onclick="${cOpenAttr("opp", "ge60unpaid", { days: 60 }, "Came 60+ min to a masterclass, not bought (last 60 days)")}"><span>60+ min, not bought · 60 days</span><b>${cN(dm.unpaid60)}</b><small>masterclass, India + International</small></button>
+          <button onclick="${cOpenAttr("opp", "ge60unpaid", { from: dm.unpaidWindow.from, to: dm.unpaidWindow.to }, `Came 60+ min to a masterclass, not bought · ${cDay(dm.unpaidWindow.from)}–${cDay(dm.unpaidWindow.to)}`)}"><span>60+ min, not bought · ${cu ? `${cDay(dm.unpaidWindow.from)}–${cDay(dm.unpaidWindow.to)}` : "60 days"}</span><b>${cN(dm.unpaid60)}</b><small>masterclass, India + International</small></button>
           <button onclick="${cOpenAttr("seed", "none", {}, "Active Silver learners who never came to a showcase")}"><span>Active learners, no showcase</span><b>${cN(dm.activeNoShowcase)}</b><small>${cN(dm.active)} active Silver (60+ min, 90 days)</small></button>
         </div>`;
       const metaSheet = mtd.meta != null && mtd.sheetFb != null ? Math.round(((mtd.meta - mtd.sheetFb) / mtd.sheetFb) * 1000) / 10 : null;
       el.innerHTML = `${ceoListHtml()}
-        ${ceoHead(`${greet}${first ? ", " + first : ""}.`, `Where Flute Gandharvas and GoSurila stand · ${esc(monthName)} ${days} (up to ${cDay(d.upTo)}, the last full day)`, `<button class="btn btn-sm" onclick="navigate('#/ceo/simulator')">ROAS simulator</button>`)}
+        ${ceoHead(`${greet}${first ? ", " + first : ""}.`, `Where Flute Gandharvas and GoSurila stand · ${esc(per)}${cu ? "" : ` (up to ${cDay(d.upTo)}, the last full day)`}`, `<button class="btn btn-sm" onclick="navigate('#/ceo/simulator')">ROAS simulator</button>`)}
+        ${cDates("This month", RANGE_PRESETS.filter(([k]) => k !== "mtd"))}
         <div class="ceo-tiles">
-          ${cTile(`${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)} · full ${pmName} ${cRs(full.spend)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
-          ${cTile(`${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)} · full ${pmName} ${cN(full.leads)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
-          ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)} · ${pmName} ${cRs(full.cpl)}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${monthName} ${days}`))}
-          ${cTile("30-day ROAS", cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads`, cOpenAttr("break", "roas", {}, "Each masterclass of the last 30 days"))}
+          ${cTile(cu ? "Ad spend" : `${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)}${cu ? "" : ` · full ${pmName} ${cRs(full.spend)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
+          ${cTile(cu ? "Leads" : `${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)}${cu ? "" : ` · full ${pmName} ${cN(full.leads)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
+          ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)}${cu ? "" : ` · ${pmName} ${cRs(full.cpl)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
+          ${cTile(roasL, cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads · masterclasses of ${roasW}`, cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
         </div>
         <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
+        ${cu ? `<p class="ceo-note" style="margin:0 0 10px">The dates above set the ads, leads, ROAS, the latest masterclass and the 60+ min people. Hackathon and GoSurila below show their latest week and yesterday.</p>` : ""}
         <div class="ceo-grid3">
           <section class="ceo-card"><h3>Hackathon <a href="#/overview">View detail →</a></h3><p class="sub">${esc(h.batch || "")} · latest week vs the start of the flute</p>${hk}</section>
           <section class="ceo-card"><h3>GoSurila <a href="#/gosurila">View detail →</a></h3><p class="sub">${g.stale ? cDay(g.day) : "Yesterday"} and this month</p>${gs}</section>
           <section class="ceo-card"><h3>Diamond & opportunities <a href="#/ceo/diamond">View detail →</a></h3><p class="sub">Showcase and high-intent people</p>${dmd}</section>
         </div>
-        <p class="ceo-note">Spend = Meta (Meta's own numbers) + Google (Suyash's GA sheet). Leads = Suyash's Daily Stats. CPL = spend ÷ leads. ${monthName} is compared with the same days of ${pmName} (${sameLbl}).
-          30-day ROAS = real Silver money ÷ ads of the masterclasses of the last 30 days (each sale once, 7-day window). A masterclass ROAS = buyers × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ its week's ads.
+        <p class="ceo-note">Spend = Meta (Meta's own numbers) + Google (Suyash's GA sheet). Leads = Suyash's Daily Stats. CPL = spend ÷ leads. ${cu ? `${per} is compared with the same number of days just before (${sameLbl}).` : `${monthName} is compared with the same days of ${pmName} (${sameLbl}).`}
+          ${roasL} = real Silver money ÷ ads of the masterclasses of ${roasW} (each sale once, 7-day window). A masterclass ROAS = buyers × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ its week's ads.
           Sales minus ads is not profit.${metaSheet != null ? ` Meta's own Facebook spend this month is ${metaSheet >= 0 ? "+" : ""}${metaSheet}% against Suyash's sheet.` : ""}</p>`;
     }
 
@@ -11383,12 +11415,13 @@
     window.ceoOppMk = v => { ceoS.oppMk = v; render(); };
     window.ceoOppDays = v => { ceoS.oppDays = Number(v); render(); };
     function ceoOppPage(el) {
-      const qs = `days=${ceoS.oppDays}${ceoS.oppMk ? "&market=" + ceoS.oppMk : ""}`;
+      const R = ceoS.range, qs = `${R ? rangeQ() : "days=" + ceoS.oppDays}${ceoS.oppMk ? "&market=" + ceoS.oppMk : ""}`;
       const r = need(`ceo:opp:${qs}`, () => getJSON(`/api/ceo/opportunities?${qs}`));
       if (!r.data) return cLoad(el, r, "the opportunities");
-      const d = r.data, c = d.counts, ex = { days: ceoS.oppDays, market: ceoS.oppMk };
+      const d = r.data, c = d.counts, ex = { ...(R ? { from: R.from, to: R.to } : { days: ceoS.oppDays }), market: ceoS.oppMk };
       const per = `${cDay(d.from)}–${cDay(d.to)}`;
-      el.innerHTML = `${ceoListHtml()}${ceoHead("Opportunity pipeline", "Masterclass people worth a follow-up, and Silver learners to invite to Diamond", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.oppMk, "ceoOppMk")}${cSeg([["30", "30 days"], ["60", "60 days"], ["90", "90 days"]], String(ceoS.oppDays), "ceoOppDays")}`)}
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Opportunity pipeline", "Masterclass people worth a follow-up, and Silver learners to invite to Diamond", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.oppMk, "ceoOppMk")}`)}
+        ${cDates("Last 60 days")}
         <div class="ceo-tiles">
           ${cTile("Came 60+ min", cN(c.ge60), per, cOpenAttr("opp", "ge60", ex, `Came 60+ min · ${per}`))}
           ${cTile("Came, under 60 min", cN(c.lt60), per, cOpenAttr("opp", "lt60", ex, `Came under 60 min · ${per}`))}
@@ -11475,26 +11508,27 @@
     window.ceoAdsDown = (id, name) => { const lv = ["account", "campaign", "adset", "ad"][ceoS.adsPath.length]; if (lv === "ad") return; ceoS.adsPath.push({ lv, id, name: decodeURIComponent(name) }); render(); };
     window.ceoAdsUp = i => { ceoS.adsPath = ceoS.adsPath.slice(0, i); render(); };
     function ceoAdsPage(el) {
-      const month = ceoS.adsMonth || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+      const month = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7), R = ceoS.range;
       const level = ["account", "campaign", "adset", "ad"][ceoS.adsPath.length];
-      const qs = new URLSearchParams({ month, level, ...(ceoS.adsMk ? { market: ceoS.adsMk } : {}), ...Object.fromEntries(ceoS.adsPath.map(p => [p.lv, p.id])) }).toString();
+      const qs = new URLSearchParams({ ...(R ? { from: R.from, to: R.to } : { month }), level, ...(ceoS.adsMk ? { market: ceoS.adsMk } : {}), ...Object.fromEntries(ceoS.adsPath.map(p => [p.lv, p.id])) }).toString();
       const r = need(`ceo:ads:${qs}`, () => getJSON(`/api/ceo/ads?${qs}`));
       if (!r.data) return cLoad(el, r, "the ads");
-      const d = r.data, months = [];
+      const d = r.data, months = [], perL = R ? `${cDay(R.from)}–${cDay(R.to)}` : cMonth(month);
       for (let i = 0, m = new Date().toISOString().slice(0, 7); i < 6; i++) { months.push(m); const [y, mo] = m.split("-").map(Number); m = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; }
       const names = { account: "Ad account", campaign: "Campaign", adset: "Ad set", ad: "Ad" };
       const crumbs = `<div class="ceo-crumbs"><button class="ceo-link" onclick="ceoAdsUp(0)">All accounts</button>${ceoS.adsPath.map((p, i) => ` › <button class="ceo-link" onclick="ceoAdsUp(${i + 1})">${esc(p.name)}</button>`).join("")}</div>`;
       el.innerHTML = `${ceoHead("Advertising manager", "Meta ads from account to single ad, and the Silver buyers who came from each", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.adsMk, "ceoAdsMk")}
-          <select class="select-control" onchange="ceoAdsSet('adsMonth', this.value)">${months.map(m => `<option value="${m}" ${m === month ? "selected" : ""}>${cMonth(m)}</option>`).join("")}</select>`)}
+          `)}
+        ${cDates("This month", RANGE_PRESETS.filter(([k]) => k !== "mtd"))}
         <div class="ceo-tiles">
-          ${cTile("Meta spend", cRs(d.total.spend), cMonth(month))}
+          ${cTile("Meta spend", cRs(d.total.spend), perL)}
           ${cTile("Meta leads", cN(d.total.leads), "Meta's own count")}
           ${cTile("CPL", cRs(d.total.cpl), "spend ÷ Meta leads")}
           ${cTile("Silver buyers from these ads", cN(d.total.buyers), "by the ad ID in the lead sheets")}
         </div>
         <section class="ceo-card"><h3>${names[level]}s</h3><p class="sub">Tap a row to go one level down</p>${crumbs}
           <div class="table-wrap"><table class="ceo-table"><thead><tr><th>${names[level]}</th><th>Market</th><th>Spend</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Leads</th><th>CPL</th><th>Buyers</th><th>ROAS</th></tr></thead>
-          <tbody>${d.rows.map(x => `<tr class="${level === "ad" ? "" : "click"}" ${level === "ad" ? "" : `onclick="ceoAdsDown('${esc(x.id)}','${encodeURIComponent(x.name)}')"`}><td style="white-space:normal;max-width:340px">${esc(x.name)}</td><td>${x.market === "intl" ? "Intl" : "India"}</td><td>${cRs(x.spend)}</td><td>${cN(x.impressions)}</td><td>${cN(x.clicks)}</td><td>${cP(x.ctr)}</td><td>${cN(x.leads)}</td><td>${cRs(x.cpl)}</td><td>${cN(x.buyers)}</td><td>${cX(x.roas)}</td></tr>`).join("") || `<tr><td colspan="10">No Meta spend in ${cMonth(month)}.</td></tr>`}</tbody></table></div>
+          <tbody>${d.rows.map(x => `<tr class="${level === "ad" ? "" : "click"}" ${level === "ad" ? "" : `onclick="ceoAdsDown('${esc(x.id)}','${encodeURIComponent(x.name)}')"`}><td style="white-space:normal;max-width:340px">${esc(x.name)}</td><td>${x.market === "intl" ? "Intl" : "India"}</td><td>${cRs(x.spend)}</td><td>${cN(x.impressions)}</td><td>${cN(x.clicks)}</td><td>${cP(x.ctr)}</td><td>${cN(x.leads)}</td><td>${cRs(x.cpl)}</td><td>${cN(x.buyers)}</td><td>${cX(x.roas)}</td></tr>`).join("") || `<tr><td colspan="10">No Meta spend in ${perL}.</td></tr>`}</tbody></table></div>
           <p class="ceo-note">ROAS = buyers × value per sale ÷ spend. Buyers = Silver buyers whose sign-up row carries this ad's ID, at masterclasses from ${cDay(d.from)} to 7 days after ${cDay(d.to)}; people with no ad ID (Google, organic) are not here.
             Google / YouTube (Suyash's sheet, daily totals only, no campaigns): ${d.google.map(g => `${g.market === "intl" ? "International" : "India"} ${cRs(g.spend)}`).join(" · ") || "—"}. Campaign-level Google needs Google Ads API access.</p></section>`;
     }
@@ -11529,12 +11563,12 @@
     };
     window.ceoDispSync = async () => { try { showToast("Reading the Flute Delivery pipeline…"); const r = await apiFetch("POST", "/api/ceo/dispatch/sync"); showToast(`${fmtNum(r.rows || 0)} orders read`); invalidate("ceo:disp"); render(); } catch (e) { showToast(e.message || "Couldn't read", "error"); } };
     function ceoDispatchPage(el) {
-      const mk = ceoS.dispMk || "", per = ceoS.dispPer || "30", tab = ceoS.dispTab || "dispatch";
-      const r = need(`ceo:disp:${mk}:${per}`, () => getJSON(`/api/ceo/dispatch?days=${per}${mk ? "&market=" + mk : ""}`));
+      const mk = ceoS.dispMk || "", per = "30", tab = ceoS.dispTab || "dispatch", R = ceoS.range, dx = R ? { from: R.from, to: R.to } : { ...dx };
+      const r = need(`ceo:disp:${mk}:${R ? rangeQ() : per}`, () => getJSON(`/api/ceo/dispatch?${R ? rangeQ() : "days=" + per}${mk ? "&market=" + mk : ""}`));
       const d = r.data;
-      const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}${cSeg([["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], per, "ceoDispPer")}`);
+      const head = ceoHead("Flute dispatch & vendor tracking", "Shipment volume, delivery and cost visibility.", `${cSeg([["dispatch", "Dispatch"], ["bills", "Vendor bills"]], tab, "ceoDispTab")}${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDispMk")}`) + cDates("Last 30 days", RANGE_PRESETS.filter(([k]) => k !== "30"));
       if (!d) { el.innerHTML = head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`; return; }
-      const ex = { days: per, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
+      const ex = { ...dx, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
       const o = (seg, title) => cOpenAttr("disp", seg, ex, title);
       const nb = (v, seg, title) => `<button class="num" onclick="${o(seg, title)}">${cN(v)}</button>`;
       const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `read ${esc(relTime(d.syncedAt))} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one parcel; a Combo (straight + side) is 2 flutes. Tap any number for its orders, and a name for that person's journey.</p>`;
@@ -11545,14 +11579,14 @@
         ${tab === "dispatch" ? `
         <div class="ceo-tiles">
           ${cTile("Flutes shipped", cN(d.shipped), `units, in ${cN(d.shippedParcels)} parcels${d.combos ? ` (${cN(d.combos)} Combos = 2 flutes each)` : ""} · shipping date in ${per0}`, o("shipped", `${cN(d.shipped)} flutes shipped in ${cN(d.shippedParcels)} parcels · ${per0}`))}
-          ${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "india" }, `Delivered in India · ${per0}`)) : ""}
-          ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { days: per, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}
+          ${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { ...dx, market: "india" }, `Delivered in India · ${per0}`)) : ""}
+          ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { ...dx, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}
           ${cTile("Undelivered parcels", cN(d.undelivered), `on the road now (stage Shipped)${d.deliveryDays != null ? ` · delivery usually takes ${d.deliveryDays} days` : ""}`, o("onroad", "On the road now"))}
         </div>
         ${d.deliveredNoDate ? `<p class="ceo-note" style="margin:-4px 0 12px"><button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> more order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in this period with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the deliveries.</p>` : ""}
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Shipment split</h3><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Flutes shipped</th><th>Parcels delivered</th><th>Parcels on the road</th></tr></thead>
-            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { days: per, market: x.market }, `${cN(x.shipped)} flutes in ${cN(x.parcels)} parcels · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { days: per, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { days: per, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
+            <tbody>${d.split.map(x => row([mkN(x.market), `<button class="num" onclick="${cOpenAttr("disp", "shipped", { ...dx, market: x.market }, `${cN(x.shipped)} flutes in ${cN(x.parcels)} parcels · ${mkN(x.market)} · ${per0}`)}">${cN(x.shipped)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "delivered", { ...dx, market: x.market }, `Delivered · ${mkN(x.market)} · ${per0}`)}">${cN(x.delivered)}</button>`, `<button class="num" onclick="${cOpenAttr("disp", "onroad", { ...dx, market: x.market }, `On the road · ${mkN(x.market)}`)}">${cN(x.outstanding)}</button>`])).join("")}</tbody></table></div></section>
           <section class="ceo-card"><h3>Transit aging</h3><p class="sub">Parcels on the road now, by days since the shipping date${d.noShipDate ? ` · ${cN(d.noShipDate)} have no shipping date` : ""}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Age since ship date</th><th>Parcels</th></tr></thead>
             <tbody>${d.aging.map((x, i) => row([`${x.from}${x.to == null ? "+" : "–" + x.to} days`, nb(x.parcels, "age:" + i, `On the road ${x.from}${x.to == null ? "+" : "–" + x.to} days`)])).join("")}</tbody></table></div></section>
         </div>

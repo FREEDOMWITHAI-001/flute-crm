@@ -1518,3 +1518,13 @@ test("RULE GoSurila Analytics (29 Dec): every number opens exactly the students 
   assert.equal(n("all"), 3);
   assert.throws(() => gosurilaAnalytics(by, catalog, { ...opt, seg: "nope" }));
 });
+
+test("RULE date filter (Sai 29 Dec 'every page needs a date filter'): dates picked are compared with the same number of days just before", async () => {
+  const { rangeWindows, monthWindows } = await import("../server/ceo.js");
+  const w = rangeWindows("2026-11-01", "2026-11-30");
+  assert.deepEqual([w.custom, w.days, w.mtd, w.same], [true, 30, { from: "2026-11-01", to: "2026-11-30" }, { from: "2026-10-02", to: "2026-10-31" }]);
+  assert.deepEqual(rangeWindows("2026-12-28", "2026-12-28").same, { from: "2026-12-27", to: "2026-12-27" });
+  assert.equal(monthWindows("2026-12-28").custom, undefined); // no dates picked: this month vs the same days of last month, as before
+  const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+  assert.ok(html.includes('getJSON("/api/ceo/overview" + (rq ? "?" + rq : ""))'), "the overview asks for the dates picked");
+});

@@ -319,7 +319,7 @@ export function createApp() {
   const CEO_READ = requireRole("Admin", "Viewer");
   const ceoDay = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : undefined);
   const ceoMarket = v => (v === "india" || v === "intl" ? v : null);
-  app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today) })); }));
+  app.get("/api/ceo/overview", CEO_READ, requirePage("ceo"), h(async (req, res) => { res.json(await ceo.ceoOverview({ today: ceoDay(req.query.today), from: ceoDay(req.query.from) || null, to: ceoDay(req.query.to) || null })); }));
   app.get("/api/ceo/marketing", CEO_READ, requirePage("ceo-marketing"), h(async (req, res) => { res.json(await ceo.ceoMarketing({ today: ceoDay(req.query.today), months: req.query.months })); }));
   app.get("/api/ceo/masterclass", CEO_READ, requirePage("ceo-masterclass"), h(async (req, res) => {
     res.json(await ceo.ceoMasterclass({ market: ceoMarket(req.query.market) || "india", key: req.query.key ? String(req.query.key) : null }));
@@ -338,12 +338,14 @@ export function createApp() {
   }));
   // Flute dispatch (Sai 29 Dec): the FWAI CRM Flute Delivery pipeline, copied read only
   const dispRange = req => { const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-    return { from: new Date(Date.parse(today) - (days - 1) * 864e5).toISOString().slice(0, 10), to: today, market: ["india", "intl"].includes(req.query.market) ? req.query.market : null }; };
+    const from = ceoDay(req.query.from), to = ceoDay(req.query.to), picked = from && to && from <= to; // the page's From / To (29 Dec), else the last 7 / 30 / 90 days
+    return { from: picked ? from : new Date(Date.parse(today) - (days - 1) * 864e5).toISOString().slice(0, 10), to: picked ? to : today, market: ["india", "intl"].includes(req.query.market) ? req.query.market : null }; };
   app.get("/api/ceo/dispatch", CEO_READ, requirePage("ceo-dispatch"), h(async (req, res) => { res.json(await dispatch.ceoDispatch(dispRange(req))); }));
   app.post("/api/ceo/dispatch/sync", ADMIN, h(async (req, res) => { res.json(await dispatch.syncDispatch()); }));
   app.get("/api/ceo/ads", CEO_READ, requirePage("ceo-ads"), h(async (req, res) => {
     const month = /^\d{4}-\d{2}$/.test(String(req.query.month || "")) ? String(req.query.month) : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
-    res.json(await ceo.ceoAds({ from: `${month}-01`, to: ceo.lastDayOf(month), market: ceoMarket(req.query.market), level: String(req.query.level || "campaign"),
+    const from = ceoDay(req.query.from), to = ceoDay(req.query.to), picked = from && to && from <= to; // the page's From / To (29 Dec), else the month
+    res.json(await ceo.ceoAds({ from: picked ? from : `${month}-01`, to: picked ? to : ceo.lastDayOf(month), market: ceoMarket(req.query.market), level: String(req.query.level || "campaign"),
       account: req.query.account || null, campaign: req.query.campaign || null, adset: req.query.adset || null }));
   }));
   app.get("/api/ceo/settings", CEO_READ, h(async (req, res) => { res.json(await ceo.ceoSettings()); }));

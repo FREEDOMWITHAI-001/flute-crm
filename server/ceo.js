@@ -115,6 +115,13 @@ export function monthWindows(upTo) {
   return { month, mtd: { from: `${month}-01`, to: upTo }, same: { from: `${pm}-01`, to: sameTo }, prevFull: { from: `${pm}-01`, to: pmLast }, prevMonth: pm };
 }
 
+/** Dates picked on a page (Sai 29 Dec "every page needs a date filter"): those days, compared with the same number of days just before. */
+export function rangeWindows(from, to) {
+  const len = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const same = { from: addDays(from, -len), to: addDays(from, -1) };
+  return { custom: true, days: len, month: from.slice(0, 7), mtd: { from, to }, same, prevFull: same, prevMonth: same.from.slice(0, 7) };
+}
+
 /**
  * Add up daily rows { day, market, meta, google, fbLeads, ytLeads, sheetFb } from..to (market null = both).
  * Spend parts stay null when no day had that source; leads null when no Daily Stats day was there.
@@ -406,26 +413,29 @@ async function curveOf(key) {
 }
 
 // ---------------------------------------------------------------- morning overview
-export async function ceoOverview({ today = istDate(new Date()) } = {}) {
+export async function ceoOverview({ today = istDate(new Date()), from = null, to = null } = {}) {
   const s = await ceoSettings();
   const cover0 = await coverage();
-  const upTo = lastFull(cover0, today), w = monthWindows(upTo);
-  const { rows: money, cover } = await dailyMoney(w.prevFull.from, upTo);
+  const full0 = lastFull(cover0, today), custom = !!(from && to && from <= to);
+  // dates picked: up to the To day, but not past the last full day of spend (a later To day has no spend yet)
+  const upTo = custom ? (to < full0 ? to : from > full0 ? to : full0) : full0, w = custom ? rangeWindows(from, upTo) : monthWindows(upTo);
+  const { rows: money, cover } = await dailyMoney(w.same.from < w.prevFull.from ? w.same.from : w.prevFull.from, upTo);
   const part = (win, mk = null) => addUp(money, win.from, win.to, mk);
   const block = mk => ({ mtd: part(w.mtd, mk), same: part(w.same, mk), prevFull: part(w.prevFull, mk) });
   const overall = block(null), india = block("india"), intl = block("intl");
 
   // 30-day ROAS: the Ads money rule over the masterclasses of the last 30 days
   const { rows } = await mcRows();
-  const from30 = addDays(today, -29);
-  const keys30 = rows.filter(r => r.day >= from30 && r.day <= today).map(r => r.key);
+  // the masterclasses of the dates picked, else of the last 30 days
+  const from30 = custom ? from : addDays(today, -29), to30 = custom ? to : today;
+  const keys30 = rows.filter(r => r.day >= from30 && r.day <= to30).map(r => r.key);
   let roas30 = null;
   try { roas30 = keys30.length ? await roasReport(keys30, rows.map(r => r.key), { src: "all" }) : null; } catch (e) { roas30 = { error: e.message }; }
   const r30 = T => (T ? { spend: T.spend, revenue: T.revenue, roas: T.roas, buyers: T.buyers, masterclasses: T.masterclasses, open: T.open, noSpend: T.noSpend } : null);
 
   const latest = {};
   for (const mk of ["india", "intl"]) {
-    const k = latestKey(rows, mk);
+    const k = latestKey(rows, mk, custom && to < today ? new Date(Date.parse(to + "T23:59:59+05:30")).toISOString() : undefined); // the latest up to the To day
     if (!k) { latest[mk] = null; continue; }
     const row = rows.find(r => r.key === k);
     const sp = (await windowsSpend([groupOf(k)], rows.map(r => r.key))).get(groupOf(k));
@@ -439,13 +449,14 @@ export async function ceoOverview({ today = istDate(new Date()) } = {}) {
     hackathonBox(s).catch(e => ({ error: e.message })),
     gosurilaBox(today).catch(e => ({ error: e.message })),
     diamondBox(s, today).catch(e => ({ error: e.message })),
-    opportunityCounts({ market: null, from: addDays(today, -59), to: today }).catch(e => ({ error: e.message }))
+    opportunityCounts({ market: null, from: custom ? from : addDays(today, -59), to: custom ? to : today }).catch(e => ({ error: e.message }))
   ]);
   return {
     today, upTo, windows: w, cover,
     spend: overall, markets: { india: { ...india, roas30: r30(roas30?.byMarket?.india), latest: latest.india }, intl: { ...intl, roas30: r30(roas30?.byMarket?.intl), latest: latest.intl } },
     roas30: r30(roas30?.total), roas30Error: roas30?.error || null,
-    hackathon, gosurila, diamond: { ...diamond, unpaid60: opps?.ge60unpaid ?? null, unpaidWindow: { from: addDays(today, -59), to: today } },
+    roasWindow: { from: from30, to: to30 },
+    hackathon, gosurila, diamond: { ...diamond, unpaid60: opps?.ge60unpaid ?? null, unpaidWindow: { from: custom ? from : addDays(today, -59), to: custom ? to : today } },
     valuePerSale: s.valuePerSale
   };
 }
