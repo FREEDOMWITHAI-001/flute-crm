@@ -36,15 +36,28 @@ const parts = await q(`SELECT uuid, name, email, join_time, leave_time FROM mc_p
 const UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 const free = await q(`SELECT email, phone, paid_on FROM mc_sales WHERE coalesce(amount, 0) <= 0 AND paid_on IS NOT NULL
   AND coalesce(paid_via, '') !~* '(razorpay|direct)' AND coalesce(trim(coupon), '') !~* '${UUID}'`);
-const silver = await q(`SELECT email, phone, payment_date, to_char(payment_date, 'YYYY-MM-DD') AS day FROM learners
+const silverAll = await q(`SELECT email, phone, product, payment_date, to_char(payment_date, 'YYYY-MM-DD') AS day FROM learners
   WHERE coalesce(status, '') <> 'refunded' AND payment_date IS NOT NULL AND (coalesce(product, '') = '' OR product ~* 'silver')`);
+// 29 Dec (Ganesh's fix): TagMango keeps one date per person, their first purchase of anything. When the learner's products
+// hold something sold on its own besides Silver (a flute, Diamond ...), their Silver rows in the sales sheet give the dates
+// instead (free-coupon rows = owned, the rest = bought); with no sheet row the TagMango date stays.
+const keysOf = r => [em(r.email) && "e:" + em(r.email), ph(r.phone) && "p:" + ph(r.phone)].filter(Boolean);
+const holdsOther = p => String(p || "").split(" · ").some(t => t.trim() && !/silver|upto ffc|hackathon|6 stages|introduction to flute masterclass/i.test(t));
+const sheetAll = await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS day, coalesce(amount, 0)::float AS amount, coalesce(paid_via, '') AS via, coalesce(trim(coupon), '') AS coupon FROM mc_sales WHERE paid_on IS NOT NULL`);
+const sheetBy = new Map(); for (const s of sheetAll) for (const k of keysOf(s)) (sheetBy.get(k) || sheetBy.set(k, []).get(k)).push(s);
+const sheetOf = l => [...new Set(keysOf(l).flatMap(k => sheetBy.get(k) || []))];
+const useSheet = l => holdsOther(l.product) && sheetOf(l).length > 0;
+const freeRow = s => s.amount <= 0 && !/(razorpay|direct)/i.test(s.via) && !new RegExp(UUID, "i").test(s.coupon);
+const silver = silverAll.filter(l => !useSheet(l));
 const freeKeys = new Map();
 for (const f of free) for (const k of [em(f.email) && "e:" + em(f.email), ph(f.phone) && "p:" + ph(f.phone)].filter(Boolean)) (freeKeys.get(k) || freeKeys.set(k, []).get(k)).push(+new Date(f.paid_on));
 const isFree = l => [em(l.email) && "e:" + em(l.email), ph(l.phone) && "p:" + ph(l.phone)].filter(Boolean)
   .some(k => (freeKeys.get(k) || []).some(t => Math.abs(t - +new Date(l.payment_date)) <= 3 * 864e5));
-const owns = silver.filter(isFree);
+const sheetPeople = silverAll.filter(useSheet);
+const owns = [...silver.filter(isFree), ...sheetPeople.flatMap(l => sheetOf(l).filter(freeRow).map(s => ({ ...l, day: s.day })))];
 const buys = [
   ...silver.filter(l => !isFree(l)),
+  ...sheetPeople.flatMap(l => sheetOf(l).filter(s => !freeRow(s) && s.amount <= 0).map(s => ({ ...l, day: s.day }))), // Rs 0 paid on Razorpay / Direct = bought
   ...(await q(`SELECT email, phone, to_char(paid_on, 'YYYY-MM-DD') AS day FROM mc_sales WHERE amount > 0 AND paid_on IS NOT NULL`))
 ];
 // one masterclass at a time (all the saved people lists in one answer drop the live connection)
@@ -76,7 +89,9 @@ for (const w of webinars) {
   const k = kindOf(w.topic); if (!k) continue;
   const day = ist(w.start_time);
   let start = new Date(`${day}T${k.hhmm}:00+05:30`);
-  if (Math.abs(start - new Date(w.start_time)) > 90 * 60000) start = new Date(w.start_time); // a one-off slot
+  const gapMs = Math.abs(start - new Date(w.start_time));
+  if (gapMs > 90 * 60000) start = new Date(w.start_time); // a one-off slot
+  else if (gapMs > 30 * 60000) start = new Date(new Date(w.start_time).getTime() + 15 * 60000); // a moved slot (26 Dec Intl): Zoom opened = doors, class 15 min later
   const key = `${k.kind}:${ist(start)}`;
   const g = groups.get(key) || groups.set(key, { ids: [], uuids: [], start, hosts: new Set(), runStart: new Map() }).get(key);
   g.runStart.set(w.uuid, start); // each Zoom run has its own 45-minute mark (15 Nov ran 11 am and 1 pm)
