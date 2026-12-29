@@ -7256,12 +7256,15 @@
       const breakSundays = ((batchById(boot, state.batchId) || {}).breakWeeks) || [];
       const hosts = [...new Set(all.map(s => s.host))].sort();
       const inPhase = s => state.phase === "All" || s.phase === state.phase;
-      const pass = s => inPhase(s)
+      // the shared From / To (Sai 29 Dec): only the sessions whose day is inside the dates; none picked = the whole batch
+      const R = ceoS.range, inDates = s => !R || (String(s.date || "") >= R.from && String(s.date || "") <= R.to);
+      const passNoDates = s => inPhase(s)
         && (f.type === "All" || s.type === f.type)
         && (f.status === "All" || s.view === f.status)
         && (f.host === "All" || s.host === f.host);
+      const pass = s => passNoDates(s) && inDates(s);
       const shown = all.filter(pass);
-      const count = st => all.filter(s => inPhase(s) && s.view === st).length;
+      const count = st => all.filter(s => inPhase(s) && inDates(s) && s.view === st).length;
       const opt = (val, label, cur) => `<option value="${esc(val)}" ${cur === val ? "selected" : ""}>${esc(label)}</option>`;
       const filtersOn = f.type !== "All" || f.status !== "All" || f.host !== "All";
       const openHash = s => `#/session/${encodeURIComponent(s.id)}`;
@@ -7288,6 +7291,7 @@
               <button class="seg-btn ${state.sessionsView === "table" ? "active" : ""}" role="tab" aria-selected="${state.sessionsView === "table"}" onclick="setSessionsView('table')">Table</button>
             </div>
           </div>
+          ${cDates("Whole batch", RANGE_PRESETS)}
           <div class="sess-chips">
             ${SESS_STATES.filter(st => count(st)).map(st => `<button class="sess-chip" onclick="setSessFilter('status', '${esc(st)}')" title="Show only ${esc(st)}"><span class="sess-dot" style="background:${SESS_STATE_DOT[st]}"></span>${esc(st)} <b>${fmtNum(count(st))}</b></button>`).join("")}
             <span class="sess-chip">${iconSvg("video", 13)} Zoom: <b>${esc(hosts.join(", "))}</b></span>
@@ -7297,8 +7301,8 @@
       if (!shown.length) {
         html += `
           <div class="empty-state">
-            <h2 style="margin:0;font-size:16px;">No sessions match these filters</h2>
-            <button class="btn btn-primary" onclick="clearSessFilters()">Clear filters</button>
+            <h2 style="margin:0;font-size:16px;">No sessions match these filters${R ? " and dates" : ""}</h2>
+            <button class="btn btn-primary" onclick="clearSessFilters()">Clear filters</button>${R ? ` <button class="btn" onclick="ceoRange('def')">Whole batch</button>` : ""}
           </div>`;
         el.innerHTML = html;
         return;
@@ -7307,7 +7311,7 @@
       // The next upcoming class of each type and flute: only it carries the red "share the link" note
       {
         const seen = new Set();
-        for (const x of [...shown].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+        for (const x of all.filter(passNoDates).sort((a, b) => String(a.date).localeCompare(String(b.date)))) { // the real next class, whatever the dates
           if (x.view !== "Upcoming" && x.status !== "Upcoming") continue;
           const k = `${x.phase}|${x.type}`;
           x.nextOfType = !seen.has(k);
@@ -7679,6 +7683,15 @@
           <button role="tab" aria-selected="${on === "batch"}" class="seg-btn ${on === "batch" ? "active" : ""}" onclick="setCustScope('batch')">In this batch</button>
         </div>`;
     }
+    // Paid dates always on show (Sai 29 Dec "in every page we need a date filter"): the same presets as the other pages,
+    // writing the Paid from / Paid to filters the server already uses (payment date). "All time" = no dates.
+    function custDatesHtml(c) {
+      const cur = !c.paidFrom && !c.paidTo ? "def" : (RANGE_PRESETS.find(([k]) => { const r = rangeOfPreset(k); return r && r.from === c.paidFrom && r.to === c.paidTo; }) || ["custom"])[0];
+      return `<div class="ceo-dates cust-dates" style="margin:10px 0 0;"><span class="muted" style="font-size:12.5px;">Paid</span>${cSeg([["def", "All time"], ...RANGE_PRESETS], cur, "custDates")}
+        <label class="ceo-date"><span>From</span><input type="date" value="${esc(c.paidFrom)}" max="${istToday()}" onchange="setCust('paidFrom', this.value)" aria-label="Paid from" /></label>
+        <label class="ceo-date"><span>To</span><input type="date" value="${esc(c.paidTo)}" max="${istToday()}" onchange="setCust('paidTo', this.value)" aria-label="Paid to" /></label></div>`;
+    }
+    window.custDates = p => { const r = p === "def" ? null : rangeOfPreset(p); Object.assign(state.cust, { paidFrom: r ? r.from : "", paidTo: r ? r.to : "", offset: 0 }); render(); };
     const custViews = () => { try { return JSON.parse(safeGet("fg_cust_views") || "{}") || {}; } catch (_) { return {}; } };
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
@@ -7692,7 +7705,7 @@
             ${opts.map(([v, t]) => `<option value="${esc(v)}" ${c[field] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </label>`;
-      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + (c.paidFrom ? 1 : 0) + (c.paidTo ? 1 : 0) + ((c.staff || "hide") !== "hide" ? 1 : 0);
+      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + ((c.staff || "hide") !== "hide" ? 1 : 0);
       // One question per dropdown (review 1 Dec): are they in this batch? which flute? new or repeat?
       const inBatchVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? "yes" : c.inBatch;
       const fluteVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? c.inBatch : "any";
@@ -7713,14 +7726,13 @@
             <span class="cust-acts"><button class="btn btn-sm" onclick="custAll('copy')" title="Copy the phone numbers of every customer these filters give">${iconSvg("copy", 14)} Copy numbers</button>
               <button class="btn btn-sm" onclick="custAll('csv')" title="Every customer these filters give, as a CSV">${iconSvg("download", 14)} CSV</button>${emSendBtn("cust", "custEmailSend()")}</span>
           </div>
+          ${custDatesHtml(c)}
           <div class="cust-filters ${open ? "open" : ""}" role="group" aria-label="Filters">
               ${plainSel(`In ${bInfo.shortName || "this"} batch`, inBatchVal, "setCustInBatch(this.value)", [["any", "Anyone"], ["yes", "In this batch"], ["no", "Not in this batch"]])}
               ${plainSel("Flute (this batch)", fluteVal, "setCustFlute(this.value)", [["any", "Both"], ["Phase 1", "Straight Flute"], ["Phase 2", "Side Flute"]])}
               ${sel("type", "New or doing again", [["all", "All"], ["New", "New"], ["Repeat", "Doing again (did an earlier Straight)"]])}
               ${sel("region", "Region", [["all", "All"], ["India", "India"], ["Overseas", "Overseas"], ["Unknown", "Not known"]])}
               ${sel("status", "Status", [["all", "All"], ["paid", "Paid"], ["refunded", "Refunded"]])}
-              <label class="cf"><span>Paid from</span><input type="date" class="input-control" value="${esc(c.paidFrom)}" onchange="setCust('paidFrom', this.value)" /></label>
-              <label class="cf"><span>Paid to</span><input type="date" class="input-control" value="${esc(c.paidTo)}" onchange="setCust('paidTo', this.value)" /></label>
               ${sel("called", "Calls", [["all", "All"], ["yes", "Called"], ["no", "Never called"]])}
               ${sel("staff", "Staff and test", [["hide", "Hide staff and test"], ["only", "Only staff and test"], ["all", "Show everyone"]])}
           </div>
@@ -8983,8 +8995,11 @@
     const kitPct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
     const KIT_MARKET = { india: "India 11 am", repeat: "Retarget 8 pm", intl: "International" };
     const kitClassLabel = key => { const [k, day] = String(key || "").split(":"); return day ? `${KIT_MARKET[k] || k} · ${fmtDate(day)}` : ""; };
+    // Email (Kit) takes the shared From / To (29 Dec): the one-off emails sent in the dates, their totals, and the masterclasses on those days
+    const kitKey = (base = "kit") => (rangeQ() ? `${base}:${rangeQ()}` : base);
+    const kitUrl = path => path + (rangeQ() ? "?" + rangeQ() : "");
     function renderKit(el) {
-      const r = need("kit", () => getJSON("/api/kit"));
+      const r = need(kitKey(), () => getJSON(kitUrl("/api/kit")));
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load Kit. Reload the page." : SKEL}</p></section>`; return; }
       const d = r.data, st = kitState();
       clearTimeout(kitPollTimer);
@@ -9000,6 +9015,7 @@
       el.innerHTML = `${d.syncing || err ? `<div class="gs-top">${status}</div>` : ""}
         <nav class="hub-tabs gs-tabs" aria-label="Email">${tabs.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="kitTab('${id}')">${esc(l)}</button>`).join("")}
           <button class="mc-help-btn ${st.help ? "on" : ""}" onclick="kitHelp()" aria-pressed="${!!st.help}" aria-label="What this page shows" title="What this page shows">${iconSvg("eye", 15)}</button></nav>
+        ${st.tab === "overview" || st.tab === "emails" || (st.tab === "people" && !isAdmin()) ? cDates("All emails", RANGE_PRESETS) : ""}
         ${st.help ? `<section class="card mc-help"><b>${esc(Object.fromEntries(KIT_TABS)[st.tab] || "")}</b><ul>${(KIT_INFO[st.tab] || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul><div class="mc-help-fresh">${status}</div></section>` : ""}
         ${({ people: isAdmin() ? kitPeopleHtml : kitOverviewHtml, overview: kitOverviewHtml, emails: kitEmailsHtml, check: kitCheckHtml, send: kitSendHtml }[st.tab] || kitOverviewHtml)(d)}`;
       // a newly opened chat starts at the newest email, like WhatsApp (once its emails have loaded)
@@ -9291,7 +9307,7 @@
       return `
         <div class="kit-cards">
           ${card("People in Kit", fmtNum(c.people || 0), `${fmtNum(c.active || 0)} get our emails · ${fmtNum(c.cancelled || 0)} unsubscribed · ${fmtNum(c.bounced || 0)} bounced`, "#1f6b45", isAdmin() ? "kitPeopleGo('all')" : "")}
-          ${card("Emails sent", fmtNum(e.sent || 0), `one-off emails since ${esc(fmtDate(d.since))}`, "#2457a6", "kitTab('emails')", "Every email, with who opened and clicked")}
+          ${card("Emails sent", fmtNum(e.sent || 0), d.range ? `one-off emails sent ${esc(fmtDate(d.range.from))} to ${esc(fmtDate(d.range.to))}` : `one-off emails since ${esc(fmtDate(d.since))}`, "#2457a6", "kitTab('emails')", "Every email, with who opened and clicked")}
           ${card("Opened", kitPct(e.opened, e.recipients), `${fmtNum(e.opened || 0)} opens of ${fmtNum(e.recipients || 0)} sent`, "#2457a6", isAdmin() ? "kitPeopleGo('opened')" : "")}
           ${card("Clicked", kitPct(e.clicks, e.recipients), `${fmtNum(e.clicks || 0)} clicks`, "#2457a6", isAdmin() ? "kitPeopleGo('clicked')" : "")}
           ${card("Opened, last 7 days", f.opened7 == null ? "–" : fmtNum(f.opened7), "any email (Kit's count)", "#6941C6", "", "Kit's own count, including the automatic email series")}
@@ -9307,7 +9323,7 @@
             ${xs.map(x => `<tr title="${esc(x.subjects.slice(0, 6).join(" · "))}"><td>${esc(kitClassLabel(x.key))}<small class="gs-sub">${fmtNum(x.emails)} email${x.emails === 1 ? "" : "s"} before it</small></td><td class="num">${fmtNum(x.inKit)}</td>
               <td class="kit-cell">${bar(x.openedCame, x.opened, "op")}<small>${fmtNum(x.openedCame)} of ${fmtNum(x.opened)}</small></td>
               <td class="kit-cell">${bar(x.notOpenedCame, x.notOpened, "no")}<small>${fmtNum(x.notOpenedCame)} of ${fmtNum(x.notOpened)}</small></td></tr>`).join("")}
-          </tbody></table></div>` : ""}` : `<p class="muted">Not enough emails read yet.</p>`}
+          </tbody></table></div>` : ""}` : `<p class="muted">${d.range ? "No masterclass on these dates." : "Not enough emails read yet."}</p>`}
         </section>
         <section class="card">
           <h3 class="card-title" style="margin:0 0 10px;font-size:15px;">Where Kit's tags are wrong</h3>
@@ -9348,7 +9364,7 @@
     const kitTo = a => { const [inc, not] = String(a || "Everyone").split(/, not /); return { inc: inc.replace(/ \+ /g, " · "), not: not ? `Not: ${not.replace(/ \/ /g, ", ")}` : "" }; };
     function kitEmailsHtml() {
       const st = kitState();
-      const r = need("kitemails", () => getJSON("/api/kit/emails"));
+      const r = need(kitKey("kitemails"), () => getJSON(kitUrl("/api/kit/emails")));
       if (!r.data) return `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load the emails." : SKEL}</p></section>`;
       const qq = st.q.toLowerCase();
       const list = r.data.emails.filter(e => !qq || `${e.subject} ${e.audience}`.toLowerCase().includes(qq));
@@ -9443,12 +9459,12 @@
         invalidate("kit", "kitemails", "kitcheck", "kitpeople", "kitchats", "kitchat");
       },
       kitExportEmail() {
-        const st = kitState(), e = (store.data.get("kitemails")?.emails || []).find(x => x.id === st.email), r = store.data.get(`kitpeople:${st.email}:${st.kind}`);
+        const st = kitState(), e = (store.data.get(kitKey("kitemails"))?.emails || []).find(x => x.id === st.email), r = store.data.get(`kitpeople:${st.email}:${st.kind}`);
         if (!e || !r) return;
         exportCSV(`kit-${st.kind}-${String(e.subject || "email").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}.csv`, ["Name", "Email", "Clicked"], r.people.map(p => [p.name, p.email, p.clicked ? "Yes" : ""]));
       },
       kitExportCheck() {
-        const st = kitState(), d = store.data.get("kit"), cur = (d?.checks || []).find(x => x.key === st.check) || (d?.checks || []).find(x => x.n);
+        const st = kitState(), d = store.data.get(kitKey()), cur = (d?.checks || []).find(x => x.key === st.check) || (d?.checks || []).find(x => x.n);
         const r = cur && store.data.get(`kitcheck:${cur.key}`);
         if (!r) return;
         const qq = st.q.toLowerCase(), rows = r.people.filter(p => !qq || `${p.name} ${p.email} ${p.phone || ""}`.toLowerCase().includes(qq));

@@ -788,8 +788,8 @@ export function createApp() {
     res.json({ counts, items: items.slice(0, 150), total: items.length });
   }));
   // Kit (email), read-only (Sai 19 Dec): numbers, every email, who opened / clicked, and where Kit's tags are wrong
-  app.get("/api/kit", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json(await kit.kitSummary()); }));
-  app.get("/api/kit/emails", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json({ emails: await kit.kitEmails({ all: req.query.all === "1" }) }); }));
+  app.get("/api/kit", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json(await kit.kitSummary({ from: req.query.from, to: req.query.to })); })); // From / To (29 Dec): checked in kitDates, else as before
+  app.get("/api/kit/emails", requireRole("Admin", "Viewer"), h(async (req, res) => { res.json({ emails: await kit.kitEmails({ all: req.query.all === "1", from: req.query.from, to: req.query.to }) }); }));
   app.get("/api/kit/emails/:id/people", ADMIN, h(async (req, res) => {
     res.json({ people: await kit.kitEmailPeople(Number(req.params.id), req.query.kind === "clicked" ? "clicked" : "opened") });
   }));

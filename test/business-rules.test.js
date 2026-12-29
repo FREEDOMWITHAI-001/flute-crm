@@ -1528,3 +1528,23 @@ test("RULE date filter (Sai 29 Dec 'every page needs a date filter'): dates pick
   const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
   assert.ok(html.includes('getJSON("/api/ceo/overview" + (rq ? "?" + rq : ""))'), "the overview asks for the dates picked");
 });
+
+test("RULE date filter part 2 (Sai 29 Dec): Email (Kit) counts the one-off emails sent in the dates (India day), Customers by payment date, Sessions by session day", async () => {
+  const { kitDates, sentInDates, sendDay } = await import("../server/kit.js");
+  assert.deepEqual(kitDates("2026-11-01", "2026-11-30"), { from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(kitDates("2026-11-30", "2026-11-01"), null); // From after To = no dates, the page as before
+  assert.equal(kitDates("2026-11-01", ""), null);
+  assert.equal(kitDates("nope", "2026-11-30"), null);
+  assert.equal(sendDay("2026-11-30T19:00:00Z"), "2026-12-01"); // 00:30 on 1 Dec in India
+  const R = kitDates("2026-11-01", "2026-11-30");
+  assert.equal(sentInDates({ send_at: "2026-11-30T19:00:00Z" }, R), false);
+  assert.equal(sentInDates({ send_at: "2026-10-31T19:00:00Z" }, R), true); // 1 Nov in India
+  assert.equal(sentInDates({ send_at: null }, R), false);
+  assert.equal(sentInDates({ send_at: null }, null), true); // no dates: nothing is dropped
+  const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8");
+  assert.ok(html.includes('need(kitKey(), () => getJSON(kitUrl("/api/kit")))'), "Kit asks for the dates picked");
+  assert.ok(html.includes("${custDatesHtml(c)}"), "Customers shows the paid dates on the page, not only behind Filters");
+  assert.ok(html.includes("const pass = s => passNoDates(s) && inDates(s);"), "Sessions keeps only the sessions inside the dates");
+  const idx = fs.readFileSync(path.join(ROOT, "server", "index.js"), "utf8");
+  assert.ok(idx.includes("kit.kitSummary({ from: req.query.from, to: req.query.to })"));
+});
