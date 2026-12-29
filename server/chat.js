@@ -8,6 +8,7 @@ import { STRAIGHT_IDXS, SIDE_IDXS, countWeeks, retentionWeeks } from "./overlap.
 import { CHAT_HELP, helpFor } from "./chat-help.js";
 import { checkReply, plainSummary } from "./chat-check.js";
 import * as mc from "./masterclass.js";
+import * as ceo from "./ceo.js";
 import * as kit from "./kit.js";
 import * as wa from "./whatsapp.js";
 import { gosurilaNow, gosurilaReport, GS_STAGES } from "./gosurila.js";
@@ -38,13 +39,16 @@ const fail = (status, message) => Object.assign(new Error(message), { status, ex
 
 // Sai 21 Dec "make sure the bot will respond all": besides the Hackathon, Masterclass, Email (Kit), GoSurila, calls,
 // Customers, a person's whole journey and the WhatsApp inbox. Each tool reads what its page reads, with the page's roles.
+// Sai 29 Dec "the chatbot can answer everything": the CEO pages too (spend, leads, CPL, ROAS, each masterclass the way
+// Harsh's team reports it, Diamond, opportunities, Meta ads, money per day, the simulator). Read only, like the pages.
+const CEO_TOOLS = ["ceo_overview", "ceo_marketing", "ceo_masterclass", "ceo_diamond", "ceo_opportunities", "ceo_ads", "ceo_money", "roas_simulator"];
 const ALL_TOOLS = ["list_batches", "batch_overview", "list_counts", "week_query", "retention_detail", "find_learner", "learner_details", "session_summary",
   "call_stats", "masterclass_list", "masterclass_detail", "email_summary", "email_list", "email_person", "gosurila_summary", "customers_search", "person_journey",
-  "whatsapp_inbox", "whatsapp_chat", "whatsapp_stats", "app_help"];
+  "whatsapp_inbox", "whatsapp_chat", "whatsapp_stats", "app_help", ...CEO_TOOLS];
 export const ROLE_TOOLS = {
   "Admin": ALL_TOOLS,
   "Viewer": ["list_batches", "batch_overview", "list_counts", "week_query", "retention_detail", "session_summary",
-    "masterclass_list", "masterclass_detail", "email_summary", "email_list", "gosurila_summary", "app_help"],
+    "masterclass_list", "masterclass_detail", "email_summary", "email_list", "gosurila_summary", "app_help", ...CEO_TOOLS],
   "Team member": ["list_counts", "find_learner", "learner_details", "call_stats", "email_person", "whatsapp_inbox", "whatsapp_chat", "app_help"]
 };
 // Sai 21 Dec "make everything live apart from WhatsApp": the assistant reads WhatsApp only where CHAT_WHATSAPP=1 is set
@@ -164,6 +168,14 @@ export const TOOL_DEFS = {
   whatsapp_inbox: { description: "The WhatsApp inbox: how many chats, waiting for our reply, unread; and up to 10 chats (name, last message, waiting since). Filter all / waiting / unread, or search a name or phone.", parameters: P({ filter: { type: "string", enum: ["all", "waiting", "unread"] }, query: { type: "string" } }) },
   whatsapp_chat: { description: "One WhatsApp chat's latest 20 messages (from them or from us, with sent / delivered / read). Give the chat id from whatsapp_inbox, or a phone number.", parameters: P({ chatId: { type: "integer" }, phone: { type: "string" } }) },
   whatsapp_stats: { description: "WhatsApp replies by team member between two dates (default today): messages sent, templates, replies, average reply time in minutes, and chats waiting now.", parameters: P({ from: dateProp, to: dateProp }) },
+  ceo_overview: { description: "The CEO morning overview: this month's ad spend, leads and blended cost per lead against the same days of last month (India, International, both), 30-day ROAS (real Silver money ÷ ads), the latest India and International masterclass (came, paid, show-up %, pitch %, ROAS), Hackathon learning % (Straight / Side, and India vs International), GoSurila active learners and evaluations, Diamond showcase show-up and active learners with no showcase.", parameters: P({}) },
+  ceo_marketing: { description: "Ad spend, leads and cost per lead month by month, per market (India, International) and per platform (Facebook = Meta, YouTube / Google = Suyash's sheet). Leads = Suyash's Daily Stats.", parameters: P({ months: { type: "integer", description: "How many months back (default 6, max 24)" } }) },
+  ceo_masterclass: { description: "One masterclass the way Harsh's team reports it: registered, missed, came, show-up %, WhatsApp group joins, at the pitch, at the offer, paid, paid % of came, by source (Facebook / YouTube / organic / Zoom only) with ad spend, sales value (paid × value per sale), ROAS, cost per sign-up, cost per person who came, cost per buyer; plus the history of every masterclass of that market. Leave key empty for the latest.", parameters: P({ market: { type: "string", enum: ["india", "intl"] }, key: { type: "string", description: "e.g. india:2026-12-27 (optional)" } }) },
+  ceo_diamond: { description: "Diamond growth: every Diamond showcase (registered, came, show-up %, came but not a paid Diamond member yet) and who to invite: active Silver learners (60+ min in a Hackathon session in the last 90 days) by how many sessions, came to a showcase or never.", parameters: P({ market: { type: "string", enum: ["india", "intl"] } }) },
+  ceo_opportunities: { description: "Masterclass people worth a follow-up in the last N days: came 60+ min, came under 60, 60+ min and did not buy, registered but never came (one person across emails / phones).", parameters: P({ days: { type: "integer", description: "30, 60 or 90 (default 60)" }, market: { type: "string", enum: ["india", "intl"] } }) },
+  ceo_ads: { description: "Meta ads for a month by account, campaign, ad set or ad: spend, impressions, clicks, Meta's leads, CPL, Silver buyers from those ads (by ad ID) and ROAS.", parameters: P({ month: { type: "string", description: "YYYY-MM (default this month)" }, market: { type: "string", enum: ["india", "intl"] }, level: { type: "string", enum: ["account", "campaign", "adset", "ad"] } }) },
+  ceo_money: { description: "Money behind a number: kind days = spend (Meta, Google) and leads per day from..to; roas = each masterclass in a period with its ads, Silver money, buyers and ROAS; mc = the days of one masterclass's ad week (give key).", parameters: P({ kind: { type: "string", enum: ["days", "roas", "mc"] }, from: dateProp, to: dateProp, market: { type: "string", enum: ["india", "intl"] }, key: { type: "string" } }, ["kind"]) },
+  roas_simulator: { description: "What-if: with an ad spend, cost per lead, show-up % and paid % of those who came (and value per sale, default the setting), how many leads, people who came, buyers, revenue and ROAS; and what each lever must be for a target ROAS.", parameters: P({ spend: { type: "number" }, cpl: { type: "number" }, showPct: { type: "number" }, paidPct: { type: "number" }, market: { type: "string", enum: ["india", "intl"] }, value: { type: "number" }, target: { type: "number" } }, ["spend", "cpl", "showPct", "paidPct"]) },
   app_help: { description: "How the app works: pages, tabs, groups, rules and roles. Topic e.g. overview, call list, retention, setup, rules, log call, roles.", parameters: P({ topic: { type: "string" } }) }
 };
 
@@ -558,6 +570,26 @@ const IMPL = {
     return { from: s.from, to: s.to, byTeamMember: s.people.map(p => ({ name: p.name, sent: p.sent, templates: p.templates, replies: p.replies, avgReplyMinutes: p.avgReplyMins })), waitingNow: s.waitingNow, page: "WhatsApp" };
   },
 
+  async ceo_overview() { return ceo.ceoOverview(); },
+  async ceo_marketing({ months }) { return ceo.ceoMarketing({ months: Math.min(24, Math.max(1, Number(months) || 6)) }); },
+  async ceo_masterclass({ market, key }) { const d = await ceo.ceoMasterclass({ market: market === "intl" ? "intl" : "india", key: key || null }); return { view: d.view, repeat: d.repeat || null, history: (d.history || []).slice(0, 20) }; },
+  async ceo_diamond({ market }) { return ceo.ceoDiamond({ market: market === "india" || market === "intl" ? market : null }); },
+  async ceo_opportunities({ days, market }) {
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), n = [30, 60, 90].includes(Number(days)) ? Number(days) : 60;
+    const from = new Date(Date.parse(today) - (n - 1) * 864e5).toISOString().slice(0, 10), mk = market === "india" || market === "intl" ? market : null;
+    return { from, to: today, counts: await ceo.opportunityCounts({ market: mk, from, to: today }) };
+  },
+  async ceo_ads({ month, market, level }) {
+    const m = /^d{4}-d{2}$/.test(String(month || "")) ? month : new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+    const [y, mo] = m.split("-").map(Number), to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+    const d = await ceo.ceoAds({ from: m + "-01", to, market: market === "india" || market === "intl" ? market : null, level: level || "campaign" });
+    return { ...d, rows: (d.rows || []).slice(0, 25) };
+  },
+  async ceo_money({ kind, from, to, market, key }) { const d = await ceo.ceoBreakdown({ kind, from: isDay(from) ? from : null, to: isDay(to) ? to : null, market, key }); return { columns: d.columns.map(c => c[1]), rows: d.rows.slice(0, 62) }; },
+  async roas_simulator(a) {
+    const st = await ceo.ceoSettings();
+    return ceo.simulate({ spend: a.spend, cpl: a.cpl, showPct: a.showPct, paidPct: a.paidPct, value: a.value ?? st.valuePerSale[a.market === "intl" ? "intl" : "india"], target: a.target ?? null });
+  },
   async app_help({ topic }) {
     return { help: helpFor(topic) };
   }
@@ -608,13 +640,13 @@ export async function systemPrompt(user, context = {}) {
   } catch { /* no batches yet */ }
   const scope = {
     "Admin": "This user is an Admin and may see everything, including names and contact details.",
-    "Viewer": "This user is a Viewer: give numbers only, never names, emails or phone numbers. They can see Hackathon, Masterclass, Email (Kit) and GoSurila numbers.",
+    "Viewer": "This user is a Viewer: give numbers only, never names, emails or phone numbers. They can see Hackathon, Masterclass, Email (Kit), GoSurila and the CEO numbers.",
     "Team member": "This user is a Team member who works the call lists and the WhatsApp inbox: help them find a learner and see that person's details and Kit emails, give call-list group sizes and the call numbers, and read WhatsApp chats. Do not give batch-wide analytics or Masterclass, Kit or GoSurila totals; for those, say an Admin can help."
   }[role] || "";
   const minMin = await store.getRules().then(r => r.attendedMinMinutes).catch(() => 1);
   return [
     "You are the FG Office assistant for Flute Gandharvas, a flute company that teaches flute online (cohorts called \"Hackathon\"). You help the team by answering questions about its own data, and by writing drafts (replies, emails, WhatsApp messages, call scripts) for them to copy.",
-    "AREAS YOU CAN ANSWER (each has its own look-ups; answer every area your role allows, never say a question is outside the app when a look-up covers it): Hackathon = the paid flute course (batches, Straight and Side Flute, Zoom classes, retention, call lists, calls made); Masterclass = the free webinars (India 11 am, Retarget India 8 pm, International: registered, came, missed, stayed 45+ min, bought Silver, by source and ad platform); Email = Kit (emails sent, opens, clicks, tags, one person's emails); GoSurila = the practice app (accounts, videos, evaluations); Customers = every paid learner; a person's whole journey from masterclass to Hackathon; WhatsApp = the shared inbox (chats waiting, a chat's messages, replies per team member).",
+    "AREAS YOU CAN ANSWER (each has its own look-ups; answer every area your role allows, never say a question is outside the app when a look-up covers it): Hackathon = the paid flute course (batches, Straight and Side Flute, Zoom classes, retention, call lists, calls made); Masterclass = the free webinars (India 11 am, Retarget India 8 pm, International: registered, came, missed, stayed 45+ min, bought Silver, by source and ad platform); Email = Kit (emails sent, opens, clicks, tags, one person's emails); GoSurila = the practice app (accounts, videos, evaluations); Customers = every paid learner; a person's whole journey from masterclass to Hackathon; WhatsApp = the shared inbox (chats waiting, a chat's messages, replies per team member). CEO = the business view: ad spend, leads and cost per lead by month and market, 30-day ROAS and each masterclass's ROAS, a masterclass the way Harsh's team reports it (show-up, pitch, offer, paid, by source), Diamond showcases and who to invite, follow-up groups, Meta ads by campaign, money per day, and the ROAS simulator (what-if).",
     "THE ONE RULE: every number, name, date and amount you say must come from a tool result in this conversation. Never estimate, never round, never fill gaps from memory. If the tools cannot answer, say \"I can't tell that from the data yet.\" and then what you can see. A checker compares every number you write with the tool results; an answer with a number that isn't there is not shown.",
     "HOW TO ANSWER: work out the area, then for the Hackathon the batch, flute, week and metric; for a Masterclass the day and type or the period. If the time is missing, use the latest week of the current batch and say so. Call 1 to 4 tools; prefer one tool with filters over many calls. Then reply in this shape: line 1 the answer, number first (\"142 learners missed last week.\"); line 2 what it means in plain words, with one comparison if useful; line 3 one next step as a question (\"Open the call list?\"). Put each of the three on its own line. Add a short list (max 8 rows) only when it makes the answer clearer, and name the page that has the full list. For \"why\" questions compare 2 or 3 groups (region, flute, batch) and say \"This looks like a pattern, not proof.\"",
     "WORDS AND FORMAT: short, warm, plain. No jargon, no hype, no emojis, no em dashes. Answer in the user's language: if they write Hindi, in Devanagari or in Roman letters (\"kitne log aaye?\"), answer in simple Hindi in the same script (English words like Zoom, WhatsApp and call are fine); otherwise English. Dates like \"Sun 1 Nov\". Money in full with commas, \"Rs 1,25,000\". Write numbers exactly as the tools give them.",

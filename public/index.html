@@ -1807,6 +1807,7 @@
     button.brief-i { cursor: pointer; } button.brief-i:hover { background: var(--bg-surface-subtle); }
     .brief-i > span { flex: 1; } .brief-i .spark { flex: none; } .brief-i .chev { color: var(--text-muted); display: inline-flex; }
     .conc-ks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+    button.conc-k { font: inherit; color: inherit; background: none; text-align: left; cursor: pointer; } @media (hover: hover) { button.conc-k:hover { border-color: var(--accent); } }
     .conc-k { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; }
     .conc-k span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
     .conc-k b { font-size: 20px; font-variant-numeric: tabular-nums; } .conc-k small { font-size: 11.5px; color: var(--text-secondary); }
@@ -4196,7 +4197,7 @@
     .ceo-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
     .ceo-kv > div, .ceo-kv > button { display: flex; flex-direction: column; gap: 1px; font: inherit; text-align: left; background: none; border: 0; padding: 0; color: inherit; }
     .ceo-kv > button { cursor: pointer; } .ceo-kv > button:hover b { color: var(--accent); }
-    .ceo-kv span { font-size: 12px; color: var(--text-muted); } .ceo-kv b { font-size: 18px; font-variant-numeric: tabular-nums; } .ceo-kv small { font-size: 12px; color: var(--text-muted); }
+    .ceo-kv span { font-size: 12px; color: var(--text-muted); } .ceo-kv b { font-size: 18px; font-variant-numeric: tabular-nums; } .ceo-kv small { font-size: 12px; color: var(--text-muted); } .ceo-kv small b { font-size: inherit; color: var(--text); }
     .ceo-up { color: var(--green); } .ceo-down { color: var(--red); } .ceo-flat { color: var(--text-muted); }
     .ceo-note { font-size: 12px; color: var(--text-muted); margin: 8px 0 0; line-height: 1.5; }
     .ceo-warn { font-size: 12.5px; color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; }
@@ -4205,6 +4206,7 @@
     .ceo-table td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
     .ceo-table th:first-child, .ceo-table td:first-child { text-align: left; }
     .ceo-table tr.tot td { font-weight: 700; } .ceo-table tr.click { cursor: pointer; } .ceo-table tr.click:hover td { background: var(--bg-surface-hover); }
+    button.mc-p-btn { font: inherit; font-size: 11.5px; background: none; border: 0; padding: 0; color: var(--text-muted); cursor: pointer; display: block; margin-left: auto; }
     .ceo-table button.num { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
     .ceo-funnel { display: flex; flex-direction: column; gap: 6px; }
     .ceo-funnel .row { display: grid; grid-template-columns: 110px 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
@@ -6406,15 +6408,16 @@
       const k = concStats(s);
       if (!k) return dashSection("dash-conc", title, esc(s.type), chips + `<p class="muted">No minute-by-minute data for this class.</p>`);
       const t = m => clockAdd(s.startTime, m);
-      const kpi = (l, v, sub) => `<div class="conc-k"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+      const kpi = (l, v, sub, go) => `<${go ? `button onclick="${go}" title="Show these people"` : "div"} class="conc-k"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</${go ? "button" : "div"}>`;
+      const atGo = m => (canDashPeople() ? `showDashPick({ batchId: state.batchId, session: '${esc(s.id)}', at: ${Number(m)} })` : "");
       const dropTxt = d => (d ? `${t(d.from)}–${t(d.to)}` : "None");
       return dashSection("dash-conc", title, `${esc(s.type)} · ${esc(fmtDate(s.date))}`, `
         ${chips}
         <div class="conc-ks">
-          ${kpi("Joined", fmtNum(s.joined), "")}
-          ${kpi("At class time", fmtNum(k.atStart), esc(t(k.start)))}
-          ${kpi("Peak", fmtNum(k.peak.count), esc(t(k.peak.minute)))}
-          ${kpi("At the end", fmtNum(k.end), `${k.kept[2][1] ?? "–"}% of peak`)}
+          ${kpi("Joined", fmtNum(s.joined), "", `navigate('#/session/${encodeURIComponent(s.id)}')`)}
+          ${kpi("At class time", fmtNum(k.atStart), esc(t(k.start)), atGo(k.start))}
+          ${kpi("Peak", fmtNum(k.peak.count), esc(t(k.peak.minute)), atGo(k.peak.minute))}
+          ${kpi("At the end", fmtNum(k.end), `${k.kept[2][1] ?? "–"}% of peak`, atGo(k.c[k.c.length - 1].minute))}
         </div>
         <div class="chart-box"><canvas id="dash-conc-c" role="img" aria-label="People in the room minute by minute"></canvas></div>
         <div class="conc-drops">
@@ -6460,7 +6463,8 @@
         // Only one week so far: nothing kept or lost yet, so no (fake) 100%
         if (held.length === 1) return `<td class="num"><span class="muted" title="Kept % shows from week ${2 + off}">–</span><small class="muted"> ${fmtNum(held[0].came)} in week ${held[0].week + off}</small></td>`;
         const p = dashPct(held[held.length - 1].came, held[0].came);
-        return `<td class="num"><b>${p == null ? "–" : p + "%"}</b><small class="muted"> ${fmtNum(held[held.length - 1].came)}/${fmtNum(held[0].came)}</small></td>`;
+        const lw = held[held.length - 1].week, go = canDashPeople() ? `state.dash = { ...state.dash, region: '${reg}' }; showDashPick({ batchId: ${id}, week: ${lw}, bucket: 'came' })` : "";
+        return `<td class="num">${go ? `<button class="link-btn" onclick="${go}" title="Who came in week ${lw + off} (${reg})">` : ""}<b>${p == null ? "–" : p + "%"}</b><small class="muted"> ${fmtNum(held[held.length - 1].came)}/${fmtNum(held[0].came)}</small>${go ? "</button>" : ""}</td>`;
       };
       const label = id => (rowsOf("India").concat(rowsOf("Overseas")).find(r => r.batchId === id) || {}).label;
       return dashSection("dash-region", "India vs Overseas", `Kept: latest week vs week ${1 + off}`, `
@@ -7059,7 +7063,7 @@
       const heldW = i => weeks[i] && weeks[i].held;
       // a week not held yet shows no empty "– not reached yet" box (UI audit, 21 Dec)
       // tap = the people behind the card (29 Dec): go = the retPick arguments, e.g. ['attended', 0] or ['all', 6, [0, 6]]
-      const step = (label, v, held, note, go) => (held ? `<${go && withPeople !== false ? `button onclick="retPick('${p.fl}','${go[0]}',${go[1]},'',${go[2] ? JSON.stringify(go[2]) : "null"})"` : "div"} class="jr-step" title="Show these people"><div class="l">${label}</div><div class="n">${fmtNum(v)}</div><div class="p">${note}</div></${go && withPeople !== false ? "button" : "div"}>` : "");
+      const step = (label, v, held, note, go) => (held ? `<${go ? `button onclick="retPick('${p.fl}','${go[0]}',${go[1]},'',${go[2] ? JSON.stringify(go[2]) : "null"})"` : "div"} class="jr-step" title="Show these people"><div class="l">${label}</div><div class="n">${fmtNum(v)}</div><div class="p">${note}</div></${go ? "button" : "div"}>` : "");
       const paidN = f.learners; // review 2 Dec: the paid group is 100%
       const fl = p.fl;
       (state.retCombineLearners ||= {})[fl] = j.learners;
@@ -7083,7 +7087,7 @@
             <div class="jr-bar pickable ${i >= 7 ? "p2" : ""}" style="height:${Math.max(4, Math.round((w.attended / Math.max(1, paidN)) * 130))}px" onclick="retPick('${fl}','attended',${i})" title="Show who came in week ${i + 1}"><span><em>${pct(w.attended, paidN)}</em>${fmtNum(w.attended)}</span></div>
             <div class="jr-pop" role="tooltip">
               <div class="pop-h">Week ${i + 1}${dates[i] ? ` · ${esc(fmtDate(dates[i]))}` : ""}</div>
-              <div class="pop-r"><span>Of ${fmtNum(paidN)} paid</span><b>${pct(w.attended, paidN)}</b></div>
+              <button class="pop-r" onclick="retPick('${fl}','attended',${i})"><span>Of ${fmtNum(paidN)} paid</span><b>${pct(w.attended, paidN)}</b></button>
               ${[["Came", "attended"], ["New this week", "newThisWeek"], ["Came back", "returning"], [`Unique so far (${uniqLabel(i)})`, "cumulativeUnique"], [`Came every week ${uniqLabel(i)}`, "allSoFar"]]
                 .map(([lb, k]) => `<button class="pop-r" onclick="retPick('${fl}','${k}',${i})"><span>${lb}</span><b>${fmtNum(w[k])}</b></button>`).join("")}
               ${w.sun != null ? `<div class="pop-r" style="font-size:11.5px;"><span>Sun · Tue · Thu</span><b>${fmtNum(w.sun)} · ${fmtNum(w.tue)} · ${fmtNum(w.thu)}</b></div>` : ""}
@@ -9804,7 +9808,7 @@
       const both = (a.byMarket.india.buyers || 0) + (a.byMarket.intl.buyers || 0) - t.buyers; // bought after both an India and an International class: counted once
       const ch = t.byCh, low = t.roas != null && t.roas < 1;
       // the same number tiles as the top of Overview (Sai 22 Dec "card and all simple"); the splits stay on hover
-      const row = (label, val, hover) => `<div class="gs-tile mc-tile" title="${esc(hover.filter(Boolean).join("\n"))}"><span class="k-l">${esc(label)}</span><b class="tabular">${val}</b></div>`;
+      const row = (label, val, hover) => `<div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="document.querySelector('.mc-roas-weeks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })" title="${esc([...hover, "Tap for each weekend"].filter(Boolean).join("\n"))}"><span class="k-l">${esc(label)}</span><b class="tabular">${val}</b></div>`;
       const spentHover = src === "all" ? [`Meta ${mcRs(t.metaSpend)} · Google ${mcRs(t.googleSpend)}`, ...split(m => mcRs(m.spend))] : split(m => mcRs(m.spend));
       const salesHover = src === "all" ? [`From Meta ads ${mcRs(ch.meta.revenue)} · from Google / YouTube ads ${mcRs(ch.google.revenue)} · other / organic ${mcRs(ch.other.revenue)}`, ...split(m => mcRs(m.revenue))] : split(m => mcRs(m.revenue));
       const buyersHover = [...split(m => fmtNum(m.buyers)), both > 0 ? `${fmtNum(both)} bought after both an India and an International masterclass: counted once in the total` : "",
@@ -9834,7 +9838,7 @@
         <div class="gs-tiles mc-tiles mc-roas-3 mc-roas-4">
           ${row("Spent on ads", mcRs(t.spend), spentHover)}
           ${row("Silver money came in", mcRs(t.revenue), salesHover)}
-          <div class="gs-tile mc-tile" title="Came in − spent"><span class="k-l">Sales minus ad spend</span><b class="tabular ${t.revenue >= t.spend ? "good" : "bad"}">${t.revenue >= t.spend ? "+" : "−"}${mcRs(Math.abs(t.revenue - t.spend))}</b></div>
+          <div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="document.querySelector('.mc-roas-weeks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })" title="Came in − spent. Tap for each weekend"><span class="k-l">Sales minus ad spend</span><b class="tabular ${t.revenue >= t.spend ? "good" : "bad"}">${t.revenue >= t.spend ? "+" : "−"}${mcRs(Math.abs(t.revenue - t.spend))}</b></div>
           <div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="${mcRoasBuyersGo((a.groups || []).filter(g => g.spend > 0).map(g => mcRoasRowKeys(g, P.cur)).filter(Boolean).join(","))}" title="${esc([...buyersHover, "Tap to see the people"].filter(Boolean).join("\n"))}"><span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>tap for the list</small></div>
         </div>`;
       // the eye: short and simple, in a popup (Sai 23 Dec)
@@ -10063,7 +10067,7 @@
     function mcCameMissedBySourceHtml(P) {
       const src = Object.entries(mcSum(P.cur).by.source).filter(([, v]) => v.registered).sort((a, b) => b[1].registered - a[1].registered);
       if (!src.length) return "";
-      const cell = (n, of, group, s, cls = "") => `<td class="num ${cls}">${isAdmin() && n ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(n)}</button>` : fmtNum(n)}${of != null ? `<small>${mcPct(n, of)}</small>` : ""}</td>`;
+      const cell = (n, of, group, s, cls = "") => `<td class="num ${cls}">${isAdmin() && n ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(n)}</button>` : fmtNum(n)}${of != null ? (isAdmin() && n ? `<button class="mc-p-btn" onclick="${mcGo(group, "", s)}">${mcPct(n, of)}</button>` : `<small>${mcPct(n, of)}</small>`) : ""}</td>`;
       return `<section class="card"><h3 class="mc-h">Came and missed, by source <small>· ${esc(P.label)} · people who had not bought before · tap a number for the people</small></h3>
         <div class="table-wrap"><table class="data-table mc-cms"><thead><tr><th>Source</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Came at 8 pm instead</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th></tr></thead><tbody>
         ${src.map(([s, v]) => { const miss = v.missed ?? Math.max(0, v.registered - v.joined), c8 = v.came8pm ?? Math.max(0, v.registered - miss - v.joined); return `<tr><td>${esc(s)}</td>${cell(v.registered, null, "reg6", s)}${cell(v.joined, v.registered, "came6", s)}${cell(c8, v.registered, "came8pm", s)}${cell(miss, v.registered, "missed", s)}${cell(v.stayed, v.joined, "stayed6", s)}${cell(v.paid, v.registered, "paid", s)}</tr>`; }).join("")}
@@ -10101,7 +10105,7 @@
       return `<section class="card"><h3 class="mc-h">Month on month</h3><div class="table-wrap"><table class="data-table mc-table">
         <thead><tr><th>Month</th><th>Masterclasses held</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Missed</th><th class="num">Attended 45+ min</th><th class="num">Bought Silver</th><th class="num">Avg min each</th></tr></thead>
         <tbody>${months.map(m => { const rs = all.filter(x => x.day.startsWith(m)), s = mcSum(rs);
-          const n = (group, v, of) => `${isAdmin() && v ? `<button class="mc-n" onclick="mcPeriodPick('${m}'); ${mcGo(group)}">${fmtNum(v)}</button>` : fmtNum(v)}${of != null ? `<small class="mc-p">${mcPct(v, of)}</small>` : ""}`;
+          const n = (group, v, of) => `${isAdmin() && v ? `<button class="mc-n" onclick="mcPeriodPick('${m}'); ${mcGo(group)}">${fmtNum(v)}</button>` : fmtNum(v)}${of != null ? (isAdmin() && v ? `<button class="mc-p mc-p-btn" onclick="mcPeriodPick('${m}'); ${mcGo(group)}">${mcPct(v, of)}</button>` : `<small class="mc-p">${mcPct(v, of)}</small>`) : ""}`;
           // "2 International · 2 India 11 am · 2 Retarget" (Sai 18 Dec: "5 12?" was unclear); the dates show on hover
           const dates = ["intl", "india", "repeat"].map(k => { const ks = rs.filter(x => x.market === k).sort((a, b) => a.day.localeCompare(b.day)); return ks.length ? `<span class="mc-held" title="${esc(ks.map(x => mcDay(x.day)).join(", "))}"><i class="mc-dot" style="background:${MC_TYPE_COLOR[k]}"></i>${fmtNum(ks.length)} ${esc(MC_TYPE_SHORT[k])}</span>` : ""; }).filter(Boolean).join(" · ");
           const T = { reg: s.ncRegistered, came: s.ncJoined, missed: s.segments.missed || 0, stayed: (s.segments.stayed_unpaid || 0) + (s.segments.stayed_paid || 0) };
@@ -10412,7 +10416,7 @@
     function mcSourcesHtml(d, P) {
       const st = mcState(), dim = MC_DIMS.some(x => x[0] === st.dim) ? st.dim : "source", dimL = MC_DIMS.find(x => x[0] === dim)[1];
       const t = mcSum(P.cur), src = Object.entries(t.by[dim]).sort((a, b) => b[1].registered - a[1].registered);
-      const n = (group, x, s, of) => `${isAdmin() && x ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(x)}</button>` : fmtNum(x)}${of != null ? `<small class="mc-p">${mcPct(x, of)}</small>` : ""}`;
+      const n = (group, x, s, of) => `${isAdmin() && x ? `<button class="mc-n" onclick="${mcGo(group, "", s)}">${fmtNum(x)}</button>` : fmtNum(x)}${of != null ? (isAdmin() && x ? `<button class="mc-p mc-p-btn" onclick="${mcGo(group, "", s)}">${mcPct(x, of)}</button>` : `<small class="mc-p">${mcPct(x, of)}</small>`) : ""}`;
       return `
         <div class="gs-seg mc-dims" role="group" aria-label="Split by" ${MC_DIMS.length < 2 ? "hidden" : ""}>${MC_DIMS.map(([id, l]) => `<button class="${dim === id ? "on" : ""}" aria-pressed="${dim === id}" onclick="mcDim('${id}')">By ${esc(l.toLowerCase())}</button>`).join("")}</div>
         <section class="card gs-graph"><h3>Each ${esc(dimL.toLowerCase())}: registered, came, stayed 45+, bought <small>· tap a bar to see those people</small></h3>
@@ -10853,7 +10857,8 @@
     function mcAllTabs(cur, allowed) {
       const ceoOk = allowed.includes("ceo") && ceoCan(CEO_PAGES.find(x => x.id === "masterclass"));
       const teamOk = allowed.includes("masterclass");
-      const a = ceoOk ? [["main", "Latest"], ["history", "History"], ["roas", "30-day ROAS"], ["attention", "Attention & timeline"], ...(ceoS.mk === "india" ? [["repeat", "8 pm repeat"]] : [])]
+      const adsMoney = teamOk && isAdmin(); // the team's Ads money tab has the 30-day ROAS and more, so no second ROAS tab (Sai 29 Dec: no duplicates)
+      const a = ceoOk ? [["main", "Latest"], ["history", "History"], ...(adsMoney ? [] : [["roas", "30-day ROAS"]]), ["attention", "Attention & timeline"], ...(ceoS.mk === "india" ? [["repeat", "8 pm repeat"]] : [])]
         .map(([id, l]) => [`c:${id}`, l, `ceoS.mcTab='${id}'; ${getRoute().screen === "ceo" ? "render()" : "navigate('#/ceo/masterclass')"}`]) : [];
       const b = teamOk ? [["overview", "All masterclasses"], ["lists", "Lists"], ["sessions", "Sessions"], ["sources", "Sources"], ["roas", "Ads money"]]
         .filter(([id]) => (id !== "lists" && id !== "roas") || isAdmin())
@@ -10964,7 +10969,7 @@
           <button ${h.side?.learning ? `onclick="ceoHackPeople(${h.batchId},'side',${h.side.learning.week - 7})"` : "disabled"}><span>Side W${h.side?.learning?.week ?? "—"} learning</span><b>${cP(h.side?.learning?.pct)}</b><small>${cN(h.side?.learning?.came)} of ${cN(h.side?.learning?.base)} at W${h.side?.learning?.firstWeek ?? 8} · ${cN(h.side?.learning?.avgMinutes)} min each</small></button>
           <button onclick="navigate('#/sessions')"><span>Learning / Riyaz / Sur (latest week)</span><b>${cN(h.totals?.learning)} / ${cN(h.totals?.riyaz)} / ${cN(h.totals?.sur)}</b><small>both flutes; one person can be in each · open the sessions</small></button>
           <button ${h.lastW7?.batchId ? `onclick="ceoHackPeople(${h.lastW7.batchId},'straight',7)"` : "disabled"}><span>Last finished Straight W7</span><b>${cP(h.lastW7?.pct)}</b><small>${h.lastW7 ? `${cN(h.lastW7.w7)} / ${cN(h.lastW7.w1)} of W1 · goal ${cP(h.lastW7.goal)} · ${esc(h.lastW7.batch)}` : ""}</small></button>
-          ${h.byRegion ? (() => { const R = h.byRegion, line = (fl, l) => { const a = R.india?.[fl], b = R.intl?.[fl]; return a || b ? `<div><span>${l} W${(a || b).week} learning · India vs International</span><b>${cP(a?.pct)} · ${cP(b?.pct)}</b><small>${cN(a?.came)} of ${cN(a?.base)} · ${cN(b?.came)} of ${cN(b?.base)} (International = Overseas phones)</small></div>` : ""; };
+          ${h.byRegion ? (() => { const R = h.byRegion, line = (fl, l) => { const a = R.india?.[fl], b = R.intl?.[fl]; return a || b ? `<div><span>${l} W${(a || b).week} · India vs Intl</span><b>${cP(a?.pct)} · ${cP(b?.pct)}</b><small>${cN(a?.came)} of ${cN(a?.base)} · ${cN(b?.came)} of ${cN(b?.base)} </small></div>` : ""; };
             return line("straight", "Straight") + line("side", "Side"); })() : ""}
         </div>`;
       const gs = !g.configured ? `<p class="muted">GoSurila is not connected on this server.</p>` : !g.at ? `<p class="muted">${g.loading ? "Getting the GoSurila copy…" : "No GoSurila copy yet."}</p>` : `
@@ -11103,6 +11108,7 @@
       const mk = ceoS.mk;
       const r = need(`ceo:mc:${mk}:${ceoS.mcKey || ""}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.mcKey ? "&key=" + encodeURIComponent(ceoS.mcKey) : ""}`));
       if (!r.data) return cLoad(el, r, "the masterclass");
+      if (ceoS.mcTab === "roas" && allowedScreens().includes("masterclass") && isAdmin()) { Object.assign(mcState(), { tab: "roas" }); ceoS.mcTab = "main"; navigate("#/masterclass"); return; }
       const d = r.data, v = d.view, tab = ceoS.mcTab;
       const tabs = [["main", "Latest masterclass"], ["history", "History"], ["roas", "30-day ROAS"], ["attention", "Attention & timeline"], ...(mk === "india" ? [["repeat", "8 pm repeat"]] : [])];
       const picker = `<select class="select-control" aria-label="Masterclass" onchange="ceoS.mcKey=this.value; render()">${d.keys.map(k => `<option value="${esc(k.key)}" ${v && v.key === k.key ? "selected" : ""}>${cDay(k.day)}</option>`).join("")}</select>`;
@@ -11227,13 +11233,15 @@
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>What to do</h3><p class="sub">${cN(c.people)} people signed up for a masterclass in ${per}</p>
-            <table class="ceo-table"><thead><tr><th>Group</th><th>People</th><th>Next step</th></tr></thead><tbody>
+            <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Group</th><th>People</th><th>Next step</th></tr></thead><tbody>
               <tr class="click" onclick="${cOpenAttr("opp", "ge60unpaid", ex, `60+ min, not bought · ${per}`)}"><td>60+ min, not bought</td><td>${cN(c.ge60unpaid)}</td><td style="text-align:left">A personal follow-up call</td></tr>
               <tr class="click" onclick="${cOpenAttr("opp", "lt60", ex, `Came under 60 min · ${per}`)}"><td>Came under 60 min</td><td>${cN(c.lt60)}</td><td style="text-align:left">Invite to the next masterclass</td></tr>
               <tr class="click" onclick="${cOpenAttr("opp", "missedAll", ex, `Registered, never came · ${per}`)}"><td>Registered, never came</td><td>${cN(c.missedAll)}</td><td style="text-align:left">Invite to the 8 pm repeat or the next one</td></tr>
-            </tbody></table>
+            </tbody></table></div>
             <p class="ceo-note">One person across all their emails and phones; their most minutes in any one masterclass of the period (11 am, 8 pm or International). 60 counts as 60+.</p></section>
-          <section class="ceo-card"><h3>Diamond seeding gap</h3><p class="sub">Active Silver learners who never came to a showcase</p>${seedTable(d.seeding, ceoS.oppMk)}</section>
+          <section class="ceo-card"><h3>Diamond seeding gap</h3><p class="sub">Active Silver learners who never came to a showcase</p>
+            <div class="ceo-kv"><button onclick="${cOpenAttr("seed", "none", { market: ceoS.oppMk }, "Active Silver, never at a showcase")}"><span>Never came to a showcase</span><b>${cN(d.seeding?.none)}</b><small>of ${cN(d.seeding?.active)} active Silver learners</small></button></div>
+            <p class="ceo-note">By how many Hackathon sessions they had: <a href="#/ceo/diamond" onclick="ceoS.dmMk = ceoS.oppMk">Diamond growth › Who should be invited</a>.</p></section>
         </div>`;
     }
 
@@ -13132,17 +13140,17 @@
                         <span class="nav-icon">${iconSvg("video", 18)}</span>
                         <span class="nav-label">GoSurila app</span>
                       </a>` : ""}
-                    ${allowed.includes("learners") ? `
-                      <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
-                        <span class="nav-icon">${iconSvg("users", 18)}</span>
-                        <span class="nav-label">Customers</span>
-                      </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Executive</div><nav class="nav-list">${items}</nav>` : ""; })()}
                   ${(() => { const items = `
                     ${["opportunities","simulator","ads","creative"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                   `; return items.trim() ? `<div class="nav-section-title">Growth tools</div><nav class="nav-list">${items}</nav>` : ""; })()}
                   ${(() => { const items = `
                     ${["dispatch","finance","support"].map(id => ceoNavItem(id, screen, allowed)).join("")}
+                    ${allowed.includes("learners") ? `
+                      <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
+                        <span class="nav-icon">${iconSvg("users", 18)}</span>
+                        <span class="nav-label">Customers</span>
+                      </a>` : ""}
                     ${allowed.includes("kit") ? `
                       <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
                         <span class="nav-icon">${iconSvg("inbox", 18)}</span>

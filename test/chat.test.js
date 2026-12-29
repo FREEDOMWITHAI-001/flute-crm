@@ -327,7 +327,7 @@ test("chat: Viewer gets only aggregate tools, PII tools blocked even if the mode
   assert.equal(r.status, 200, r.text);
   const offered = reqs[0].body.tools.map(t => t.function.name).sort();
   // 21 Dec: also the Masterclass, Kit and GoSurila numbers (the pages a Viewer can open), never people
-  assert.deepEqual(offered, ["app_help", "batch_overview", "email_list", "email_summary", "gosurila_summary", "list_batches", "list_counts", "masterclass_detail", "masterclass_list", "retention_detail", "session_summary", "week_query"]);
+  assert.deepEqual(offered, ["app_help", "batch_overview", "ceo_ads", "ceo_diamond", "ceo_marketing", "ceo_masterclass", "ceo_money", "ceo_opportunities", "ceo_overview", "email_list", "email_summary", "gosurila_summary", "list_batches", "list_counts", "masterclass_detail", "masterclass_list", "retention_detail", "roas_simulator", "session_summary", "week_query"]);
   const [find, details, wq, made] = toolMsgs(reqs[1]);
   assert.deepEqual(find, { error: "not allowed for your role" });
   assert.deepEqual(details, { error: "not allowed for your role" });

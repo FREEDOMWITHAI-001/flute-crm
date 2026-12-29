@@ -63,12 +63,12 @@ beforeEach(() => setChatFetch(async () => { throw new Error("unexpected OpenAI c
 const NOT_ALLOWED = { error: "not allowed for your role" };
 
 test("RULE the assistant has a look-up for every area: Masterclass, Kit, GoSurila, calls, Customers, journey, WhatsApp (Sai 21 Dec)", () => {
-  for (const t of ["masterclass_list", "masterclass_detail", "email_summary", "email_list", "email_person", "gosurila_summary", "call_stats", "customers_search", "person_journey", "whatsapp_inbox", "whatsapp_chat", "whatsapp_stats"]) {
+  for (const t of ["masterclass_list", "masterclass_detail", "email_summary", "email_list", "email_person", "gosurila_summary", "call_stats", "customers_search", "person_journey", "whatsapp_inbox", "whatsapp_chat", "whatsapp_stats", "ceo_overview", "ceo_marketing", "ceo_masterclass", "ceo_diamond", "ceo_opportunities", "ceo_ads", "ceo_money", "roas_simulator"]) {
     assert.ok(ROLE_TOOLS.Admin.includes(t), `Admin has ${t}`);
   }
   // Viewers: numbers pages only; Team members: their call lists, a learner's emails and the WhatsApp inbox
   assert.deepEqual(ROLE_TOOLS.Viewer.filter(t => !["list_batches", "batch_overview", "list_counts", "week_query", "retention_detail", "session_summary", "app_help"].includes(t)).sort(),
-    ["email_list", "email_summary", "gosurila_summary", "masterclass_detail", "masterclass_list"]);
+    ["ceo_ads", "ceo_diamond", "ceo_marketing", "ceo_masterclass", "ceo_money", "ceo_opportunities", "ceo_overview", "email_list", "email_summary", "gosurila_summary", "masterclass_detail", "masterclass_list", "roas_simulator"]); // + the CEO numbers (29 Dec)
   assert.deepEqual(ROLE_TOOLS["Team member"].filter(t => !["list_counts", "find_learner", "learner_details", "app_help"].includes(t)).sort(),
     ["call_stats", "email_person", "whatsapp_chat", "whatsapp_inbox"]);
 });

@@ -1370,7 +1370,7 @@ test("RULE phone view: no sideways page scroll, nothing under the bottom bar, co
   assert.ok(html.includes(".mc-cms th:nth-child(4), .mc-cms td:nth-child(4)") && html.includes(".mc-src-t th:nth-child(4), .mc-src-t td:nth-child(4) { display: none; }"), "source tables fit without a swipe");
   // Ads money: short filter labels (full names on hover), the same number tiles as Overview, the link in the note line
   assert.ok(html.includes('const short = { all: "All", meta: "Meta", google: "Google", organic: "Organic" };') && html.includes('title="${esc(l)}" onclick="mcState().roasF'));
-  assert.ok(html.includes('const row = (label, val, hover) => `<div class="gs-tile mc-tile" title='), "Ads money numbers are tiles");
+  assert.ok(html.includes('const row = (label, val, hover) => `<div class="gs-tile mc-tile mc-click" role="button"'), "Ads money numbers are tiles, and open each weekend (29 Dec)");
   assert.ok(html.includes('<div class="gs-tiles mc-tiles mc-roas-3 mc-roas-4">') && html.includes("Sales minus ad spend"), "spent, came in, sales minus ad spend, buyers (Sai 23 Dec)");
   assert.ok(html.includes("so the rows add up to the card."), "each sale once (23 Dec)");
   assert.ok(html.includes('tabs.filter(x => x.check && !x.error).map(x => `<small class="muted">${esc(x.tab)}: ${esc(x.check)}</small>`)'), "Setup shows the Google sheet cross-check");
@@ -1384,4 +1384,22 @@ test("RULE masterclass start: Zoom 30-90 min off the fixed time = moved slot, cl
   assert.equal(iso(intl, "2026-12-26T13:45:00Z"), "2026-12-26T14:00:00.000Z", "26 Dec: Zoom 7:15 pm -> class 7:30 pm");
   assert.equal(iso(intl, "2026-10-03T10:00:00Z"), "2026-10-03T10:00:00.000Z", "one-off slot far away (3 Oct): Zoom's start");
   assert.equal(mcx.classStart({ kind: "india", startMin: 11 * 60 }, "2026-12-21T05:20:00Z").toISOString(), "2026-12-21T05:30:00.000Z", "India 10:50 open: still 11:00");
+});
+
+test("RULE every number opens what is behind it (Sai 29 Dec): people for counts, the rows for money; one journey for every name", async () => {
+  const ceo = await import("../server/ceo.js");
+  // the By source table's Registered and Missed open people, like Came and Paid
+  const p = { registered: true, joined: false, paid: "none" };
+  assert.equal(ceo.MC_SEGS.registered(p), true);
+  assert.equal(ceo.MC_SEGS.missed(p), true);
+  assert.equal(ceo.MC_SEGS.came(p), false);
+  // money opens its rows: spend and leads per day, each masterclass's ROAS, a masterclass's ad week
+  for (const k of ["days", "roas", "mc"]) assert.ok(html.includes(`cOpenAttr("break", "${k}"`), `a number opens the ${k} rows`);
+  await assert.rejects(ceo.ceoBreakdown({ kind: "nope" }), /Unknown breakdown/);
+  // showcases: registered / came / came and not Diamond yet open their people
+  for (const seg of ["registered", "came", "notdiamond"]) assert.ok(html.includes(`"show", "${seg}"`) || html.includes(`cOpenAttr("show", seg`), seg);
+  // the Hackathon numbers on the CEO pages open the same people page as the Hackathon card
+  assert.match(html, /window\.ceoHackPeople = \(batchId, flute, week\) =>/);
+  // names open the person journey (as on Masterclass)
+  assert.match(html, /personLink\(p, esc\(cell\(c, p\[c\]\)/);
 });
