@@ -4247,6 +4247,10 @@
     .ceo-soon ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
     .ceo-access td input { width: 16px; height: 16px; } .ceo-access th { white-space: normal; min-width: 70px; text-align: center; } .ceo-access td { text-align: center; }
     .ceo-list { margin-bottom: 12px; border-color: var(--accent); }
+    .ceo-pop { position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; overflow-y: auto; }
+    .ceo-pop > .ceo-list { width: min(1100px, 100%); margin: 0; max-height: none; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    body:has(.ceo-pop) { overflow: hidden; }
+    @media (max-width: 640px) { .ceo-pop { padding: 0; } .ceo-pop > .ceo-list { min-height: 100vh; border-radius: 0; } }
     .ceo-set { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
     .ceo-set label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-muted); }
     .ceo-set input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
@@ -11087,7 +11091,11 @@
      */
     window.ceoLF = (k, v) => { (ceoS.listF ||= {})[k] = v; (state.pg ||= {}).ceol = 1; render();
       if (k === "q") requestAnimationFrame(() => { const i = document.getElementById("cl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); };
-    function ceoListHtml() {
+    // Sai 29 Dec "why it is opening like this": what a number opens shows as a pop-up over the page (Close, Esc or a tap
+    // outside), not a table pushed in above the page
+    function ceoListHtml() { const h = ceoListInner(); return h ? `<div class="ceo-pop" onclick="if (event.target === this) ceoListClose()">${h}</div>` : ""; }
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && typeof ceoS !== "undefined" && ceoS.list && document.querySelector(".ceo-pop")) window.ceoListClose(); });
+    function ceoListInner() {
       const L = ceoS.list;
       if (!L) return "";
       if (L.kind === "break") return ceoBreakHtml(L);
@@ -11252,7 +11260,7 @@
         return `<tr><td><b>All of ${tl}</b></td><td>${tb(cRs(pick(tm).spend), vk)}</td><td>${tb(cN(pick(tm).leads), vk)}</td><td>${tb(cRs(pick(tm).cpl), vk)}</td><td>${tb(cRs(T.india.cpl), "india")}</td><td>${tb(cRs(T.intl.cpl), "intl")}</td></tr>`; })() : "";
       el.innerHTML = `${ceoListHtml()}${ceoHead("Marketing & spends", T ? `Money spent, leads in and cost per lead · ${tl}` : "Money spent, leads in and cost per lead, month by month", `${cSeg([["overall", "Overall"], ["india", "India"], ["intl", "International"]], v, "ceoMkView")}
           ${T ? "" : `<select class="select-control" onchange="ceoS.months=Number(this.value); render()">${[3, 6, 12, 24].map(n => `<option value="${n}" ${ceoS.months === n ? "selected" : ""}>Last ${n} months</option>`).join("")}</select>`}`)}
-        ${cDates(`Last ${ceoS.months} months`)}
+        ${cDates("Month by month")}
         ${T && T.asked > T.to ? `<p class="ceo-note" style="margin:0 0 10px">Counted up to ${cDay(T.to)}, the last full day with spend.</p>` : ""}
         <div class="ceo-tiles">${tiles}
         </div>
@@ -11376,14 +11384,14 @@
       if (!v) body = `<section class="card"><p class="muted">${mcNoneText(d)}</p></section>`;
       else if (tab === "main" || tab === "attention" || tab === "repeat" || tab === "history") {
         const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), open = new Date(Date.parse(v.day) + 7 * 864e5).toISOString().slice(0, 10) >= today;
-        body = `${open ? `<p class="ceo-warn">Still selling: the 7 days after this masterclass are not over, so Paid and ROAS will still grow.</p>` : ""}
+        body = `${open ? `<p class="ceo-note" style="margin:0 0 10px">Still selling: the 7 days after this masterclass are not over yet, so Paid and ROAS can still go up.</p>` : ""}
           <div class="ceo-tiles">
             ${cTile("Registered", cN(v.registered), `${cN(v.missed)} missed`, cOpenAttr("mc", "registered", { key: v.key }, `Registered · ${cDay(v.day)}`))}
             ${cTile("Came", cN(v.came), `${cP(v.showPct)} show-up`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
             ${cTile("Paid", cN(v.paid), `${cP(v.paidPct)} of came · ${cN(v.already)} already customers`, cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`))}
             ${cTile("Masterclass ROAS", cX(v.roas), `${cRs(v.revenue)} sales value · ${cRs(v.spend)} ads`, cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`))}
           </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${(() => { const walk = (v.came || 0) - ((v.registered || 0) - (v.missed || 0)); return walk > 0 ? `<p class="ceo-note">${cN(walk)} ${walk === 1 ? "person" : "people"} came without being on the Zoom registration list (joined through the link), so Came + Missed is ${cN(walk)} more than Registered.</p>` : ""; })()}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
           <div class="ceo-grid2">
             <section class="ceo-card"><h3>Funnel</h3><p class="sub">WhatsApp group: ${waInput(v.key, v.whatsapp, "main")} <span class="muted">(typed by the team from the group count)</span></p>${ceoFunnel(v)}</section>
             <section class="ceo-card"><h3>Money</h3><p class="sub">This masterclass's week of ads</p><div class="ceo-kv">
@@ -11404,7 +11412,7 @@
             ${cTile("Paid", cN(rp.paid), `${cP(rp.paidPct)} of came`, cOpenAttr("mc", "paid", { key: rp.key }, `Bought after 8 pm · ${cDay(rp.day)}`))}
             ${cTile("Day ROAS with 8 pm", cX(rp.revisedRoas), `11 am alone ${cX(v.roas)} · no extra ads`)}
           </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}</section>
+          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}${(() => { const walk = (rp.came || 0) - ((rp.registered || 0) - (rp.missed || 0)); return walk > 0 ? `<p class="ceo-note">${cN(walk)} ${walk === 1 ? "person" : "people"} came without being on the Zoom registration list, so Came + Missed is ${cN(walk)} more than Registered.</p>` : ""; })()}</section>
           ${ceoAttention(rp, rp.key)}`);
       } else if (tab === "roas") {
         const o = need("ceo:overview", () => getJSON("/api/ceo/overview"));
@@ -11461,7 +11469,7 @@
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">${R ? "Now · " : ""}Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
-          <section class="ceo-card"><h3>${R ? `Showcases · ${rl}` : "Every showcase"}</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & permissions</a>)` : ""}</p>
+          <section class="ceo-card"><h3>${R ? `Showcases · ${rl}` : "Every showcase"}</h3><p class="sub">Zoom webinars named like: <code>${esc(d.pattern)}</code>${isAdmin() ? ` (change in <a href="#/ceo/admin">Admin & permissions</a>)` : ""}${mk ? ` · India and International together: a showcase is one Zoom webinar for both, so the market switch changes only "Who should be invited?"` : ""}</p>
             <div class="table-wrap"><table class="ceo-table"><thead><tr><th>Date</th><th>Registered</th><th>Came</th><th>Show-up</th><th>Came, not Diamond yet</th><th>Diamond bought</th></tr></thead>
             <tbody>${[...d.showcases].reverse().map(s => { const b = (txt, seg, t) => `<button class="num" onclick="${cOpenAttr("show", seg, { uuid: s.uuid }, `${t} · ${cDay(s.day)}`)}">${txt}</button>`;
               return `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${b(cN(s.registered), "registered", "Registered for the showcase")}</td><td>${b(cN(s.came), "came", "Came to the showcase")}</td><td>${b(cP(s.showPct), "came", "Came to the showcase")}</td><td>${b(cN(s.notDiamond), "notdiamond", "Came, not Diamond yet")}</td><td>${cN(s.bought)}</td></tr>`; }).join("") || `<tr><td colspan="6">${R ? "No showcase in these dates." : "No showcase found."}</td></tr>`}</tbody></table></div>
