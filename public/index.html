@@ -10578,8 +10578,8 @@
 
     let gsPollTimer = null;
     function renderGosurila(el) {
-      const key = `gosurila:${state.batchId}:${state.region}`;
-      const r = need(key, () => getJSON(`/api/batches/${state.batchId}/gosurila?region=${encodeURIComponent(state.region)}`));
+      const key = `gosurila:${state.batchId}:${state.region}${rangeQ()}`; // the shared date bar (29 Dec) moves the Analytics tab's day
+      const r = need(key, () => getJSON(`/api/batches/${state.batchId}/gosurila?region=${encodeURIComponent(state.region)}${ceoS.range ? "&" + rangeQ() : ""}`));
       if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load GoSurila. Reload the page." : SKEL}</p></section>`; return; }
       const d = r.data;
       clearTimeout(gsPollTimer);
@@ -10780,15 +10780,18 @@
       const shownMods = lf === "stuck" ? a.modules.filter(m => m.drop != null && m.drop <= -20) : a.modules.filter(m => m.level === lf);
       const exAll = a.exercises.filter(x => !st.gsaExLevel || x.level === st.gsaExLevel);
       const exNeed = exAll.filter(x => x.needsLook), exs = st.gsaAll ? exAll : exNeed, exShown = st.gsaMore ? exs : exs.slice(0, 10);
-      const go = (txt, seg, title, cls = "num") => `<button class="${cls}" onclick="${cOpenAttr("gsa", seg, {}, title)}">${txt}</button>`;
+      // dates picked: the To day vs the 7 days before it; its lists use the same day (day = the To date)
+      const gx = a.picked ? { day: a.yesterday } : {}, weekWord = a.picked ? "the 7 days before" : "last week";
+      const go = (txt, seg, title, cls = "num") => `<button class="${cls}" onclick="${cOpenAttr("gsa", seg, gx, title)}">${txt}</button>`;
       const TK = { active: "active", session: "time", perDay: "time", evals: "evals", long: "evals" };
       const WHO = { active: "Active learners", session: "People with time in the app (the average is over them)", perDay: "People with time in the app (the average is over them)", evals: "People who recorded these takes", long: "People who recorded a long-notes take" };
       const levelsSel = (k, cur, withStuck) => `<select class="select-control" onchange="gsState().${k} = this.value; gsState().gsaMore = false; render()">${withStuck ? `<option value="stuck" ${cur === "stuck" ? "selected" : ""}>Where people get stuck</option>` : `<option value="">All levels</option>`}${lvls.map(l => `<option ${cur === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       return `${ceoS.list && ceoS.list.page === "@gosurila" ? ceoListHtml() : ""}
-        <p class="gs-say">The whole GoSurila app (${go(fmtNum(a.students), "all", "Every GoSurila student", "gs-link")} students), not only this batch · yesterday ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
-        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}</span><b>${x.yesterday == null || x.key === "practice" ? fmt(x.key, x.yesterday) : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)} last week`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
+        ${cDates("Yesterday")}
+        <p class="gs-say">The whole GoSurila app (${go(fmtNum(a.students), "all", "Every GoSurila student", "gs-link")} students), not only this batch · ${a.picked ? "the To date" : "yesterday"} ${esc(fmtDate(a.yesterday))} vs the average day of ${esc(fmtDate(a.week.from))}–${esc(fmtDate(a.week.to))}.</p>
+        <div class="gsa-tiles">${a.rows.map(x => `<div class="gsa-tile" title="${esc(x.help)}"><span>${esc(x.label)}${a.picked ? ` · ${esc(fmtDate(a.yesterday))}` : ""}</span><b>${x.yesterday == null || x.key === "practice" ? fmt(x.key, x.yesterday) : go(fmt(x.key, x.yesterday), `day:y:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · ${fmtDate(a.yesterday)}`)}</b><small>${x.avgWeek == null ? (x.key === "practice" ? "not in GoSurila's read-only data" : "—") : `avg ${go(fmt(x.key, x.avgWeek), `week:${x.key === "long" ? "long" : TK[x.key]}`, `${WHO[x.key]} · anyone on ${fmtDate(a.week.from)}–${fmtDate(a.week.to)}`)} ${weekWord}`} ${chg(x.yesterday, x.avgWeek)}</small></div>`).join("")}</div>
         <div class="gsa-two">
-          ${gsCard("Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
+          ${gsCard(a.picked ? `30 days up to ${fmtDate(a.yesterday)}` : "Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
           <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p>
             ${groups.map(G => `<div class="gsa-g"><div class="gsa-gh"><b>${esc(G.g)}</b><i><b style="width:${Math.round((G.n / maxG) * 100)}%"></b></i><em>${go(fmtNum(G.n), "level:" + G.parts.map(p => p.level).join("|"), `Latest take in ${G.g}`)}</em></div>
               ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<button class="gsa-chipbtn" onclick="${cOpenAttr("gsa", "level:" + p.level, {}, `Latest take in ${p.level}`)}">${sub(p.level) ? "Level " + sub(p.level) : "No level"} <b>${fmtNum(p.students)}</b></button>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
@@ -10992,6 +10995,8 @@
         <label class="ceo-date"><span>From</span><input type="date" value="${R ? R.from : ""}" max="${istToday()}" onchange="ceoRangeDay('from', this.value)" aria-label="From date" /></label>
         <label class="ceo-date"><span>To</span><input type="date" value="${R ? R.to : ""}" max="${istToday()}" onchange="ceoRangeDay('to', this.value)" aria-label="To date" /></label></div>`;
     };
+    /** The masterclass page with no masterclass to show: none yet, or none inside the picked dates. */
+    const mcNoneText = d => (d && d.range ? `No masterclass between ${cDay(d.range.from)} and ${cDay(d.range.to)}. Pick other dates.` : "No masterclass yet.");
     const cLoad = (el, r, what) => { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? `Couldn't load ${esc(what)}: ${esc(r.error.message || "error")}. Reload the page.` : SKEL}</p></section>`; };
     const cOpen = (kind, seg, extra = {}, title = "") => {
       if (!isAdmin()) { showToast("Names and phones are shown to admins.", "error"); return; }
@@ -11284,11 +11289,11 @@
     window.ceoHistMk = m => { ceoS.mk = m; render(); };
     function ceoHistCard() {
       const mk = ceoS.mk === "intl" ? "intl" : "india";
-      const r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`));
-      const head = `<div class="ceo-head" style="margin-top:4px"><div><h2 style="font-size:17px">Every masterclass · Harsh's report</h2><p>Registered, WhatsApp, came, pitch, payments open, paid and ROAS for each one</p></div><div class="ceo-bar" style="margin:0">${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoHistMk")}</div></div>`;
+      const r = need(`ceo:mc:${mk}:${rangeQ()}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.range ? "&" + rangeQ() : ""}`));
+      const head = `<div class="ceo-head" style="margin-top:4px"><div><h2 style="font-size:17px">Every masterclass · Harsh's report</h2><p>Registered, WhatsApp, came, pitch, payments open, paid and ROAS for each one</p></div><div class="ceo-bar" style="margin:0">${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoHistMk")}</div></div>${cDates("All")}`;
       if (!r.data) return head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`;
       const d = r.data, v = d.view;
-      if (!v) return head + `<section class="card"><p class="muted" style="margin:0">No masterclass yet.</p></section>`;
+      if (!v) return head + `<section class="card"><p class="muted" style="margin:0">${mcNoneText(d)}</p></section>`;
       return head + `<div class="ceo-tiles">
             ${cTile(`${cDay(v.day)} show-up`, cP(v.showPct), `${cN(v.came)} came`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
             ${cTile("Stayed to the pitch", cP(v.pitchPct), `${cN(v.heard)} people`, cOpenAttr("mc", "heard", { key: v.key }, `Stayed to the pitch · ${cDay(v.day)}`))}
@@ -11302,7 +11307,7 @@
               return `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${pb(cN(h.registered), "registered", "Registered")}</td><td>${mb(cRs(h.cpl))}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${pb(cP(h.whatsappPct), "registered", "Registered")}</td><td>${pb(cN(h.came), "came", "Came")}</td><td>${pb(cP(h.showPct), "came", "Came")}</td><td>${mb(cRs(h.costPerCame))}</td><td>${pb(cN(h.heard), "heard", "Stayed to the pitch")}</td><td>${pb(cP(h.pitchPct), "heard", "Stayed to the pitch")}</td><td>${h.offer == null ? "—" : pb(cN(h.offer), "offer", "In the room at payments open")}</td><td>${pb(cN(h.paid), "paid", "Bought Silver")}</td><td>${pb(cP(h.paidPct), "paid", "Bought Silver")}</td><td>${mb(cX(h.roas))}</td>${mk === "india" ? `<td>${h.repeat ? `${pb(cN(h.repeat.came), "came", "Came at 8 pm", h.repeat.key)} / ${pb(cN(h.repeat.paid), "paid", "Bought at 8 pm", h.repeat.key)}` : "—"}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></section>`;
     }
     function ceoHistDraw() {
-      const mk = ceoS.mk === "intl" ? "intl" : "india", r = need(`ceo:mc:${mk}:`, () => getJSON(`/api/ceo/masterclass?market=${mk}`)), d = r.data;
+      const mk = ceoS.mk === "intl" ? "intl" : "india", r = need(`ceo:mc:${mk}:${rangeQ()}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.range ? "&" + rangeQ() : ""}`)), d = r.data;
       const hc = document.getElementById("ceo-hist");
       if (!d || !hc || !window.Chart) return;
       if (state.charts.ceoHist) { try { state.charts.ceoHist.destroy(); } catch (_) { /* gone */ } }
@@ -11313,14 +11318,14 @@
     }
     function ceoMcPage(el) {
       const mk = ceoS.mk;
-      const r = need(`ceo:mc:${mk}:${ceoS.mcKey || ""}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.mcKey ? "&key=" + encodeURIComponent(ceoS.mcKey) : ""}`));
+      const r = need(`ceo:mc:${mk}:${ceoS.mcKey || ""}${rangeQ()}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.mcKey ? "&key=" + encodeURIComponent(ceoS.mcKey) : ""}${ceoS.range ? "&" + rangeQ() : ""}`));
       if (!r.data) return cLoad(el, r, "the masterclass");
       if (ceoS.mcTab === "roas" && allowedScreens().includes("masterclass") && isAdmin()) { Object.assign(mcState(), { tab: "roas" }); ceoS.mcTab = "main"; navigate("#/masterclass"); return; }
       const d = r.data, v = d.view, tab = ceoS.mcTab;
       const tabs = [["main", "Latest masterclass"], ["history", "History"], ["roas", "30-day ROAS"], ["attention", "Attention & timeline"], ...(mk === "india" ? [["repeat", "8 pm repeat"]] : [])];
-      const picker = `<select class="select-control" aria-label="Masterclass" onchange="ceoS.mcKey=this.value; render()">${d.keys.map(k => `<option value="${esc(k.key)}" ${v && v.key === k.key ? "selected" : ""}>${cDay(k.day)}</option>`).join("")}</select>`;
+      const picker = d.keys.length ? `<select class="select-control" aria-label="Masterclass" onchange="ceoS.mcKey=this.value; render()">${d.keys.map(k => `<option value="${esc(k.key)}" ${v && v.key === k.key ? "selected" : ""}>${cDay(k.day)}</option>`).join("")}</select>` : "";
       let body = "";
-      if (!v) body = `<section class="card"><p class="muted">No masterclass yet.</p></section>`;
+      if (!v) body = `<section class="card"><p class="muted">${mcNoneText(d)}</p></section>`;
       else if (tab === "main" || tab === "attention" || tab === "repeat" || tab === "history") {
         const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), open = new Date(Date.parse(v.day) + 7 * 864e5).toISOString().slice(0, 10) >= today;
         body = `${open ? `<p class="ceo-warn">Still selling: the 7 days after this masterclass are not over, so Paid and ROAS will still grow.</p>` : ""}
@@ -11365,7 +11370,7 @@
           <section class="ceo-card"><h3>Weekend by weekend</h3><p class="sub">The Ads money card on the Masterclass page has the table and graph for each weekend.</p><a class="btn btn-sm" href="#/masterclass">Open Masterclass › Ads money</a>
           <p class="ceo-note">Each sale counts once, for the latest masterclass the buyer was in during the 7 days before buying. India 11 am and 8 pm share one week of ads.${m?.open?.length ? ` Still selling: ${m.open.map(k => cDay(k.split(":")[1])).join(", ")}.` : ""}</p></section>`;
       }
-      el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass", "Show-up, staying to the pitch, buying, and money back on ads.", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}
+      el.innerHTML = `${ceoListHtml()}${ceoHead("Masterclass", "Show-up, staying to the pitch, buying, and money back on ads.", `${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoMk")}${picker}`)}${cDates("Latest")}
         <nav class="hub-tabs gs-tabs mc-tabs" aria-label="Masterclass pages">${mcAllTabs("c:" + tab, allowedScreens())}</nav>${body}`;
       requestAnimationFrame(() => {
         if (!v) return;

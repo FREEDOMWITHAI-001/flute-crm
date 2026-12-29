@@ -532,9 +532,11 @@ export function levelLabel(raw) {
   return t.replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
 }
 const levelRank = l => { const m = String(l).match(/^(Foundation|L(\d))(?: Level (\d+))?$/); return m ? (m[1] === "Foundation" ? 0 : 1 + Number(m[2])) * 1000 + Number(m[3] || 0) : 99999; };
-export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null, seg = null } = {}) {
+export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null, seg = null, day: pickedDay = null } = {}) {
   const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), nDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
-  const yd = (() => { const y = nDay(dayN(today) - 1); return copyDay && nDay(dayN(copyDay) - 1) < y ? nDay(dayN(copyDay) - 1) : y; })(), yN = dayN(yd);
+  // day = the page's To date (29 Dec date filter): that day vs the 7 days before it, and the 30 days ending on it; else yesterday
+  const picked = /^\d{4}-\d{2}-\d{2}$/.test(String(pickedDay || "")) && Number.isFinite(Date.parse(pickedDay + "T00:00:00Z"));
+  const yd = picked ? pickedDay : (() => { const y = nDay(dayN(today) - 1); return copyDay && nDay(dayN(copyDay) - 1) < y ? nDay(dayN(copyDay) - 1) : y; })(), yN = dayN(yd);
   const istDay = t => Math.floor((t + 330) / 1440);
   const steps = catalog.steps || [], exs = catalog.exercises || [], mods = catalog.modules || [];
   const longEx = new Set(exs.map((x, i) => (/long\s*note/i.test(x.name || "") ? i : -1)).filter(i => i >= 0));
@@ -601,6 +603,6 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     .map(({ i, ...m }) => { const drop = m.pct != null && prev != null ? m.pct - prev : null; if (m.pct != null) prev = m.pct; return { ...m, drop }; });
   const lc = new Map(); for (const lv of lastLevel.values()) lc.set(lv, (lc.get(lv) || 0) + 1);
   const levels = [...lc].sort((a, b) => levelRank(a[0]) - levelRank(b[0]) || a[0].localeCompare(b[0])).map(([level, n]) => ({ level, students: n }));
-  return { yesterday: yd, week: { from: nDay(yN - 7), to: nDay(yN - 1) }, rows, trend, exercises: exRows, usualTakes: meds.length ? meds[Math.floor((meds.length - 1) / 2)] : null,
+  return { yesterday: yd, picked, week: { from: nDay(yN - 7), to: nDay(yN - 1) }, rows, trend, exercises: exRows, usualTakes: meds.length ? meds[Math.floor((meds.length - 1) / 2)] : null,
     needLook: exRows.filter(x => x.needsLook).length, modules, levels, students: byEmail.size };
 }
