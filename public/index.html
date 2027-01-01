@@ -3390,6 +3390,9 @@
     .note-eye.on { color: var(--accent); border-color: var(--accent); }
     body:not(.notes-on) .page-head > p, body:not(.notes-on) .card-subtitle, body:not(.notes-on) .dash-recon, body:not(.notes-on) .bc-note,
     body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
+    /* Sai 1 Jan "looking clumsy, delete unwanted text": the notes added for the 1 Jan review follow the same eye rule */
+    body:not(.notes-on) :is(.lw-missing, .sess-legend) { display: none !important; } /* the retention definition (.dash-def) stays: Kundan F01 */
+    @media (max-width: 640px) { .ceo-note { display: none; } } /* CEO pages have no eye: their footnotes stay on the laptop only */
     /* Sai 21 Dec "clear unwanted text" (UI audit): every page's explanation lines, sums and footnotes behind Notes / the eye */
     body:not(.notes-on) :is(.gs-say, .gs-foot, .mc-foot, .mc-pitchline small, .ret-sum, .ret-comb > .muted, .field-help, .kit-chat-grid .wa-hint, .jr-foot-note, .mc-h small, .gs-graph h3 small, .mc-buyers small) { display: none !important; }
     @media (max-width: 760px) {
@@ -4309,6 +4312,13 @@
     .spend-alert li { position: relative; padding-left: 16px; text-align: left; }
     .spend-alert li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: #D97706; }
     .spend-alert .gs-link { text-align: left; display: inline; padding: 0; min-height: 0; }
+    /* Morning overview and the market / Hackathon / GoSurila cards (Sai 1 Jan photo: "looking clumsy, format like cards"):
+       each number is its own small card, and the grey line under it stops at two lines */
+    .ceo-kv { gap: 8px; }
+    .ceo-kv > div, .ceo-kv > button { background: var(--bg-surface-subtle, #F8F5EF); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+    .ceo-kv > button:not([disabled]):hover { border-color: var(--accent); }
+    .ceo-kv > * > span { font-size: 11.5px; letter-spacing: .02em; }
+    .ceo-kv > * > small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
     @media (max-width: 640px) {
       /* Every switch (dates, types, markets): one line that swipes, like chips in the Stripe / GA apps */
       .gs-seg, .ceo-dates .gs-seg, .fb-seg, .segmented, .sess-chips { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; max-width: 100%; border-radius: 999px !important; justify-content: flex-start !important; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
@@ -4339,6 +4349,9 @@
       .mc-tmin { width: 100%; box-sizing: border-box; height: 42px; }
       .mc-tmin > span { flex: 1 1 auto; white-space: nowrap; }
       .mc-tmin input.select-control { width: 64px !important; }
+      .ceo-kv > div, .ceo-kv > button { padding: 9px 10px; }
+      .ceo-kv b { font-size: 16.5px; }
+      .ceo-card .sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
       /* Page tabs: one line that swipes (they wrapped to two lines, which read as two menus) */
       .hub-tabs.gs-tabs { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; }
       .hub-tabs.gs-tabs::-webkit-scrollbar { display: none; }
@@ -11788,7 +11801,7 @@
           const sc = d.spendCheck; if (!sc) return "";
           if (sc.error) return `<p class="ceo-note">Spend check could not run: ${esc(sc.error)}</p>`;
           const win = `${cDay(sc.days[0])}–${cDay(sc.days[1])}`;
-          if (!sc.alerts.length) return `<div class="spend-ok">✓ Spend check: India and International spend, leads and cost per lead look normal for ${win}, and every source is up to date.</div>`;
+          if (!sc.alerts.length) return ""; // Sai 1 Jan: nothing to look at = nothing shown (the green "all normal" line was noise)
           return `<section class="spend-alert"><b>Spend check · ${sc.alerts.length} thing${sc.alerts.length === 1 ? "" : "s"} to look at</b><ul>${sc.alerts.map(a => `<li>${a.day && (a.market === "india" || a.market === "intl") ? `<button class="gs-link" onclick="${cOpenAttr("break", "days", { from: addDaysUi(a.day, -7), to: a.day, market: a.market }, `${a.market === "intl" ? "International" : "India"} · spend and leads per day up to ${cDay(a.day)}`)}">${esc(cIsoDays(a.text))}</button>` : esc(cIsoDays(a.text))}</li>`).join("")}</ul><small>Each day is compared with the usual day: the 7 days before it. Tap a line for the days.</small></section>`;
         })()}
         <div class="ceo-tiles">
@@ -12878,7 +12891,7 @@
                     </div>
                     <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? `Why suggested: ${esc(sg.reason)}` : `${fmtNum(sg.confidence)}% alike · why suggested: ${esc(rvWhy(sg, item))}`}</div>
                     ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
-                    ${rvCanConfirm(sg) ? "" : `<div class="rv-low">Under ${RV_CONFIRM_MIN}% alike: not enough to confirm in one tap. Check the email and phone, or search below.</div>`}
+                    ${rvCanConfirm(sg) ? "" : `<div class="rv-low" title="Under ${RV_CONFIRM_MIN}% alike: check the email and phone, or search below">Weak match · check before confirming</div>`}
                   </div>
                   ${rvCanConfirm(sg) ? `<button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>`
                     : `<button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="rvLowConfirm(${idx}, ${Number(sg.learnerId)}, ${Number(sg.confidence) || 0})" title="Only after the email or phone shows it is the same person">It is them…</button>`}
@@ -16033,7 +16046,7 @@
     const HOME_AFTER_MS = 30 * 60 * 1000;
     const startsHome = (hash, lastSeen, now, isOpen) => {
       const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
-      if (!parts.length || parts[0] === "overview" || parts.length > 1) return false;
+      if (!parts.length || parts.length > 1) return false; // Sai 1 Jan: a tab left on Hackathon (#/overview) also opens on the home page (Morning overview)
       // Not for the separate modules (Sai 18 Dec: "sometimes the Masterclass tab is not opening" = a refresh threw him out)
       if (["masterclass", "gosurila", "whatsapp", "learners", "kit"].includes(parts[0])) return false;
       return isOpen || !lastSeen || now - lastSeen > HOME_AFTER_MS;

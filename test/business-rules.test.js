@@ -367,7 +367,7 @@ test("RULE opening the app always starts on the Overview; links to one learner/s
   assert.equal(startsHome("#/sessions", recent, now, true), true, "opening the app on Sessions = Overview, even right after using it");
   assert.equal(startsHome("#/lists", 0, now, true), true);
   assert.equal(startsHome("#/learner/12", old, now, true), false, "a link to one learner = stay");
-  assert.equal(startsHome("#/overview", old, now, true), false);
+  assert.equal(startsHome("#/overview", old, now, true), true, "a tab left on Hackathon opens on the Morning overview (Sai 1 Jan)");
   assert.equal(startsHome("#/sessions", recent, now, false), false, "back to an open tab after 5 min = stay");
   assert.equal(startsHome("#/sessions", old, now, false), true, "back to an open tab after 2 hours = Overview");
   // Sai 18 Dec: the separate modules stay where they are (a refresh on Masterclass threw him to the Hackathon Overview)
