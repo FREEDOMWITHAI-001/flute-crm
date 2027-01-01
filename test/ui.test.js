@@ -44,15 +44,10 @@ test("ui: Hackathon menu has Both flutes, Straight Flute and Side Flute, then Cu
   assert.doesNotMatch(script, /\{ id: "learners", label: "Learners", go:/);
 });
 
-test("ui: Coming soon modules are plain, non-clickable items with a 'Coming soon' tag (no Customers among them)", () => {
-  // review 21 Dec (pointer 7): one folded "Coming soon" heading; the items under it are plain, with no pill each
-  const block = script.slice(script.indexOf('<button class="nav-section-title soon-fold"'), script.indexOf('<div class="rail-foot">'));
-  assert.match(block, /<span class="nav-item soon-item" aria-disabled="true"/);
-  assert.doesNotMatch(block, /class="soon-tag"/);
-  assert.doesNotMatch(block.slice(block.indexOf("</button>")), /onclick=/, "only the heading folds; the items do nothing");
-  // Sai 29 Dec: one menu; office groups that a page already covers (Customers, Shop, Money, Support, Marketing) are not repeated
-  assert.match(script, /OFFICE_GROUPS\.filter\(g => !\["customers", "shop", "money", "support", "marketing"\]\.includes\(g\.id\)\)/);
-  assert.match(html, /\.soon-item \.nav-icon, \.soon-item \.nav-label \{ filter: blur/);
+test("ui: no empty 'Coming soon' heading in the menu; pages beyond Harsh's prototype carry a 'new' tag (Kundan review 1 Jan F33)", () => {
+  assert.doesNotMatch(script, /<button class="nav-section-title soon-fold"/);
+  for (const l of ["Customers", "Email \\(Kit\\)", "WhatsApp", "Settings"]) assert.match(script, new RegExp(`<span class="nav-label">${l}</span>\\$\\{NAV_NEW\\}`));
+  assert.match(script, /const NAV_NEW = `<span class="nav-new"/);
 });
 
 test("ui: Call list opens on the first list with people, and every list explains itself in bullets + 'What this tells you'", () => {

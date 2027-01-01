@@ -5,7 +5,7 @@ import { q } from "./db.js";
 import * as store from "./store.js";
 import { CALL_LISTS } from "./model.js";
 import { normEmail, phoneKey } from "./match.js";
-import { gosurilaNow } from "./gosurila.js";
+import { gosurilaNow, exerciseTitle } from "./gosurila.js";
 import * as mc from "./masterclass.js";
 import * as kit from "./kit.js";
 
@@ -121,7 +121,7 @@ export async function personTimeline({ email = "", phone = "" } = {}) {
       const names = [...new Set(vs.map(v => v.name))];
       gsItems.push({ kind: "app", at: vs[0].at, title: names.length === 1 ? `Watched "${names[0]}" on GoSurila` : `Watched ${names.length} GoSurila videos`, detail: names.length > 1 ? names.slice(0, 6).join(" · ") + (names.length > 6 ? " …" : "") : "" });
     }
-    for (const [ei, sc, m] of gsP.e || []) gsItems.push({ kind: "app", at: iso(m), title: `GoSurila evaluation: ${(cat.exercises[ei] || {}).name || "an exercise"}`, detail: sc != null ? `score ${sc}` : "" });
+    for (const [ei, sc, m] of gsP.e || []) gsItems.push({ kind: "app", at: iso(m), title: `GoSurila evaluation: ${exerciseTitle((cat.exercises[ei] || {}).name) || "an exercise"}` /* F16: no upload file names */, detail: sc != null ? `score ${sc}` : "" });
   }
   // WhatsApp (Data container, 21 Dec): every message with this number, ours with sent / delivered / read (from AiSensy)
   const wa = phs.length ? await q(`SELECT m.dir, m.kind, m.body, m.template_name AS template, m.status, m.fail_reason AS fail, m.sent_by_name AS "byName", m.created_at AS at

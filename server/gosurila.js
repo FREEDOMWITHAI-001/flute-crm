@@ -288,7 +288,7 @@ export function gsAnalytics(people, catalog = { steps: [], exercises: [] }, { to
   const window = Array.from({ length: days }, (_, i) => dayOfNum(todayNum - (days - 1 - i)));
   const inWin = new Set(window);
   const stepName = i => catalog.steps[i]?.name || "Unknown video";
-  const exName = i => catalog.exercises[i]?.name || "Unknown exercise";
+  const exName = i => exerciseTitle(catalog.exercises[i]?.name) || "Unknown exercise"; // F16: no file names on screen
   const vPerDay = new Map(window.map(d => [d, { views: 0, viewers: new Set() }]));
   const ePerDay = new Map(window.map(d => [d, { recs: 0, sum: 0, scored: 0 }]));
   const aPerDay = new Map(window.map(d => [d, { people: new Set(), minutes: 0 }]));
@@ -546,6 +546,24 @@ export function levelLabel(raw) {
   if (m) { const g = m[1] === "foundation" ? "Foundation" : m[1].toUpperCase(); return m[2] ? `${g} Level ${Number(m[2])}` : g; }
   return t.replace(/[_-]+/g, " ").replace(/^\w/, c => c.toUpperCase());
 }
+/**
+ * Kundan review 1 Jan F16: some GoSurila exercises have no title, only the upload's file name
+ * ("upload_9_sargam_foundation_level_1_7527af"), and those leaked into the charts. Shown as a readable name instead:
+ * "Sargam (untitled, Foundation Level 1)" - the words of the file name, sargam letters in capitals (SRGM), the leading
+ * order number and the trailing code dropped. withLevel false = "Sargam (untitled)" where a Level column sits beside it.
+ * A real title is returned as it is.
+ */
+export function exerciseTitle(raw, { withLevel = true } = {}) {
+  const s = String(raw ?? "").trim();
+  const m = /^upload_(.+?)(?:_((?:foundation(?:_level_?|_l)?|l\d(?:_level_?)?)(?:_?\d+)?))?(?:_test(?:ing)?)?_[0-9a-f]{5,}$/i.exec(s);
+  if (!m) return s;
+  const words = m[1].split("_").filter(Boolean);
+  if (words.length > 1 && /^l\d$/i.test(words[0])) words.shift(); // a level prefix (l1_10_bhupali...)
+  if (words.length > 1 && /^\d+[a-z]?$/i.test(words[0])) words.shift(); // the order number (9, 4e, 5b); "2 skip", "5 swara" keep theirs
+  const name = words.map(w => (/^[srgmpdn]+$/i.test(w) ? w.toUpperCase() : w.toLowerCase())).join(" ").replace(/^[a-z]/, c => c.toUpperCase());
+  const level = withLevel && m[2] ? levelLabel(m[2]) : null;
+  return `${name} (untitled${level ? `, ${level}` : ""})`;
+}
 const levelRank = l => { const m = String(l).match(/^(Foundation|L(\d))(?: Level (\d+))?$/); return m ? (m[1] === "Foundation" ? 0 : 1 + Number(m[2])) * 1000 + Number(m[3] || 0) : 99999; };
 export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), copyDay = null, seg = null, day: pickedDay = null } = {}) {
   const dayN = d => Math.round(Date.parse(d + "T00:00:00Z") / 864e5), nDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -613,7 +631,7 @@ export function gosurilaAnalytics(byEmail, catalog = {}, { today = todayIst(), c
     takes.sort((a, b) => a - b);
     const median = takes.length ? takes[Math.floor((takes.length - 1) / 2)] : null, tried = m.size;
     const raw = exs[ei]?.name || "Exercise", m0 = /^upload_(.+?)_((?:foundation|l\d)[a-z0-9_]*?)_[0-9a-f]{5,}$/i.exec(raw);
-    return { ei, name: m0 ? m0[1].replace(/_/g, " ") : raw, level: levelLabel(exs[ei]?.level) || (m0 ? levelLabel(m0[2]) : "") || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
+    return { ei, name: exerciseTitle(raw, { withLevel: false }), level: levelLabel(exs[ei]?.level) || (m0 ? levelLabel(m0[2]) : "") || "", tried, reached, median, stuck5: stuck, needsLook: (median != null && median >= 3) || (tried >= 5 && stuck / tried >= 0.25) };
   }).sort((a, b) => Number(b.needsLook) - Number(a.needsLook) || b.tried - a.tried);
   const meds = exRows.map(x => x.median).filter(x => x != null).sort((a, b) => a - b);
   const exIdx = new Map(exs.map((x, i) => [x.id, i]));
