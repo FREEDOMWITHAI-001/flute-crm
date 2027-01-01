@@ -522,7 +522,8 @@ export function createApp() {
     const n = k => (req.query[k] != null && /^\d+$/.test(String(req.query[k])) ? Number(req.query[k]) : null);
     const at = n("at"), from = n("from"), to = n("to");
     if (at == null && (from == null || to == null || to <= from)) return res.status(400).json({ error: "at, or from and to, are required" });
-    const out = await store.roomPeople(req.params.id, { at, from, to });
+    // Kundan review 1 Jan F04: the room chart follows the Region filter, so its people do too
+    const out = await store.roomPeople(req.params.id, { at, from, to, region: trendOpts(req.query).region });
     if (!out) return res.status(404).json({ error: "Session not found" });
     res.json(out);
   }));

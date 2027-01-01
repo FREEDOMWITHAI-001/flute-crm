@@ -525,7 +525,7 @@ export async function sideOriginOf(batchId, opts = {}, withPeople = false) {
   const straightOf = async b => (G().cache.get(`${b.id}:full`)?.ready || await modelFor(b.id, { shallow: true }))?.learners.filter(l => l.phase === "Phase 1") || [];
   const prevStraight = new Map();
   if (prevB) for (const l of await straightOf(prevB)) {
-    prevStraight.set(l.id, { weeksAttended: l.weeksAttended, heldWeeks: l.heldWeeks, weeks: l.weeks.map(w => (w.status === "upcoming" ? null : weekCame(w, c.rules) ? 1 : 0)) });
+    prevStraight.set(l.id, { region: l.region, weeksAttended: l.weeksAttended, heldWeeks: l.heldWeeks, weeks: l.weeks.map(w => (w.status === "upcoming" ? null : weekCame(w, c.rules) ? 1 : 0)) });
   }
   const olderStraight = new Map(); // learnerId -> the latest older Straight group they were paid in
   for (const b of earlier.slice(0, -1)) for (const l of await straightOf(b)) olderStraight.set(l.id, fmtShortDate(b.startDate));
@@ -564,14 +564,14 @@ export async function trendPeople(batchId, opts) {
  * Inside one class (dashboard): who was in the room at minute `at`, or who left between `from` and `to` and did not
  * come back. Minutes are counted from when the room opened, the same as the minute-by-minute chart.
  */
-export async function roomPeople(sessionId, { at = null, from = null, to = null }) {
+export async function roomPeople(sessionId, { at = null, from = null, to = null, region = "All" }) {
   const s = await sessionDetail(sessionId);
   if (!s) return null;
   const c = await loadCommon();
   const byId = new Map(c.learners.map(l => [l.id, l]));
   const inRoom = (p, m) => p.segments.some(g => g.startMin <= m && m < g.endMin);
   const list = s.participants.filter(p => {
-    if (!p.segments.length) return false;
+    if (!p.segments.length || (region !== "All" && p.region !== region)) return false;
     if (at != null) return inRoom(p, at);
     const leftAt = p.segments[p.segments.length - 1].endMin;
     return inRoom(p, from) && leftAt > from && leftAt <= to;
