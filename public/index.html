@@ -4368,6 +4368,50 @@
       .brief-lim li { grid-template-columns: 1fr; }
       .brief-lim li small { grid-column: 1; }
     }
+    /* ===== Kundan review 1 Jan (GoSurila, pages not connected yet, menu, freshness, loading) */
+    /* F11 + F15: one "not connected yet" panel (what is missing, what it will show, what is needed, owner, date) */
+    .need-panel { display: flex; flex-direction: column; gap: 10px; border-left: 3px solid #D97706; }
+    .need-panel .np-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 650; color: var(--text-primary); }
+    .need-panel .np-dot { width: 8px; height: 8px; border-radius: 50%; background: #D97706; flex: none; }
+    .need-panel .np-what { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+    .need-panel .np-shows b { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+    .need-panel .np-shows ul { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+    .need-panel .np-meta { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; margin: 0; }
+    .need-panel .np-meta > div { background: var(--bg-surface-subtle, #F7F3EC); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+    .need-panel .np-meta dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0 0 2px; }
+    .need-panel .np-meta dd { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-primary); overflow-wrap: anywhere; }
+    .np-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--text-muted); }
+    .wa-rows > .need-panel { margin: 12px; box-shadow: none !important; }
+    .ads-early { display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--accent); }
+    .ads-early p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+    /* F25: "Updated 12:05 IST · 46 min ago" with a dot (red = more than a day old or the last read failed) */
+    .fresh { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: help; }
+    .fresh .status-dot { width: 7px; height: 7px; }
+    /* F27: grey rows while a list loads; slow and failed loads say so with Retry */
+    .row-skel { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+    .rs-row { display: grid; grid-template-columns: 2fr 1.4fr 1fr 1fr; gap: 14px; }
+    .rs-row i { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, #EEE9DF 25%, #F7F3EC 50%, #EEE9DF 75%); background-size: 200% 100%; animation: skel 1.2s infinite linear; }
+    .rs-row:nth-child(even) i:first-child { width: 80%; }
+    .load-slow, .load-fail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #FFF7E8; border: 1px solid #F3D9A8; font-size: 13.5px; }
+    .load-fail { background: #FEF3F2; border-color: #F5C2BD; }
+    .load-fail p { margin: 0; }
+    /* F33: pages added beyond Harsh's prototype */
+    .nav-new { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft, #E3F0EA); color: var(--accent-soft-text, #0A4434); line-height: 1.5; }
+    .nav-item .nav-badge ~ .nav-new, .nav-item .nav-new + .nav-badge { margin-left: 6px; }
+    .sidebar.collapsed .nav-new { display: none; }
+    /* F18 + F34 + F17 (GoSurila) */
+    .gs-nodata { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--bg-surface-subtle, #F7F3EC); color: var(--text-secondary); font-size: 13px; }
+    .gsa-total { margin: 2px 0 8px; font-size: 13px; color: var(--text-secondary); }
+    .gsa-events { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--border-subtle); }
+    .gsa-events > span { font-size: 12px; color: var(--text-muted); }
+    .gs-act .gs-chips { margin: 0 0 6px; }
+    @media (max-width: 640px) {
+      .need-panel .np-meta { grid-template-columns: 1fr 1fr; }
+      .need-panel .np-meta .np-need { grid-column: 1 / -1; }
+      .rs-row { grid-template-columns: 2fr 1fr; }
+      .rs-row i:nth-child(n+3) { display: none; }
+      .gs-act th:nth-child(4), .gs-act td:nth-child(4) { display: none; } /* the batch is in the page's Batch box; name, phone, last active fit */
+    }
   </style>
 </head>
 <body>
@@ -4653,7 +4697,8 @@
       personFilter: "all",
       authRequired: false,
       user: null,
-      batchId: null,
+      // Kundan review 1 Jan F13: the Batch and Region picked stay after a reload or a shared link opened again (this browser only)
+      batchId: Number(safeGet("fg_batch")) || null,
       scopeOpen: false,            // phone: Phase & region pickers shown
       hackMenuOpen: safeGet("fg_hack_menu") !== "closed", // Hackathon's Combined / Straight / Side group in the menu
       listHelpOpen: false,         // Call list: "How this list is built" + "What this tells you"
@@ -4662,7 +4707,7 @@
       retPickLimit: 50,
       retCombine: {},              // Retention: weeks picked in "Combine weeks", per flute (week indexes)
       phase: "All",
-      region: "All",
+      region: ["India", "Overseas"].includes(safeGet("fg_region")) ? safeGet("fg_region") : "All",
       theme: "light",              // light only (30 Nov review: no dark mode)
       sidebarCollapsed: false,
       mobileMenuOpen: false,
@@ -4716,7 +4761,7 @@
       overviewSimple: safeGet("fg_ov_view") === "simple",
       overviewDash: !["simple", "detailed"].includes(safeGet("fg_ov_view")),
       overviewBrief: safeGet("fg_ov_view") === "brief",
-      dash: { flute: null, type: "learning", region: "All", show: "both" }, // show stays "both": the # / % switch was removed (7 Dec)
+      dash: { flute: null, type: "learning", region: ["India", "Overseas"].includes(safeGet("fg_region")) ? safeGet("fg_region") : "All", show: "both" }, // show stays "both": the # / % switch was removed (7 Dec)
       dashPick: null, // { week, bucket }: the people behind a weekly-movement number
       overviewDetails: safeGet("fg_overview_details") === "1", // the full numbers and charts under "Show details"
       dismissedAlerts: (() => { try { return new Set(JSON.parse(safeGet("fg_dismissed_alerts") || "[]")); } catch (_) { return new Set(); } })(),
@@ -4780,7 +4825,7 @@
     }
     const getJSON = path => apiFetch("GET", path);
 
-    const store = { data: new Map(), errors: new Map(), pending: new Map(), stale: new Set(), gen: new Map(), epoch: 0 };
+    const store = { data: new Map(), errors: new Map(), pending: new Map(), stale: new Set(), gen: new Map(), epoch: 0, started: new Map() }; // started: when each load began (F27 "taking longer")
 
     /** Returns cached data for `key`, starting a load when missing or stale. */
     function need(key, loader) {
@@ -4795,6 +4840,7 @@
       const epoch = store.epoch;
       store.gen.set(key, gen);
       store.stale.delete(key);
+      store.started.set(key, Date.now());
       const p = Promise.resolve()
         .then(loader)
         .then(
@@ -4847,9 +4893,21 @@
     }
 
     let renderQueued = false;
+    // Kundan review 1 Jan F13 ("the batch dropdown needs a second selection"): every answer that arrives redraws the page
+    // (7 redraws in the first 0.6 s of the Hackathon page, one ~6 s after GoSurila opens), and a redraw while the Batch or
+    // Region dropdown is open threw the open dropdown away with the pick in it. A redraw from data arriving now waits while
+    // one of those dropdowns has focus: until it is picked or left, at most 10 s.
+    const heldSelect = () => { const a = document.activeElement; return a && a.tagName === "SELECT" && a.closest(".page-controls") ? a : null; };
     function scheduleRender() {
       if (renderQueued) return;
       renderQueued = true;
+      const s = heldSelect();
+      if (s) {
+        let done = false, t = null;
+        const go = () => { if (done) return; done = true; clearTimeout(t); s.removeEventListener("change", go); s.removeEventListener("blur", go); setTimeout(() => { renderQueued = false; render(); }, 0); };
+        t = setTimeout(go, 10000); s.addEventListener("change", go); s.addEventListener("blur", go);
+        return;
+      }
       setTimeout(() => { renderQueued = false; render(); }, 0);
     }
 
@@ -5052,6 +5110,49 @@
 
     // review 21 Dec (pointer 6): one loading look everywhere - grey bars, not the word "Loading..."
     const SKEL = `<span class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></span>`;
+    // Kundan review 1 Jan F25: one way to say how fresh the numbers are, on every page (it was "Data as of 46 min ago",
+    // "read 3 hours ago", "last 10 hours ago", "GoSurila data from 1 hour ago"): "Updated 12:05 IST · 46 min ago", the
+    // source named in the tooltip, and a red dot once the source is more than a day old (or its last read failed).
+    const FRESH_STALE_MS = 864e5;
+    const FRESH_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function freshWhen(iso, now = Date.now()) {
+      const t = Date.parse(iso);
+      if (!Number.isFinite(t)) return "";
+      const ist = x => new Date(x + 330 * 60000).toISOString(), a = ist(t), hm = a.slice(11, 16);
+      return a.slice(0, 10) === ist(now).slice(0, 10) ? `${hm} IST` : `${Number(a.slice(8, 10))} ${FRESH_MON[Number(a.slice(5, 7)) - 1]} ${hm} IST`;
+    }
+    const freshText = (iso, now = Date.now()) => (iso && Number.isFinite(Date.parse(iso)) ? `Updated ${freshWhen(iso, now)} · ${relTime(iso)}` : "Not updated yet");
+    const freshStale = (iso, now = Date.now()) => !iso || !Number.isFinite(Date.parse(iso)) || now - Date.parse(iso) > FRESH_STALE_MS;
+    function freshHtml(iso, source, { failed = false, warn = false } = {}) {
+      const stale = freshStale(iso), dot = failed || stale ? "red" : warn ? "amber" : "green";
+      const tip = `Source: ${source}${iso ? ` · last read ${fmtIstDateTime(iso)}` : " · not read yet"}${iso && stale ? " · more than a day old" : ""}${failed ? " · the last read failed" : ""}`;
+      return `<span class="fresh" title="${esc(tip)}"><span class="status-dot ${dot}" aria-hidden="true"></span><span ${iso ? `data-reltime="${esc(iso)}" data-fresh="1"` : ""}>${esc(freshText(iso))}</span></span>`;
+    }
+    // Kundan review 1 Jan F11 + F15: one "not connected yet" panel for every page whose data is not in yet (Email (Kit),
+    // Diamond payments, Finance, Support, Creative engine, WhatsApp), like the "what's needed" panel in Harsh's prototype:
+    // what is missing, what the page shows once connected, what is needed, who owns it and when it lands.
+    // Owner or date not agreed yet = "to be agreed" (never a made-up name or date).
+    const TBA = "To be agreed";
+    function needPanel({ title, missing, shows = [], showsTitle = "Once connected, this page shows", needed = "", owner = "", when = "", actions = "" }) {
+      return `<section class="card need-panel" role="status">
+        <h3 class="np-h"><span class="np-dot" aria-hidden="true"></span>${esc(title)}</h3>
+        <p class="np-what">${esc(missing)}</p>
+        ${shows.length ? `<div class="np-shows"><b>${esc(showsTitle)}</b><ul>${shows.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        <dl class="np-meta">${needed ? `<div class="np-need"><dt>What is needed</dt><dd>${esc(needed)}</dd></div>` : ""}<div><dt>Owner</dt><dd>${esc(owner || TBA)}</dd></div><div><dt>Date</dt><dd>${esc(when || TBA)}</dd></div></dl>
+        ${actions ? `<div class="np-acts">${actions}</div>` : ""}
+      </section>`;
+    }
+    // Kundan review 1 Jan F27: a list that is loading shows grey rows (not the words "Loading the people…"); after 10 s it
+    // says "Taking longer than usual" with Retry, and a load that failed says so with Retry (before, it waited for ever).
+    const LOAD_SLOW_MS = 10000, loadTimers = new Set();
+    function loadRowsHtml(key, r, what = "the people", rows = 6) {
+      if (r.error) return `<div class="load-fail" role="alert"><p><b>Couldn't load ${esc(what)}.</b> ${esc((r.error && r.error.message) || "")}</p><button class="btn btn-sm" onclick="retryLoad('${esc(key)}')">Retry</button></div>`;
+      const t0 = store.started.get(key) || Date.now(), slow = Date.now() - t0 >= LOAD_SLOW_MS;
+      if (!slow && !loadTimers.has(key)) { loadTimers.add(key); setTimeout(() => { loadTimers.delete(key); if (store.pending.has(key)) scheduleRender(); }, LOAD_SLOW_MS - (Date.now() - t0) + 50); }
+      return `${slow ? `<div class="load-slow" role="status"><span>Taking longer than usual to load ${esc(what)}.</span><button class="btn btn-sm" onclick="retryLoad('${esc(key)}')">Retry</button></div>` : ""}
+        <div class="row-skel" role="status" aria-label="Loading ${esc(what)}">${Array.from({ length: rows }, () => `<div class="rs-row"><i></i><i></i><i></i><i></i></div>`).join("")}</div>`;
+    }
+    window.retryLoad = key => { store.errors.delete(key); store.pending.delete(key); store.started.delete(key); render(); };
     function exportCSV(filename, headers, rows) {
       if (!isAdmin()) { showToast("Only an admin can export lists.", "error"); return; }
       logExport("csv", filename, rows.length);
@@ -9145,15 +9246,30 @@
     const kitUrl = path => path + (rangeQ() ? "?" + rangeQ() : "");
     function renderKit(el) {
       const r = need(kitKey(), () => getJSON(kitUrl("/api/kit")));
-      if (!r.data) { el.innerHTML = `<section class="card"><p class="muted" style="margin:0;">${r.error ? "Couldn't load Kit. Reload the page." : SKEL}</p></section>`; return; }
+      // Kundan review 1 Jan F11: the page showed its title and nothing else when Kit was not in (no key on that server, the key
+      // refused, or never read). Each case now says what is missing, what the page will show, what to do next and who owns it.
+      const kitShows = ["How many people get our emails, and how many opened or clicked", "Did the people who opened the reminder come to the masterclass", "Kit tags that are wrong (bought but still tagged Missed, and the like)", "Each person's emails, opened or not"];
+      const kitPanel = (missing, needed, actions = "", title = "Email (Kit) is not connected yet") => needPanel({ title, missing, shows: kitShows, needed, actions });
+      if (!r.data) {
+        if (r.error && r.error.status === 404) { el.innerHTML = kitPanel("Kit is not connected to this copy of the CRM yet, so email numbers are not shown.", "The Kit API key on this server (read only: the CRM never changes anything in Kit)."); return; }
+        el.innerHTML = r.error ? needPanel({ title: "Email (Kit) could not load", missing: `The Kit numbers could not load: ${(r.error && r.error.message) || "error"}.`, needed: "Try again; if it keeps failing, check the Kit key in Settings › Data and sync.", actions: `<button class="btn btn-sm" onclick="retryLoad('${esc(kitKey())}')">Retry</button>` }) : `<section class="card"><p class="muted" style="margin:0;">${SKEL}</p></section>`;
+        return;
+      }
       const d = r.data, st = kitState();
       clearTimeout(kitPollTimer);
       if (d.syncing) kitPollTimer = setTimeout(() => { if (getRoute().screen === "kit") invalidate("kit", "kitemails", "kitcheck"); }, 15000);
-      if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">Kit is not connected</h2><p class="muted" style="margin:0;">Add the Kit API key as KIT_API_KEY in the server settings (.env) and restart. The CRM only reads from Kit.</p></section>`; return; }
+      if (!d.configured) { el.innerHTML = kitPanel("Kit is not connected yet, so email numbers are not shown.", "The Kit API key (KIT_API_KEY) in the server settings, then a restart. The CRM only reads from Kit."); return; }
       const s = d.state || {}, lastAt = [s.opens, s.emails, s.people].map(x => x && x.done_at).filter(Boolean).sort().pop();
       const err = Object.values(s).find(x => x && x.error);
-      const status = kitStatusHtml = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `Read from Kit <b>${esc(relTime(lastAt))}</b> · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
-      if (!d.synced) { el.innerHTML = `<section class="card">${status}</section>`; return; }
+      const status = kitStatusHtml = `<div class="gs-status">${d.syncing ? `<b>Reading Kit…</b> This page fills in by itself.` : lastAt ? `${freshHtml(lastAt, "Kit (email), read only", { failed: !!err })} · nothing is changed in Kit` : "Not read from Kit yet."}${err ? ` · <span class="bad">Last try failed: ${esc(err.error)}</span>` : ""}${isAdmin() && !d.syncing ? ` <button class="gs-link" onclick="kitSync()">Get new from Kit</button>` : ""}</div>`;
+      if (!d.synced) {
+        el.innerHTML = d.syncing ? `<section class="card">${status}${SKEL}</section>`
+          : kitPanel(err ? `Kit is connected, but reading it failed (${err.error}), so email numbers are not shown.` : "Kit is connected but has not been read yet, so email numbers are not shown.",
+            err ? "A Kit key that Kit accepts (read only). The last try was refused." : "One read from Kit (about 5 minutes; the page fills in by itself).",
+            isAdmin() ? `<button class="btn btn-sm btn-primary" onclick="kitSync()">Read from Kit now</button>` : "An admin can start the first read.",
+            err ? "Email (Kit) could not be read" : "Email (Kit) has not been read yet");
+        return;
+      }
       const tabs = KIT_TABS.filter(([id]) => (id !== "people" && id !== "send") || isAdmin());
       if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0][0];
       const keep = { list: el.querySelector(".kit-chat-grid .wa-rows")?.scrollTop, msgs: el.querySelector("#kit-msgs")?.scrollTop, chat: el.querySelector("#kit-msgs")?.dataset.id };
@@ -10452,7 +10568,8 @@
       const sd = MC_DIMS.some(x => x[0] === st.srcDim) ? st.srcDim : "source", sdL = MC_DIMS.find(x => x[0] === sd)[1];
       const sources = Object.keys(mcSum(st.key ? st.key.split(",").map(rowOf).filter(Boolean) : P.cur).by[sd]).sort();
       const pickSrc = `<label class="gs-f" title="${esc(sdL)}"><span>${esc(sdL)}</span><select class="select-control" aria-label="${esc(sdL)}" onchange="mcPickSrc(this.value)"><option value="">Any ${esc(sdL.toLowerCase())}</option>${sources.map(s => `<option ${st.src === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>`;
-      if (!r.data) return `<section class="card"><div class="gs-filters">${st.key ? pickMc : ""}${pickSrc}</div><p class="muted" style="margin:8px 0 0;">${r.error ? esc(r.error.message) : "Loading the people…"}</p></section>`;
+      // F27 (Kundan review 1 Jan): grey rows while the people load, "Taking longer than usual · Retry" after 10 s, Retry on a failure
+      if (!r.data) return `<section class="card"><div class="gs-filters">${st.key ? pickMc : ""}${pickSrc}</div>${loadRowsHtml(`masterclass:${keys.join(",")}`, r, "the people")}</section>`;
       const people = r.data.days.flatMap(x => x.people.map(p => ({ ...p, day: x.day, market: (x.key || "").split(":")[0] })));
       const inSrc = people.filter(p => !st.src || p[sd] === st.src).filter(p => { const chs = mcSrcChannels(); return !chs || chs.includes(mcChannel(p.source)); });
       const SORTS = { name: p => String(p.name || "").toLowerCase(), minutes: p => (p.joined ? p.minutes : p.laterMin ?? -1), came: p => p.firstJoin || "", bought: p => p.paidOn || "" };
@@ -10590,7 +10707,9 @@
     // Which sheet tabs were read, and when (Admins can read them again when the Google connection is set up)
     function mcSheetsHtml(d) {
       const rows = d.sheets || [];
-      return `<details class="mc-sheets"><summary>Sheets read: ${fmtNum(rows.length)} tabs${rows.length ? ` · last ${esc(relTime(rows.map(r => r.syncedAt).filter(Boolean).sort().pop()))}` : ""}${rows.some(r => r.error) ? ` · <span class="bad">${fmtNum(rows.filter(r => r.error).length)} failed</span>` : ""}</summary>
+      // F25 (Kundan review 1 Jan): the same "Updated 12:05 IST · 46 min ago" as every page (was "last 10 hours ago")
+      const last = rows.map(r => r.syncedAt).filter(Boolean).sort().pop();
+      return `<details class="mc-sheets"><summary>Lead sheets: ${fmtNum(rows.length)} tabs${rows.length ? ` · ${freshHtml(last, `Google Sheets (${rows.map(r => r.label).join(", ")})`, { failed: rows.some(r => r.error) })}` : ""}${rows.some(r => r.error) ? ` · <span class="bad">${fmtNum(rows.filter(r => r.error).length)} failed</span>` : ""}</summary>
         <table class="data-table"><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${fmtNum(r.rows)} rows</td><td>${r.syncedAt ? esc(relTime(r.syncedAt)) : "–"}</td><td>${r.error ? `<span class="bad">${esc(r.error)}</span>` : ""}</td></tr>`).join("")}</tbody></table>
         <p class="mc-foot">${d.sheetsConnected ? `Read straight from Google every day (read-only).${isAdmin() ? ` <button class="gs-link" onclick="mcSheetsSync()">Read the sheets now</button>` : ""}` : "Not connected to Google yet: these were loaded by hand. Connecting a read-only Google service account makes the CRM read them every day."}</p></details>`;
     }
@@ -10746,7 +10865,7 @@
       clearTimeout(gsPollTimer);
       if (d.loading) gsPollTimer = setTimeout(() => { if (getRoute().screen === "gosurila") invalidate("gosurila"); }, 15000);
       if (!d.configured) { el.innerHTML = `<section class="card"><h2 class="card-title" style="margin:0 0 6px;">GoSurila is not connected</h2><p class="muted" style="margin:0;">Add the read-only key as GOSURILA_API_KEY in the server settings (.env) and restart.</p></section>`; return; }
-      const status = `<div class="gs-status">${d.at ? `GoSurila data from <b>${esc(relTime(d.at))}</b>${d.loading ? (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000 ? ` · <span class="bad">a fresh copy is taking long</span>` : ` · <span class="spinner" aria-hidden="true"></span> getting a fresh copy`) : ""}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && (!d.loading || (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000)) ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
+      const status = `<div class="gs-status">${d.at ? `${freshHtml(d.at, `GoSurila app (read-only copy${d.refreshMinutes ? `, read again every ${d.refreshMinutes} min` : ""})`, { failed: !!d.error })}${d.loading ? (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000 ? ` · <span class="bad">a fresh copy is taking long</span>` : ` · <span class="spinner" aria-hidden="true"></span> getting a fresh copy`) : ""}` : d.loading ? "<b>Getting the data from GoSurila…</b> This happens once (about 1 minute); after that the saved copy shows at once. This page fills in by itself." : "No GoSurila data yet."}${d.error ? ` · <span class="bad">Last try failed: ${esc(d.error)}${d.at ? " (showing the earlier copy)" : ""}</span>` : ""}${isAdmin() && (!d.loading || (d.startedAt && Date.now() - Date.parse(d.startedAt) > 60_000)) ? ` <button class="gs-link" onclick="gsRefresh()">Refresh now</button>` : ""}</div>`;
       if (!d.flutes) { el.innerHTML = `<section class="card">${status}</section>`; return; }
       const st = gsState();
       const f = gsFluteData(d, st.flute);
@@ -10758,12 +10877,24 @@
         <nav class="hub-tabs gs-tabs" aria-label="GoSurila">
           ${GS_TABS.map(([id, l]) => `<button class="hub-tab ${st.tab === id ? "on" : ""}" ${st.tab === id ? 'aria-current="page"' : ""} onclick="gsTab('${id}')">${esc(l)}</button>`).join("")}
         </nav>`;
+      if (st.tab !== "analytics") html += gsNoDataNote(d, st.flute);
       html += ({ analytics: gsAnalyticsHtml, summary: gsSummaryHtml, people: gsPeopleHtml, videos: gsVideosHtml, evals: gsEvalsHtml, activity: gsActivityHtml }[st.tab] || gsSummaryHtml)(d, f);
       el.innerHTML = html;
       // On phones the chips swipe sideways: keep the chosen one in view after a redraw
       const onChip = el.querySelector(".gs-chips .gs-chip.on");
       if (onChip && onChip.parentElement.scrollWidth > onChip.parentElement.clientWidth) onChip.parentElement.scrollLeft = onChip.offsetLeft - onChip.parentElement.offsetLeft - 14;
       if (st.tab === "analytics") gsDrawAnalytics(d); else gsDrawCharts(d, f);
+    }
+    /**
+     * Kundan review 1 Jan F18: say once, above the graphs, when a flute has nothing in GoSurila for this batch and region
+     * (its bars are left out of the graphs): no paid learners of that flute here, or paid learners with no sign-in, video or take.
+     */
+    const gsFluteEmpty = fl => !fl || !fl.counts || !fl.counts.paid ? "nobody" : !(fl.counts.activated || fl.analytics?.videos?.views || fl.analytics?.evaluations?.recordings) ? "nodata" : "";
+    function gsNoDataNote(d, pick) {
+      const rows = GS_FLUTES.filter(([k]) => pick === "both" || pick === k).map(([k, l]) => [l, gsFluteEmpty(d.flutes[k])]).filter(([, e]) => e);
+      if (!rows.length) return "";
+      const reg = state.region && state.region !== "All" ? ` (${state.region})` : "";
+      return `<p class="gs-nodata" role="status">${rows.map(([l, e]) => e === "nobody" ? `No ${esc(l)} learners in this batch${esc(reg)}, so ${esc(l)} is not in the graphs.` : `${esc(l)} learners have no GoSurila data yet in this batch${esc(reg)}: none signed in, watched or recorded, so ${esc(l)} is not in the graphs.`).join(" ")}</p>`;
     }
     // Big number tiles; each opens its people
     const gsTiles = tiles => `<div class="gs-tiles">${tiles.map(([label, value, sub, filter]) => `
@@ -10914,8 +11045,41 @@
         ])}
         ${gsCard("Active learners per day", "Last 28 days: people who opened GoSurila, watched or recorded. Tap a day to see them.", "gs-c-aday")}
         ${gsCard("Minutes in the app per day", "Last 28 days, all learners together.", "gs-c-amin")}
-        <div class="gs-chips"><button class="gs-chip" onclick="gsOpen('inactive7')">${esc(gsFilterOf("inactive7")[0])}</button><button class="gs-chip" onclick="gsOpen('not_activated')">Never signed in</button></div>`;
+        ${gsActListHtml(d, f)}`;
     }
+    /**
+     * Kundan review 1 Jan F17: the two tabs at the foot of Activity ("Signed in, then stopped (7+ days)", "Never signed in")
+     * opened nothing where they sat. Each now shows its list right here: name, phone, last active, batch, with a count,
+     * CSV and a link to the same people in People to help (the same tests as its chips, so the counts match).
+     */
+    const GS_ACT_LISTS = [["inactive7", "Signed in, then stopped (7+ days)"], ["not_activated", "Never signed in"]];
+    function gsActListHtml(d, f) {
+      const st = gsState(), k = GS_ACT_LISTS.some(([x]) => x === st.actList) ? st.actList : "inactive7";
+      const people = f.people || [], n = Object.fromEntries(GS_ACT_LISTS.map(([x]) => [x, people.filter(gsFilterOf(x, d)[1]).length]));
+      const tabs = `<div class="gs-chips" role="tablist" aria-label="Who to call">${GS_ACT_LISTS.map(([x, l]) => `<button class="gs-chip ${k === x ? "on" : ""}" role="tab" aria-selected="${k === x}" onclick="gsActList('${x}')">${esc(l)}${f.people ? ` <b>${fmtNum(n[x])}</b>` : ""}</button>`).join("")}</div>`;
+      if (!canNames() || !f.people) return `<section class="card gs-act">${tabs}<p class="muted" style="margin:8px 0 0;">Names and phones are shown to admins and the calling team.</p></section>`;
+      const list = people.filter(gsFilterOf(k, d)[1]).sort((a, b) => (b.daysSince ?? -1) - (a.daysSince ?? -1) || String(a.name).localeCompare(String(b.name)));
+      const page = pg("gsact", list, 50), boot = store.data.get("bootstrap"), b = ((boot && boot.batches) || []).find(x => x.id === state.batchId), batch = b ? batchOptionLabel(b) : "";
+      return `<section class="card gs-act" id="pg-gsact">${tabs}
+        <div class="gs-listhead"><b>${esc(GS_ACT_LISTS.find(([x]) => x === k)[1])}</b> · ${fmtNum(list.length)} ${list.length === 1 ? "person" : "people"}<p class="gs-note">${esc(gsFilterOf(k, d)[2])}</p></div>
+        ${list.length ? `<div class="gs-tools">${isAdmin() ? `<button class="btn btn-sm" onclick="gsActExport()">${iconSvg("download", 14)} CSV (${fmtNum(list.length)})</button>` : ""}<button class="gs-link" onclick="gsOpen('${k}')">Open in People to help</button></div>
+        <div class="table-wrap"><table class="data-table gs-table"><thead><tr><th>Name</th><th>Phone</th><th>Last active</th><th>Batch</th></tr></thead>
+          <tbody>${page.rows.map(p => `<tr class="gs-row" onclick="if(!event.target.closest('a,button')){${whoGo(p, p.learnerId)}}" title="Open ${esc(p.name || "this learner")}">
+            <td class="gs-c-name"><a href="${whoHref(p, p.learnerId)}">${esc(p.name || "–")}</a><small class="gs-sub">${esc(p.email || "")}</small></td>
+            <td class="gs-c-ph">${/\d/.test(p.phone || "") ? `<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a>` : esc(p.phone || "–")}</td>
+            <td data-l="Last active">${esc(gsAgo(p.daysSince))}</td><td data-l="Batch">${esc(batch)}</td></tr>`).join("")}</tbody></table></div>
+        ${pager("gsact", list.length, page, 50)}`
+        : `<p class="muted" style="margin:8px 0 0;">Nobody here: ${k === "inactive7" ? "everyone who signed in has used GoSurila in the last 7 days" : "every paid learner here has signed in to GoSurila"}.</p>`}</section>`;
+    }
+    window.gsActList = k => { gsState().actList = k; pgReset("gsact"); render(); };
+    window.gsActExport = () => {
+      const d = store.data.get(`gosurila:${state.batchId}:${state.region}${rangeQ()}`), s = gsState(), k = s.actList || "inactive7";
+      const f = d && d.flutes && gsFluteData(d, s.flute);
+      if (!f || !f.people) return;
+      const boot = store.data.get("bootstrap"), b = ((boot && boot.batches) || []).find(x => x.id === state.batchId), batch = b ? batchOptionLabel(b) : "";
+      exportCSV(`gosurila-${s.flute}-${k === "inactive7" ? "stopped-7-days" : "never-signed-in"}-batch-${state.batchId}.csv`, ["Name", "Phone", "Email", "Last active", "Batch"],
+        f.people.filter(gsFilterOf(k, d)[1]).map(p => [p.name, p.phone, p.email, p.lastActive || gsAgo(p.daysSince), batch]));
+    };
     // Numbers written at the end of each bar, so nobody has to read the axis
     const gsBarLabels = fmt => ({ id: "gsBarLabels", afterDatasetsDraw(chart) {
       const ctx = chart.ctx, horiz = chart.options.indexAxis === "y";
@@ -10928,6 +11092,21 @@
       ctx.restore();
     } });
     /**
+     * "Where students are" (F34, Kundan review 1 Jan): the course levels (Foundation, L0, L1, L2 …) as one bar each with
+     * their parts, and the one-off courses ("Christmas special", "Raga bageshri") apart as events, not levels.
+     * Each student is in one part (their latest take or video), so the parts add up to the bar and the bars + events to placed.all.
+     */
+    function gsLevelGroups(levels) {
+      const groups = [], events = [];
+      for (const x of levels || []) {
+        const m = String(x.level || "").match(/^(Foundation|L\d)\b/), list = m ? groups : events, g = m ? m[1] : String(x.level || "Other");
+        let G = list.find(y => y.g === g); if (!G) list.push(G = { g, n: 0, parts: [] });
+        G.n += x.students; G.parts.push(x);
+      }
+      const sum = a => a.reduce((t, G) => t + G.n, 0), lv = sum(groups), ev = sum(events);
+      return { groups, events, placed: { levels: lv, events: ev, all: lv + ev } };
+    }
+    /**
      * Analytics, laid out like Harsh's GoSurila panel (his video, 27 Dec): yesterday vs an average day last week, the last 30
      * days, where students are, each module's 5-star completion with the drops, and the exercises that need a look.
      * Every GoSurila student (the whole app), not only this batch.
@@ -10938,10 +11117,11 @@
       const st = gsState();
       const fmt = (k, v) => (v == null ? "—" : k === "session" || k === "perDay" ? `${(Math.round(v * 10) / 10).toFixed(1)} min` : k === "score" ? `${Math.round(v)}%` : fmtNum(Math.round(v)));
       const chg = (y, w) => { if (y == null || !w) return ""; const p = Math.round(((y - w) / w) * 100); return `<span class="gsa-chg ${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%</span>`; };
-      const group = lv => (String(lv || "").match(/^(Foundation|L\d)/) || [, lv || "Other"])[1];
       const sub = lv => (String(lv || "").match(/Level (\d+)$/) || [, ""])[1];
       // where students are: one bar per group (Foundation, L0, L1, L2, others), its levels as chips
-      const groups = []; for (const x of a.levels) { const g = group(x.level); let G = groups.find(y => y.g === g); if (!G) groups.push(G = { g, n: 0, parts: [] }); G.n += x.students; G.parts.push(x); }
+      // Kundan review 1 Jan F34: one-off courses ("Christmas special", "Raga bageshri") are not levels: listed apart, under the
+      // levels; each part is named ("Level 2", "No level number" = modules marked only "Foundation"), the total said once
+      const { groups, events, placed } = gsLevelGroups(a.levels);
       const maxG = Math.max(1, ...groups.map(x => x.n));
       // modules by level: a summary row per level; pick a level to see its modules; "stuck" = the drops
       const lvls = [...new Set(a.modules.map(m => m.level))];
@@ -10970,9 +11150,10 @@
         })()}
         <div class="gsa-two">
           ${gsCard(a.picked ? `30 days up to ${fmtDate(a.yesterday)}` : "Last 30 days", "Active learners and evaluations each day. Hover a day for the numbers, tap it for the people.", "gsa-trend", 260)}
-          <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p>
+          <section class="card"><h3 class="card-title" style="font-size:15px;margin:0 0 2px;">Where students are</h3><p class="gs-say">Level of each student's latest take (or video).</p><p class="gsa-total">${placed.all ? `<b>${go(fmtNum(placed.all), "level:" + [...groups, ...events].flatMap(G => G.parts.map(p => p.level)).join("|"), "Placed in a level or a special course")}</b> students, each counted once${events.length ? `: ${fmtNum(placed.levels)} in a level, ${fmtNum(placed.events)} in a special course` : ""}.` : ""}</p>
             ${groups.map(G => `<div class="gsa-g"><div class="gsa-gh"><b>${esc(G.g)}</b><i><b style="width:${Math.round((G.n / maxG) * 100)}%"></b></i><em>${go(fmtNum(G.n), "level:" + G.parts.map(p => p.level).join("|"), `Latest take in ${G.g}`)}</em></div>
-              ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<button class="gsa-chipbtn" onclick="${cOpenAttr("gsa", "level:" + p.level, {}, `Latest take in ${p.level}`)}">${sub(p.level) ? "Level " + sub(p.level) : "No level"} <b>${fmtNum(p.students)}</b></button>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
+              ${G.parts.length > 1 || sub(G.parts[0].level) ? `<div class="gsa-chips">${G.parts.map(p => `<button class="gsa-chipbtn" title="${esc(sub(p.level) ? p.level : `Modules marked only "${G.g}", with no level number`)}" onclick="${cOpenAttr("gsa", "level:" + p.level, {}, `Latest take in ${p.level}`)}">${sub(p.level) ? "Level " + sub(p.level) : "No level number"} <b>${fmtNum(p.students)}</b></button>`).join("")}</div>` : ""}</div>`).join("") || '<p class="muted">No levels yet.</p>'}
+            ${events.length ? `<div class="gsa-events"><span>Special courses and events (not levels)</span><div class="gsa-chips">${events.map(G => `<button class="gsa-chipbtn" onclick="${cOpenAttr("gsa", "level:" + G.parts.map(p => p.level).join("|"), {}, `Latest take in ${G.g}`)}">${esc(G.g)} <b>${fmtNum(G.n)}</b></button>`).join("")}</div></div>` : ""}
           </section>
         </div>
         <section class="card">
@@ -11006,8 +11187,10 @@
       if (typeof Chart === "undefined") return;
       const grid = getCssVar("--chart-grid"), tick = getCssVar("--chart-tick");
       const st = gsState(), both = st.flute === "both";
-      // Series: in "Both flutes" one bar per flute (Straight blue, Side orange); for one flute, that flute's colour
-      const series = (pick) => both ? GS_FLUTES.filter(([k]) => d.flutes[k]).map(([k, l]) => ({ label: l, flute: k, data: pick(d.flutes[k]), color: k === "side" ? GS_ORANGE : GS_BLUE }))
+      // Series: in "Both flutes" one bar per flute (Straight blue, Side orange); for one flute, that flute's colour.
+      // Kundan review 1 Jan F18: a flute with no rows in a chart is left out (its legend said "Side Flute" over no bars);
+      // the page says once why (gsNoDataNote)
+      const series = (pick) => both ? GS_FLUTES.filter(([k]) => d.flutes[k]).map(([k, l]) => ({ label: l, flute: k, data: pick(d.flutes[k]), color: k === "side" ? GS_ORANGE : GS_BLUE })).filter((s, i, all) => s.data.some(v => v) || (i === 0 && !all.some(x => x.data.some(v => v))))
         : [{ label: st.flute === "side" ? "Side Flute" : "Straight Flute", flute: st.flute, data: pick(f), color: st.flute === "side" ? GS_ORANGE : GS_BLUE }];
       // Open the people after Chart.js has finished its click (destroying a chart inside its own click throws)
       const open = id => setTimeout(() => window.gsOpen(id), 0);
@@ -11018,7 +11201,7 @@
           type: "bar", plugins: labelsOn ? [gsBarLabels((ds, i) => (ds.data[i] == null ? "" : pct ? `${ds.data[i]}%` : fmtNum(ds.data[i])))] : [],
           data: { labels, datasets: sets.map(s => ({ label: s.label, data: s.data, backgroundColor: s.colors || s.color, borderRadius: 4, borderSkipped: "start", barPercentage: 0.85, categoryPercentage: sets.length > 1 ? 0.7 : 0.8 })) },
           options: { indexAxis: horizontal ? "y" : "x", responsive: true, maintainAspectRatio: false, layout: { padding: horizontal ? { right: 44 } : { top: labelsOn ? 18 : 0 } },
-            plugins: { legend: { display: sets.length > 1, position: "bottom", labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
+            plugins: { legend: { display: sets.length > 1 || (both && !!sets[0]?.flute), position: "bottom", /* F18: one flute left in "Both flutes" still names its colour */ labels: { color: tick, boxWidth: 12, font: { size: 12 } } },
               tooltip: { callbacks: { label: x => `${x.dataset.label}: ${pct ? x.raw + "%" : fmtNum(x.raw)}`, footer: () => (onPick ? "Tap to see the people" : "") } } },
             scales: horizontal
               ? { x: { beginAtZero: true, display: false, max: pct ? 100 : undefined }, y: { grid: { display: false }, ticks: { color: tick, font: { size: window.innerWidth < 640 ? 11 : 12 }, callback(v) { const s = this.getLabelForValue(v), m = window.innerWidth < 640 ? 18 : 28; return s.length > m ? s.slice(0, m - 1) + "…" : s; } } } } // phone: shorter names so they are not cut on the left
@@ -11077,7 +11260,7 @@
         invalidate("gosurila");
       },
       gsExport() {
-        const d = store.data.get(`gosurila:${state.batchId}:${state.region}`), s = gsState();
+        const d = store.data.get(`gosurila:${state.batchId}:${state.region}${rangeQ()}`), s = gsState(); // same key as the page (a date range picked made the CSV do nothing)
         const f = d && d.flutes && gsFluteData(d, s.flute);
         if (!f || !f.people) return;
         const stageWord = Object.fromEntries(d.stages || []);
@@ -11628,6 +11811,7 @@
       const r = need(`ceo:diamond:${mk}:${rq}`, () => getJSON(`/api/ceo/diamond${qs ? "?" + qs : ""}`));
       if (!r.data) return cLoad(el, r, "Diamond");
       const d = r.data, last = d.showcases.at(-1) || null, R = d.range, rl = R ? `${cDay(R.from)}–${cDay(R.to)}` : "";
+      const noBuy = d.showcases.every(s => s.bought == null); // F15: no dated Diamond payments yet -> the shared "not connected yet" panel
       el.innerHTML = `${ceoListHtml()}${ceoHead("Diamond growth", "Showcase show-up and sales, and who to invite next", cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], mk, "ceoDmMk"))}
         ${cDates("All showcases")}
         ${R ? `<p class="ceo-note" style="margin:0 0 10px">Showcases from ${rl}${last ? ` · the boxes show the last one in these dates (${cDay(last.day)})` : ""}. "Who should be invited?" is for now (the last ${cN(d.seeding?.days)} days), not these dates.</p>` : ""}
@@ -11635,7 +11819,7 @@
           ${cTile(`Registered${last ? " · " + cDay(last.day) : ""}`, cN(last?.registered), last ? esc(last.topic) : "no showcase found", last ? cOpenAttr("show", "registered", { uuid: last.uuid }, `Registered for the showcase · ${cDay(last.day)}`) : "")}
           ${cTile("Came", cN(last?.came), `${cP(last?.showPct)} show-up`, last ? cOpenAttr("show", "came", { uuid: last.uuid }, `Came to the showcase · ${cDay(last.day)}`) : "")}
           ${cTile("Came, not Diamond yet", cN(last?.notDiamond), "came to this showcase, not a paid Diamond member", last ? cOpenAttr("show", "notdiamond", { uuid: last.uuid }, `Came, not Diamond yet · ${cDay(last.day)}`) : "")}
-          ${cTile("Paid Diamond", cN(last?.bought), "needs dated Diamond payments or deposits")}
+          ${cTile("Paid Diamond", cN(last?.bought), noBuy ? "not connected yet · see below" : "bought Diamond after this showcase")}
         </div>
         <div class="ceo-grid2">
           <section class="ceo-card"><h3>Who should be invited?</h3><p class="sub">${R ? "Now · " : ""}Active Silver learners by how many Hackathon sessions they had. Tap a number for the people.</p>${seedTable(d.seeding, mk)}</section>
@@ -11644,7 +11828,10 @@
             <tbody>${[...d.showcases].reverse().map(s => { const b = (txt, seg, t) => `<button class="num" onclick="${cOpenAttr("show", seg, { uuid: s.uuid }, `${t} · ${cDay(s.day)}`)}">${txt}</button>`;
               return `<tr title="${esc(s.topic)}"><td>${cDay(s.day)}</td><td>${b(cN(s.registered), "registered", "Registered for the showcase")}</td><td>${b(cN(s.came), "came", "Came to the showcase")}</td><td>${b(cP(s.showPct), "came", "Came to the showcase")}</td><td>${b(cN(s.notDiamond), "notdiamond", "Came, not Diamond yet")}</td><td>${cN(s.bought)}</td></tr>`; }).join("") || `<tr><td colspan="6">${R ? "No showcase in these dates." : "No showcase found."}</td></tr>`}</tbody></table></div>
             <p class="ceo-note">Came, not Diamond yet = came to that showcase (1+ min) and is not a paid Diamond member in TagMango today (by email or phone). The showcase pitch time is not set yet, so "reached the pitch" is not shown. Diamond bought is "—": TagMango gives one date per person (their first payment), not the day they bought Diamond, and the deposits are not in Razorpay / Cashfree or the sales sheets. Send where Diamond payments are recorded and this fills in.</p></section>
-        </div>`;
+        </div>
+        ${noBuy ? needPanel({ title: "Diamond payments are not connected yet", missing: "Paid Diamond and Diamond bought show \"—\": we have no dated Diamond payments, so we cannot say who bought Diamond after a showcase.",
+          shows: ["Paid Diamond after each showcase, and the share of those who came", "Who came to a showcase and bought Diamond, as a list"],
+          needed: "Where Diamond payments or deposits are recorded, with the day of each payment (TagMango gives only each person's first payment day; the deposits are not in Razorpay / Cashfree or the sales sheets)." }) : ""}`;
     }
     window.ceoOppMk = v => { ceoS.oppMk = v; render(); };
     window.ceoOppDays = v => { ceoS.oppDays = Number(v); render(); };
@@ -11754,6 +11941,11 @@
       el.innerHTML = `${ceoHead("Advertising manager", "Meta ads from account to single ad, and the Silver buyers who came from each", `${cSeg([["", "Overall"], ["india", "India"], ["intl", "International"]], ceoS.adsMk, "ceoAdsMk")}
           `)}
         ${cDates("This month", RANGE_PRESETS.filter(([k]) => k !== "mtd"))}
+        ${(() => { // Kundan review 1 Jan: on 1 Jan "this month" opened near-empty with no word of why
+          const dom = Number(istToday().slice(8, 10));
+          return !R && (dom <= 3 || !d.total.spend) ? `<section class="card ads-early" role="status"><p><b>${esc(cMonth(month))} has ${dom === 1 ? "only 1 day" : `only ${dom} days`} so far</b>, so ${d.total.spend ? "the numbers below are still small" : "there is no Meta spend to show yet"}. To see a full picture:</p>
+            <div class="np-acts"><button class="btn btn-sm" onclick="ceoRange('lm')">Last month</button><button class="btn btn-sm" onclick="ceoRange('7')">Last 7 days</button></div></section>` : "";
+        })()}
         <div class="ceo-tiles">
           ${cTile("Meta spend", cRs(d.total.spend), perL)}
           ${cTile("Meta leads", cN(d.total.leads), "Meta's own count")}
@@ -11775,7 +11967,11 @@
       const url = r.data.creativeUrl;
       el.innerHTML = `${ceoHead("Creative engine", "Your Masterclass Ad Studio, for new ad ideas", url ? `<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Open Ad Studio ↗</a>` : "")}
         ${url ? `<section class="ceo-card"><p class="sub">If the studio does not show below (some sites refuse to open inside another page), use Open Ad Studio.</p><iframe src="${esc(url)}" title="Ad Studio" style="width:100%;height:70vh;border:1px solid var(--border-subtle);border-radius:8px" referrerpolicy="no-referrer"></iframe></section>`
-          : `<section class="ceo-card"><h3>Ad Studio link not set</h3><p class="sub">${isAdmin() ? `Add the studio's link in <a href="#/ceo/admin">Admin & permissions</a>.` : "An admin adds the studio's link."}</p></section>`}`;
+          // F15 (Kundan review 1 Jan): the shared "not connected yet" panel (was a bare "Ad Studio link not set")
+          : needPanel({ title: "Creative engine is not connected yet", missing: "The Masterclass Ad Studio link is not set, so the studio cannot open here.",
+              shows: ["Your Masterclass Ad Studio inside this page, for new ad ideas", "An Open Ad Studio button for sites that refuse to open inside another page"],
+              needed: "The Ad Studio's web link, added by an admin in Admin & permissions.",
+              actions: isAdmin() ? `<a class="btn btn-sm" href="#/ceo/admin">Add the link in Admin & permissions</a>` : "" })}`;
     }
     const SOON = {
       dispatch: ["Flute dispatch", "Flutes shipped, delivered, stuck and the vendor bills", ["Flutes shipped (units), India and International", "Delivered vs still on the road, by age (0–7, 8–15, 16–30, 31+ days)", "Each vendor: parcels, bills, on time"], "Needs the dispatch tool's data (export or read access)."],
@@ -11805,7 +12001,7 @@
       const ex = { ...dx, market: mk }, per0 = `${cDay(d.from)}–${cDay(d.to)}`;
       const o = (seg, title) => cOpenAttr("disp", seg, ex, title);
       const nb = (v, seg, title) => `<button class="num" onclick="${o(seg, title)}">${cN(v)}</button>`;
-      const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `read ${esc(relTime(d.syncedAt))} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one parcel; a Combo (straight + side) is 2 flutes. Tap any number for its orders, and a name for that person's journey.</p>`;
+      const status = `<p class="ceo-note" style="margin:0 0 10px">From the FWAI CRM <b>Flute Delivery</b> pipeline (the vendor dashboard's orders) · ${d.syncedAt ? `${freshHtml(d.syncedAt, "FWAI CRM, Flute Delivery pipeline", { failed: !!d.error })} · ${cN(d.total)} orders` : "not read yet"}${d.error ? ` · <span class="bad">${esc(d.error)}</span>` : ""}${isAdmin() ? ` · <button class="gs-link" onclick="ceoDispSync()">Sync now</button>` : ""}. One order = one parcel; a Combo (straight + side) is 2 flutes. Tap any number for its orders, and a name for that person's journey.</p>`;
       if (!d.syncedAt) { el.innerHTML = `${head}${status}<section class="card"><p class="muted" style="margin:0">${d.connected ? "Tap <b>Sync now</b> to read the orders (read only)." : "The dispatch keys are not set on this server."}</p></section>`; return; }
       const row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
       const mkN = m => (m === "india" ? "India" : "International");
@@ -11856,8 +12052,8 @@
     window.ceoDispTab = v => { ceoS.dispTab = v; render(); };
     function ceoSoonPage(el, page) {
       const [title, sub, items, need_] = SOON[page.id];
-      el.innerHTML = `${ceoHead(title, esc(sub))}<section class="ceo-card ceo-soon"><h3>Not connected yet</h3><p class="sub">No numbers are shown until the real data is connected (nothing is made up).</p>
-        <b style="font-size:13px">What this page will show</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul><p class="ceo-note">${esc(need_)}</p></section>`;
+      // F15 (Kundan review 1 Jan): the same "not connected yet" panel as every page without its data, with owner and date
+      el.innerHTML = `${ceoHead(title, esc(sub))}${needPanel({ title: `${title} is not connected yet`, missing: "No numbers are shown until the real data is connected (nothing is made up).", shows: items, needed: need_.replace(/^Needs (\w)/, (_, c) => c.toUpperCase()) })}`;
     }
 
     // ---------------------------------------------------------------- 15. Implementation brief (Kundan review 1 Jan F35)
@@ -13374,7 +13570,10 @@
       } else if (waS.listErr) {
         rows.innerHTML = `<div class="wa-note" role="alert"><p>The WhatsApp chats could not load. ${esc(waS.listErr.message || "")}</p><button class="btn btn-sm" onclick="waS.listErr=null; waS.list=null; waPaint(); waLoadList()">Retry</button></div>`;
       } else if (!L.counts.all) {
-        rows.innerHTML = `<div class="wa-note"><p style="font-weight:600;color:var(--text-primary);margin:0 0 6px;">No WhatsApp chats yet</p><p style="margin:0;">Chats start when someone messages your WhatsApp number or you message a learner.</p></div>`;
+        // F15 (Kundan review 1 Jan): the shared "not connected yet" panel, with what is needed, owner and date
+        rows.innerHTML = needPanel({ title: "No WhatsApp chats yet", missing: "Chats start when someone messages your WhatsApp number or you message a learner.",
+          shows: ["Every chat with a learner, newest first", "Who is waiting for a reply, and for how long"], showsTitle: "Once chats come in, this page shows",
+          needed: "AiSensy sending the messages it receives to this CRM (its webhook set to this server)." });
       } else if (!L.threads.length) {
         rows.innerHTML = `<div class="wa-note">Nothing here with this filter.</div>`;
       } else {
@@ -13695,6 +13894,9 @@
       if (Math.abs(sc.scrollTop - snap.scrollY) > 1) sc.scrollTop = snap.scrollY;
     }
 
+    // Kundan review 1 Jan F33: pages that are additions to Harsh's prototype carry a small "new" tag in the menu, so the
+    // comparison with his format is plain (Customers, Email (Kit), WhatsApp, Settings)
+    const NAV_NEW = `<span class="nav-new" title="Not in Harsh's prototype: added in this CRM">new</span>`;
     function renderShell(boot, screen) {
       const allowed = allowedScreens();
       const visibleNav = NAV_ITEMS.filter(item => allowed.includes(item.id));
@@ -13707,11 +13909,12 @@
       // Amber once the last good sync is older than two sync intervals (data on screen may be out of date)
       const interval = Number((sources.find(s => s.intervalMinutes) || {}).intervalMinutes) || 60;
       const isStale = !!lastIso && Date.now() - Date.parse(lastIso) > 2 * interval * 60000;
-      const dot = anyFailed ? "red" : (anyWarn || !lastIso || isStale ? "amber" : "green");
+      // F25 (Kundan review 1 Jan): red once the data is more than a day old, like every page's "Updated" line
+      const dot = anyFailed || freshStale(lastIso) ? "red" : (anyWarn || !lastIso || isStale ? "amber" : "green");
       const unmatched = isAdmin() ? Number(boot.unmatchedCount) || 0 : 0;
       const u = state.user || {};
       const canSync = allowed.includes("sync");
-      const syncLabel = lastIso ? `Data as of ${relTime(lastIso)}` : "Not synced yet";
+      const syncLabel = lastIso ? freshText(lastIso) : "Not synced yet"; // F25: "Updated 12:05 IST · 46 min ago" (was "Data as of 46 min ago")
 
       const hackOn = screen !== "soon" && !OWN_SCREENS.includes(screen) && !isSettingsScreen(screen);
       const setOn = isSettingsScreen(screen);
@@ -13731,10 +13934,10 @@
             </a>
             <div class="ab-end">
               ${canSync
-                ? `<button class="sync-chip" onclick="navigate('#/sync')" title="${esc(lastIso ? fmtIstDateTime(lastIso) + (isStale ? " · older than usual, numbers may be out of date" : "") : "No successful sync yet")} · View Sync & Alerts">`
-                : `<span class="sync-chip" title="${esc(lastIso ? fmtIstDateTime(lastIso) + (isStale ? " · older than usual, numbers may be out of date" : "") : "No successful sync yet")}">`}
+                ? `<button class="sync-chip" onclick="navigate('#/sync')" title="${esc(`Source: ${sources.map(s => s.name).join(", ") || "the sync"} · `)}${esc(lastIso ? fmtIstDateTime(lastIso) + (isStale ? " · older than usual, numbers may be out of date" : "") : "No successful sync yet")} · View Sync & Alerts">`
+                : `<span class="sync-chip" title="${esc(`Source: ${sources.map(s => s.name).join(", ") || "the sync"} · `)}${esc(lastIso ? fmtIstDateTime(lastIso) + (isStale ? " · older than usual, numbers may be out of date" : "") : "No successful sync yet")}">`}
                 <span class="status-dot ${dot}" aria-hidden="true"></span>
-                <span ${lastIso ? `data-reltime="${esc(lastIso)}" data-prefix="Data as of "` : ""}>${esc(syncLabel)}</span>
+                <span ${lastIso ? `data-reltime="${esc(lastIso)}" data-fresh="1"` : ""}>${esc(syncLabel)}</span>
               ${canSync ? `</button>` : `</span>`}
               <div class="user-menu-wrap">
                 <button class="user-trigger" onclick="toggleUserMenu()" aria-haspopup="true" aria-expanded="${state.userMenuOpen}" aria-label="Account menu">
@@ -13802,17 +14005,17 @@
                     ${allowed.includes("learners") ? `
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
                         <span class="nav-icon">${iconSvg("users", 18)}</span>
-                        <span class="nav-label">Customers</span>
+                        <span class="nav-label">Customers</span>${NAV_NEW}
                       </a>` : ""}
                     ${allowed.includes("kit") ? `
                       <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
                         <span class="nav-icon">${iconSvg("inbox", 18)}</span>
-                        <span class="nav-label">Email (Kit)</span>
+                        <span class="nav-label">Email (Kit)</span>${NAV_NEW}
                       </a>` : ""}
                     ${allowed.includes("whatsapp") ? `
                       <a href="#/whatsapp" class="nav-item ${screen === "whatsapp" ? "active" : ""}" ${screen === "whatsapp" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="WhatsApp: messages people send us, and our replies">
                         <span class="nav-icon">${iconSvg("message", 18)}</span>
-                        <span class="nav-label">WhatsApp</span>
+                        <span class="nav-label">WhatsApp</span>${NAV_NEW}
                         <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
                       </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Operations</div><nav class="nav-list">${items}</nav>` : ""; })()}
@@ -13821,22 +14024,13 @@
                     ${allowed.includes("settings") || allowed.includes("sync") ? `
                       <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
                         <span class="nav-icon">${iconSvg("settings", 18)}</span>
-                        <span class="nav-label">Settings</span>
+                        <span class="nav-label">Settings</span>${NAV_NEW}
                       </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Configuration</div><nav class="nav-list">${items}</nav>` : ""; })()}
                 </div>
-                ${(() => {
-                  // Coming soon: only the office groups no page above covers (Shop = Flute dispatch, Money = Finance, Support = Support desk)
-                  const office = allowed.includes("soon") ? OFFICE_GROUPS.filter(g => !["customers", "shop", "money", "support", "marketing"].includes(g.id)) : [];
-                  if (!office.length) return "";
-                  return `<div class="soon-groups">
-                    <button class="nav-section-title soon-fold" onclick="state.soonOpen = !state.soonOpen; render()" aria-expanded="${!!state.soonOpen}">Coming soon <span aria-hidden="true">${state.soonOpen ? "▾" : "▸"}</span></button>
-                    ${state.soonOpen ? office.map(g => `
-                      <span class="nav-item soon-item" aria-disabled="true" title="${esc(g.label)}: coming soon">
-                        <span class="nav-icon">${iconSvg(g.icon, 16)}</span>
-                        <span class="nav-label">${esc(g.label)}</span>
-                      </span>`).join("") : ""}
-                  </div>`; })()}
+                ${"" /* Kundan review 1 Jan F33: the folded "Coming soon" heading at the foot of the menu read as an empty section
+                  (a promise with nothing behind it, and no dates agreed), so it is gone. The pages that are not connected yet
+                  (Finance & bills, Support desk) are in the menu and say what they need, who owns it and when. */}
               </div>
               <div class="rail-foot">
                 <button class="nav-item" onclick="toggleSidebar()" aria-label="${state.sidebarCollapsed ? "Show menu" : "Hide menu"}" title="${state.sidebarCollapsed ? "Show menu" : "Hide menu"}">
@@ -14277,7 +14471,7 @@
       },
       toggleScope() { state.scopeOpen = !state.scopeOpen; render(); },
       changeBatch(id) {
-        state.batchId = Number(id);
+        state.batchId = Number(id); safeSet("fg_batch", String(state.batchId)); // F13: kept after a reload
         state.learnersFilter.selected.clear();
         state.learnersLimit = LEARNER_PAGE;
         state.listsLimit = LIST_PAGE;
@@ -14343,7 +14537,7 @@
         const stay = screen === "gosurila" && p !== "All";
         if (screen === "soon" || (OWN_SCREENS.includes(screen) && !stay)) navigate("#/overview"); else render();
       },
-      changeRegion(r) { state.region = r; state.dash = { ...state.dash, region: r }; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
+      changeRegion(r) { state.region = r; safeSet("fg_region", r); state.dash = { ...state.dash, region: r }; state.learnersLimit = LEARNER_PAGE; state.listsLimit = LIST_PAGE; render(); },
       // Paid learners -> the Learners page for this batch, with every filter cleared so the count matches
       openNeverCame() {
         state.learnersFilter = { search: "", status: "never_came", regular: "All", missedTwice: "All", sortKey: "name", sortDir: "asc", selected: new Set() };
@@ -14360,7 +14554,7 @@
       setOverviewSimple(on) { state.overviewBrief = false; state.overviewDash = false; state.overviewSimple = !!on; safeSet("fg_ov_view", on ? "simple" : "detailed"); render(); },
       setOverviewDash() { state.overviewBrief = false; state.overviewDash = true; safeSet("fg_ov_view", "dash"); render(); },
       setOverviewBrief() { state.overviewBrief = true; state.overviewDash = true; safeSet("fg_ov_view", "brief"); render(); },
-      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; if (key === "type" || key === "flute") { state.dashConcType = null; state.dashConcId = null; } state.dashPick = null; render(); },
+      setDash(key, val) { state.dash = { ...state.dash, [key]: val }; if (key === "region") state.region = val; if (key === "region") safeSet("fg_region", val); if (key === "type" || key === "flute") { state.dashConcType = null; state.dashConcId = null; } state.dashPick = null; render(); },
       // The people behind a number: a week's movement bucket, an engagement level, or "joined N classes"
       pickDash(batchId, week, bucket) { showDashPick({ batchId, week, bucket }); },
       pickDashLevel(level) { showDashPick({ batchId: state.batchId, level }); },
@@ -15527,7 +15721,7 @@
       document.querySelectorAll("[data-reltime]").forEach(elx => {
         const iso = elx.getAttribute("data-reltime");
         if (!iso) return;
-        elx.textContent = (elx.getAttribute("data-prefix") || "") + relTime(iso);
+        elx.textContent = elx.hasAttribute("data-fresh") ? freshText(iso) : (elx.getAttribute("data-prefix") || "") + relTime(iso);
       });
     }, 60_000);
 

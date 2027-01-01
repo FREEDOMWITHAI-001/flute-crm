@@ -13,7 +13,7 @@ import { weekday } from "./time.js";
 import { SLOTS, CALL_LISTS, DEFAULT_RULES } from "./model.js";
 import { aiRoutes } from "./ai-routes.js";
 import * as nudge from "./nudge.js";
-import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured, gosurilaAnalytics } from "./gosurila.js";
+import { gosurilaNow, gosurilaReport, GS_STAGES, gosurilaConfigured, gosurilaAnalytics, exerciseTitle } from "./gosurila.js";
 import * as wa from "./whatsapp.js";
 import * as mc from "./masterclass.js";
 import * as sheets from "./sheets.js";
@@ -315,7 +315,7 @@ export function createApp() {
     const gsDay = isDay(gsFrom) && isDay(gsTo) && gsFrom <= gsTo ? gsTo : null;
     out.analytics = gosurilaAnalytics(g.data.byEmail, g.data.catalog || {}, { copyDay: g.at ? new Date(Date.parse(g.at) + 330 * 60000).toISOString().slice(0, 10) : null, day: gsDay });
     // Names only (videos, exercises), for the labels of what a click opened
-    out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: x.name })) };
+    out.catalog = { steps: (g.data.catalog?.steps || []).map(x => ({ name: x.name })), exercises: (g.data.catalog?.exercises || []).map(x => ({ name: exerciseTitle(x.name) })) }; // F16 (Kundan review 1 Jan): readable names, not upload file names
     res.json(out);
   }));
 
