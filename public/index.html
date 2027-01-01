@@ -4323,6 +4323,51 @@
       /* Tables that swipe: a soft edge says there is more to the right */
       .table-wrap.can-scroll:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
     }
+    /* ===== Implementation brief (Kundan review 1 Jan F35): text tables that wrap, cards on a phone, the freshness dot */
+    .brief-card { margin-bottom: 12px; }
+    .brief-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.45; table-layout: fixed; }
+    .brief-table th { text-align: left; font-weight: 600; color: var(--text-muted); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); }
+    .brief-table td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); overflow-wrap: anywhere; }
+    .brief-table tr:last-child td { border-bottom: 0; }
+    .brief-table td.brief-name { color: var(--text-primary); font-weight: 600; }
+    .brief-metrics th:nth-child(1) { width: 14%; } .brief-metrics th:nth-child(2) { width: 15%; } .brief-metrics th:nth-child(3) { width: 30%; }
+    .brief-metrics th:nth-child(4) { width: 14%; } .brief-metrics th:nth-child(5) { width: 15%; } .brief-metrics th:nth-child(6) { width: 12%; }
+    .brief-table:not(.brief-metrics) th:nth-child(1) { width: 18%; } .brief-table:not(.brief-metrics) th:nth-child(2) { width: 30%; } .brief-table:not(.brief-metrics) th:nth-child(3) { width: 20%; }
+    .brief-sub { margin-top: 4px; font-size: 12.5px; }
+    .brief-err { margin-top: 3px; font-size: 12px; color: var(--red, #B91C1C); }
+    .brief-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #16A34A; }
+    .brief-dot.bad { background: #DC2626; }
+    .brief-dot.once { background: #A8A29E; }
+    .brief-jobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .brief-jobs > div { background: var(--bg-subtle, rgba(0,0,0,.025)); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+    .brief-jobs .brief-jl { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .brief-count { font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+    .brief-checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .brief-checks li { border: 1px solid var(--border-subtle); border-radius: 12px; padding: 10px 12px; }
+    .brief-checks li.on { background: rgba(22, 163, 74, .06); border-color: rgba(22, 163, 74, .35); }
+    .brief-checks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 13.5px; }
+    .brief-checks input { margin-top: 3px; width: 17px; height: 17px; flex: 0 0 auto; accent-color: #16A34A; }
+    .brief-l { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+    .brief-l i { font-style: normal; font-weight: 600; color: var(--text-muted); margin-right: 6px; }
+    .brief-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .brief-lim { list-style: none; margin: 0; padding: 0; }
+    .brief-lim li { display: grid; grid-template-columns: 160px 1fr; gap: 2px 12px; padding: 9px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; line-height: 1.45; }
+    .brief-lim li:last-child { border-bottom: 0; }
+    .brief-lim li span { color: var(--text-secondary); }
+    .brief-lim li small { grid-column: 2; color: var(--text-muted); font-size: 11.5px; }
+    @media (max-width: 1100px) { .brief-grid, .brief-checks { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) {
+      .brief-jobs { grid-template-columns: 1fr; }
+      .brief-table, .brief-table tbody { display: block; }
+      .brief-table thead { display: none; }
+      .brief-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+      .brief-table tr:last-child { border-bottom: 0; }
+      .brief-table td { display: block; padding: 2px 0; border: 0; }
+      .brief-table td.brief-name { font-size: 14.5px; padding-bottom: 4px; }
+      .brief-table td:not(.brief-name)::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
+      .brief-lim li { grid-template-columns: 1fr; }
+      .brief-lim li small { grid-column: 1; }
+    }
   </style>
 </head>
 <body>
@@ -11055,6 +11100,7 @@
       { id: "dispatch", page: "ceo-dispatch", label: "Flute dispatch", icon: "credit" },
       { id: "finance", page: "ceo-finance", label: "Finance & bills", icon: "credit" },
       { id: "support", page: "ceo-support", label: "Support desk", icon: "message" },
+      { id: "brief", page: "ceo-brief", label: "Implementation brief", icon: "list" }, // Kundan review 1 Jan F35: Harsh's fifteenth section
       { id: "admin", page: null, label: "Admin & permissions", icon: "settings", admin: true }
     ];
     const ceoCan = p => (p.admin ? isAdmin() : !userPages() || userPages().includes(p.page) || (isAdmin() && !userPages()));
@@ -11245,7 +11291,7 @@
       if (!page || !ceoCan(page)) { el.innerHTML = renderForbiddenCard(); return; }
       if (ceoS.list && ceoS.list.page !== id) ceoS.list = null; // a list belongs to the page it was opened on
       const fn = { "": ceoOverviewPage, marketing: ceoMarketingPage, masterclass: ceoMcPage, diamond: ceoDiamondPage, opportunities: ceoOppPage, simulator: ceoSimPage,
-        ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoDispatchPage, finance: ceoSoonPage, support: ceoSoonPage, admin: ceoAdminPage }[id];
+        ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoDispatchPage, finance: ceoSoonPage, support: ceoSoonPage, brief: ceoBriefPage, admin: ceoAdminPage }[id];
       fn(el, page);
     }
     const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
@@ -11808,6 +11854,168 @@
       const [title, sub, items, need_] = SOON[page.id];
       el.innerHTML = `${ceoHead(title, esc(sub))}<section class="ceo-card ceo-soon"><h3>Not connected yet</h3><p class="sub">No numbers are shown until the real data is connected (nothing is made up).</p>
         <b style="font-size:13px">What this page will show</b><ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul><p class="ceo-note">${esc(need_)}</p></section>`;
+    }
+
+    // ---------------------------------------------------------------- 15. Implementation brief (Kundan review 1 Jan F35)
+    // Harsh's fifteenth section: what each headline number means (formula, source, window, screen), where every source comes
+    // from and when it was last read (/api/ceo/brief, read only), a checklist for the review, and what is not connected.
+    // Every definition below is written from the code that makes the number (server/ceo.js, masterclass.js, payments.js,
+    // model.js, trends.js, dispatch.js, gosurila.js); change the code, change the line here.
+    const briefS = { tab: "metrics" };
+    window.briefTab = t => { briefS.tab = t; render(); };
+    const BRIEF_CHECK_KEY = "fg-brief-checks-v1"; // ticks live in this browser only (nothing is saved on the server)
+    const briefTicks = () => { try { return JSON.parse(localStorage.getItem(BRIEF_CHECK_KEY) || "{}") || {}; } catch { return {}; } };
+    window.briefTick = (id, on) => { const t = briefTicks(); if (on) t[id] = new Date().toISOString(); else delete t[id]; try { localStorage.setItem(BRIEF_CHECK_KEY, JSON.stringify(t)); } catch { /* private window: ticks just don't stay */ } render(); };
+    window.briefTickReset = () => { try { localStorage.removeItem(BRIEF_CHECK_KEY); } catch { /* ignore */ } render(); };
+    /** One headline number per row: [name, what it means, how it is worked out, from, window, shown on]. s = live settings. */
+    function briefMetrics(s) {
+      const v = (s && s.valuePerSale) || {}, mr = minRule();
+      return [
+        ["Ads and money", [
+          ["Ad spend", "Money spent on ads.", "Meta (Facebook / Instagram) spend + Google / YouTube spend, added per day. A day inside what a source has read with no row is ₹0.", "Meta: Meta's own numbers for each ad account (the International account = International). Google: Suyash's GA Sheet and GA-int tabs.", "1st of the month up to the last full day (yesterday, or the last day every source has, whichever is earlier), against the same days last month. Year to date: 1 Jan onward; days before our Meta copy starts use the Facebook spend Suyash typed in Daily Stats.", "Morning overview, Marketing & spends"],
+          ["Leads", "People who signed up from the ads, as Suyash counts them.", "Facebook leads + YouTube leads for each day.", "Suyash's Daily Stats sheet (India) and Daily Stats - International.", "Same as Ad spend.", "Morning overview, Marketing & spends"],
+          ["Cost per lead (CPL)", "What one lead cost.", "Spend ÷ leads, each added up first (never an average of daily CPLs). Blended = India + International together. The Advertising manager divides Meta spend by Meta's own lead count instead.", "Meta, Google sheet, Daily Stats.", "Same as Ad spend.", "Morning overview, Marketing & spends, Advertising manager"],
+          ["30-day ROAS (blended)", "Silver money back for every ₹1 on ads.", "Real Silver money of the buyers of the masterclasses ÷ Meta + Google spend of their ad weeks. Each buyer once; their money = their first sheet sale above ₹0 within 7 days of the class ($ × 85, € × 90), else their Razorpay / Cashfree Silver payment. A buyer with no amount anywhere adds ₹0 (never guessed). A masterclass with no spend read is left out.", "Sales sheets (L1 Sales tabs), Razorpay, Cashfree, Meta, Google sheet, Zoom.", "Masterclasses held today and the 29 days before (or the dates picked). Ad week = the day after the previous masterclass of the same market up to its day; India 11 am and its 8 pm share one.", "Morning overview (30-day ROAS tile)"],
+          ["ROAS India / International", "The same ROAS for one market.", "India: 11 am + 8 pm buyers' Silver money ÷ India ad spend. International: its buyers ÷ the International ad account + GA-int.", "As above.", "As above.", "Morning overview (market cards, 30-day ROAS)"],
+          ["Latest masterclass ROAS", "What the latest masterclass brought back on its own ad week.", `Buyers of that class × value per sale (India ${cRs(v.india)}, International ${cRs(v.intl)}, set in Admin & permissions) ÷ Meta + Google spend of its ad week. India counts the 11 am class only; "Revised ROAS" on the Masterclass page adds the 8 pm buyers. A fixed value per sale, not real money, so it is not the same as the 30-day ROAS.`, "Zoom, sales sheets, TagMango, Meta, Google sheet.", "One masterclass; says \"still selling\" until 7 days after it.", "Morning overview (market cards), Masterclass › One masterclass, ROAS simulator (\"actual\")"],
+          ["Ads money ROAS", "₹ back for every ₹1 on the team's Masterclass page.", "The same real-money rule as the 30-day ROAS. Source switch: All = every buyer ÷ (Meta + Google); Meta only = buyers from Facebook / Instagram ads ÷ Meta; Google only = buyers from YouTube / Google ads ÷ Google.", "As the 30-day ROAS.", "The period picked on that page (Last 30 days first).", "Masterclass › Ads money (Admins)"],
+          ["Advertising manager ROAS", "ROAS of one campaign, ad set or ad.", "Silver buyers whose sign-up row in the lead sheets carries that ad's ID (masterclasses in the period or the 7 days after) × value per sale ÷ that row's Meta spend.", "Meta, lead sheets, sales sheets.", "This month, or the dates picked.", "Advertising manager"]
+        ]],
+        ["Masterclass", [
+          ["Registered", "Signed up for the Zoom webinar.", "Zoom registrants, one person across their emails and phones.", "Zoom webinar registrants.", "One masterclass.", "Masterclass"],
+          ["Came", "Joined the masterclass Zoom.", "Joined at any time; one person = one row across devices and rejoins (by email and phone). Hosts, Zoom presenter logins and note-taker bots are left out. People who came without registering count here, so came + missed can be more than registered.", "Zoom webinar participants.", "One masterclass.", "Masterclass, Morning overview"],
+          ["Show-up %", "How many of the sign-ups came.", "Came ÷ registered.", "Zoom.", "One masterclass.", "Masterclass, Morning overview"],
+          ["Pitch %", "How many heard the Silver pitch.", "In the room at minute 65 after the fixed start (India 11:00, 8 pm repeat 20:00, International 20:30 IST; gaps up to 10 min are bridged) ÷ came.", "Zoom join and leave times.", "One masterclass.", "Masterclass, Morning overview"],
+          ["Came → paid", "How many who came bought Silver.", "Paid ÷ came. Paid = bought Silver on the class day or up to 7 days after (a sale above ₹0 in the sales sheet, or a TagMango Silver purchase), matched by email or phone only, never by name. Bought before the class = \"already a customer\", not counted. Refunds never count.", "Sales sheets, TagMango, Zoom.", "Class day + 7 days.", "Masterclass, Morning overview"]
+        ]],
+        ["Hackathon", [
+          ["Came (Hackathon)", "Joined a Hackathon Zoom class.", `${mr}+ minute in that class (Harsh's rule, Setup › Rules). Everyone who joined counts, paid or not, matched to a learner or not.`, "Zoom meetings of the batch.", "One class.", "Hackathon › Overview"],
+          ["Class % on the Hackathon cards", "This week against the first week of the same class.", "Came this week ÷ came in the first week of the same class (same flute, class type and region). Everyone who joined counts, so it goes above 100% when more people join than in week 1.", "Zoom.", "Latest week that ran vs the first week.", "Hackathon › Overview cards, Morning overview"],
+          ["Week-by-week table (Overview)", "Who came each week, and who stayed.", "Came = everyone who joined that class type (Sunday Learning first). In the hackathon-by-hackathon table, % = against week 1 of the same class. In \"Who stayed, who left\", stayed = came this week and the week before, and kept % = stayed ÷ last week's came.", "Zoom.", "The batch's 7 weeks of that flute.", "Hackathon › Overview"],
+          ["Retention (Overview flute card)", "Of those who started, how many are still coming.", `Of the paid learners (refunds out) who came in the flute's first week (week 1 Straight, week 8 Side; any class, ${mr}+ min), how many came in the latest week (any class). "Sunday only" = the same with the Sunday class. Straight and Side are never added.`, "Zoom + TagMango paid learners.", "First week of the flute vs the latest week.", "Hackathon › Overview (Still coming since week 1)"],
+          ["Retention (Retention tab)", "Each week, how many paid learners came.", `Paid learners of the flute who came to any class that week (${mr}+ min) ÷ the flute's paid learners (paid = 100%). A different base from the Overview card (paid, not week 1), so the two numbers differ.`, "Zoom + TagMango paid learners.", "Each week of the flute.", "Hackathon › Retention"],
+          ["Sessions %", "Share of the flute's paid learners at one class.", `Paid learners of that flute who came (${mr}+ min) ÷ the flute's paid learners (all regions).`, "Zoom + TagMango.", "One class.", "Sessions"]
+        ]],
+        ["Flute dispatch", [
+          ["Flutes shipped", "Flutes that left the vendor.", "Orders now Shipped, Delivered or Returned with a shipping date in the period; a Combo = 2 flutes.", "FWAI CRM \"Flute Delivery\" pipeline (read only).", "Last 30 days, or the dates picked.", "Flute dispatch"],
+          ["Delivered (cards)", "Parcels that arrived in the period.", "Orders now Delivered with a delivery date in the period. India vs International by the Country field, else the phone (+91 or 10 digits = India).", "FWAI CRM.", "As above.", "Flute dispatch (India / International cards)"],
+          ["Delivered (Shipment split)", "What happened to the parcels shipped in the period.", "Parcels shipped in the period that are Delivered now, so shipped = delivered + on the road + returned. A different question from the cards, so the numbers differ.", "FWAI CRM.", "As above.", "Flute dispatch (Shipment split table)"],
+          ["Delivered with no date", "Moved to Delivered with no delivery date typed.", "Counted apart, in neither delivered number (the delivery day is unknown).", "FWAI CRM.", "Stage changed in the period.", "Flute dispatch (note)"]
+        ]],
+        ["GoSurila", [
+          ["Active (a day)", "Learners who used the app that day.", "GoSurila students (not guests) with a daily activity row that day: minutes in the app above 0 or the app opened. Against the average of the 7 days before.", "GoSurila read-only API (engagement_daily).", "Yesterday, or the last full day in the copy if it is older.", "Morning overview, GoSurila"],
+          ["Active this month", "Different learners who used the app this month.", "Students active on any day from the 1st up to that day, against the same days last month.", "GoSurila.", "Month to date.", "Morning overview"],
+          ["Evaluations", "Recordings GoSurila scored.", "Scored attempts (xp_ledger) and server-scored recordings (analysis_jobs); the same recording is counted once.", "GoSurila.", "One day.", "Morning overview, GoSurila"],
+          ["On GoSurila (Hackathon cards)", "Class joiners who have used the app.", "Of the people who joined the class, those whose paid or Zoom email has an activated GoSurila account (signed in at least once).", "GoSurila + Zoom.", "One class.", "Hackathon › Overview cards"]
+        ]],
+        ["Diamond", [
+          ["Diamond show-up", "How many of the showcase sign-ups came.", `Came (1+ min, by email; our own hosts left out) ÷ registered, for the latest showcase: Zoom webinars named like "${(s && s.showcasePattern) || ""}".`, "Zoom webinars.", "One showcase.", "Morning overview, Diamond growth"],
+          ["Diamond bought / conversion", "Showcase people who paid for Diamond.", "Shown as — : there is no dated Diamond payment to tie to a showcase yet (TagMango gives one date per person, the gateways show none, the sales sheets are Silver only).", "Not connected.", "—", "Morning overview, Diamond growth"],
+          ["60+ min, not bought", "Warm masterclass people who did not buy.", "Masterclass sign-ups (India + International, one person across emails and phones) who stayed 60+ min in at least one class, did not buy Silver and were not already customers.", "Zoom, sales sheets, TagMango.", "Last 60 days, or the dates picked.", "Morning overview, Opportunity pipeline"],
+          ["Active learners, no showcase", "Who to invite to the next showcase.", `Silver learners with at least one Hackathon class of ${(s && s.seedMinMinutes) ?? 60}+ min in the last ${(s && s.seedDays) ?? 90} days, not refunded and not Diamond already (TagMango paid products with "Diamond"), who never came to a showcase.`, "Zoom, TagMango.", `Last ${(s && s.seedDays) ?? 90} days.`, "Morning overview, Diamond growth"]
+        ]]
+      ];
+    }
+    /** "1 Jan, 12:05 IST · 46 min ago" with a red dot when older than a day (F25: one pattern for every source). */
+    function briefWhen(f, staleH, once = false) {
+      if (!f || !f.at) return `<span class="brief-dot bad" aria-hidden="true"></span><span class="muted">Never read</span>`;
+      const t = new Date(f.at), day = t.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }), hm = t.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+      return `<span class="brief-dot ${once ? "once" : f.stale ? "bad" : "good"}" aria-hidden="true" title="${once ? "Read once, not by the jobs" : f.stale ? `Older than ${staleH} hours` : "Read in the last day"}"></span>${esc(day)}, ${esc(hm)} IST <small class="muted">· ${esc(relTime(f.at))}</small>`;
+    }
+    function briefSourcesHtml(d) {
+      const boot = store.data.get("bootstrap") || {}, cap = x => x.charAt(0).toUpperCase() + x.slice(1);
+      const S = d.sources, H = d.staleHours, not = x => (x && x.connected === false ? `<span class="muted">Not connected</span>` : "");
+      const err = e => (e ? `<div class="brief-err">Last error: ${esc(e)}</div>` : "");
+      const tabs = (list, extra) => (list || []).length ? list.map(t => `<div class="brief-sub"><b>${esc(t.name)}</b>${extra ? extra(t) : ""}<br>${briefWhen(t, H, t.byJob === false)}${err(t.error)}</div>`).join("") : `<span class="muted">Never read</span>`;
+      const rows = [
+        ["Zoom (Hackathon classes)", "Hackathon: every class, who came and for how long; Sessions; call lists; Retention.", `${cap(syncEvery(boot).every)} (the automatic sync), and Sync now.`, S.zoom.length ? S.zoom.map(z => `<div class="brief-sub"><b>${esc(z.name)}</b>${z.connected ? "" : " · not connected"}<br>${briefWhen(z, H)}${err(z.error)}</div>`).join("") : `<span class="muted">No Zoom account set</span>`],
+        ["TagMango", "Paid learners (Silver, Diamond, flutes), refunds; buyers for Came → paid.", `New orders by webhook as they happen; recent subscribers ${syncEvery(boot).every}; a full refresh once a day.`, not(S.tagmango) || `${briefWhen(S.tagmango, H)}${d.jobs.tagmangoFull.at ? `<div class="brief-sub">Full refresh: ${briefWhen(d.jobs.tagmangoFull, H)}</div>` : ""}${err(S.tagmango.error)}`],
+        ["Zoom (masterclasses and showcases)", "Masterclass registered / came / minutes / pitch; Diamond showcases.", "About every hour, and right after a class ends (from 150 min after its start, checked with each sync).", not(S.masterclassZoom) || briefWhen(S.masterclassZoom, H)],
+        ["Lead sheets (Google Sheets)", "Where each sign-up came from (ad ID, source); the sales sheets (L1 Sales tabs) for buyers and Silver money.", "About every hour for the tabs marked \"every hour\"; the others were read once by hand.", not(S.leadSheets) || tabs(S.leadSheets.tabs, t => `${t.byJob ? " · every hour" : " · read once"} · ${cN(t.rows)} rows`)],
+        ["Meta ads", "Facebook / Instagram spend, campaigns, ad sets, ads; Meta's own leads.", "About every hour.", not(S.meta) || `${briefWhen(S.meta, H)}<div class="brief-sub">${(S.meta.accounts || []).map(a => `${esc(a.name)}${a.market ? ` (${a.market === "intl" ? "International" : "India"}${a.upTo ? `, up to ${cDay(a.upTo)}` : ""})` : ""}${a.error ? ` · <span class="bad">not readable</span>` : ""}`).join(" · ")}</div>`],
+        ["Google spend sheet (Suyash)", "Google / YouTube spend per day (GA Sheet = India, GA-int = International).", "About every hour.", not(S.googleSpend) || tabs(S.googleSpend.tabs, t => t.upTo ? ` · up to ${cDay(t.upTo)}` : "")],
+        ["Daily Stats sheet (Suyash)", "Leads per day (FB Leads, YT Leads), India and International; old Facebook spend for Year to date.", "About every hour.", not(S.dailyStats) || tabs(S.dailyStats.tabs, t => t.upTo ? ` · up to ${cDay(t.upTo)}` : "")],
+        ["Razorpay", "Silver money of people who paid outside TagMango (ROAS).", "About every hour (from 3 days before the last read).", not(S.razorpay) || `${briefWhen(S.razorpay, H)}${err(S.razorpay.error)}`],
+        ["Cashfree", "Same as Razorpay.", "About every hour.", not(S.cashfree) || `${briefWhen(S.cashfree, H)}${err(S.cashfree.error)}`],
+        ["GoSurila", "App use: active learners, videos, evaluations; \"on GoSurila\" on the Hackathon cards.", "A fresh copy every 2 hours (read-only key).", not(S.gosurila) || `${briefWhen(S.gosurila, H)}${err(S.gosurila.error)}`],
+        ["Flute dispatch (FWAI CRM)", "Flutes shipped, delivered, on the road, vendors.", "About every hour.", not(S.dispatch) || `${briefWhen(S.dispatch, H)}${S.dispatch.rows != null ? `<div class="brief-sub">${cN(S.dispatch.rows)} orders in the copy</div>` : ""}${err(S.dispatch.error)}`],
+        ["Kit (email)", "Emails sent, opens and clicks (read only).", "Once a day with the daily job.", not(S.kit) || `${briefWhen(S.kit, H)}${err(S.kit.error)}`],
+        ["AiSensy (WhatsApp)", "The WhatsApp inbox: messages people send and delivery statuses.", "As they happen (AiSensy's webhook).", not(S.whatsapp) || (S.whatsapp.at ? briefWhen(S.whatsapp, H) : `<span class="muted">No message received on this server yet</span>`)]
+      ];
+      const job = (l, j = {}) => `<div><span class="brief-jl">${l}</span>${briefWhen(j, H)}${j.failed && j.failed.length ? `<div class="brief-err">Failed: ${esc(j.failed.join(", "))}</div>` : ""}</div>`;
+      return `<section class="ceo-card brief-card"><h3>Jobs that read the sources</h3><p class="sub">Every read is read only: nothing is changed in any of these tools. Green = read in the last ${H} hours; red = older, or never read; grey = a tab read once by hand, not by the jobs.</p>
+          <div class="brief-jobs">${job("About every hour: masterclass Zoom, lead sheets, Meta, Razorpay, Cashfree, Google spend, Daily Stats", d.jobs.everyHour)}${job("About once a day (again after an hour if a source failed): the same + ad pictures, Kit, dispatch", d.jobs.daily)}${job("Last pull right after a masterclass", d.jobs.afterClass)}</div>
+          <p class="ceo-note">The clock at the top of every page ("Data as of …") is the last finished Zoom / TagMango sync; each source below has its own time.</p></section>
+        <section class="ceo-card brief-card"><h3>Every source</h3><p class="sub">What it feeds, how often it is read, and when it was last read</p>
+          <div class="table-wrap"><table class="brief-table"><thead><tr><th>Source</th><th>Feeds</th><th>How often</th><th>Last read</th></tr></thead>
+          <tbody>${rows.map(([a, b, c, e]) => `<tr><td data-label="Source" class="brief-name">${esc(a)}</td><td data-label="Feeds">${esc(b)}</td><td data-label="How often">${esc(c)}</td><td data-label="Last read">${e}</td></tr>`).join("")}</tbody></table></div></section>`;
+    }
+    /** Kundan review 1 Jan: the 12 "before tomorrow" findings as checks (what to open, what right looks like). */
+    const BRIEF_CHECKS = [
+      ["F01", "Retention has one answer", "Hackathon › Overview, then Retention, same batch.", "The same week shows the same number, or each number names its base (of week 1 / of the paid learners)."],
+      ["F02", "Every ROAS says its window", "Morning overview ROAS tiles, Masterclass › Ads money, ROAS simulator.", "Each ROAS says what it is (30-day real money, latest class at value per sale, India only …) and its dates; one headline ROAS."],
+      ["F03", "Dispatch cards and table agree", "Flute dispatch › Dispatch, Last 30 days.", "The delivered cards and the Shipment split give the same count, or each is labelled (delivered in the dates vs shipped in the dates); the dateless orders have an owner."],
+      ["F04", "Region filter reaches every panel", "Hackathon › Overview, Region = Overseas.", "Every panel follows the region, or says \"All regions\"."],
+      ["F05", "No attendance above 100%", "Hackathon › Overview, Overseas, Side Flute.", "No card above 100%, or its base is named beside it."],
+      ["F06", "Greets the right person", "Morning overview heading.", "Greets the signed-in person; morning / afternoon / evening by India time."],
+      ["F07", "Masterclass numbers add up", "Masterclass › One masterclass.", "Registered = came + missed once walk-ins (came without registering) are shown as their own line; the WhatsApp count says who typed it."],
+      ["F08", "A finished batch has no live calling", "Hackathon, batch 5 Jul 2026.", "No \"today\" strip, call buttons or WhatsApp nudges for a finished batch."],
+      ["F09", "One buyers count per filter", "Masterclass › Ads money, then Sources, both Last 30 days.", "The same buyers number, or both labelled with their scope."],
+      ["F10", "Clean customer names", "Customers, sorted by name A–Z.", "No address or phone number in the Name column."],
+      ["F11", "Email (Kit) is never blank", "Email (Kit).", "Numbers, or one sentence saying what is missing and what to do."],
+      ["F12", "Tables fit at 1366 and 1440", "Morning overview, Customers, Ads money, Admin & permissions.", "Every column readable, or the table scrolls sideways inside its card."]
+    ];
+    function briefChecksHtml() {
+      const t = briefTicks(), done = BRIEF_CHECKS.filter(c => t[c[0]]).length;
+      return `<section class="ceo-card brief-card"><h3>Acceptance checklist <span class="brief-count">${done} of ${BRIEF_CHECKS.length} ticked${done ? ` · <button class="ceo-link" onclick="briefTickReset()">Clear ticks</button>` : ""}</span></h3>
+        <p class="sub">The 12 things to check before the review (Kundan, 1 Jan). Ticks stay in this browser only.</p>
+        <ol class="brief-checks">${BRIEF_CHECKS.map(([id, title, look, right]) => `<li class="${t[id] ? "on" : ""}"><label><input type="checkbox" ${t[id] ? "checked" : ""} onchange="briefTick('${id}', this.checked)"><span><b>${esc(title)}</b> <small class="muted">${id}</small>
+          <span class="brief-l"><i>Open</i>${esc(look)}</span><span class="brief-l"><i>Right when</i>${esc(right)}</span></span></label></li>`).join("")}</ol></section>`;
+    }
+    function briefLimitsHtml(d) {
+      const S = d ? d.sources : {}, st = d ? d.settings : null;
+      const kit = !S.kit ? "" : !S.kit.connected ? "Email (Kit) is not connected, so no email numbers are shown." : S.kit.error ? `Email (Kit) is connected read only, but its last read failed (${S.kit.error}).` : `Email (Kit) is connected read only (last read ${relTime(S.kit.at)}).`;
+      const badMeta = ((S.meta && S.meta.accounts) || []).filter(a => a.error).map(a => a.name);
+      const notConnected = [
+        ["Finance & bills", "Not connected: no source for bills, approvals or invoices yet."],
+        ["Support desk", "Not connected: no read access to the desk or the bot's ratings yet."],
+        ["Creative engine", st && st.creativeSet ? "The Ad Studio link is set; the page opens it." : "The Ad Studio link is not set, so the page is empty until an Admin adds it in Admin & permissions."],
+        ["Diamond payments", "No dated Diamond payment exists in any source, so Diamond bought and conversion show —."],
+        ["Email (Kit)", kit || "Email (Kit) status is not known on this server."],
+        ["Google ads", "No Google Ads connection: Google spend is the daily total in Suyash's sheet, so there is no Google campaign or ad breakdown."],
+        ...(badMeta.length ? [["Meta ad accounts", `Not readable: ${badMeta.join(", ")} (no access given to the CRM's Meta user).`]] : []),
+        ["Recovery & timeline", "Not built: nothing in the CRM records what was sent after each class and what came back."],
+        ["Retention intervention", "Not built: calls and their outcomes are logged, but no screen yet puts at risk → what was tried → came back side by side."],
+        ["Engagement levels", "Core / Engaged / Active / Light is built but hidden, because Harsh said on 28 Dec it is not used; one switch brings it back."]
+      ];
+      const caveats = [
+        ["Buyers with no amount", "A buyer whose sale shows no amount anywhere counts as a buyer but adds ₹0 to ROAS money (never guessed)."],
+        ["Dollars and euros", "International sales in $ and € are turned into ₹ at a fixed 85 and 90."],
+        ["Two kinds of ROAS", "The latest-masterclass ROAS uses a fixed value per sale, the 30-day ROAS uses real money, so they differ by design."],
+        ["Sales still coming in", "A masterclass keeps selling for 7 days, so its ROAS rises until then (\"still selling\")."],
+        ["Two lead counts", "Leads are Suyash's Daily Stats counts; the Advertising manager uses Meta's own lead count, so its CPL is not the overview CPL."],
+        ["Dateless deliveries", "Orders moved to Delivered with no delivery date typed are not counted as deliveries (the day is unknown)."],
+        ["Unmatched Zoom names", "A Zoom name not matched to a paid learner counts in \"came\" on the Hackathon cards, but not in Sessions % or Retention (paid learners only)."],
+        ["Region by phone", "India vs Overseas comes from the phone number (+91 = India), else the country, so someone abroad with an Indian number counts as India."],
+        ["WhatsApp group joins", "The WhatsApp count on a masterclass is typed by the team, not read from WhatsApp."],
+        ["Names from Zoom and payments", "A name is what the person typed in Zoom or the payment form, so some rows carry an address or a number (see Check names)."]
+      ];
+      const list = (items) => `<ul class="brief-lim">${items.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span><small>Owner: to be agreed</small></li>`).join("")}</ul>`;
+      return `<div class="brief-grid"><section class="ceo-card brief-card"><h3>Not connected or not built</h3><p class="sub">No number is made up for these: they show — or stay off until the data exists</p>${list(notConnected)}</section>
+        <section class="ceo-card brief-card"><h3>Known data caveats</h3><p class="sub">True today; each is a reason two numbers can differ</p>${list(caveats)}</section></div>`;
+    }
+    function ceoBriefPage(el) {
+      const r = need("ceo:brief", () => getJSON("/api/ceo/brief"));
+      const tab = briefS.tab, d = r.data;
+      const head = ceoHead("Implementation brief", "What every number means, where it comes from, how to check it, and what is not connected yet.",
+        cSeg([["metrics", "Metric definitions"], ["sources", "Data & sources"], ["check", "Acceptance checklist"], ["limits", "Limitations"]], tab, "briefTab"));
+      if (tab === "check") { el.innerHTML = head + briefChecksHtml(); return; }
+      if (!d) return (el.innerHTML = head + `<section class="ceo-card"><p class="muted" style="margin:0">${r.error ? `Couldn't load the brief: ${esc(r.error.message || "error")}` : SKEL}</p></section>`);
+      if (tab === "sources") { el.innerHTML = head + briefSourcesHtml(d); return; }
+      if (tab === "limits") { el.innerHTML = head + briefLimitsHtml(d); return; }
+      el.innerHTML = head + briefMetrics(d.settings).map(([g, rows]) => `<section class="ceo-card brief-card"><h3>${esc(g)}</h3>
+        <div class="table-wrap"><table class="brief-table brief-metrics"><thead><tr><th>Number</th><th>What it means</th><th>How it is worked out</th><th>From</th><th>Window</th><th>Shown on</th></tr></thead>
+        <tbody>${rows.map(([n, m, f, s, w, on]) => `<tr><td class="brief-name" data-label="Number">${esc(n)}</td><td data-label="Means">${esc(m)}</td><td data-label="Worked out">${esc(f)}</td><td data-label="From">${esc(s)}</td><td data-label="Window">${esc(w)}</td><td data-label="Shown on">${esc(on)}</td></tr>`).join("")}</tbody></table></div></section>`).join("");
     }
 
     // ---------------------------------------------------------------- 12. Admin & access (settings + who sees which page)
@@ -13605,7 +13813,7 @@
                       </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Operations</div><nav class="nav-list">${items}</nav>` : ""; })()}
                   ${(() => { const items = `
-                    ${["admin"].map(id => ceoNavItem(id, screen, allowed)).join("")}
+                    ${["brief", "admin"].map(id => ceoNavItem(id, screen, allowed)).join("")}
                     ${allowed.includes("settings") || allowed.includes("sync") ? `
                       <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
                         <span class="nav-icon">${iconSvg("settings", 18)}</span>

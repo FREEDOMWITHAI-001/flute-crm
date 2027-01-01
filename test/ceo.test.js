@@ -204,6 +204,38 @@ test("ACCESS CEO numbers: Admin and Viewer; names behind them, settings and What
   assert.equal((await call("GET", "/api/ceo/people?kind=bogus", null)).status, 400);
 });
 
+// ---------------------------------------------------------------- Implementation brief (Kundan review 1 Jan F35)
+test("BRIEF Harsh's fifteenth section: in the CEO menu (last before Admin & permissions), Admin and Viewer open it, Team members and strangers don't", async () => {
+  assert.ok(PAGE_KEYS.includes("ceo-brief") && ROLE_PAGES.Viewer.includes("ceo-brief") && !ROLE_PAGES["Team member"].includes("ceo-brief"));
+  assert.match(HTML, /\{ id: "brief", page: "ceo-brief", label: "Implementation brief"/);
+  assert.ok(HTML.indexOf('id: "brief", page: "ceo-brief"') < HTML.indexOf('id: "admin", page: null'), "before Admin & permissions");
+  assert.match(HTML, /\["brief", "admin"\]\.map\(id => ceoNavItem/, "in the menu");
+  assert.match(HTML, /brief: ceoBriefPage/, "#/ceo/brief opens the page");
+  assert.ok(pagesFor({ id: 1, role: "Admin" }, {}).includes("ceo-brief"));
+  const a = await call("GET", "/api/ceo/brief");
+  assert.equal(a.status, 200);
+  for (const k of ["zoom", "tagmango", "masterclassZoom", "leadSheets", "meta", "googleSpend", "dailyStats", "razorpay", "cashfree", "gosurila", "dispatch", "kit", "whatsapp"]) assert.ok(k in a.json.sources, k);
+  assert.equal(a.json.staleHours, 24);
+  assert.deepEqual(a.json.settings.valuePerSale, (await ceo.ceoSettings()).valuePerSale, "the definitions name the live value per sale");
+  assert.ok(["everyHour", "daily", "afterClass"].every(k => k in a.json.jobs));
+  assert.equal((await call("GET", "/api/ceo/brief", null, viewer)).status, 200);
+  assert.equal((await call("GET", "/api/ceo/brief", null, team)).status, 403);
+  assert.equal((await call("GET", "/api/ceo/brief", null, "")).status, 401);
+});
+test("BRIEF freshness: hours since the last good read, red (stale) after 24 hours or when never read; the hourly sheet list is the job's own", async () => {
+  const { freshness, HOURLY_SHEET_KEYS } = await import("../server/brief.js");
+  const now = Date.parse("2027-01-01T12:00:00Z");
+  assert.deepEqual(freshness(null, now), { at: null, hours: null, stale: true });
+  assert.deepEqual(freshness("bad", now), { at: null, hours: null, stale: true });
+  assert.deepEqual(freshness("2027-01-01T11:15:00Z", now), { at: "2027-01-01T11:15:00.000Z", hours: 0.8, stale: false });
+  assert.equal(freshness("2026-12-31T12:00:00Z", now).stale, false, "exactly a day: still fresh");
+  assert.equal(freshness("2026-12-31T11:00:00Z", now).stale, true, "25 hours");
+  assert.equal(freshness("2027-01-01T13:00:00Z", now).hours, 0, "a clock a bit ahead is never negative");
+  const src = fs.readFileSync(new URL("../server/index.js", import.meta.url), "utf8");
+  assert.match(src, /syncSheets\(\{ only: HOURLY_SHEET_KEYS \}\)/, "the page's 'hourly' marks follow the job");
+  assert.ok(HOURLY_SHEET_KEYS.includes("lead-indian") && !HOURLY_SHEET_KEYS.includes("free-master"));
+});
+
 // ---------------------------------------------------------------- endpoints on the seeded data
 test("CEO overview: this month's spend = Meta + Google, leads = Daily Stats, CPL = spend ÷ leads, per market and blended", async () => {
   const d = (await call("GET", "/api/ceo/overview?today=2026-12-28")).json;

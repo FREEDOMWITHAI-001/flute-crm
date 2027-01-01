@@ -27,6 +27,7 @@ import { learnerJourney, personTimeline } from "./journey.js";
 import { listCustomers, REGION_SQL_EXPR } from "./customers.js";
 import * as ceo from "./ceo.js";
 import * as dispatch from "./dispatch.js";
+import { briefSources, HOURLY_SHEET_KEYS } from "./brief.js";
 import { PAGES, ROLE_PAGES, GRANT_PAGES, teamPages, pagesFor, pageAccess, savePageAccess, requirePage } from "./access.js";
 import { phonePrivacy } from "./privacy.js";
 
@@ -356,6 +357,8 @@ export function createApp() {
       account: req.query.account || null, campaign: req.query.campaign || null, adset: req.query.adset || null }));
   }));
   app.get("/api/ceo/settings", CEO_READ, requirePage("ceo*"), h(async (req, res) => { res.json(await ceo.ceoSettings()); }));
+  // Kundan review 1 Jan F35 (Harsh's Implementation brief): when each source was last read, from the saved sync state (read only)
+  app.get("/api/ceo/brief", CEO_READ, requirePage("ceo-brief"), h(async (req, res) => { res.json(await briefSources()); }));
   app.put("/api/ceo/settings", ADMIN, h(async (req, res) => {
     const { name, value } = req.body || {};
     res.json(await ceo.saveCeoSetting(String(name || ""), value));
@@ -1310,7 +1313,7 @@ function scheduleNudges() {
 async function masterclassJob({ full = false } = {}) {
   const started = Date.now();
   const zoom = await mc.syncMasterclasses().catch(e => ({ error: e.message }));
-  const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: ["lead-indian", "lead-intl", "suy-intl", "lead-l1", "lead-l1-intl", "lead-l1-free"] }).catch(e => ({ error: e.message })) : null;
+  const leadSheets = sheets.sheetsConfigured() ? await sheets.syncSheets({ only: HOURLY_SHEET_KEYS }).catch(e => ({ error: e.message })) : null;
   const numbers = await mc.rebuildReport().catch(e => ({ error: e.message }));
   const ads = meta.metaConfigured() ? await meta.syncMeta().catch(e => ({ error: e.message })) : null; // read-only on Meta
   // each ad's creative (what the person saw), new ads only; stops in time and carries on the next day

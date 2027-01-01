@@ -10,7 +10,7 @@ export const PAGES = [
   ["ceo", "Morning overview", "CEO"], ["ceo-marketing", "Marketing & spends", "CEO"], ["ceo-masterclass", "Masterclass performance", "CEO"],
   ["ceo-diamond", "Diamond growth", "CEO"], ["ceo-opportunities", "Opportunity pipeline", "CEO"], ["ceo-simulator", "ROAS simulator", "CEO"],
   ["ceo-ads", "Advertising manager", "CEO"], ["ceo-creative", "Creative engine", "CEO"], ["ceo-dispatch", "Flute dispatch", "CEO"],
-  ["ceo-finance", "Finance & bills", "CEO"], ["ceo-support", "Support desk", "CEO"],
+  ["ceo-finance", "Finance & bills", "CEO"], ["ceo-support", "Support desk", "CEO"], ["ceo-brief", "Implementation brief", "CEO"], // Kundan review 1 Jan F35
   ["overview", "Hackathon", "Teams"], ["lists", "Call lists", "Teams"], ["learners", "Customers", "Teams"], ["gosurila", "GoSurila app", "Teams"],
   ["masterclass", "Masterclass (team)", "Teams"], ["kit", "Email (Kit)", "Teams"], ["whatsapp", "WhatsApp", "Teams"]
 ];
