@@ -4257,7 +4257,7 @@
     .ceo-wa input { width: 90px !important; min-width: 0; }
     .ceo-hist th:first-child, .ceo-hist td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-surface, #fff); box-shadow: 1px 0 0 var(--border-subtle); }
     .disp-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; } .disp-grp { border-top: 3px solid var(--c); padding-top: 8px; }
-    .disp-gh { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; } .disp-gh b { font-size: 14px; } .disp-gh span { font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+    .disp-gh { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; } .disp-gh b { font-size: 14px; } .disp-gh span { font-size: 12.5px; color: var(--text-muted); font-weight: 600; } .disp-gh .num { margin: 0 4px 0 auto; }
     .disp-st { display: grid; grid-template-columns: minmax(110px, 1.2fr) 1fr auto; gap: 8px; align-items: center; width: 100%; font: inherit; font-size: 13px; text-align: left; background: none; border: 0; padding: 5px 4px; border-radius: 6px; cursor: pointer; color: var(--text); }
     .disp-st:hover { background: #F3F7F5; } .disp-st i { height: 8px; background: #EEF2F6; border-radius: 999px; overflow: hidden; } .disp-st i b { display: block; height: 100%; background: var(--c); border-radius: 999px; } .disp-st em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
     .ceo-pop { position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; overflow-y: auto; }
@@ -4463,6 +4463,32 @@
       .dash-base { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
       .dash-base button { flex: 0 0 auto; }
     }
+    /* ===== Kundan review 1 Jan: Customers, Flute dispatch, Admin, Check names, Data and sync (F03 F10 F12 F19 F20 F21 F22 F23 F29) */
+    .cust-noname { font-weight: 600; font-style: italic; color: var(--text-muted); }
+    .cust-raw { display: block; font-size: 11.5px; font-weight: 400; color: var(--text-muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cust-card .cust-raw { max-width: 100%; }
+    .disp-nodate { margin: -2px 0 14px; line-height: 1.5; }
+    /* F12 ("columns cut off at 1440, worse at 1366, no scrollbar"): on a laptop a table wider than its card already scrolls
+       sideways, but nothing said so. Now its first column stays put while it scrolls, the right edge fades until the end, and
+       the scrollbar shows. Container only: no table's content changes. (The Customers table pins its Name column itself.) */
+    @media (min-width: 761px) {
+      .table-wrap.can-scroll { scrollbar-width: auto; padding-bottom: 2px; }
+      .table-wrap.can-scroll:not(.at-end) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), rgba(0, 0, 0, .35)); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), rgba(0, 0, 0, .35)); }
+      .table-wrap.can-scroll > table:not(:has(thead th:first-child input)) > * > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-surface, #fff); box-shadow: 1px 0 0 var(--border-subtle); }
+    }
+    /* F21: the access matrix names its people on one line and keeps the Person column while it scrolls */
+    .ceo-access th:first-child, .ceo-access td:first-child { min-width: 150px; }
+    .ceo-access td.ceo-all { text-align: left; color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
+    .ceo-access td.ceo-all svg { vertical-align: -2px; color: #1f6b45; }
+    /* F29: ₹ inside the money boxes, the showcase names as chips */
+    .ceo-rs { position: relative; display: flex; } .ceo-rs i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--text-muted); pointer-events: none; }
+    .ceo-rs input { width: 100%; padding-left: 24px !important; box-sizing: border-box; }
+    .ceo-set-words { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-muted); grid-column: span 2; }
+    .ceo-set-words .fb-chips { margin: 0; } .ceo-set-words input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
+    .ceo-set-words .fb-chip button { border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: inherit; }
+    @media (max-width: 640px) { .ceo-set-words { grid-column: auto; } }
+    /* F19: a weak suggestion says so, in amber, under the reason */
+    .rv-low { font-size: 11.5px; color: #B54708; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -4781,7 +4807,7 @@
       overviewFunnelWeek: null,
       // Learners
       custScope: "all",            // Customers: "all" (every paid learner) or "batch" (this batch's detailed view)
-      cust: { q: "", status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
+      cust: { q: "", status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", name: "", paidFrom: "", paidTo: "", sort: "newest", offset: 0 },
       learnersFilter: { search: "", status: "All", regular: "All", missedTwice: "All", sortKey: "regularityScore", sortDir: "desc", selected: new Set() },
       learnersLimit: LEARNER_PAGE,
       // Lists
@@ -8070,10 +8096,15 @@
         <label class="ceo-date"><span>To</span><input type="date" value="${esc(c.paidTo)}" max="${istToday()}" onchange="setCust('paidTo', this.value)" aria-label="Paid to" /></label></div>`;
     }
     window.custDates = p => { const r = p === "def" ? null : rangeOfPreset(p); Object.assign(state.cust, { paidFrom: r ? r.from : "", paidTo: r ? r.to : "", offset: 0 }); render(); };
+    // Kundan review 1 Jan F10: a phone number, email or address in the name field reads "Name missing", the text small under it
+    const custNameHtml = r => (r.nameMissing ? `<span class="cust-noname">Name missing</span><small class="cust-raw" title="What the payment or Zoom record has as the name">${esc(r.name || "")}</small>` : `<strong>${esc(r.name || "Unnamed")}</strong>`);
+    // Kundan review 1 Jan F23 ("clicking a customer opens nothing"): a row opens the person in the side panel (the one every
+    // name in a table opens), with "Open full page" in it; the page under it stays
+    window.custOpen = h => { const m = String(h || "").match(/^#\/(learner|person)\/(.+)$/); if (!m) return navigate(h); state.drawer = { kind: m[1], param: decodeURIComponent(m[2]) }; render(); };
     const custViews = () => { try { return JSON.parse(safeGet("fg_cust_views") || "{}") || {}; } catch (_) { return {}; } };
     function renderAllCustomers(el, ctx) {
       const c = state.cust;
-      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: String(c.size || 50), batchId: String(state.batchId || "") });
+      const params = new URLSearchParams({ q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", name: c.name || "", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, offset: String(c.offset), limit: String(c.size || 50), batchId: String(state.batchId || "") });
       const key = "customers:" + params.toString();
       const res = need(key, () => getJSON(`/api/customers?${params}`));
       const bInfo = batchById(ctx.boot, state.batchId) || {};
@@ -8083,7 +8114,7 @@
             ${opts.map(([v, t]) => `<option value="${esc(v)}" ${c[field] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </label>`;
-      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + ((c.staff || "hide") !== "hide" ? 1 : 0);
+      const nOn = ["status", "inBatch", "region", "called", "type"].filter(k => (c[k] || (k === "inBatch" ? "any" : "all")) !== (k === "inBatch" ? "any" : "all")).length + ((c.staff || "hide") !== "hide" ? 1 : 0) + (c.name === "missing" ? 1 : 0);
       // One question per dropdown (review 1 Dec): are they in this batch? which flute? new or repeat?
       const inBatchVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? "yes" : c.inBatch;
       const fluteVal = ["Phase 1", "Phase 2"].includes(c.inBatch) ? c.inBatch : "any";
@@ -8120,6 +8151,7 @@
             const chips = [
               c.inBatch === "yes" ? ["In this batch", "setCustInBatch('any')"] : c.inBatch === "no" ? ["Not in this batch", "setCustInBatch('any')"] : ["Phase 1", "Phase 2"].includes(c.inBatch) ? [fluteLabel(c.inBatch), "setCustInBatch('any')"] : null,
               ...["type", "region", "status", "called", "staff"].map(k => (L[k] || {})[c[k]] ? [L[k][c[k]], `setCust('${k}', '${k === "staff" ? "hide" : "all"}')`] : null),
+              c.name === "missing" ? ["Name missing", "setCust('name', '')"] : null,
               c.paidFrom ? [`Paid from ${fmtDate(c.paidFrom)}`, "setCust('paidFrom', '')"] : null,
               c.paidTo ? [`Paid to ${fmtDate(c.paidTo)}`, "setCust('paidTo', '')"] : null
             ].filter(Boolean);
@@ -8134,15 +8166,15 @@
       custEmailRows = { total: d.total, rows: d.rows.map(r => ({ id: Number(r.id), name: r.name, email: r.email, sub: [r.email, r.phone].filter(Boolean).join(" · ") })) }; // Send email picks from this page
       const from = d.total ? d.offset + 1 : 0, to = d.offset + d.rows.length;
       el.innerHTML = head + `
-          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}${(c.staff || "hide") === "hide" && d.staffCount ? ` · <button class="link-btn" onclick="setCust('staff','only')" title="Team emails and test buyers, left out of every count and call list">${fmtNum(d.staffCount)} staff or test hidden</button>` : ""}</div>
+          <div class="cust-count">${d.total ? `Showing ${fmtNum(from)}–${fmtNum(to)} of <b>${fmtNum(d.total)}</b> customers` : "No customers match these filters."}${(c.staff || "hide") === "hide" && d.staffCount ? ` · <button class="link-btn" onclick="setCust('staff','only')" title="Team emails and test buyers, left out of every count and call list">${fmtNum(d.staffCount)} staff or test hidden</button>` : ""}${c.name !== "missing" && d.nameMissingCount ? ` · <button class="link-btn" onclick="setCust('name','missing')" title="The payment or Zoom record has a phone number, an email or an address where the name should be">${fmtNum(d.nameMissingCount)} with the name missing</button>` : ""}${!d.callsLogged ? ` · <span title="Nobody has logged a call in this CRM yet, so the Calls column shows —">no calls logged yet</span>` : ""}</div>
           ${d.rows.length ? `
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr>${emTickTh("cust")}<th class="cust-name">Name</th><th>Phone</th><th class="cust-email">Email</th><th>Region</th><th>Paid on</th><th>Status</th><th>This batch</th><th>Type</th><th class="num">Calls</th></tr></thead>
               <tbody>
                 ${d.rows.map(r => `
-                  <tr class="clickable-row" data-hash="${esc(whoHref(r, r.id))}" onclick="navigate(this.dataset.hash)">
-                    ${emTickTd("cust", r.id)}<td class="cust-name"><a href="${whoHref(r, r.id)}" onclick="event.stopPropagation()"><strong>${esc(r.name || "Unnamed")}</strong></a></td>
+                  <tr class="clickable-row" data-hash="${esc(whoHref(r, r.id))}" onclick="custOpen(this.dataset.hash)">
+                    ${emTickTd("cust", r.id)}<td class="cust-name"><a href="${whoHref(r, r.id)}" onclick="event.stopPropagation()">${custNameHtml(r)}</a></td>
                     <td class="tabular">${esc(r.phone || "–")}</td>
                     <td class="cust-email"><span class="cell-cut" title="${esc(r.email || "")}">${esc(r.email || "–")}</span></td>
                     <td>${esc(r.region || "–")}</td>
@@ -8150,16 +8182,16 @@
                     <td>${r.staff ? '<span class="badge badge-slate" title="Team email or test buyer: not counted anywhere">Staff or test</span>' : r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'}</td>
                     <td>${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : d.batchInfo ? '<span class="muted">–</span>' : '<span class="muted" title="Still preparing this batch; reopen in a moment">…</span>'}</td>
                     <td>${r.batchType ? esc(r.batchType) : '<span class="muted">–</span>'}</td>
-                    <td class="num">${r.callCount ? fmtNum(r.callCount) : '<span class="muted">0</span>'}</td>
+                    <td class="num">${r.callCount ? fmtNum(r.callCount) : '<span class="muted" title="No calls logged">—</span>'}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
           </div>
           <div class="cust-cards" role="list">
             ${d.rows.map(r => { const tel = String(r.phone || "").replace(/[^\d+]/g, ""); return `
-              <div class="cust-card" role="listitem" data-hash="${esc(whoHref(r, r.id))}" onclick="navigate(this.dataset.hash)">
+              <div class="cust-card" role="listitem" data-hash="${esc(whoHref(r, r.id))}" onclick="custOpen(this.dataset.hash)">
                 <div class="cc-main">
-                  <b>${esc(r.name || "Unnamed")}</b>
+                  <b>${custNameHtml(r)}</b>
                   <span>${r.status === "refunded" ? '<span class="badge badge-red">Refunded</span>' : '<span class="badge badge-green">Paid</span>'} ${r.batchPhase ? `<span class="badge ${r.batchPhase === "Phase 1" ? "badge-teal" : "badge-blue"}">${esc(fluteLabel(r.batchPhase))}</span>` : ""} ${r.batchType === "Repeat" ? '<span class="tag-soft" title="Did Straight Flute in an earlier batch and is doing it again">Doing again</span>' : ""}</span>
                   <small>${r.paymentDate ? `Paid ${esc(fmtDate(r.paymentDate))}` : ""}${r.callCount ? ` · ${fmtNum(r.callCount)} call${r.callCount === 1 ? "" : "s"}` : ""}</small>
                 </div>
@@ -11650,7 +11682,7 @@
         : c === "paid" ? `<td data-label="Bought"><span class="cl-tag ${p.paid === "paid" ? "good" : p.paid === "already" ? "info" : ""}">${esc(cell(c, p[c]))}</span></td>`
         : `<td data-label="${esc(head[c] || c)}">${esc(cell(c, p[c]))}</td>`;
       return `<section class="ceo-card ceo-list" id="ceo-list">
-        <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${all.length === 1 ? "person" : "people"}` : ""}<span>${isAdmin() ? `<button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> ` : ""}<button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
+        <h3>${esc(L.title || "People")} ${all ? `· ${on ? `${cN(ppl.length)} of ` : ""}${cN(all.length)} ${L.kind === "disp" ? (all.length === 1 ? "order" : "orders") : all.length === 1 ? "person" : "people"}` : ""}<span>${isAdmin() ? `<button class="btn btn-sm" onclick="ceoListCsv()" ${ppl && ppl.length ? "" : "disabled"}>${iconSvg("download", 14)} CSV</button> ` : ""}<button class="btn btn-sm" onclick="ceoListClose()">Close</button></span></h3>
         ${all && all.length ? `<div class="cl-bar">
           <input class="search-input" id="cl-q" placeholder="Search name, email or phone" value="${esc(F.q || "")}" oninput="clearTimeout(window.__clT); const v = this.value; window.__clT = setTimeout(() => ceoLF('q', v), 250)">
           ${has("minutes") ? `<label class="cl-f"><span>Minutes</span><input type="number" min="0" class="search-input cl-num" placeholder="at least" value="${esc(F.min ?? "")}" onchange="ceoLF('min', this.value)"><i>–</i><input type="number" min="0" class="search-input cl-num" placeholder="at most" value="${esc(F.max ?? "")}" onchange="ceoLF('max', this.value)"></label>` : ""}
@@ -12258,11 +12290,16 @@
         ${tab === "dispatch" ? `
         <div class="ceo-tiles">
           ${cTile("Flutes shipped", cN(d.shipped), `units, in ${cN(d.shippedParcels)} parcels${d.combos ? ` (${cN(d.combos)} Combos = 2 flutes each)` : ""} · shipping date in ${per0}`, o("shipped", `${cN(d.shipped)} flutes shipped in ${cN(d.shippedParcels)} parcels · ${per0}`))}
-          ${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { ...dx, market: "india" }, `Delivered in India · ${per0}`)) : ""}
-          ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), `delivered in ${per0}`, cOpenAttr("disp", "delivered", { ...dx, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}
+          ${(() => {
+            // Kundan review 1 Jan F03: the cards count by DELIVERY date and the Shipment split by SHIPPING date, so each says
+            // which; the card's parcels shipped before the dates are the gap between the two (the split's note opens them)
+            const before = d.deliveredShippedBefore || {}, sub = m => `by delivery date in ${per0} · ${cN((m === "india" ? d.deliveredIndia : d.deliveredIntl) - (before[m] || 0))} shipped in these dates, ${cN(before[m] || 0)} before`;
+            return `${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), sub("india"), cOpenAttr("disp", "delivered", { ...dx, market: "india" }, `Delivered in India · ${per0}`)) : ""}
+          ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), sub("intl"), cOpenAttr("disp", "delivered", { ...dx, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}`;
+          })()}
           ${cTile("Undelivered parcels", cN(d.undelivered), `on the road now (stage Shipped)${d.deliveryDays != null ? ` · delivery usually takes ${d.deliveryDays} days` : ""}`, o("onroad", "On the road now"))}
         </div>
-        ${d.deliveredNoDate ? `<p class="ceo-note" style="margin:-4px 0 12px"><button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> more order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in this period with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the deliveries.</p>` : ""}
+        ${d.deliveredNoDate ? `<p class="ceo-warn disp-nodate"><b>Delivery date missing:</b> <button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in these dates with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the delivery cards. To fix: the dispatch team types the Delivery Date on ${d.deliveredNoDate === 1 ? "this order" : "these orders"} in the FWAI CRM Flute Delivery pipeline (tap the number for the list).</p>` : ""}
         <div class="ceo-grid2">
           ${(() => {
             // Sai 29 Dec "I got 1,945, why": only the columns that add up to Parcels sit in the row (Parcels = Delivered + On the
@@ -12271,7 +12308,11 @@
             const line = (x, mkt, label) => row([label, sb(x.parcels, "shipped", mkt, `parcels shipped ${per0}`), sb(x.delivered, "sdel", mkt, `shipped ${per0}, delivered`), sb(x.onRoad, "sroad", mkt, `shipped ${per0}, still on the road`), sb(x.returned, "returned", mkt, `shipped ${per0}, returned`)]);
             const sum = k => d.split.reduce((t, x) => t + (x[k] || 0), 0), T = { parcels: sum("parcels"), delivered: sum("delivered"), onRoad: sum("onRoad"), returned: sum("returned"), shipped: sum("shipped") };
             const older = d.split.filter(x => x.olderOnRoad);
-            return `<section class="ceo-card"><h3>Shipment split</h3><p class="sub">Orders shipped in ${per0} and where they are now: Shipped = Delivered + On the road + Returned.</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th></tr></thead>
+            // Kundan review 1 Jan F03: this table counts by shipping date (the cards above by delivery date); say so, and open the
+            // deliveries that are in the cards but not here (shipped before the dates)
+            const bf = d.deliveredShippedBefore || {}, bfM = d.split.filter(x => bf[x.market]);
+            const gap = bfM.length ? ` The delivery cards above count by delivery date instead, so they also hold ${bfM.map(x => `${sb(bf[x.market], "dbefore", x.market, `delivered in ${per0}, shipped before ${cDay(d.from)}`)} ${mkN(x.market)}`).join(" and ")} parcel${bfM.reduce((t, x) => t + bf[x.market], 0) === 1 ? "" : "s"} shipped before ${cDay(d.from)} and delivered in these dates.` : "";
+            return `<section class="ceo-card"><h3>Shipment split</h3><p class="sub">By shipping date: orders shipped in ${per0} and where they are now (Shipped = Delivered + On the road + Returned).${gap}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th></tr></thead>
               <tbody>${d.split.map(x => line(x, x.market, mkN(x.market))).join("")}${d.split.length > 1 ? line(T, "", "<b>Total</b>") : ""}</tbody></table></div>
               ${older.length ? `<p class="ceo-note">Not in this table: ${older.map(x => `${sb(x.olderOnRoad, "oldroad", x.market, `shipped before ${per0}, still on the road`)} ${x.market === "intl" ? "International" : "India"}`).join(" and ")} parcel${sum("olderOnRoad") === 1 ? "" : "s"} shipped before ${cDay(d.from)} that are still on the road.</p>` : ""}</section>`;
           })()}
@@ -12291,7 +12332,8 @@
           const max = Math.max(1, ...Object.values(d.stages));
           return `<section class="ceo-card"><h3>Every stage now</h3><p class="sub">All ${cN(all)} orders, in the order they move · tap a number for its orders</p><div class="disp-flow">${G.map(([g, ks, col]) => {
             const rows = ks.filter(k => d.stages[k]), tot = rows.reduce((t, k) => t + d.stages[k], 0);
-            return rows.length ? `<div class="disp-grp" style="--c:${col}"><div class="disp-gh"><b>${esc(g)}</b><span>${cN(tot)} · ${Math.round((tot / all) * 100)}%</span></div>${rows.map(k => `<button class="disp-st" onclick="${o("stage:" + k, `Stage now: ${k}`)}"><span>${esc(k)}</span><i><b style="width:${Math.max(1, Math.round((d.stages[k] / max) * 100))}%"></b></i><em>${cN(d.stages[k])}</em></button>`).join("")}</div>` : "";
+            // Kundan review 1 Jan F22 ("clicking 531 under On the road does nothing"): the group's total opens its orders too
+            return rows.length ? `<div class="disp-grp" style="--c:${col}"><div class="disp-gh"><b>${esc(g)}</b><button class="num" onclick="${o("stages:" + rows.join("|"), `${g} now: ${rows.join(", ")}`)}" title="Open these orders">${cN(tot)}</button><span>· ${Math.round((tot / all) * 100)}%</span></div>${rows.map(k => `<button class="disp-st" onclick="${o("stage:" + k, `Stage now: ${k}`)}"><span>${esc(k)}</span><i><b style="width:${Math.max(1, Math.round((d.stages[k] / max) * 100))}%"></b></i><em>${cN(d.stages[k])}</em></button>`).join("")}</div>` : "";
           }).join("")}</div></section>`;
         })()}` : `
         <section class="ceo-card"><h3>Vendor bills</h3><p class="sub">Invoice totals are based on registered bills, not duplicated across shipments.</p>
@@ -12474,6 +12516,22 @@
       catch (e) { showToast(e.message || "Couldn't save", "error"); }
     };
     window.ceoAccessToggle = (uid, page, on) => { const d = ceoS.accessDraft[uid] || (ceoS.accessDraft[uid] = new Set(ceoAccessCur(uid))); on ? d.add(page) : d.delete(page); };
+    // F29: the showcase names as chips (a draft until Save; a new name is saved as plain letters, not a pattern)
+    const ceoShowWords = () => ceoS.showDraft || String(need("ceo:settings", () => getJSON("/api/ceo/settings")).data?.showcasePattern || "").split("|").map(x => x.trim()).filter(Boolean);
+    window.ceoShowDel = i => { const w = [...ceoShowWords()]; w.splice(i, 1); ceoS.showDraft = w; render(); };
+    window.ceoShowAdd = () => {
+      const el = document.getElementById("cs-show-add"), t = String(el?.value || "").trim().toLowerCase();
+      if (!t) return;
+      const w = ceoShowWords(), x = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (!w.includes(x)) ceoS.showDraft = [...w, x];
+      render(); requestAnimationFrame(() => document.getElementById("cs-show-add")?.focus());
+    };
+    window.ceoShowSave = async () => {
+      const w = ceoShowWords();
+      if (!w.length) { showToast("Keep at least one name", "error"); return; }
+      try { await apiFetch("PUT", "/api/ceo/settings", { name: "showcasePattern", value: w.join("|") }); ceoS.showDraft = null; showToast("Saved"); invalidate("ceo"); }
+      catch (e) { showToast(e.message || "Couldn't save", "error"); }
+    };
     let ceoAccessData = null;
     const ceoAccessCur = uid => { const u = ceoAccessData?.users.find(x => x.id === uid); return u ? u.effective : []; };
     window.ceoAccessSave = async (uid, reset) => {
@@ -12487,22 +12545,34 @@
       const inp = (id, val, type = "number") => `<input id="${id}" type="${type}" value="${esc(String(val ?? ""))}" />`;
       const set = (label, name, ids, html) => `<label>${esc(label)}${html}<button class="btn btn-sm" onclick="ceoSetSave('${name}', ${esc(JSON.stringify(ids))})">Save</button></label>`;
       const pages = a.data.pages;
+      // Kundan review 1 Jan F29 ("raw pipe-delimited text, values with no unit"): money fields carry ₹ inside the box, every
+      // label says its unit, and the showcase names are chips you remove with × and add with Enter (saved as before, | between)
+      const rs = (id, val) => `<span class="ceo-rs"><i aria-hidden="true">₹</i>${inp(id, val)}</span>`;
+      const words = ceoS.showDraft || String(v.showcasePattern || "").split("|").map(x => x.trim()).filter(Boolean);
+      const users = a.data.users.filter(u => u.active), team = users.filter(u => u.role !== "Admin");
       el.innerHTML = `${ceoHead("Admin & permissions", "The numbers the CEO pages use, and who can open which page")}
         <section class="ceo-card" style="margin-bottom:12px"><h3>Numbers</h3><p class="sub">Changing one changes the pages at once; nothing else is touched</p>
           <div class="ceo-set">
-            ${set("Value per Silver sale, India (₹)", "valuePerSale", ["cs-vps-india"], inp("cs-vps-india", v.valuePerSale.india))}
-            ${set("Value per Silver sale, International (₹)", "valuePerSale", ["cs-vps-intl"], inp("cs-vps-intl", v.valuePerSale.intl))}
-            ${set("Diamond showcase Zoom names (words, | between)", "showcasePattern", ["cs-show"], inp("cs-show", v.showcasePattern, "text"))}
-            ${set("Active Silver: minutes in a session", "seedMinMinutes", ["cs-min"], inp("cs-min", v.seedMinMinutes))}
-            ${set("Active Silver: last how many days", "seedDays", ["cs-days"], inp("cs-days", v.seedDays))}
-            ${set("Hackathon week 7 goal (%)", "hackathonGoalPct", ["cs-goal"], inp("cs-goal", v.hackathonGoalPct))}
+            ${set("Value per Silver sale, India (₹ per sale)", "valuePerSale", ["cs-vps-india"], rs("cs-vps-india", v.valuePerSale.india))}
+            ${set("Value per Silver sale, International (₹ per sale)", "valuePerSale", ["cs-vps-intl"], rs("cs-vps-intl", v.valuePerSale.intl))}
+            <div class="ceo-set-words"><span>Diamond showcase: Zoom class names that count (${cN(words.length)})</span>
+              <div class="fb-chips">${words.map((w, i) => `<span class="fb-chip">${esc(w.replace(/\\(.)/g, "$1"))}<button aria-label="Remove ${esc(w.replace(/\\(.)/g, "$1"))}" onclick="ceoShowDel(${i})">×</button></span>`).join("") || '<span class="muted">No names: add one below</span>'}</div>
+              <input id="cs-show-add" type="text" placeholder="Add a name, then press Enter" onkeydown="if (event.key === 'Enter') { event.preventDefault(); ceoShowAdd(); }" aria-label="Add a showcase class name" />
+              <button class="btn btn-sm" onclick="ceoShowSave()">Save${ceoS.showDraft ? " changes" : ""}</button></div>
+            ${set("Active Silver: minutes in a session (min)", "seedMinMinutes", ["cs-min"], inp("cs-min", v.seedMinMinutes))}
+            ${set("Active Silver: the last how many days (days)", "seedDays", ["cs-days"], inp("cs-days", v.seedDays))}
+            ${set("Hackathon week 7 goal (% of the batch)", "hackathonGoalPct", ["cs-goal"], inp("cs-goal", v.hackathonGoalPct))}
             ${set("Masterclass length (min), then its numbers are pulled", "classMinutes", ["cs-len"], inp("cs-len", v.classMinutes))}
-            ${set("Ad Studio link", "creativeUrl", ["cs-url"], inp("cs-url", v.creativeUrl, "url"))}
+            ${set("Ad Studio link (https://…)", "creativeUrl", ["cs-url"], inp("cs-url", v.creativeUrl, "url"))}
           </div>
-          <p class="ceo-note">India ₹5,169 = ₹6,999 less tax and the free flute (Harsh, 28 Dec). International ₹18,445 is the value on Harsh's sample site; change it when he gives the number.</p></section>
-        <section class="ceo-card"><h3>Who sees which page</h3><p class="sub">Tick the pages a person may open, then Save. A Team member opens only what is ticked, e.g. only GoSurila. "Role's pages" = no list of their own.</p>
-          <div class="table-wrap"><table class="ceo-table ceo-access"><thead><tr><th style="text-align:left">Person</th>${pages.map(p => `<th title="${esc(p[2])}">${esc(p[1])}</th>`).join("")}<th></th></tr></thead>
-          <tbody>${a.data.users.filter(u => u.active).map(u => `<tr><td style="text-align:left;white-space:normal"><b>${esc(u.name)}</b><br><small class="muted">${esc(u.role)}${u.own ? "" : " · role's pages"}</small></td>
+          <p class="ceo-note">India ₹5,169 = ₹6,999 less tax and the free flute (Harsh, 28 Dec). International ₹18,445 is the value on Harsh's sample site; change it when he gives the number. A Zoom class counts as a Diamond showcase when its name has one of the names above (capitals do not matter).</p></section>
+        <section class="ceo-card"><h3>Who sees which page</h3><p class="sub">Admins always see every page. For a Team member or Viewer, tick the pages they may open, then Save: a Team member opens only what is ticked, e.g. only GoSurila. "Role's pages" = no list of their own.</p>
+          ${!team.length ? `<p class="ceo-warn">Everyone here is an Admin, so there is nothing to tick yet. Add a Team member in <a href="#/settings">Settings › Rules and team</a>, then tick the pages they may open here.</p>` : ""}
+          <div class="table-wrap ceo-access-wrap"><table class="ceo-table ceo-access"><thead><tr><th style="text-align:left">Person</th>${pages.map(p => `<th title="${esc(p[2])}">${esc(p[1])}</th>`).join("")}<th></th></tr></thead>
+          <tbody>${users.map(u => u.role === "Admin"
+            // Kundan review 1 Jan F21: an Admin's row is not a list of boxes that do nothing; it says what is true
+            ? `<tr><td style="text-align:left;white-space:normal"><b>${esc(u.name)}</b><br><small class="muted">Admin</small></td><td colspan="${pages.length + 1}" class="ceo-all">${iconSvg("check", 14)} Sees every page: Admins always see everything</td></tr>`
+            : `<tr><td style="text-align:left;white-space:normal"><b>${esc(u.name)}</b><br><small class="muted">${esc(u.role)}${u.own ? " · own list" : " · role's pages"}</small></td>
             ${pages.map(([k]) => { const can = (a.data.rolePages[u.role] || []).includes(k), on = (ceoS.accessDraft[u.id] ? ceoS.accessDraft[u.id].has(k) : u.effective.includes(k)); return `<td>${can ? `<input type="checkbox" ${on ? "checked" : ""} onchange="ceoAccessToggle(${u.id}, '${k}', this.checked)" aria-label="${esc(u.name)}: ${esc(k)}" />` : `<span class="muted" title="Not in the ${esc(u.role)} role">–</span>`}</td>`; }).join("")}
             <td><button class="btn btn-sm" onclick="ceoAccessSave(${u.id})">Save</button> ${u.own ? `<button class="btn btn-sm" onclick="ceoAccessSave(${u.id}, true)">Role's pages</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
           <p class="ceo-note">The server checks this too, not only the menu. Settings, Customers and downloads stay with Admins. Phone numbers are shown to Admins only.</p></section>`;
@@ -12704,6 +12774,19 @@
         return { item: it, learnerId: top.learnerId };
       }).filter(Boolean);
     }
+    // Kundan review 1 Jan F19 ("a 35% guess with a green Confirm beside it"): a suggestion gets the one-tap Confirm only when it
+    // is a likely match (email or name 80%+) or 60%+ alike; under that, "It is them…" asks first. Each one says why it was
+    // suggested, and says plainly when the email does not back it up.
+    const RV_CONFIRM_MIN = 60;
+    const rvCanConfirm = sg => !!sg.likely || (Number(sg.confidence) || 0) >= RV_CONFIRM_MIN;
+    const rvWhy = (sg, item) => {
+      const r = String(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason || "similar name");
+      return /email/.test(r) ? r : `${r} · ${item && item.zoomEmail ? "the email is different" : "no Zoom email to compare"}`;
+    };
+    window.rvLowConfirm = (idx, learnerId, pct) => {
+      if (!window.confirm(`Only ${pct}% alike. Link them only if the email or phone shows it is the same person. Link?`)) return;
+      window.resolveReview(idx, "match", learnerId);
+    };
     function renderReviewQueue(el, ctx) {
       const { boot } = ctx;
       if (!(boot.batches || []).length) { el.innerHTML = renderNoBatches(); return; }
@@ -12725,7 +12808,14 @@
         <div class="alert-banner info">
           <div class="alert-banner-left">
             ${iconSvg("inbox", 18)}
-            <span><strong>${fmtNum(allItems.length)} ${allItems.length === 1 ? "person" : "people"} joined Zoom with a name we could not match.</strong> Pick the learner, or mark Not a learner.<br>
+            <span><strong>${fmtNum(allItems.length)} Zoom ${allItems.length === 1 ? "name" : "names"} in this batch we could not match to a paid learner</strong> (every one still open, whenever it was seen). Pick the learner, or mark Not a learner.<br>
+              ${(() => {
+                // Kundan review 1 Jan F20 ("196 here, 72 on Data and sync"): the same names; Data and sync counts only the ones
+                // last seen before yesterday (store.js "unmatched-24h"), so say that here with the same rule
+                const today = (boot.meta && boot.meta.today) || "", y = today ? new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10) : "";
+                const old = y ? allItems.filter(it => it.lastSeen && it.lastSeen < y).length : 0;
+                return old ? `<span class="rv-prog">${fmtNum(old)} of them were last seen before yesterday: Data and sync shows those as "waiting more than 24 hours".</span><br>` : "";
+              })()}
               <span class="rv-prog">${fmtNum(done)} of ${fmtNum(done + allItems.length)} done today</span>
               · ${own && own.name ? `Owner: <b>${esc(own.name)}</b>${own.due ? `, clear by <b class="${overdue ? "bad" : ""}">${esc(fmtDate(own.due))}</b>` : ""}` : `<span class="bad">No owner yet</span>`}
               ${state.reviewOwnerEdit ? `<span class="rv-own"><input id="rv-own-name" class="input-control" placeholder="Name" value="${esc((own && own.name) || "")}" aria-label="Owner" /><input id="rv-own-due" type="date" class="input-control" value="${esc((own && own.due) || "")}" aria-label="Clear by" /><button class="btn btn-sm btn-primary" onclick="saveReviewOwner()">Save</button></span>` : `<button class="link-btn" onclick="editReviewOwner()">${own ? "Change" : "Set owner"}</button>`}</span>
@@ -12785,10 +12875,12 @@
                       <span class="rv-k">Zoom</span><span>${esc(item.zoomName)}</span><span class="rv-e">${esc(item.zoomEmail || "no email")}</span>
                       <span class="rv-k">Learner</span><span><b>${esc(sg.name)}</b></span><span class="rv-e">${esc([sg.email, sg.phone].filter(Boolean).join(" · ") || "no email or phone")}</span>
                     </div>
-                    <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? esc(sg.reason) : `${fmtNum(sg.confidence)}% alike · ${esc(sg.sameName ? sg.reason.replace(/ · \d+ learners have this name.*$/, "") : sg.reason)}`}</div>
+                    <div style="font-size:11.5px;color:${sg.likely ? "var(--green);font-weight:600" : "var(--text-muted)"};">${sg.likely ? `Why suggested: ${esc(sg.reason)}` : `${fmtNum(sg.confidence)}% alike · why suggested: ${esc(rvWhy(sg, item))}`}</div>
                     ${sg.sameName ? `<div style="font-size:11.5px;color:#B54708;font-weight:600;">${fmtNum(sg.sameName)} learners have this name. Check the email or phone before confirming.</div>` : ""}
+                    ${rvCanConfirm(sg) ? "" : `<div class="rv-low">Under ${RV_CONFIRM_MIN}% alike: not enough to confirm in one tap. Check the email and phone, or search below.</div>`}
                   </div>
-                  <button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>
+                  ${rvCanConfirm(sg) ? `<button class="btn btn-primary btn-sm" ${busy ? "disabled" : ""} onclick="resolveReview(${idx}, 'match', ${Number(sg.learnerId)})">Confirm</button>`
+                    : `<button class="btn btn-sm" ${busy ? "disabled" : ""} onclick="rvLowConfirm(${idx}, ${Number(sg.learnerId)}, ${Number(sg.confidence) || 0})" title="Only after the email or phone shows it is the same person">It is them…</button>`}
                 </div>
               `).join("") : `
                 <div style="font-size:12px;color:var(--text-muted);padding:8px 10px;border:1px dashed var(--border-subtle);border-radius:6px;">
@@ -14736,7 +14828,7 @@
       setCustInBatch(v) { state.cust.inBatch = v; state.cust.offset = 0; render(); },
       setCustFlute(v) { state.cust.inBatch = v === "any" ? (["Phase 1", "Phase 2"].includes(state.cust.inBatch) ? "yes" : state.cust.inBatch) : v; state.cust.offset = 0; render(); },
       toggleCustFilters() { state.custFiltersOpen = !state.custFiltersOpen; render(); },
-      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", paidFrom: "", paidTo: "", offset: 0 }); render(); },
+      clearCust() { Object.assign(state.cust, { status: "all", inBatch: "any", type: "all", region: "all", called: "all", staff: "hide", name: "", paidFrom: "", paidTo: "", offset: 0 }); render(); },
       custPage(dir) { state.cust.offset = Math.max(0, state.cust.offset + dir * (state.cust.size || 50)); render(); document.querySelector(".main-column")?.scrollTo({ top: 0 }); },
       custSize(n) { Object.assign(state.cust, { size: Number(n) || 50, offset: 0 }); render(); },
       // review 21 Dec (pointer 25): the same verbs as the call lists - every customer the filters give, not just this page
@@ -14746,7 +14838,7 @@
       },
       async custAll(kind) {
         const c = state.cust, rows = [];
-        const base = { q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, batchId: String(state.batchId || ""), limit: "200" };
+        const base = { q: c.q, status: c.status, inBatch: c.inBatch, type: c.type || "all", region: c.region, called: c.called, staff: c.staff || "hide", name: c.name || "", paidFrom: c.paidFrom, paidTo: c.paidTo, sort: c.sort, batchId: String(state.batchId || ""), limit: "200" };
         if (kind !== "ids") showToast("Getting every customer these filters give…");
         for (let off = 0; off < 50000; off += 200) {
           const d = await getJSON(`/api/customers?${new URLSearchParams({ ...base, offset: String(off) })}`);

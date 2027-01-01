@@ -1770,3 +1770,81 @@ test("RULE F28 (Kundan review 1 Jan): Sessions say Scheduled and registered on Z
   assert.ok(html.includes("not paid for this flute` : \"\"].filter(Boolean)"));
   assert.ok(html.includes("<b>others</b> = the rest of the joined"));
 });
+
+test("RULE Flute dispatch cards vs Shipment split (Kundan review 1 Jan F03): a delivery card = shipped in the dates + shipped before, each list matches its number", async () => {
+  const { dispatchReport, segTest } = await import("../server/dispatch.js");
+  const rows = [
+    { stage: "Delivered", market: "india", vendor: "A", ship_date: "2026-12-05", delivery_date: "2026-12-09" }, // in both
+    { stage: "Delivered", market: "india", vendor: "A", ship_date: "2026-11-28", delivery_date: "2026-12-02" }, // card only: shipped before
+    { stage: "Delivered", market: "intl", vendor: "B", ship_date: "2026-11-25", delivery_date: "2026-12-04" }, // card only
+    { stage: "Delivered", market: "india", vendor: "A", ship_date: "2026-12-10", delivery_date: null, stage_day: "2026-12-12" }, // split only (no date)
+    { stage: "Shipped", market: "india", vendor: "A", ship_date: "2026-12-20", delivery_date: null },
+    { stage: "Refunded", market: "india", vendor: "", ship_date: null, delivery_date: null },
+    { stage: "Returned", market: "intl", vendor: "B", ship_date: "2026-12-11", delivery_date: null }
+  ];
+  const opt = { from: "2026-12-01", to: "2026-12-29", today: "2026-12-29" };
+  const r = dispatchReport(rows, opt);
+  assert.equal(r.deliveredIndia, 2); assert.equal(r.deliveredIntl, 1);
+  assert.deepEqual(r.deliveredShippedBefore, { india: 1, intl: 1 });
+  const n = (seg, mk) => rows.filter(x => !mk || x.market === mk).filter(segTest(seg, opt)).length;
+  for (const mk of ["india", "intl"]) {
+    assert.equal(n("dship", mk) + n("dbefore", mk), mk === "india" ? r.deliveredIndia : r.deliveredIntl, "card = shipped in the dates + shipped before");
+    assert.equal(n("dbefore", mk), r.deliveredShippedBefore[mk]);
+  }
+  // the split's Delivered counts by shipping date: 2 India (one with no delivery date typed), which the card does not hold
+  assert.equal(r.split.find(x => x.market === "india").delivered, 2);
+  assert.equal(r.deliveredNoDate, 1);
+  // F22: a group's total on "Every stage now" opens all its stages' orders
+  assert.equal(n("stages:Refunded|Returned"), r.stages.Refunded + r.stages.Returned);
+  assert.equal(n("stages:Shipped"), r.undelivered);
+  assert.ok(html.includes('o("stages:" + rows.join("|")'), "the group total is a button that opens its orders");
+  assert.ok(html.includes('class="ceo-warn disp-nodate"'), "orders moved to Delivered with no date are a visible warning, not a footnote");
+  assert.ok(html.includes("By shipping date: orders shipped in"), "the split says its basis");
+  assert.ok(html.includes("by delivery date in ${per0}"), "the cards say theirs");
+});
+
+test("RULE Customers name missing (Kundan review 1 Jan F10): a phone number, an email or an address (comma + pin code) is not a name", async () => {
+  const { nameMissing } = await import("../server/customers.js");
+  for (const s of ["98452 07716", "+91 98452-07716", "kshyamsundar123@gmail.com", "13, Konark Empress, Dr. ‘E’ Moses Road, Worli Naka,Mumbai -400018", "E 1, Nilharsh Apartment, Vasna Ahmedabad, 380007", "", "   "])
+    assert.equal(nameMissing(s), true, s);
+  for (const s of ["A D Thirumoorthy", "Sridhar Vanaparthi Bangalore  560024", "Mohan12345", "RR1010", "Dr. Javed Ahmad,,, C/O J.J. Dental Clinic", "Ashok Anand Koppula, 39-10-1/2, flat no: 108"])
+    assert.equal(nameMissing(s), false, s);
+  assert.ok(html.includes('<span class="cust-noname">Name missing</span><small class="cust-raw"'), "shown as Name missing with the text small under it");
+  assert.ok(html.includes("setCust('name','missing')"), "the count opens them");
+});
+
+test("RULE Customers open and calls (Kundan review 1 Jan F23): a row opens the person's side panel; no call = —, never 0", () => {
+  assert.ok(html.includes(`onclick="custOpen(this.dataset.hash)"`), "row and phone card open the side panel");
+  assert.ok(!html.includes(`data-hash="\${esc(whoHref(r, r.id))}" onclick="navigate(this.dataset.hash)"`), "not a jump to another page");
+  assert.ok(html.includes(`'<span class="muted" title="No calls logged">—</span>'`));
+  assert.ok(!html.includes(`: '<span class="muted">0</span>'}</td>`));
+});
+
+test("RULE Admins always see every page (Kundan review 1 Jan F21): a list saved for an Admin is not used; Team members keep theirs", async () => {
+  const { pagesFor, PAGE_KEYS } = await import("../server/access.js");
+  assert.deepEqual(pagesFor({ id: 1, role: "Admin" }, { 1: ["gosurila"] }), PAGE_KEYS);
+  assert.deepEqual(pagesFor({ id: 5, role: "Team member" }, { 5: ["gosurila"] }), ["gosurila"]);
+  assert.ok(html.includes("Sees every page: Admins always see everything"));
+});
+
+test("RULE Check names (Kundan review 1 Jan F19 + F20): no one-tap Confirm under 60% alike, the reason shown; both unmatched counts say what they count", () => {
+  assert.ok(html.includes("const RV_CONFIRM_MIN = 60;"));
+  assert.ok(html.includes("const rvCanConfirm = sg => !!sg.likely || (Number(sg.confidence) || 0) >= RV_CONFIRM_MIN;"));
+  assert.ok(html.includes('${rvCanConfirm(sg) ? `<button class="btn btn-primary btn-sm"'), "the green Confirm only for a strong match");
+  assert.ok(html.includes("why suggested: ${esc(rvWhy(sg, item))}"));
+  assert.ok(html.includes('Data and sync shows those as "waiting more than 24 hours"'));
+  const src = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
+  assert.ok(src.includes("of the ${unmatched} names in Check names (it lists every open one, whenever seen)"));
+});
+
+test("RULE Admin numbers (Kundan review 1 Jan F29): ₹ inside the money boxes, units in labels, showcase names as chips saved with | between", () => {
+  assert.ok(html.includes('const rs = (id, val) => `<span class="ceo-rs"><i aria-hidden="true">₹</i>'));
+  assert.ok(html.includes("Active Silver: minutes in a session (min)") && html.includes("(% of the batch)"));
+  assert.ok(html.includes('value: w.join("|")'), "saved in the same shape the server reads");
+  assert.ok(!html.includes('inp("cs-show", v.showcasePattern, "text")'), "no raw pipe text box");
+});
+
+test("RULE wide tables on a laptop (Kundan review 1 Jan F12): the container scrolls with the first column pinned and the edge faded", () => {
+  assert.ok(html.includes(".table-wrap.can-scroll > table:not(:has(thead th:first-child input)) > * > tr > :first-child { position: sticky; left: 0;"));
+  assert.ok(/@media \(min-width: 761px\) \{\s*\.table-wrap\.can-scroll \{ scrollbar-width: auto;/.test(html));
+});

@@ -140,7 +140,11 @@ export function segTest(seg, { from, to, today }) {
     // shipped = delivered + on the road + returned), and the older parcels still on the road (shipped outside the dates)
     sdel: r => r.stage === "Delivered" && inP(r.ship_date),
     sroad: r => r.stage === "Shipped" && inP(r.ship_date),
-    oldroad: r => r.stage === "Shipped" && !inP(r.ship_date)
+    oldroad: r => r.stage === "Shipped" && !inP(r.ship_date),
+    // Kundan review 1 Jan F03 ("the cards say 1,692 delivered, the table 1,464"): the delivery cards count by DELIVERY date,
+    // the Shipment split by SHIPPING date. A card = the ones also shipped in the dates (the split's) + the ones shipped before
+    dship: r => r.stage === "Delivered" && inP(r.delivery_date) && inP(r.ship_date),
+    dbefore: r => r.stage === "Delivered" && inP(r.delivery_date) && !inP(r.ship_date)
   };
   if (T[seg]) return T[seg];
   if (/^age:\d$/.test(seg)) {
@@ -149,6 +153,8 @@ export function segTest(seg, { from, to, today }) {
     return r => { const d = daysBetween(r.ship_date, today); return r.stage === "Shipped" && d != null && d >= a && (b == null || d <= b); };
   }
   if (seg.startsWith("stage:")) { const st = seg.slice(6); return r => (r.stage || "") === st; }
+  // Kundan review 1 Jan F22: a group's total on "Every stage now" (e.g. On the road, Stopped) opens its stages' orders
+  if (seg.startsWith("stages:")) { const sts = new Set(seg.slice(7).split("|")); return r => sts.has(r.stage || ""); }
   const m = seg.match(/^vendor:(.*):(shipped|delivered|onroad|returned|sdel|sroad|oldroad)$/);
   if (m) { const t = T[m[2]]; return r => (r.vendor || "Not set") === m[1] && t(r); }
   return null;
@@ -189,6 +195,7 @@ export function dispatchReport(rows, { from, to, market = null, today = istDate(
   return {
     from, to, market: mk, shipped: units(shipped), shippedParcels: shipped.length, combos: shipped.filter(r => unitsOf(r) === 2).length,
     deliveredIndia: delivered.filter(r => r.market === "india").length, deliveredIntl: delivered.filter(r => r.market === "intl").length,
+    deliveredShippedBefore: { india: of("dbefore").filter(r => r.market === "india").length, intl: of("dbefore").filter(r => r.market === "intl").length },
     deliveredNoDate: of("nodate").length, undelivered: onRoad.length, split, aging, noShipDate: onRoad.filter(r => !r.ship_date).length,
     vendors: [...vendors.values()].filter(v => v.shipped || v.olderOnRoad).map(({ days: d, ...v }) => ({ ...v, medianDays: med(d) })).sort((a, b) => b.shipped - a.shipped),
     stages, deliveryDays: med(delivered.map(r => daysBetween(r.ship_date, r.delivery_date)).filter(d => d != null && d >= 0))
