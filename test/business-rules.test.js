@@ -296,7 +296,8 @@ test("RULE a class box shows how many of its joiners opened GoSurila, matched by
 
 test("RULE each flute card shows its total paid (Sai, 7 Dec)", () => {
   assert.match(html, /class="dash-paid"/);
-  assert.match(html, /paidTotal = psR && psR\[key === "side" \? "p2" : "p1"\]/);
+  // Kundan review 1 Jan F08: the same total, except a Side group the CRM has no paid list for (not a false 0)
+  assert.ok(html.includes("const paidTotal = !unmapped && psR && psR[pk] ? psR[pk].paid : null;"));
 });
 
 test("RULE Customers never calls Straight + Side together 'paid' for this batch (Sai, 7 Dec)", () => {
@@ -1676,4 +1677,96 @@ test("RULE every hour: sheets, Meta, payments, Google spend and Daily Stats lead
   assert.ok(src.includes("dispatch.syncIfOlder(55)"), "dispatch every hour too");
   const { hourlyDue } = await import("../server/index.js").catch(() => ({}));
   if (hourlyDue) { const t = Date.parse("2026-12-29T10:00:00Z"); assert.equal(hourlyDue(null, t), true); assert.equal(hourlyDue("2026-12-29T09:30:00Z", t), false); assert.equal(hourlyDue("2026-12-29T09:00:00Z", t), true); }
+});
+
+// ---------- Kundan review 1 Jan (Hackathon): F01, F04, F05, F08, F14, F24, F28 ----------
+const reviewTiny = (weeks, { phase = "Phase 1", ps = null } = {}) => {
+  const sessions = [], sessionDetail = new Map();
+  weeks.forEach((people, i) => {
+    if (!people) return;
+    const sid = `${phase}-${i + 1}`;
+    sessions.push({ id: sid, phase, week: i + 1, type: "Sunday Learning", status: "Synced" });
+    sessionDetail.set(sid, { participants: Object.entries(people).map(([k, v]) => ({ personKey: k, totalMinutes: v.m, region: v.r || "India", learnerId: v.l ?? null, zoomName: k })) });
+  });
+  return { batch: { id: 7, startDate: "2026-12-06", shortName: "6 Dec 2026", phaseSummary: ps }, sessions, sessionDetail, learners: [] };
+};
+
+test("RULE F01 (Kundan review 1 Jan): the Overview Retention rows carry the Retention tab's numbers, paid who came ÷ the group's paid, per region", async () => {
+  const { buildTrends } = await import("../server/trends.js");
+  const ps = { All: { p1: { paid: 10, weeklyAnyAttended: [8, 6, null, null, null, null, null] } }, Overseas: { p1: { paid: 3, weeklyAnyAttended: [2, 1, null, null, null, null, null] } } };
+  const m = reviewTiny([{ a: { m: 5 }, b: { m: 5 }, c: { m: 5, r: "Overseas" } }, { a: { m: 5 } }], { ps });
+  const all = buildTrends([m], { region: "All" }).rows[0], os = buildTrends([m], { region: "Overseas" }).rows[0];
+  assert.equal(all.paid, 10); assert.deepEqual(all.paidCame.slice(0, 2), [8, 6]);
+  assert.equal(os.paid, 3); assert.deepEqual(os.paidCame.slice(0, 2), [2, 1]);
+  assert.equal(all.weeks[0].came, 3, "the joined numbers stay as they were (Harsh's raw trend)");
+  assert.equal(buildTrends([reviewTiny([{ a: { m: 5 } }])]).rows[0].paid, null, "no paid group: no made-up 0");
+  // both screens name their denominator, and the Overview defaults to the Retention tab's one
+  assert.ok(html.includes(`const dashBase = () => (state.dash.base === "joined" ? "joined" : "paid");`));
+  assert.ok(html.includes("Retention = paid learners who came ${minRule()}+ min to any class that week ÷ the group's paid learners"));
+  assert.ok(html.includes(`<p class="dash-def"><b>Retention = paid learners who came \${esc(boot.rules.attendedMinMinutes)}+ min to any class that week ÷ the \${fmtNum(paidN)} paid learners`));
+});
+
+test("RULE F05 (Kundan review 1 Jan): no attendance % above 100: a week bigger than week 1 says how many more", () => {
+  const src = html.match(/const pctText = \(n, base, first = "W1"\) => \{[\s\S]*?\n    \};/)[0];
+  const pctText = new Function("dashPct", "fmtNum", `${src}; return pctText;`)((n, b) => (n == null || !b ? null : Math.round((n / b) * 100)), n => String(n));
+  assert.equal(pctText(36, 32), "+4 vs W1");
+  assert.equal(pctText(12, 8, "W8"), "+4 vs W8");
+  assert.equal(pctText(32, 32), "100%");
+  assert.equal(pctText(782, 1749), "45%");
+  assert.ok(!/\$\{p\}%<\/em>/.test(html), "the flute cards print pctText, not a raw %");
+});
+
+test("RULE F04 (Kundan review 1 Jan): the room chart, its people and the Side group bars follow the Region filter", async () => {
+  const src = html.match(/function sessionForRegion\(s, region = state.region\) \{[\s\S]*?\n    \}/)[0];
+  const sessionForRegion = new Function("state", `${src}; return sessionForRegion;`)({ region: "All" });
+  const s = { joined: 3, attendanceOverTime: [{ minute: 0, count: 2 }, { minute: 5, count: 3 }], participants: [
+    { region: "India", totalMinutes: 10, segments: [{ startMin: 0, endMin: 10 }] },
+    { region: "Overseas", totalMinutes: 10, segments: [{ startMin: 0, endMin: 10 }] },
+    { region: "Overseas", totalMinutes: 5, segments: [{ startMin: 5, endMin: 10 }] }] };
+  assert.equal(sessionForRegion(s, "All"), s, "All = the server's own curve");
+  const os = sessionForRegion(s, "Overseas");
+  assert.deepEqual(os.attendanceOverTime.map(p => p.count), [1, 2]);
+  assert.equal(os.joined, 2);
+  assert.equal(sessionForRegion(s, "India").joined, 1);
+  assert.ok(html.includes("+ `&region=${encodeURIComponent(region)}`; // F04: same people as the chart"));
+  const store = fs.readFileSync(path.join(ROOT, "server", "store.js"), "utf8");
+  assert.ok(store.includes(`(region !== "All" && p.region !== region)) return false;`), "room people by region");
+  const { sideOrigin } = await import("../server/trends.js");
+  const prev = new Map([[1, { region: "Overseas", weeksAttended: 7, weeks: [] }], [2, { region: "India", weeksAttended: 7, weeks: [] }], [3, { region: "India", weeksAttended: 7, weeks: [] }]]);
+  const m = reviewTiny([{ a: { m: 5, l: 1, r: "Overseas" }, b: { m: 5, l: 2 } }], { phase: "Phase 2" });
+  const ctx = { prevStraight: prev, olderStraight: new Map(), curStraight: new Set(), prevLabel: "x" };
+  assert.equal(sideOrigin(m, ctx, { region: "Overseas" }).groupBands.all, 1, "was 3: Overseas people over the whole group");
+  assert.equal(sideOrigin(m, ctx, { region: "All" }).groupBands.all, 3);
+  // what cannot follow the filter says so on screen
+  assert.ok(html.includes("· all regions, the Region filter does not apply here"));
+});
+
+test("RULE F08 (Kundan review 1 Jan): a Completed batch gets a close-out, no Start calling, WhatsApp or Log call; '0 paid' only when real", () => {
+  assert.ok(html.includes(`if (batch.status === "Completed") return closeOutHtml(boot, ov, batch, viewToggle);`));
+  assert.ok(html.includes("const queue = closed ? [] : buildCallQueue(lists);"));
+  assert.ok(html.includes("NUDGE_LIST_KEYS.includes(activeTab.id) && !closed ?"));
+  assert.ok(html.includes(`openCallQueue() { if (batchClosed(store.data.get("bootstrap"))) {`));
+  assert.ok(html.includes(`showToast("This batch has finished: WhatsApp is off for it"); return; }`));
+  assert.ok(html.includes(`\${closed ? "" : \`<button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); openCallDialog(`));
+  assert.ok(html.includes(`psAll.All[pk].paid === 0 && Object.values(h.cards).some(c => c.came)`), "Side with no paid group in the CRM is not '0 paid'");
+});
+
+test("RULE F14 (Kundan review 1 Jan): each Today count says as of when and which batch, and opens its list", () => {
+  assert.ok(html.includes(`<em class="td-asof">\${basis(allRegions)}\${go ? " ›" : ""}</em>`));
+  assert.ok(html.includes(`as of \${esc(asOf)} · \` : ""}\${esc(batch.shortName || "")} batch`));
+  assert.ok(html.includes(`"openWhatsAppStatus()", "live")`), "WhatsApp is the CRM's own schedule now, not the Zoom sync date");
+});
+
+test("RULE F24 (Kundan review 1 Jan): call list filters by caller (Mine) and last outcome; says what is missing", () => {
+  assert.ok(html.includes(`caller: "All", outcome: "All" }, // caller + outcome: Kundan review 1 Jan F24`));
+  assert.ok(html.includes(`if (lf.caller === "Mine" ? !(who && state.user && who.id === state.user.id)`));
+  assert.ok(html.includes("Nobody is assigned yet: there are no caller accounts."));
+  assert.ok(html.includes("No calls logged yet. Log call saves who called, when and the outcome"));
+});
+
+test("RULE F28 (Kundan review 1 Jan): Sessions say Scheduled and registered on Zoom, and define 'others' inline", () => {
+  assert.ok(html.includes(`const sessLabel = st => (st === "Upcoming" ? "Scheduled" : st);`));
+  assert.ok(html.includes("return `${fmtNum(s.registered)} registered on Zoom`;"));
+  assert.ok(html.includes("not paid for this flute` : \"\"].filter(Boolean)"));
+  assert.ok(html.includes("<b>others</b> = the rest of the joined"));
 });

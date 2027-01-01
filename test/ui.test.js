@@ -334,7 +334,7 @@ test("ui (2 Dec): Overview 'New and returning' = the Retention page's numbers, o
 
 test("ui: WhatsApp can be checked from the Dashboard (Sai, 11 Dec): a Today tile with scheduled and sent, opening the status list", () => {
   assert.match(script, /"WhatsApp scheduled", w \? `\$\{fmtNum\(w\.sentThisSunday\)\} sent for Sunday/);
-  assert.match(script, /"openWhatsAppStatus\(\)"\);/);
+  assert.ok(script.includes(`"openWhatsAppStatus()", "live");`)); // Kundan review 1 Jan F14: the tile says it is live, not the Zoom sync date
   assert.match(script, /async openWhatsAppStatus\(\)/);
   assert.match(html, /\.td-ts:has\(> :nth-child\(4\)\) \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, "4 tiles = 2 by 2 on a phone");
 });

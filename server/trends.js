@@ -74,7 +74,14 @@ export function buildTrends(models, { flute = "straight", type = "learning", reg
     const weeks = flutePeriod(m, phase, type, region);
     if (!weeks.some(Boolean)) return;
     const group = flute === "side" ? (i > 0 ? sorted[i - 1].batch : null) : m.batch;
+    // Kundan review 1 Jan F01: the Overview table showed joined ÷ week 1 while the Retention tab showed paid ÷ paid,
+    // so one week read 55% on one screen and 56% / 74% on the next. Each row also carries the Retention tab's own
+    // numbers (paid learners who came to any class that week, the rule minutes; ÷ the group's paid learners), so the
+    // Overview can print both, each under its own name.
+    const ps = m.batch?.phaseSummary?.[region]?.[flute === "side" ? "p2" : "p1"] || null;
     rows.push({
+      paid: ps ? ps.paid : null,
+      paidCame: ps ? (ps.weeklyAnyAttended || []).slice(0, WEEKS) : null,
       batchId: m.batch.id,
       groupStart: group ? group.startDate : null,
       label: group ? group.shortName || group.startDate : `Before ${m.batch.shortName}`,
@@ -306,7 +313,9 @@ export function sideOrigin(m, ctx, { week = null, type = "learning", region = "A
     restartedStraight: came.filter(([, x]) => x.p.learnerId != null && ctx.prevStraight.has(x.p.learnerId) && ctx.curStraight.has(x.p.learnerId)).length,
     bands: Object.fromEntries(STRAIGHT_BANDS.map(([b]) => [b, count(x => x.band === b)])),
     // The whole Side group (paid in the previous Straight), per band: how many there are, to read "came" against
-    groupBands: Object.fromEntries(STRAIGHT_BANDS.map(([b]) => [b, group.filter(r => bandOf(r.weeksAttended) === b).length])),
+    // Kundan review 1 Jan F04: with Region = Overseas the bars read "7 of 242": Overseas people over the whole group.
+    // The group follows the Region filter too (an entry with no region is counted only under All).
+    groupBands: Object.fromEntries(STRAIGHT_BANDS.map(([b]) => [b, group.filter(r => inRegion(region, r) && bandOf(r.weeksAttended) === b).length])),
     olderGroups,
     people: learnerById ? people.sort((a, b) => SIDE_ORIGINS.indexOf(a.origin) - SIDE_ORIGINS.indexOf(b.origin) || (b.straightWeeks ?? -1) - (a.straightWeeks ?? -1) || b.minutes - a.minutes || String(a.name).localeCompare(String(b.name))) : undefined
   };
