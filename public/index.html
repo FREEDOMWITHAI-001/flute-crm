@@ -3392,7 +3392,7 @@
     body:not(.notes-on) #dash-people > p.muted, body:not(.notes-on) .lw-help-btn { display: none !important; }
     /* Sai 1 Jan "looking clumsy, delete unwanted text": the notes added for the 1 Jan review follow the same eye rule */
     body:not(.notes-on) :is(.lw-missing, .sess-legend) { display: none !important; } /* the retention definition (.dash-def) stays: Kundan F01 */
-    @media (max-width: 640px) { .ceo-note { display: none; } } /* CEO pages have no eye: their footnotes stay on the laptop only */
+    body:not(.notes-on) :is(.ceo-how, .ceo-note) { display: none !important; } /* Sai 1 Jan "we have the eye icon, show info there": CEO pages' "How these numbers are made" and footnotes open with the eye next to the title */
     /* Sai 21 Dec "clear unwanted text" (UI audit): every page's explanation lines, sums and footnotes behind Notes / the eye */
     body:not(.notes-on) :is(.gs-say, .gs-foot, .mc-foot, .mc-pitchline small, .ret-sum, .ret-comb > .muted, .field-help, .kit-chat-grid .wa-hint, .jr-foot-note, .mc-h small, .gs-graph h3 small, .mc-buyers small) { display: none !important; }
     @media (max-width: 760px) {
@@ -11722,7 +11722,7 @@
         ads: ceoAdsPage, creative: ceoCreativePage, dispatch: ceoDispatchPage, finance: ceoSoonPage, support: ceoSoonPage, brief: ceoBriefPage, admin: ceoAdminPage }[id];
       fn(el, page);
     }
-    const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
+    const ceoHead = (title, sub, right = "") => `<div class="ceo-head"><div><h2>${esc(title)} <button class="note-eye ${state.showNotes ? "on" : ""}" onclick="notesPop()" aria-pressed="${!!state.showNotes}" title="${state.showNotes ? "Hide" : "Show"} how the numbers are made">${iconSvg("eye", 16)}<span>${state.showNotes ? "Hide notes" : "Notes"}</span></button></h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="ceo-bar" style="margin:0">${right}</div></div>`;
 
     /** A Hackathon number on a CEO page opens the same people page as the Hackathon card (who joined that Sunday class). */
     window.ceoHackPeople = (batchId, flute, week) => { state.batchId = batchId; state.dash = { ...state.dash, flute, type: "learning" }; showDashPick({ batchId, week, bucket: "came" }); };
@@ -11823,7 +11823,7 @@
           ["Ad spend", "Meta + Google spend added up", "Meta's own numbers (Facebook / Instagram) + Suyash's GA sheet (YouTube / Google)", `${per}, against ${sameLbl}`],
           ["Leads", "sign-ups counted each day", "Suyash's Daily Stats sheet", `${per}, against ${sameLbl}`],
           ["Blended CPL", "ad spend ÷ leads", "the two rows above", per],
-          [`${roasL} · headline`, `${ROAS_REAL}. Each sale counts once, for the latest masterclass the buyer was in, bought within 7 days of it`, "sales sheet, Razorpay / Cashfree; Meta; Suyash's GA sheet", `masterclasses of ${roasW}, India + International`],
+          [roasL, `${ROAS_REAL}. Each sale counts once, for the latest masterclass the buyer was in, bought within 7 days of it`, "sales sheet, Razorpay / Cashfree; Meta; Suyash's GA sheet", `masterclasses of ${roasW}, India + International`],
           [`${roasL} · India only / International only`, "the same, for one market's masterclasses and ads", "the same", `masterclasses of ${roasW}`],
           ["Buyers with an amount", "buyers whose Silver money was found ÷ all buyers. A buyer with no amount anywhere is not guessed, so that money is not in the ROAS", "sales sheet, Razorpay / Cashfree", `masterclasses of ${roasW}`],
           ["Latest class ROAS", `one class at a set price: paid × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ that class's week of ads. India: the 11 am class only`, "Zoom + TagMango buyers; the value per sale in Admin; Meta + Google", "that class's ad week: the days after the class before it, up to its day"],
@@ -14763,6 +14763,19 @@
           const t = c.querySelector("h2, h3, .card-title"), sub = [...c.querySelectorAll(".card-subtitle, .gs-note, .gs-say, .mc-foot, .gs-foot")].map(x => x.textContent.replace(/\s+/g, " ").trim()).find(Boolean);
           if (t && sub) lines.push(`<b>${esc(t.textContent.replace(/\s+/g, " ").trim().slice(0, 60))}</b>: ${esc(sub.slice(0, 220))}`);
           if (lines.length >= 12) break;
+        }
+        // CEO pages (Sai 1 Jan "we have the eye icon, show info there"): "How these numbers are made" and the footnotes live here, not on the page
+        const ch = m.querySelector(".ceo-head h2");
+        if (ch && !h1) {
+          const ceoTitle = String(ch.childNodes[0] && ch.childNodes[0].textContent || "").trim();
+          for (const tr of m.querySelectorAll(".ceo-how tbody tr")) {
+            const [n, how, from, days] = [...tr.children].map(td => td.textContent.replace(/\s+/g, " ").trim());
+            lines.push(`<b>${esc(n)}</b>: ${esc(how)} <span class="muted">· ${esc(from)} · ${esc(days)}</span>`);
+          }
+          for (const p of m.querySelectorAll(".ceo-note")) { const t = p.textContent.replace(/\s+/g, " ").trim(); if (t && lines.length < 24) lines.push(esc(t.slice(0, 260))); }
+          if (!lines.length) lines.push("Nothing more to explain on this page.");
+          infoPop(`${/^Good /.test(ceoTitle) ? "Morning overview" : ceoTitle || "This page"}: how the numbers are made`, lines, "");
+          return;
         }
         if (!lines.length) lines.push("Nothing more to explain on this page.");
         infoPop(`${title}: what this page shows`, lines, `<button class="gs-link" onclick="infoPopClose(); toggleNotes()">${state.showNotes ? "Hide the notes on the page" : "Also show these notes on the page"}</button>`);
