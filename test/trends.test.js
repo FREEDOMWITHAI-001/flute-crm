@@ -81,6 +81,8 @@ test("engagement levels: share of the flute's classes each person joined (core 7
   assert.equal(e.total, 4);
   assert.deepEqual(e.levels.map(l => [l.key, l.count]), [["core", 2], ["engaged", 1], ["active", 1], ["light", 0]]); // a 100%, b 75%, c 50%, d 25%
   assert.deepEqual(e.bySessions, [1, 1, 1, 1]);
+  // Kundan review 1 Jan F35 (the panel is back): the four bands always add up to everyone counted, in every region
+  for (const rg of ["All", "India", "Overseas"]) { const x = engagement(m, "straight", rg); assert.equal(x.levels.reduce((t, l) => t + l.count, 0), x.total, rg); }
   assert.equal(e.levels[0].avgEngagement, 100);
   assert.deepEqual(engagementList(m, { level: "core" }).map(x => [x.name, x.sessions, x.consumption]), [["a", 4, 100], ["b", 3, 75]]);
   assert.deepEqual(engagementList(m, { sessions: 1 }).map(x => x.name), ["d"]);

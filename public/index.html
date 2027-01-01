@@ -6576,15 +6576,16 @@
         </div>`);
     }
 
-    const SHOW_ENGAGEMENT = false; // Harsh 28 Dec: not used; set true to bring the Engagement card back
+    // Harsh 28 Dec: not used, so it was off; Kundan review 1 Jan F35 + Sai 1 Jan: back on as Harsh's "Engagement distribution" panel
+    const SHOW_ENGAGEMENT = true;
     /** Engagement levels of the batch's flute: share of its sessions each person joined. */
     function dashEngagementHtml() {
       const r = dashEngagement();
-      if (!r.data) return dashSection("dash-eng", "Engagement", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : SKEL}</p>`);
+      if (!r.data) return dashSection("dash-eng", "Engagement distribution", "", `<p class="muted" style="margin:0;">${r.error ? "Couldn't load." : SKEL}</p>`);
       const e = r.data, people = canDashPeople();
       if (!e.total) return "";
       // 8 Dec (empty space): with one class everyone is "core", so one line until the 2nd class
-      if (e.held < 2) return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} class`, `<p class="dash-wait">Fills in after the 2nd class: how many of the classes each person joins (core, engaged, active, light).</p>`);
+      if (e.held < 2) return dashSection("dash-eng", "Engagement distribution", `${fmtNum(e.total)} people · ${fmtNum(e.held)} class`, `<p class="dash-wait">Fills in after the 2nd class: how many of the classes each person joins (core, engaged, active, light).</p>`);
       const high = e.levels.filter(l => l.key === "core" || l.key === "engaged").reduce((t, l) => t + l.count, 0);
       const card = l => {
         const [name, color, range] = DASH_LEVELS[l.key];
@@ -6594,8 +6595,11 @@
           <span class="lv-s" title="Average classes: Learning ${l.learn ?? "–"} · Practice ${l.pract ?? "–"} · Q&A ${l.qa ?? "–"}">${l.avgSessions ?? "–"} ${l.avgSessions === 1 ? "class" : "classes"} on average</span>
         </button>`;
       };
-      return dashSection("dash-eng", "Engagement", `${fmtNum(e.total)} people · ${fmtNum(e.held)} ${e.held === 1 ? "class" : "classes"} · ${e.held < 2 ? "levels mean something after the 2nd class" : `<b>${dashPct(high, e.total)}%</b> core or engaged`}`, `
+      // Kundan review 1 Jan F35: the four bands always add up to everyone counted (each person is in exactly one)
+      const sum = e.levels.reduce((t, l) => t + l.count, 0);
+      return dashSection("dash-eng", "Engagement distribution", `${fmtNum(e.total)} people · ${fmtNum(e.held)} ${e.held === 1 ? "class" : "classes"} · ${e.held < 2 ? "levels mean something after the 2nd class" : `<b>${dashPct(high, e.total)}%</b> core or engaged`}`, `
         <div class="dash-levels">${e.levels.map(card).join("")}</div>
+        <p class="pop dash-key">Each person who joined any ${dashFlute() === "side" ? "Side" : "Straight"} Flute class of this batch (Sunday, Tuesday or Thursday; 1+ min, paid or not${state.dash.region !== "All" ? `; ${esc(state.dash.region)} only` : ""}), by the share of its ${fmtNum(e.held)} classes so far they joined: Core 75–100%, Engaged 50–74%, Active 25–49%, Light under 25%. ${e.levels.map(l => fmtNum(l.count)).join(" + ")} = ${fmtNum(sum)}${sum === e.total ? "" : ` (of ${fmtNum(e.total)})`} people. Tap a band for its people.</p>
         <div class="chart-box short"><canvas id="dash-sessions" role="img" aria-label="People by number of classes joined"></canvas></div>`);
     }
 
@@ -11986,7 +11990,7 @@
         ...(badMeta.length ? [["Meta ad accounts", `Not readable: ${badMeta.join(", ")} (no access given to the CRM's Meta user).`]] : []),
         ["Recovery & timeline", "Not built: nothing in the CRM records what was sent after each class and what came back."],
         ["Retention intervention", "Not built: calls and their outcomes are logged, but no screen yet puts at risk → what was tried → came back side by side."],
-        ["Engagement levels", "Core / Engaged / Active / Light is built but hidden, because Harsh said on 28 Dec it is not used; one switch brings it back."]
+        ["Engagement levels", "Harsh said on 28 Dec the Engagement distribution was not used, so it was hidden; it is back on Hackathon › Overview for this review (Sai, 1 Jan): confirm he wants it."]
       ];
       const caveats = [
         ["Buyers with no amount", "A buyer whose sale shows no amount anywhere counts as a buyer but adds ₹0 to ROAS money (never guessed)."],

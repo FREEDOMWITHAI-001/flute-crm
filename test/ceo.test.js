@@ -328,8 +328,11 @@ test("UI the morning overview is the first screen for Admin and Viewer; callers 
   assert.match(HTML, /"Team member": \["lists", "whatsapp"\]/);
   assert.match(HTML, /if \(homePending\) \{/);
 });
-test("UI Harsh 28 Dec: the Hackathon engagement distribution card is off", () => {
-  assert.match(HTML, /const SHOW_ENGAGEMENT = false;/);
+test("UI the Hackathon Engagement distribution panel is back (off since Harsh 28 Dec; Kundan review 1 Jan F35, Sai 1 Jan): four named bands that add up", () => {
+  assert.match(HTML, /const SHOW_ENGAGEMENT = true;/);
+  assert.match(HTML, /dashSection\("dash-eng", "Engagement distribution"/);
+  assert.match(HTML, /Core 75–100%, Engaged 50–74%, Active 25–49%, Light under 25%/);
+  assert.match(HTML, /onclick="pickDashLevel\('\$\{l\.key\}'\)"/, "each band opens its people");
   assert.match(HTML, /engH = SHOW_ENGAGEMENT \? dashEngagementHtml\(\) : ""/);
 });
 test("UI every CEO page is in the menu and routed; missing numbers show — (not 0)", () => {
