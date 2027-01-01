@@ -323,12 +323,16 @@ export async function coverage() {
 export function spendChecks(rows, cover, today) {
   const yday = addDays(today, -1), alerts = [];
   const NAME = { meta: "Meta (Facebook) spend", google: "Google spend", stats: "The Daily Stats leads sheet" }, MK = { india: "India", intl: "International" };
+  const stale = [];
   for (const src of ["meta", "google", "stats"]) for (const mk of ["india", "intl"]) {
     const c = cover[src]?.[mk];
     if (!c) continue;
     const behind = Math.round((Date.parse(yday) - Date.parse(c.last)) / 864e5);
-    if (behind >= 2) alerts.push({ kind: "stale", market: mk, day: c.last, text: `${NAME[src]} for ${MK[mk]} stops at ${c.last} (${behind} days behind)` });
+    if (behind >= 2) stale.push({ kind: "stale", market: mk, day: c.last, behind, text: `${NAME[src]} for ${MK[mk]} stops at ${c.last} (${behind} days behind)` });
   }
+  // Sai 1 Jan "why are you showing this": six "stops at 29 Dec" lines for one cause (nothing read since that day) are one line
+  if (stale.length > 1 && stale.every(x => x.day === stale[0].day)) alerts.push({ kind: "stale", market: null, day: null, text: `No new spend or leads since ${stale[0].day} (${stale[0].behind} days behind): Meta, Google and the Daily Stats sheet were last read then` });
+  else alerts.push(...stale.map(({ behind, ...x }) => x));
   // a source never read at all for a market that spends (29 Dec, first live run: no Daily Stats rows, the check said "up to date")
   for (const mk of ["india", "intl"]) {
     const spends = rows.some(r => r.market === mk && ((r.meta || 0) + (r.google || 0)) > 0);
@@ -337,7 +341,9 @@ export function spendChecks(rows, cover, today) {
   }
   for (const s of cover.statsState || []) if (s.error) alerts.push({ kind: "error", market: s.market || s.tab, day: null, text: `The Daily Stats sheet could not be read: ${String(s.error).slice(0, 120)}` });
   const ends = [yday, ...["meta", "google", "stats"].flatMap(k => ["india", "intl"].map(m => cover[k]?.[m]?.last).filter(Boolean))].sort();
-  const last = ends[0];
+  // A last day before yesterday was read while it was still running (a half day), so it is not compared (Sai 1 Jan: "spend
+  // fell to Rs 1,04,110 on 29 Dec" was 29 Dec read at midday)
+  const last = ends[0] < yday ? addDays(ends[0], -1) : ends[0];
   const days = [addDays(last, -2), addDays(last, -1), last];
   const tot = r => (r.meta == null && r.google == null ? null : (r.meta || 0) + (r.google || 0)), leads = r => (r.fbLeads == null && r.ytLeads == null ? null : (r.fbLeads || 0) + (r.ytLeads || 0));
   const fmt = n => "₹" + Math.round(n).toLocaleString("en-IN");

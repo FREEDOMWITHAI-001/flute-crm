@@ -44,10 +44,9 @@ test("ui: Hackathon menu has Both flutes, Straight Flute and Side Flute, then Cu
   assert.doesNotMatch(script, /\{ id: "learners", label: "Learners", go:/);
 });
 
-test("ui: no empty 'Coming soon' heading in the menu; pages beyond Harsh's prototype carry a 'new' tag (Kundan review 1 Jan F33)", () => {
+test("ui: no empty 'Coming soon' heading in the menu, and no 'new' tags (Kundan review 1 Jan F33; Sai 1 Jan: unwanted)", () => {
   assert.doesNotMatch(script, /<button class="nav-section-title soon-fold"/);
-  for (const l of ["Customers", "Email \\(Kit\\)", "WhatsApp", "Settings"]) assert.match(script, new RegExp(`<span class="nav-label">${l}</span>\\$\\{NAV_NEW\\}`));
-  assert.match(script, /const NAV_NEW = `<span class="nav-new"/);
+  assert.doesNotMatch(script, /NAV_NEW/);
 });
 
 test("ui: Call list opens on the first list with people, and every list explains itself in bullets + 'What this tells you'", () => {

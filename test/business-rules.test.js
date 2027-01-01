@@ -1651,7 +1651,25 @@ test("RULE spend check (Harsh 27 Dec 'if something is broken in the spends I sho
   // a source that stopped is named, and the days checked go back to the last day every source has
   const st = spendChecks(rows, { ...cover, meta: { ...cover.meta, intl: { last: day(-3) } } }, "2026-12-29");
   assert.ok(st.alerts.some(x => x.kind === "stale" && x.text.includes("International")));
-  assert.equal(st.days[1], day(-3));
+  assert.equal(st.days[1], day(-4), "the stopped day itself was read mid-day (a half day), so the check ends the day before");
+});
+
+test("RULE spend check (Sai 1 Jan 'why are you showing this'): one line when every source stops on the same day; a half-read last day never says 'spend fell'", async () => {
+  const { spendChecks } = await import("../server/ceo.js");
+  const day = n => new Date(Date.parse("2026-12-29T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const rows = [];
+  for (let i = -12; i <= 0; i++) rows.push({ day: day(i), market: "india", meta: 200000, google: 30000, fbLeads: 500, ytLeads: 100 });
+  rows.find(r => r.day === day(0)).meta = 70000; // 29 Dec read at midday: a half day
+  const at = { india: { last: day(0) }, intl: { last: day(0) } };
+  const r = spendChecks(rows, { meta: at, google: at, stats: at, statsState: [] }, "2027-01-01");
+  const stale = r.alerts.filter(x => x.kind === "stale");
+  assert.equal(stale.length, 1, "one line for one cause");
+  assert.match(stale[0].text, /No new spend or leads since 2026-12-29 \(2 days behind\)/);
+  assert.ok(!r.alerts.some(x => x.kind === "drop"), "the half day is not compared");
+  assert.equal(r.days[1], day(-1));
+  // sources stopping on different days are still named one by one
+  const mixed = spendChecks(rows, { meta: at, google: { india: { last: day(-1) }, intl: { last: day(-1) } }, stats: at, statsState: [] }, "2027-01-01");
+  assert.ok(mixed.alerts.filter(x => x.kind === "stale").length > 1);
 });
 
 test("RULE GoSurila average score (Harsh's Guru panel): the day's scored takes, a take with no score left out", async () => {
@@ -1768,7 +1786,7 @@ test("RULE F28 (Kundan review 1 Jan): Sessions say Scheduled and registered on Z
   assert.ok(html.includes(`const sessLabel = st => (st === "Upcoming" ? "Scheduled" : st);`));
   assert.ok(html.includes("return `${fmtNum(s.registered)} registered on Zoom`;"));
   assert.ok(html.includes("not paid for this flute` : \"\"].filter(Boolean)"));
-  assert.ok(html.includes("<b>others</b> = the rest of the joined"));
+  assert.ok(html.includes("<b>others</b> = not matched or not paid for this flute")); // Sai 1 Jan: one short line
 });
 
 test("RULE Flute dispatch cards vs Shipment split (Kundan review 1 Jan F03): a delivery card = shipped in the dates + shipped before, each list matches its number", async () => {
@@ -1799,8 +1817,8 @@ test("RULE Flute dispatch cards vs Shipment split (Kundan review 1 Jan F03): a d
   assert.equal(n("stages:Shipped"), r.undelivered);
   assert.ok(html.includes('o("stages:" + rows.join("|")'), "the group total is a button that opens its orders");
   assert.ok(html.includes('class="ceo-warn disp-nodate"'), "orders moved to Delivered with no date are a visible warning, not a footnote");
-  assert.ok(html.includes("By shipping date: orders shipped in"), "the split says its basis");
-  assert.ok(html.includes("by delivery date in ${per0}"), "the cards say theirs");
+  assert.ok(html.includes("By shipping date · Shipped = Delivered + On the road + Returned"), "the split says its basis");
+  assert.ok(html.includes("by delivery date · ${cN(before[m] || 0)} shipped earlier"), "the cards say theirs (Sai 1 Jan: short)");
 });
 
 test("RULE Customers name missing (Kundan review 1 Jan F10): a phone number, an email or an address (comma + pin code) is not a name", async () => {

@@ -91,7 +91,7 @@ test("RULE F13 Batch and Region kept after a reload; no redraw from loading data
   assert.match(html, /const heldSelect = \(\) => \{ const a = document\.activeElement; return a && a\.tagName === "SELECT" && a\.closest\("\.page-controls"\)/);
 });
 
-test("RULE F33 no empty 'Coming soon' heading; Customers, Email (Kit), WhatsApp, Settings marked new", () => {
+test("RULE F33 no empty 'Coming soon' heading; no 'new' tags in the menu (Sai 1 Jan: unwanted)", () => {
   assert.doesNotMatch(html, /<button class="nav-section-title soon-fold"/);
-  for (const l of ["Customers", "Email \\(Kit\\)", "WhatsApp", "Settings"]) assert.match(html, new RegExp(`<span class="nav-label">${l}</span>\\$\\{NAV_NEW\\}`));
+  assert.doesNotMatch(html, /NAV_NEW|class="nav-new"/);
 });

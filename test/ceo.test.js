@@ -305,9 +305,9 @@ test("Kundan review 1 Jan F02 / F30 / F31: every ROAS on the overview names its 
   assert.ok(!d.markets.india.latest || "window" in d.markets.india.latest, "the latest class carries its ad week");
   const fn = name => HTML.slice(HTML.indexOf(`function ${name}(`), HTML.indexOf("\n    }\n", HTML.indexOf(`function ${name}(`)));
   const ov = fn("ceoOverviewPage");
-  assert.match(ov, /`\$\{roasL\} · headline`/, "one primary ROAS"); assert.match(ov, /India \+ International<br>/);
+  assert.match(ov, /cTile\(roasL, cX\(d\.roas30\?\.roas\), `\$\{roasW\} · India \+ International`/, "one primary ROAS with its window (Sai 1 Jan: short; the basis is in the How panel)");
   assert.match(ov, /\$\{roasL\} · \$\{esc\(label\)\} only/, "the market ROAS says India only / International only");
-  assert.match(ov, /Latest class ROAS/); assert.match(ov, /one class, set price/);
+  assert.match(ov, /Latest class ROAS/); assert.match(ov, /one class\$\{l\.open/);
   assert.match(ov, /ceoHowHtml\(\[/, "the footnote is now a panel"); assert.doesNotMatch(ov, /<p class="ceo-note">Spend = Meta/);
   assert.match(fn("ceoMcPage"), /Class ROAS · \$\{cDay\(v\.day\)\}/); assert.match(fn("ceoMcPage"), /Day ROAS · \$\{cDay\(v\.day\)\} 11 am \+ 8 pm/);
   assert.match(fn("ceoSimOut"), /ROAS · what-if/);

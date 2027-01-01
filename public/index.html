@@ -4437,7 +4437,8 @@
     }
     /* Kundan review 1 Jan (Hackathon): F14 the basis under each Today count; F08 a finished batch's close-out;
        F01 the "who is counted" switch on Retention; F24 what the call list does not have yet */
-    .td-asof { font-style: normal; font-size: 11px; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .td-asof { display: none !important; } /* Sai 1 Jan 'unwanted stuff': the header has the date, the Batch box the batch */
+    .td-asof-x { font-style: normal; font-size: 11px; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     .td-t:not([disabled]) .td-asof { color: var(--accent); }
     .co-note { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
     .co-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
@@ -7547,7 +7548,7 @@
         </section>
         <section class="card">
           <div class="card-header"><div><h2 class="card-title">People attending each week (W1 → W${n})</h2>
-            <p class="dash-def"><b>Retention = paid learners who came ${esc(boot.rules.attendedMinMinutes)}+ min to any class that week ÷ the ${fmtNum(paidN)} paid learners${state.region !== "All" ? ` (${esc(state.region)})` : ""}.</b> The Overview's Retention table shows these same numbers under "Paid learners"; its "Everyone who joined" view counts every Zoom join ÷ week 1 instead. Tap a bar or any number to see the people.${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
+            <p class="dash-def"><b>Retention = paid learners who came ${esc(boot.rules.attendedMinMinutes)}+ min to any class that week ÷ the ${fmtNum(paidN)} paid learners${state.region !== "All" ? ` (${esc(state.region)})` : ""}.</b>${side ? " Green = Straight weeks 1–7 · Blue = Side weeks 8–14." : ""}</p></div></div>
           ${retSummaryHtml(weeks, side, paidN)}
           <div class="jr-bars paid n${n}"><span class="jr-100" aria-hidden="true">100% = ${fmtNum(paidN)} paid</span>${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}${bar(w, i)}`).join("")}</div>
           <div class="jr-axis n${n}">${weeks.map((w, i) => `${side && i === 7 ? '<i class="jr-split" aria-hidden="true"></i>' : ""}<span>W${i + 1}<small>${esc(shortDay(dates[i]))}</small>${w.held ? `<small class="jr-new" title="New this week: came for the first time">+${fmtNum(w.newThisWeek)} new</small>` : ""}</span>`).join("")}</div>
@@ -7763,7 +7764,7 @@
                   <h2 class="card-title">${p1 ? "Straight Flute · weeks 1–7" : "Side Flute · weeks 8–14"}
                     <span class="badge ${p1 ? "badge-teal" : "badge-blue"}" style="margin-left:6px;">${p1 ? "started in this batch" : "started one batch earlier"}</span>
                   </h2>
-                  <p class="dash-def sess-legend">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · <b>joined</b> = 1+ min in the class · <b>paid</b> = this flute's paid learners among them (% of all its paid) · <b>others</b> = the rest of the joined: Zoom names not matched to a payment, and people not paid for this flute (the other flute, or paid in no batch) · <b>Scheduled</b> = not held yet; its number is the Zoom registrations for that class link</p>
+                  <p class="card-subtitle sess-legend">Sunday ${esc(timeOrTbc(first.scheduledTime || first.startTime))} · <b>joined</b> = 1+ min · <b>paid</b> = this flute's paid learners · <b>others</b> = not matched or not paid for this flute</p>
                 </div>
 
               </div>
@@ -11749,9 +11750,9 @@
           <div class="ceo-kv">
             <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>${cu ? "Spend" : "Spend this month"}</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
             <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
-            <button onclick="${cOpenAttr("break", "roas", { market: mk, from: d.roasWindow.from, to: d.roasWindow.to }, `${label} · each masterclass of ${roasW}`)}"><span>${roasL} · ${esc(label)} only</span><b>${cX(r30?.roas)}</b><small>${roasW} · ${cRs(r30?.revenue)} real Silver money ÷ ${cRs(r30?.spend)} ads${r30?.buyers ? ` · ${cPriced(r30.buyers, r30.noAmount)}` : ""}</small></button>
+            <button onclick="${cOpenAttr("break", "roas", { market: mk, from: d.roasWindow.from, to: d.roasWindow.to }, `${label} · each masterclass of ${roasW}`)}"><span>${roasL} · ${esc(label)} only</span><b>${cX(r30?.roas)}</b><small>${roasW}</small></button>
             <button ${l ? `onclick="${cOpenAttr("mc", "came", { key: l.key }, `Came · ${label} · ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
-            <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest class ROAS${l ? ` · ${cDay(l.day)}${mk === "india" ? " 11 am" : ""}` : ""}</span><b>${cX(l?.roas)}</b><small>${l ? `one class, set price: ${cN(l.paid)} paid × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)} ads${l.window ? ` of ${cDay(l.window.from)}–${cDay(l.window.to)}` : ""}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></button>
+            <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest class ROAS${l ? ` · ${cDay(l.day)}${mk === "india" ? " 11 am" : ""}` : ""}</span><b>${cX(l?.roas)}</b><small>${l ? `one class${l.open ? " · still selling" : ""}` : ""}</small></button>
           </div></section>`;
       };
       const h = d.hackathon || {}, g = d.gosurila || {}, dm = d.diamond || {};
@@ -11794,7 +11795,7 @@
           ${cTile(cu ? "Ad spend" : `${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)}${cu ? "" : ` · full ${pmName} ${cRs(full.spend)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile(cu ? "Leads" : `${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)}${cu ? "" : ` · full ${pmName} ${cN(full.leads)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)}${cu ? "" : ` · ${pmName} ${cRs(full.cpl)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
-          ${cTile(`${roasL} · headline`, cX(d.roas30?.roas), `masterclasses of ${roasW} · India + International<br>${cRs(d.roas30?.revenue)} real Silver money ÷ ${cRs(d.roas30?.spend)} Meta + Google ads${d.roas30?.buyers ? `<br>${cPriced(d.roas30.buyers, d.roas30.noAmount)}` : ""}`,cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
+          ${cTile(roasL, cX(d.roas30?.roas), `${roasW} · India + International`,cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
         </div>
         ${ceoYtdHtml(d)}
         <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
@@ -12293,13 +12294,13 @@
           ${(() => {
             // Kundan review 1 Jan F03: the cards count by DELIVERY date and the Shipment split by SHIPPING date, so each says
             // which; the card's parcels shipped before the dates are the gap between the two (the split's note opens them)
-            const before = d.deliveredShippedBefore || {}, sub = m => `by delivery date in ${per0} · ${cN((m === "india" ? d.deliveredIndia : d.deliveredIntl) - (before[m] || 0))} shipped in these dates, ${cN(before[m] || 0)} before`;
+            const before = d.deliveredShippedBefore || {}, sub = m => `by delivery date · ${cN(before[m] || 0)} shipped earlier`;
             return `${mk !== "intl" ? cTile("India deliveries", cN(d.deliveredIndia), sub("india"), cOpenAttr("disp", "delivered", { ...dx, market: "india" }, `Delivered in India · ${per0}`)) : ""}
           ${mk !== "india" ? cTile("International deliveries", cN(d.deliveredIntl), sub("intl"), cOpenAttr("disp", "delivered", { ...dx, market: "intl" }, `Delivered abroad · ${per0}`)) : ""}`;
           })()}
           ${cTile("Undelivered parcels", cN(d.undelivered), `on the road now (stage Shipped)${d.deliveryDays != null ? ` · delivery usually takes ${d.deliveryDays} days` : ""}`, o("onroad", "On the road now"))}
         </div>
-        ${d.deliveredNoDate ? `<p class="ceo-warn disp-nodate"><b>Delivery date missing:</b> <button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> order${d.deliveredNoDate === 1 ? " was" : "s were"} moved to Delivered in these dates with no delivery date typed, so ${d.deliveredNoDate === 1 ? "it is" : "they are"} not in the delivery cards. To fix: the dispatch team types the Delivery Date on ${d.deliveredNoDate === 1 ? "this order" : "these orders"} in the FWAI CRM Flute Delivery pipeline (tap the number for the list).</p>` : ""}
+        ${d.deliveredNoDate ? `<p class="ceo-warn disp-nodate"><b>Delivery date missing:</b> <button class="num" onclick="${o("nodate", `Moved to Delivered in ${per0} with no delivery date`)}">${cN(d.deliveredNoDate)}</button> delivered with no delivery date, not in the cards.</p>` : ""}
         <div class="ceo-grid2">
           ${(() => {
             // Sai 29 Dec "I got 1,945, why": only the columns that add up to Parcels sit in the row (Parcels = Delivered + On the
@@ -12312,7 +12313,7 @@
             // deliveries that are in the cards but not here (shipped before the dates)
             const bf = d.deliveredShippedBefore || {}, bfM = d.split.filter(x => bf[x.market]);
             const gap = bfM.length ? ` The delivery cards above count by delivery date instead, so they also hold ${bfM.map(x => `${sb(bf[x.market], "dbefore", x.market, `delivered in ${per0}, shipped before ${cDay(d.from)}`)} ${mkN(x.market)}`).join(" and ")} parcel${bfM.reduce((t, x) => t + bf[x.market], 0) === 1 ? "" : "s"} shipped before ${cDay(d.from)} and delivered in these dates.` : "";
-            return `<section class="ceo-card"><h3>Shipment split</h3><p class="sub">By shipping date: orders shipped in ${per0} and where they are now (Shipped = Delivered + On the road + Returned).${gap}</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th></tr></thead>
+            return `<section class="ceo-card"><h3>Shipment split</h3><p class="sub">By shipping date · Shipped = Delivered + On the road + Returned</p><div class="table-wrap"><table class="ceo-table"><thead><tr><th>Market</th><th>Shipped</th><th>Delivered</th><th>On the road</th><th>Returned</th></tr></thead>
               <tbody>${d.split.map(x => line(x, x.market, mkN(x.market))).join("")}${d.split.length > 1 ? line(T, "", "<b>Total</b>") : ""}</tbody></table></div>
               ${older.length ? `<p class="ceo-note">Not in this table: ${older.map(x => `${sb(x.olderOnRoad, "oldroad", x.market, `shipped before ${per0}, still on the road`)} ${x.market === "intl" ? "International" : "India"}`).join(" and ")} parcel${sum("olderOnRoad") === 1 ? "" : "s"} shipped before ${cDay(d.from)} that are still on the road.</p>` : ""}</section>`;
           })()}
@@ -14237,7 +14238,6 @@
 
     // Kundan review 1 Jan F33: pages that are additions to Harsh's prototype carry a small "new" tag in the menu, so the
     // comparison with his format is plain (Customers, Email (Kit), WhatsApp, Settings)
-    const NAV_NEW = `<span class="nav-new" title="Not in Harsh's prototype: added in this CRM">new</span>`;
     function renderShell(boot, screen) {
       const allowed = allowedScreens();
       const visibleNav = NAV_ITEMS.filter(item => allowed.includes(item.id));
@@ -14346,17 +14346,17 @@
                     ${allowed.includes("learners") ? `
                       <a href="#/learners" class="nav-item ${custOn ? "active" : ""}" ${custOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Customers: every paid learner">
                         <span class="nav-icon">${iconSvg("users", 18)}</span>
-                        <span class="nav-label">Customers</span>${NAV_NEW}
+                        <span class="nav-label">Customers</span>
                       </a>` : ""}
                     ${allowed.includes("kit") ? `
                       <a href="#/kit" class="nav-item ${screen === "kit" ? "active" : ""}" ${screen === "kit" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Email (Kit): who opened, who clicked, wrong tags">
                         <span class="nav-icon">${iconSvg("inbox", 18)}</span>
-                        <span class="nav-label">Email (Kit)</span>${NAV_NEW}
+                        <span class="nav-label">Email (Kit)</span>
                       </a>` : ""}
                     ${allowed.includes("whatsapp") ? `
                       <a href="#/whatsapp" class="nav-item ${screen === "whatsapp" ? "active" : ""}" ${screen === "whatsapp" ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="WhatsApp: messages people send us, and our replies">
                         <span class="nav-icon">${iconSvg("message", 18)}</span>
-                        <span class="nav-label">WhatsApp</span>${NAV_NEW}
+                        <span class="nav-label">WhatsApp</span>
                         <span class="nav-badge" id="wa-nav-badge" ${waS.unread ? "" : "hidden"} title="Chats with new messages or waiting for a reply">${fmtNum(waS.unread)}</span>
                       </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Operations</div><nav class="nav-list">${items}</nav>` : ""; })()}
@@ -14365,7 +14365,7 @@
                     ${allowed.includes("settings") || allowed.includes("sync") ? `
                       <a href="#/sync" class="nav-item nav-settings ${setOn ? "active" : ""}" ${setOn ? 'aria-current="page"' : ""} onclick="toggleMobileMenu(false)" title="Settings: data and sync, rules and team, names to check, WhatsApp messages">
                         <span class="nav-icon">${iconSvg("settings", 18)}</span>
-                        <span class="nav-label">Settings</span>${NAV_NEW}
+                        <span class="nav-label">Settings</span>
                       </a>` : ""}
                   `; return items.trim() ? `<div class="nav-section-title">Configuration</div><nav class="nav-list">${items}</nav>` : ""; })()}
                 </div>
