@@ -28,7 +28,8 @@ export const CEO_DEFAULTS = {
   hackathonGoalPct: 60, // "we want to grow it to 60% goal"
   classMinutes: 150,  // a masterclass with its doors and Q&A: how long after the start its Zoom data can be pulled
   creativeUrl: "",
-  whatsapp: {}        // masterclass key -> people in the WhatsApp group (typed by the team)
+  whatsapp: {},       // masterclass key -> people in the WhatsApp group (typed by the team)
+  whatsappAt: {}      // masterclass key -> when that count was typed (Kundan review 1 Jan F07: "label it 'typed by team, 27 Dec'")
 };
 const SETTINGS_KEY = "ceo_settings";
 const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
@@ -36,7 +37,7 @@ const parse = v => (typeof v === "string" ? JSON.parse(v) : v);
 export async function ceoSettings() {
   const row = await q1(`SELECT value FROM settings WHERE key = $1`, [SETTINGS_KEY]);
   const v = row ? parse(row.value) || {} : {};
-  return { ...CEO_DEFAULTS, ...v, valuePerSale: { ...CEO_DEFAULTS.valuePerSale, ...(v.valuePerSale || {}) }, whatsapp: { ...(v.whatsapp || {}) } };
+  return { ...CEO_DEFAULTS, ...v, valuePerSale: { ...CEO_DEFAULTS.valuePerSale, ...(v.valuePerSale || {}) }, whatsapp: { ...(v.whatsapp || {}) }, whatsappAt: { ...(v.whatsappAt || {}) } };
 }
 
 /** Check one change from the page; returns the cleaned value or throws a plain-words error. */
@@ -79,11 +80,12 @@ export async function saveCeoSetting(name, value) {
 export async function saveWhatsapp(key, count) {
   if (!/^(india|repeat|intl):\d{4}-\d{2}-\d{2}$/.test(String(key))) throw Object.assign(new Error("Unknown masterclass"), { status: 400 });
   const cur = await ceoSettings();
-  if (count == null || count === "") delete cur.whatsapp[key];
+  if (count == null || count === "") { delete cur.whatsapp[key]; delete cur.whatsappAt[key]; }
   else {
     const n = Number(count);
     if (!Number.isInteger(n) || n < 0 || n > 1e6) throw Object.assign(new Error("WhatsApp joins must be a whole number"), { status: 400 });
     cur.whatsapp[key] = n;
+    cur.whatsappAt[key] = new Date().toISOString(); // the page says "typed by the team, <day>" (F07)
   }
   await saveAll(cur);
   return cur.whatsapp;
@@ -290,8 +292,8 @@ export async function ceoBreakdown({ kind, from, to, market = null, key = null, 
     if (!keys.length) return { columns: [], rows: [], from: a, to: b, market: mk };
     const rep = await roasReport(keys, rows.map(r => r.key), { src: "all" });
     const out = rep.groups.filter(g => !mk || g.market === mk).sort((x, y) => y.day.localeCompare(x.day))
-      .map(g => ({ day: g.day, market: g.market === "intl" ? "International" : "India", spend: g.spend || null, revenue: g.revenue, buyers: g.buyers, roas: g.roas, open: g.open ? "still selling" : "" }));
-    return { columns: [["day", "Masterclass", "day"], ["market", "Market", "t"], ["spend", "Ads (its week)", "rs"], ["revenue", "Silver money", "rs"], ["buyers", "Buyers", "n"], ["roas", "ROAS", "x"], ["open", "", "t"]], rows: out, from: a, to: b, market: mk };
+      .map(g => ({ day: g.day, market: g.market === "intl" ? "International" : "India", spend: g.spend || null, revenue: g.revenue, buyers: g.buyers, priced: g.buyers - (g.noAmount || 0), roas: g.roas, open: g.open ? "still selling" : "" })); // F30: buyers with an amount beside the ROAS
+    return { columns: [["day", "Masterclass", "day"], ["market", "Market", "t"], ["spend", "Ads (its week)", "rs"], ["revenue", "Silver money", "rs"], ["buyers", "Buyers", "n"], ["priced", "With an amount", "n"], ["roas", "ROAS (real money)", "x"], ["open", "", "t"]], rows: out, from: a, to: b, market: mk };
   }
   throw Object.assign(new Error("Unknown breakdown"), { status: 400 });
 }
@@ -404,6 +406,9 @@ export async function attentionOf(keys) {
 /** The people behind one attention number of a masterclass (the same tests as attentionOf). */
 export const MC_SEGS = {
   registered: p => p.registered, missed: p => p.registered && !p.joined, // the By source table's Registered / Missed (29 Dec)
+  // Kundan review 1 Jan F07 "registered -> came + missed + walk-ins as a visible row": registered who came, and walk-ins
+  // (came through the link, not on the Zoom registration list), so registered = regCame + missed and came = regCame + walkIn
+  regCame: p => p.registered && p.joined, walkIn: p => !p.registered && p.joined,
   came: p => p.joined, heard: p => p.pitch === "heard",
   left45: p => p.joined && p.minutes >= 45 && p.pitch !== "heard",
   nobuy60: p => p.joined && p.minutes >= 60 && p.paid !== "paid" && p.paid !== "already",
@@ -429,7 +434,7 @@ const SRC_ROWS =[["fb", "Facebook / Instagram"], ["yt", "YouTube / Google"], ["o
  * sales (buyers × value per sale), the ads of its window (Facebook = Meta, YouTube = Google), ROAS, cost per sign-up.
  * spend: { meta, google } of the market's window (India 11 am + its 8 pm share it, so the 8 pm row has none of its own).
  */
-export function webinarView(row, spend, value, att = null, whatsapp = null) {
+export function webinarView(row, spend, value, att = null, whatsapp = null, whatsappAt = null) {
   const sp = { fb: spend?.meta ?? null, yt: spend?.google ?? null };
   const src = SRC_ROWS.map(([ch, label]) => {
     const b = row.bySrc?.[ch] || {};
@@ -444,7 +449,9 @@ export function webinarView(row, spend, value, att = null, whatsapp = null) {
     showPct: pctOf(row.joined, row.registered), paidPct: pctOf(row.paid, row.joined), leadToPaidPct: pctOf(row.paid, row.registered),
     heard: att?.heard ?? null, pitchPct: att ? pctOf(att.heard, row.joined) : null, offer: att?.offer ?? null, offerPct: att && att.offer != null ? pctOf(att.offer, att.heard) : null,
     left45: att?.left45 ?? null, nobuy60: att?.nobuy60 ?? null, bands: att?.bands || null,
-    whatsapp, whatsappPct: pctOf(whatsapp, row.registered),
+    whatsapp, whatsappAt: whatsapp == null ? null : whatsappAt || null, whatsappPct: pctOf(whatsapp, row.registered),
+    // F07: the row that makes the funnel add up - registered = came (of them) + missed; came = that + walk-ins
+    regCame: (row.registered || 0) - (row.missed || 0), walkIns: Math.max(0, (row.joined || 0) - ((row.registered || 0) - (row.missed || 0))),
     spend: total, metaSpend: spend?.meta ?? null, googleSpend: spend?.google ?? null, googleMissing: !!spend && spend.google == null, window: spend ? { from: spend.from, to: spend.to } : null,
     value, revenue, roas: ratio(revenue, total), cpl: ratio(total, row.registered), costPerCame: ratio(total, row.joined), cac: ratio(total, row.paid),
     net: revenue != null && total != null ? revenue - total : null, sources: src
@@ -471,19 +478,19 @@ export async function ceoMasterclass({ market = "india", key = null, from = null
   const value = s.valuePerSale[market] ?? null;
   const repeatOf = day => rows.find(r => r.key === `repeat:${day}`) || null;
   const history = mine.map(r => {
-    const v = webinarView(r, spend.get(groupOf(r.key)), value, att.get(r.key), s.whatsapp[r.key] ?? null);
+    const v = webinarView(r, spend.get(groupOf(r.key)), value, att.get(r.key), s.whatsapp[r.key] ?? null, s.whatsappAt[r.key]);
     const rp = market === "india" ? repeatOf(r.day) : null;
     return { ...v, sources: undefined, repeat: rp ? { key: rp.key, registered: rp.registered, came: rp.joined, paid: rp.paid } : null };
   });
   let view = null, repeat = null;
   if (main) {
-    view = webinarView(main, spend.get(groupOf(main.key)), value, att.get(main.key), s.whatsapp[main.key] ?? null);
+    view = webinarView(main, spend.get(groupOf(main.key)), value, att.get(main.key), s.whatsapp[main.key] ?? null, s.whatsappAt[main.key]);
     view.curve = await curveOf(main.key);
     const rp = market === "india" ? repeatOf(main.day) : null;
     if (rp) {
       const ra = att.get(rp.key);
       // the 8 pm repeat has no ads of its own: its sales are added to the same day's spend (Harsh: "revised ROAS")
-      repeat = { ...webinarView(rp, null, value, ra, s.whatsapp[rp.key] ?? null), spend: null, roas: null, cpl: null, costPerCame: null, cac: null, net: null };
+      repeat = { ...webinarView(rp, null, value, ra, s.whatsapp[rp.key] ?? null, s.whatsappAt[rp.key]), spend: null, roas: null, cpl: null, costPerCame: null, cac: null, net: null };
       repeat.curve = await curveOf(rp.key);
       repeat.revisedRoas = ratio(((main.paid || 0) + (rp.paid || 0)) * (value || 0), view.spend);
     }
@@ -514,7 +521,9 @@ export async function ceoOverview({ today = istDate(new Date()), from = null, to
   const keys30 = rows.filter(r => r.day >= from30 && r.day <= to30).map(r => r.key);
   let roas30 = null;
   try { roas30 = keys30.length ? await roasReport(keys30, rows.map(r => r.key), { src: "all" }) : null; } catch (e) { roas30 = { error: e.message }; }
-  const r30 = T => (T ? { spend: T.spend, revenue: T.revenue, roas: T.roas, buyers: T.buyers, masterclasses: T.masterclasses, open: T.open, noSpend: T.noSpend } : null);
+  // noAmount (Kundan review 1 Jan F30): buyers with no amount anywhere are in buyers but not in revenue, so the page shows
+  // "N of M buyers with an amount" beside the ROAS
+  const r30 = T => (T ? { spend: T.spend, revenue: T.revenue, roas: T.roas, buyers: T.buyers, noAmount: T.noAmount || 0, masterclasses: T.masterclasses, open: T.open, noSpend: T.noSpend } : null);
 
   const latest = {};
   for (const mk of ["india", "intl"]) {
@@ -525,7 +534,7 @@ export async function ceoOverview({ today = istDate(new Date()), from = null, to
     const att = (await attentionOf([k])).get(k);
     const v = webinarView(row, sp, s.valuePerSale[mk] ?? null, att, s.whatsapp[k] ?? null);
     latest[mk] = { key: k, day: v.day, came: v.came, paid: v.paid, registered: v.registered, showPct: v.showPct, paidPct: v.paidPct, pitchPct: v.pitchPct, roas: v.roas,
-      spend: v.spend, revenue: v.revenue, open: addDays(v.day, PAID_DAYS) >= today };
+      spend: v.spend, revenue: v.revenue, window: v.window, open: addDays(v.day, PAID_DAYS) >= today };
   }
 
   const [hackathon, gosurila, diamond, opps] = await Promise.all([

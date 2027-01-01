@@ -216,13 +216,15 @@ test("RULE the page: the Ads money line is on Overview for Admins; the Meta ads 
   assert.match(html, /row\("Spent on ads", mcRs\(t\.spend\)/);
   assert.match(html, /row\("Silver money came in", mcRs\(t\.revenue\)/);
   // 23 Dec (Sai "if we click on buyers do we get the list"): the Buyers box opens the people, each once
-  assert.ok(html.includes('<span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>tap for the list</small>') && html.includes("onclick=\"${mcRoasBuyersGo("));
+  // (Kundan review 1 Jan F09 / F30: the small line also says "same as Sources › Bought" and how many have an amount)
+  assert.ok(html.includes('<span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>') && /<span class="k-l">Buyers<\/span>[^\n]*tap for the list<\/small>/.test(html) && html.includes("onclick=\"${mcRoasBuyersGo("));
   assert.match(html, /const MC_ROAS_F = \[\["all", "All ads"\], \["meta", "Meta \(Facebook\/Instagram\)"\], \["google", "Google \(YouTube\)"\]\];/);
   assert.match(html, /Google spend not read — showing Meta only/);
   assert.match(html, /still selling \(7 days not over\)/);
   assert.match(html, /India 11 am \+ 8 pm together \(they share the ads\)/);
   assert.match(html, /counted once in the total/);
-  assert.match(html, /const mcX = n => \(n == null \? "–" : `\$\{n\.toFixed\(1\)\}×`\);/, "rounded once, on the page");
+  // rounded once, on the page; two places since Kundan review 1 Jan F02 (1.5× here vs 1.49× on the Morning overview)
+  assert.match(html, /const mcX = n => \(n == null \? "–" : `\$\{n\.toFixed\(2\)\}×`\);/, "rounded once, on the page");
   assert.match(html, /ROAS unknown: no ad spend has been read/);
   // the table: newest first, Type and Ad cost per buyer hidden on a phone; graph oldest → newest with a break-even line
   // 23 Dec (Sai "simple and clear"): spent, came in, profit / loss, buyers, Rs back per Rs 1

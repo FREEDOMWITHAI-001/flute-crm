@@ -284,6 +284,55 @@ test("CEO WhatsApp joins: typed by an Admin, shown with % of registered; blank c
   v = (await call("GET", "/api/ceo/masterclass?market=india")).json.view;
   assert.equal(v.whatsapp, null, "cleared = unknown, not 0");
 });
+test("Kundan review 1 Jan F07: registered = came (of them) + missed; came = that + walk-ins; the lists add up; WhatsApp says when it was typed", async () => {
+  const v0 = ceo.webinarView(row("india:2026-12-20", "india", "2026-12-20", { registered: 4980, missed: 3045, joined: 1939 }), null, 5169);
+  assert.equal(v0.regCame, 1935); assert.equal(v0.walkIns, 4, "27 Dec India: 1,939 came = 1,935 registered + 4 walk-ins");
+  assert.equal(v0.regCame + v0.missed, v0.registered); assert.equal(v0.regCame + v0.walkIns, v0.came);
+  assert.equal(ceo.webinarView(row("x:2026-12-20", "india", "2026-12-20"), null, null).walkIns, 0, "7 registered, 2 missed, 5 came: no walk-ins");
+  const n = seg => call("GET", `/api/ceo/people?kind=mc&key=india:2026-12-20&seg=${seg}`).then(r => r.json.people.length);
+  const [reg, regCame, missed, came, walk] = await Promise.all(["registered", "regCame", "missed", "came", "walkIn"].map(n));
+  assert.equal(regCame + missed, reg, "the people lists add up like the row"); assert.equal(regCame + walk, came);
+  assert.equal((await call("PUT", "/api/ceo/whatsapp", { key: "india:2026-12-20", count: 40 })).status, 200);
+  let v = (await call("GET", "/api/ceo/masterclass?market=india")).json.view;
+  assert.match(String(v.whatsappAt), /^\d{4}-\d{2}-\d{2}T/, "the day it was typed is kept");
+  await call("PUT", "/api/ceo/whatsapp", { key: "india:2026-12-20", count: null });
+  v = (await call("GET", "/api/ceo/masterclass?market=india")).json.view;
+  assert.equal(v.whatsappAt, null, "cleared: no typed day either");
+});
+test("Kundan review 1 Jan F02 / F30 / F31: every ROAS on the overview names its window, scope and basis; buyers with an amount beside it; a definitions panel", async () => {
+  const d = (await call("GET", "/api/ceo/overview?today=2026-12-28")).json;
+  assert.ok(d.roas30 == null || "noAmount" in d.roas30, "the 30-day ROAS carries noAmount");
+  assert.ok(!d.markets.india.latest || "window" in d.markets.india.latest, "the latest class carries its ad week");
+  const fn = name => HTML.slice(HTML.indexOf(`function ${name}(`), HTML.indexOf("\n    }\n", HTML.indexOf(`function ${name}(`)));
+  const ov = fn("ceoOverviewPage");
+  assert.match(ov, /`\$\{roasL\} · headline`/, "one primary ROAS"); assert.match(ov, /India \+ International<br>/);
+  assert.match(ov, /\$\{roasL\} · \$\{esc\(label\)\} only/, "the market ROAS says India only / International only");
+  assert.match(ov, /Latest class ROAS/); assert.match(ov, /one class, set price/);
+  assert.match(ov, /ceoHowHtml\(\[/, "the footnote is now a panel"); assert.doesNotMatch(ov, /<p class="ceo-note">Spend = Meta/);
+  assert.match(fn("ceoMcPage"), /Class ROAS · \$\{cDay\(v\.day\)\}/); assert.match(fn("ceoMcPage"), /Day ROAS · \$\{cDay\(v\.day\)\} 11 am \+ 8 pm/);
+  assert.match(fn("ceoSimOut"), /ROAS · what-if/);
+  assert.match(fn("mcRoasHtml"), /roas-scope/); assert.match(fn("mcRoasHtml"), /same as Sources › Bought/);
+  const priced = new Function(`${HTML.match(/const cN = [^\n]*\n/)[0]}${HTML.match(/const cPricedPct = [^\n]*\n/)[0]}${HTML.match(/const cPriced = [^\n]*\n/)[0]}; return { cPriced, cPricedPct };`)();
+  assert.equal(priced.cPricedPct(1536, 47), 96, "1,489 of 1,536 = 96.9%: rounded down"); assert.equal(priced.cPricedPct(1536, 1), 99, "never 100% while one is missing");
+  assert.equal(priced.cPriced(1536, 47), "1,489 of 1,536 buyers with an amount (96%)"); assert.equal(priced.cPriced(0, 0), "");
+});
+test("Kundan review 1 Jan: Harsh's report on All masterclasses follows the page's one period", () => {
+  const src = HTML.replace(/\r\n/g, "\n").match(/function mcHistRange\(([\s\S]*?)\n    }\n/);
+  const dAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const f = new Function("dAdd", "istToday", "mcState", `return function mcHistRange(${src[1]}\n}`)(dAdd, () => "2027-01-01", () => ({ period: "30" }));
+  assert.deepEqual(f("30", "2027-01-01"), { from: "2026-12-03", to: "2027-01-01" }, "the same 30 days as the Morning overview and Ads money");
+  assert.deepEqual(f("7", "2027-01-01"), { from: "2026-12-26", to: "2027-01-01" });
+  assert.equal(f("all", "2027-01-01"), null);
+  assert.deepEqual(f("2026-12", "2027-01-01"), { from: "2026-12-01", to: "2026-12-31" }); assert.deepEqual(f("2026-02", "2027-01-01"), { from: "2026-02-01", to: "2026-02-28" });
+  assert.deepEqual(f("custom:2026-11-01:2026-11-30", "2027-01-01"), { from: "2026-11-01", to: "2026-11-30" });
+});
+test("Kundan review 1 Jan F32 / F26: one money format (₹, Indian grouping, minus before ₹); simulator money boxes show ₹ inside; chart labels only the 3 biggest", () => {
+  const mcRs = new Function(`${HTML.match(/const mcRs = [^\n]*\n/)[0]}; return mcRs;`)();
+  assert.equal(mcRs(1508380), "₹15,08,380"); assert.equal(mcRs(-5000), "−₹5,000"); assert.equal(mcRs(null), "–");
+  assert.match(HTML, /<i aria-hidden="true">₹<\/i><input type="text" inputmode="numeric" value="\$\{Math\.round\(x\[k\] \|\| 0\)\.toLocaleString\("en-IN"\)\}"/);
+  assert.match(HTML, /callback: x => cRs\(x\)/, "the CPL axis uses Indian grouping");
+  assert.match(HTML, /\.slice\(0, 3\);\n\s+for \(const i of order\)/, "only the three biggest bars are written on");
+});
 test("CEO opportunities: one person across emails / phones, their most minutes in any class; 60+ not bought leaves out buyers and customers", async () => {
   const d = (await call("GET", "/api/ceo/opportunities?today=2026-12-28&days=30")).json;
   // people: a (bought; also International by phone with z), b 70, c 50, d 10, e (never at 11 am, came 40 at 8 pm and bought), f already, g bought no show, h 30, i never
