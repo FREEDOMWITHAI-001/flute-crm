@@ -377,11 +377,9 @@ test("RULE opening the app always starts on the Overview; links to one learner/s
   assert.match(html, /if \(startsHome\(location\.hash, Number\(safeGet\("fg_last_seen"\)\) \|\| 0, Date\.now\(\), true\)\)/);
 });
 
-test("RULE phones: the ☰ menu AND a bottom bar Home, Calls, Retention, Ask, More (7 Dec no bar; audit 7 Dec + Sai 8 Dec 'fix everything': bar back)", () => {
+test("RULE phones: the ☰ menu only, no bottom bar (7 Dec no bar; 8 Dec bar back; Sai 1 Jan 'why we need home calls retention in down, we dont need those')", () => {
   assert.match(html, /<button class="ab-menu" onclick="toggleMobileMenu\(true\)"/);
-  assert.match(html, /\$\{renderTabbar\(visibleNav, screen, unmatched\)/);
-  assert.match(html, /const want = \["overview", "calls", "retention"\];/);
-  assert.doesNotMatch(html, /\.tabbar \{ display: none !important; \}/);
+  assert.doesNotMatch(html, /\$\{renderTabbar\(visibleNav, screen, unmatched\)/);
 });
 
 test("RULE Side week lists show where each person came from and their Straight weeks 1–7, not a fake 0 'last week' (Sai, 7 Dec)", () => {

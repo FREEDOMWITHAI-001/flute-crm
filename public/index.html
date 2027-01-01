@@ -2985,8 +2985,8 @@
     @media (max-width: 860px) {
       .ab-menu { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -6px; border: 0; border-radius: 10px; background: transparent; color: #F4EDE1; cursor: pointer; flex: none; }
       .ab-menu:active { background: rgba(255,255,255,.12); }
-      .content-area { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; } /* room for the bottom bar */
-      .lw-views .lw-next { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 8px 20px -10px rgba(0,0,0,.4); } /* Start calling stays in reach */
+      .content-area { padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important; } /* room for the chat bubble (no bottom bar since 1 Jan) */
+      .lw-views .lw-next { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 8px 20px -10px rgba(0,0,0,.4); } /* Start calling stays in reach */
       .toast-container { bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
     }
     @media (max-width: 860px) {
@@ -13868,7 +13868,7 @@
               </main>
             </div>
           </div>
-          ${renderTabbar(visibleNav, screen, unmatched) /* phones: bottom bar Home, Calls, Retention, Ask, More (audit 7 Dec, back 8 Dec); the ☰ menu stays */}
+          ${"" /* Sai 1 Jan: no bottom bar on phones (Home, Calls, Retention, Ask, More repeated the ☰ menu and took the bottom of every screen); the ☰ menu opens every page, Ask is the chat bubble. renderTabbar() kept below in case it comes back. */}
         </div>
       `;
     }
