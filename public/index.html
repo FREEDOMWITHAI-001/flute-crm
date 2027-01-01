@@ -4269,6 +4269,60 @@
     .ceo-set input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
     @media (max-width: 900px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ceo-grid2, .ceo-sim { grid-template-columns: 1fr; } }
     @media (max-width: 560px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: 1fr; } .ceo-funnel .row { grid-template-columns: 84px 1fr 96px; } }
+
+    /* ===== Polish (Sai + Kundan 1 Jan: "in mobile not even a single page is good", "laptop: better shadow").
+       Patterns taken from Stripe / Google Analytics / Linear on phones: one line of filter chips that swipes (never a
+       wrapped pill), dates as two equal boxes, numbers two per row, cards lifted by a soft shadow. Last in the sheet so it wins. */
+    :root { --shadow-card: 0 1px 2px rgba(40, 30, 20, .05), 0 8px 24px -12px rgba(40, 30, 20, .14); --shadow-lift: 0 2px 4px rgba(40, 30, 20, .06), 0 14px 32px -12px rgba(40, 30, 20, .20); }
+    .card, .ceo-card, .gs-tile, .gsa-tile, .mc-gcard, .dash-kpi, .td-t, .kpi-card, .table-wrap.can-scroll { box-shadow: var(--shadow-card) !important; }
+    .ceo-card { border-radius: 16px; padding: 16px 18px; }
+    .card .gs-tile, .card .mc-gcard, .card .dash-kpi, .card .td-t, .ceo-card .gs-tile, .card .table-wrap, .ceo-card .table-wrap { box-shadow: none !important; } /* no shadow inside a shadow */
+    @media (hover: hover) {
+      .gs-tile:not([disabled]), .mc-gcard, .dash-kpi, .td-t, .kpi-card.clickable { transition: box-shadow .18s, transform .18s, border-color .18s; }
+      .gs-tile:not([disabled]):hover, .mc-gcard:hover, .dash-kpi:hover, .td-t:hover, .kpi-card.clickable:hover { box-shadow: var(--shadow-lift) !important; transform: translateY(-1px); }
+    }
+    .spend-alert, .spend-ok { border-radius: 14px; }
+    .spend-alert ul { padding-left: 0; list-style: none; }
+    .spend-alert li { position: relative; padding-left: 16px; text-align: left; }
+    .spend-alert li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: #D97706; }
+    .spend-alert .gs-link { text-align: left; display: inline; padding: 0; min-height: 0; }
+    @media (max-width: 640px) {
+      /* Every switch (dates, types, markets): one line that swipes, like chips in the Stripe / GA apps */
+      .gs-seg, .ceo-dates .gs-seg, .fb-seg, .segmented, .sess-chips { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; max-width: 100%; border-radius: 999px !important; justify-content: flex-start !important; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+      .sess-chips { border-radius: 0 !important; gap: 6px; }
+      .gs-seg::-webkit-scrollbar, .fb-seg::-webkit-scrollbar, .segmented::-webkit-scrollbar, .sess-chips::-webkit-scrollbar { display: none; }
+      .gs-seg button, .fb-seg button, .segmented .seg-btn { flex: 0 0 auto !important; padding: 0 14px !important; min-height: 34px; height: 34px; scroll-snap-align: start; }
+      .ceo-bar .gs-seg { width: auto; }
+      /* Dates: the chips on top, From and To as two equal boxes below */
+      .ceo-dates { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+      .ceo-dates > .gs-seg { grid-column: 1 / -1; }
+      .ceo-date { min-width: 0; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 0 8px; height: 38px; }
+      .ceo-date input { border: 0 !important; padding: 0 !important; min-width: 0; width: 100%; max-width: none !important; background: none !important; font-size: 13px; }
+      /* Numbers two per row, smaller, so the first screen shows four of them (was one per row, a screen each) */
+      .ceo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+      .ceo-tiles .gs-tile { padding: 11px 12px; border-radius: 14px; min-width: 0; }
+      .ceo-tiles .gs-tile .k-l { font-size: 10.5px; letter-spacing: .03em; }
+      .ceo-tiles .gs-tile b { font-size: 19px !important; letter-spacing: -.01em; }
+      .ceo-tiles .gs-tile small { font-size: 11.5px; line-height: 1.35; }
+      .ceo-grid3 { grid-template-columns: 1fr !important; }
+      .ceo-card { padding: 14px; border-radius: 14px; }
+      .ceo-kv b { font-size: 17px; }
+      .ceo-head h2 { font-size: 20px; }
+      /* Masterclass filter bar: types swipe on one line; period + Filters side by side; minutes its own full line */
+      .fb-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .fb-row > .fb-seg, .fb-row > .mc-tmin, .fb-row > .mc-status { grid-column: 1 / -1; }
+      .fb-row > .fb-pop { min-width: 0; }
+      .fb-row > .fb-pop > .fb-btn { width: 100%; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
+      .mc-tmin { width: 100%; box-sizing: border-box; height: 42px; }
+      .mc-tmin > span { flex: 1 1 auto; white-space: nowrap; }
+      .mc-tmin input.select-control { width: 64px !important; }
+      /* Page tabs: one line that swipes (they wrapped to two lines, which read as two menus) */
+      .hub-tabs.gs-tabs { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none; }
+      .hub-tabs.gs-tabs::-webkit-scrollbar { display: none; }
+      .hub-tabs.gs-tabs .hub-tab { flex: 0 0 auto; }
+      /* Tables that swipe: a soft edge says there is more to the right */
+      .table-wrap.can-scroll:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+    }
   </style>
 </head>
 <body>
@@ -11066,6 +11120,8 @@
       ceoS.range = nx; ceoS.list = null; render();
     };
     const rangeQ = () => (ceoS.range ? `from=${ceoS.range.from}&to=${ceoS.range.to}` : "");
+    /** "2026-12-29" inside a server sentence -> "29 Dec" (the way every other date on the page reads). */
+    const cIsoDays = t => String(t || "").replace(/\b(\d{4}-\d{2}-\d{2})\b/g, m => cDay(m));
     const cDates = (defLabel, presets = RANGE_PRESETS) => {
       const R = ceoS.range, cur = R ? R.preset : "def";
       return `<div class="ceo-dates">${cSeg([["def", defLabel], ...presets], cur, "ceoRange")}
@@ -11266,7 +11322,7 @@
           if (sc.error) return `<p class="ceo-note">Spend check could not run: ${esc(sc.error)}</p>`;
           const win = `${cDay(sc.days[0])}–${cDay(sc.days[1])}`;
           if (!sc.alerts.length) return `<div class="spend-ok">✓ Spend check: India and International spend, leads and cost per lead look normal for ${win}, and every source is up to date.</div>`;
-          return `<section class="spend-alert"><b>Spend check · ${sc.alerts.length} thing${sc.alerts.length === 1 ? "" : "s"} to look at</b><ul>${sc.alerts.map(a => `<li>${a.day && (a.market === "india" || a.market === "intl") ? `<button class="gs-link" onclick="${cOpenAttr("break", "days", { from: addDaysUi(a.day, -7), to: a.day, market: a.market }, `${a.market === "intl" ? "International" : "India"} · spend and leads per day up to ${cDay(a.day)}`)}">${esc(a.text)}</button>` : esc(a.text)}</li>`).join("")}</ul><small>Each day is compared with the usual day: the 7 days before it. Tap a line for the days.</small></section>`;
+          return `<section class="spend-alert"><b>Spend check · ${sc.alerts.length} thing${sc.alerts.length === 1 ? "" : "s"} to look at</b><ul>${sc.alerts.map(a => `<li>${a.day && (a.market === "india" || a.market === "intl") ? `<button class="gs-link" onclick="${cOpenAttr("break", "days", { from: addDaysUi(a.day, -7), to: a.day, market: a.market }, `${a.market === "intl" ? "International" : "India"} · spend and leads per day up to ${cDay(a.day)}`)}">${esc(cIsoDays(a.text))}</button>` : esc(cIsoDays(a.text))}</li>`).join("")}</ul><small>Each day is compared with the usual day: the 7 days before it. Tap a line for the days.</small></section>`;
         })()}
         <div class="ceo-tiles">
           ${cTile(cu ? "Ad spend" : `${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)}${cu ? "" : ` · full ${pmName} ${cRs(full.spend)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
