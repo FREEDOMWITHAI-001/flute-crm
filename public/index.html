@@ -4269,6 +4269,29 @@
     .ceo-set input { font: inherit; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; }
     @media (max-width: 900px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ceo-grid2, .ceo-sim { grid-template-columns: 1fr; } }
     @media (max-width: 560px) { .ceo-tiles, .ceo-grid3 { grid-template-columns: 1fr; } .ceo-funnel .row { grid-template-columns: 84px 1fr 96px; } }
+    /* Kundan review 1 Jan (money + masterclass): F31 "How these numbers are made" panel, F07 the row that makes registered add
+       up, F02 / F30 the window + basis line under every ROAS, F32 the ₹ inside money boxes */
+    .ceo-how { margin-top: 12px; }
+    .ceo-how .ceo-table th, .ceo-how .ceo-table td { text-align: left; white-space: normal; vertical-align: top; line-height: 1.45; }
+    .ceo-how .ceo-table td:first-child { width: 20%; } .ceo-how .ceo-table td:nth-child(2) { width: 38%; } .ceo-how .ceo-table td:nth-child(3), .ceo-how .ceo-table td:nth-child(4) { color: var(--text-secondary); }
+    @media (max-width: 640px) {
+      .ceo-how .ceo-table thead { display: none; }
+      .ceo-how .ceo-table, .ceo-how .ceo-table tbody, .ceo-how .ceo-table tr, .ceo-how .ceo-table td { display: block; width: auto !important; }
+      .ceo-how .ceo-table tr { padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+      .ceo-how .ceo-table td { border: 0; padding: 1px 0; font-size: 12.5px; }
+      .ceo-how .ceo-table td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--text-muted); font-weight: 600; }
+    }
+    .ceo-recon { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: -4px 0 12px; padding: 9px 12px; border: 1px dashed var(--border-subtle); border-radius: 12px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .ceo-recon b { color: var(--text-primary); } .ceo-recon i { font-style: normal; color: var(--text-muted); }
+    .ceo-recon { gap: 4px 18px; } @media (max-width: 640px) { .ceo-recon .rc { flex-basis: 100%; } }
+    .ceo-recon button.num { font: inherit; font-weight: 700; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
+    .roas-scope { display: block; margin: 2px 0 10px; font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+    .ceo-wa-at { font-size: 12px; color: var(--text-muted); }
+    .mc-roas-card .gs-tiles .gs-tile small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.35; }
+    .mc-src-t tfoot td { font-weight: 700; border-top: 2px solid var(--border-subtle); }
+    .ceo-sim label.money { position: relative; } .ceo-sim .money-box { position: relative; display: block; }
+    .ceo-sim .money-box > i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--text-muted); pointer-events: none; }
+    .ceo-sim .money-box > input { padding-left: 24px !important; width: 100%; box-sizing: border-box; }
 
     /* ===== Polish (Sai + Kundan 1 Jan: "in mobile not even a single page is good", "laptop: better shadow").
        Patterns taken from Stripe / Google Analytics / Linear on phones: one line of filter chips that swipes (never a
@@ -9906,7 +9929,8 @@
     const mcRoasSrc = () => { const f = mcState().srcF || "all"; return f === "all" ? (MC_ROAS_F.some(x => x[0] === mcState().roasF) ? mcState().roasF : "all") : ({ fb: "meta", yt: "google" })[f] || null; };
     const mcRoasData = (keys, src) => { const k = [...keys].sort(); return need(`masterclass:roas:${src}:${k.join(",")}`, () => getJSON(`/api/masterclass/roas?src=${src}&keys=${encodeURIComponent(k.join(","))}`)); };
     // rounded once, here (audit 22 Dec: the server no longer rounds)
-    const mcX = n => (n == null ? "–" : `${n.toFixed(1)}×`);
+    // two places like the Morning overview (Kundan review 1 Jan F02: 1.5× here read as a different number from its 1.49×)
+    const mcX = n => (n == null ? "–" : `${n.toFixed(2)}×`);
     const mcBack = n => (n == null ? "–" : `₹${n.toFixed(1)}`);
     const MC_ROAS_WHO = { all: "", meta: "Meta: ", google: "Google: " };
     let mcRoasPopData = { lines: [], foot: "" };
@@ -9966,12 +9990,24 @@
           ${mcRoasWeeksHtml(a, src, true)}
           ${go ? `<p class="mc-roas-line">${go}</p>` : ""}</section>`;
       }
+      // Kundan review 1 Jan F02: the ROAS says its window, scope and basis; F30: how many buyers have an amount, beside it
+      const spent = (a.groups || []).filter(g => g.spend > 0).map(g => g.day).sort();
+      const scopeMk = st.type === "intl" ? "International" : st.type === "india" || st.type === "repeat" ? "India 11 am + 8 pm" : "India + International";
+      const basis = src === "meta" ? "real Silver money of buyers from Facebook / Instagram ads ÷ Meta ads" : src === "google" ? "real Silver money of buyers from YouTube / Google ads ÷ Google ads" : "real Silver money ÷ Meta + Google ads";
+      const priced = t.buyers ? `${fmtNum(t.buyers - (t.noAmount || 0))} of ${fmtNum(t.buyers)} buyers with an amount (${Math.floor((100 * (t.buyers - (t.noAmount || 0))) / t.buyers)}%)` : "";
+      const scope = `${esc(P.label.replace(/^the /, ""))}${spent.length ? `: masterclasses of ${esc(fmtDate(spent[0]))} – ${esc(fmtDate(spent[spent.length - 1]))}` : ""} · ${scopeMk} · ${basis}${priced ? ` · ${priced}` : ""}`;
+      // Kundan review 1 Jan F09 "BUYERS 1,543 vs Sources' Bought 1,453": the two are one count (each buyer once, for their latest
+      // class in the period), checked 1 Jan: 1,536 = 948 + 493 + 82 + 13 + 0. When a filter makes them differ, the tile says why.
+      const srcBought = Object.values(mcSum(P.cur).by.source || {}).reduce((s, v) => s + (v.paid || 0), 0);
+      const why = [t.noSpend ? `${fmtNum(t.noSpend)} masterclass${t.noSpend === 1 ? "" : "es"} with no ad spend are left out here` : "", a.paired ? "the 8 pm repeat's buyers are added here (it shares the India ads)" : ""].filter(Boolean).join("; ");
+      const sameAsSources = src !== "all" || org ? "" : srcBought === t.buyers ? "all sources · same as Sources › Bought" : `all sources · Sources › Bought shows ${fmtNum(srcBought)}${why ? `: ${why}` : ""}`;
       const nums = `<div class="mc-roas-big ${low ? "bad" : ""}"><b>${MC_ROAS_WHO[src]}${mcBack(t.roas)} back for every ₹1${src === "all" ? " on ads" : ""}</b><small>ROAS ${mcX(t.roas)}</small>${low ? `<span class="mc-roas-low">ads cost more than the Silver sales</span>` : ""}</div>
+        <small class="roas-scope">${scope}</small>
         <div class="gs-tiles mc-tiles mc-roas-3 mc-roas-4">
           ${row("Spent on ads", mcRs(t.spend), spentHover)}
           ${row("Silver money came in", mcRs(t.revenue), salesHover)}
           <div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="document.querySelector('.mc-roas-weeks')?.scrollIntoView({ behavior: 'smooth', block: 'center' })" title="Came in − spent. Tap for each weekend"><span class="k-l">Sales minus ad spend</span><b class="tabular ${t.revenue >= t.spend ? "good" : "bad"}">${t.revenue >= t.spend ? "+" : "−"}${mcRs(Math.abs(t.revenue - t.spend))}</b></div>
-          <div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="${mcRoasBuyersGo((a.groups || []).filter(g => g.spend > 0).map(g => mcRoasRowKeys(g, P.cur)).filter(Boolean).join(","))}" title="${esc([...buyersHover, "Tap to see the people"].filter(Boolean).join("\n"))}"><span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>tap for the list</small></div>
+          <div class="gs-tile mc-tile mc-click" role="button" tabindex="0" onclick="${mcRoasBuyersGo((a.groups || []).filter(g => g.spend > 0).map(g => mcRoasRowKeys(g, P.cur)).filter(Boolean).join(","))}" title="${esc([...buyersHover, "Tap to see the people"].filter(Boolean).join("\n"))}"><span class="k-l">Buyers</span><b class="tabular">${fmtNum(t.buyers)}</b><small>${sameAsSources ? `${esc(sameAsSources)} · ` : ""}${t.noAmount ? `${fmtNum(t.buyers - t.noAmount)} with an amount · ` : ""}tap for the list</small></div>
         </div>`;
       // the eye: short and simple, in a popup (Sai 23 Dec)
       mcRoasPopData = { lines: [
@@ -10009,14 +10045,14 @@
       if (!weeks.length) return "";
       const cell = (m, w) => { const g = at(m, w); if (!g) return `<td class="num muted">–</td>`;
         if (org) { const x = (g.byCh || {}).other || { buyers: 0, revenue: 0 };
-          return `<td class="num"><button class="dash-cell" onclick="mcOpenSession('${g.key}')" title="${esc(`${MC_ROAS_NAME[m]} · ${g.day} · organic Silver sales ${mcRs(x.revenue)} · ${fmtNum(x.buyers)} buyers`)}"><b>${mcL(x.revenue)}</b><small>${fmtNum(x.buyers)} bought</small></button></td>`; }
+          return `<td class="num"><button class="dash-cell" onclick="mcOpenSession('${g.key}')" title="${esc(`${MC_ROAS_NAME[m]} · ${g.day} · organic Silver sales ${mcRs(x.revenue)} · ${fmtNum(x.buyers)} buyers`)}"><b>${mcRs(x.revenue)}</b><small>${fmtNum(x.buyers)} bought</small></button></td>`; }
         if (!(g.spend > 0)) return `<td class="num muted" title="No ${src === "google" ? "Google" : src === "meta" ? "Meta" : ""} ad spend for this masterclass">no ad spend</td>`;
         const pl = g.revenue - g.spend;
         return `<td class="num"><button class="dash-cell mc-pl-cell" onclick="mcOpenSession('${g.key}')" title="${esc(`${MC_ROAS_NAME[m]} · ${g.day}: spent ${mcRs(g.spend)}, came in ${mcRs(g.revenue)}, ${pl >= 0 ? "profit" : "loss"} ${mcRs(Math.abs(pl))} · ${mcBack(g.roas)} back for every ₹1 · ${fmtNum(g.buyers)} bought${g.open ? " · still selling (7 days not over)" : ""}`)}">
-          <b class="${pl >= 0 ? "good" : "bad"}">${mcPL(pl)}${g.open ? "*" : ""}</b><small class="mc-pl-r">${mcBack(g.roas)} per ₹1</small></button></td>`; };
+          <b class="${pl >= 0 ? "good" : "bad"}">${pl >= 0 ? "+" : "−"}${mcRs(Math.abs(pl))}${g.open ? "*" : ""}</b><small class="mc-pl-r">${mcBack(g.roas)} per ₹1</small></button></td>`; }; // F32: full ₹ with Indian grouping in tables; lakhs only on the graph
       const title = org ? "Organic Silver sales, each weekend" : `${MC_ROAS_WHO[src]}Spent on ads and money that came in, each weekend`;
       return `<h3 class="mc-h mc-roas-wh">${esc(title)} <small>· ${org ? "no ad spend" : "sales minus ad spend for each masterclass · they add up to the total above · hover for spent and came in"}</small></h3>
-        <div class="dash-two mc-roas-weeks ${weeks.length > 6 ? "mc-roas-wide" : ""}">
+        <div class="dash-two mc-roas-weeks ${weeks.length > 3 ? "mc-roas-wide" : ""}"><!-- F32: full rupees need the width, so 4+ weekends put the graph under the table -->
         <div class="table-wrap"><table class="data-table dash-table">
           <thead><tr><th>Weekend</th>${weeks.map(w => `<th class="num">${esc(mcWeekendLabel(w))}</th>`).join("")}</tr></thead>
           <tbody>${markets.map(m => `<tr><td title="${esc(MC_ROAS_NAME[m])}"><i class="mc-dot" style="background:${MC_TYPE_COLOR[m]}"></i>${m === "india" ? "India" : "International"}<small class="muted">${m === "india" ? "Sunday · 11 am + 8 pm" : "Saturday · 8:30 pm"}</small></td>${weeks.map(w => cell(m, w)).join("")}</tr>`).join("")}</tbody>
@@ -10037,13 +10073,19 @@
         : [{ label: "Spent on ads", data: gs.map(g => g.spend), backgroundColor: "#c3c9d3", borderRadius: 4 },
            { label: "Came in (Silver sales)", data: gs.map(inn), backgroundColor: gs.map(g => (g.revenue >= g.spend ? "#2f6f4f" : "#B91C1C")), borderRadius: 4 }];
       // the profit or loss written over each pair, so nobody has to work it out
+      // Kundan review 1 Jan F26 "the ads chart stacks 'Rs 7.1L Rs 4.5L' on one another where bars are close": only the three
+      // biggest are written (largest profit or loss first), never one over another or over the top edge; the rest on hover
       const labelsPlug = { id: "mcPL", afterDatasetsDraw(ch) {
-        if (gs.length > 12) return; // too many bars to label: hover for the numbers
-        const { ctx } = ch; ctx.save(); ctx.font = "700 11.5px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-        gs.forEach((g, i) => { const metas = ch.data.datasets.map((_, di) => ch.getDatasetMeta(di).data[i]).filter(Boolean); if (!metas.length) return;
-          const x = metas.reduce((s, m) => s + m.x, 0) / metas.length, y = Math.min(...metas.map(m => m.y));
-          if (org) { ctx.fillStyle = "#1f2937"; ctx.fillText(mcL(inn(g)), x, y - 4); return; }
-          const pl = g.revenue - g.spend; ctx.fillStyle = pl >= 0 ? "#2f6f4f" : "#B91C1C"; ctx.fillText(mcPL(pl), x, y - 4); });
+        const { ctx, chartArea: A } = ch; ctx.save(); ctx.font = "700 11.5px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        const val = g => (org ? inn(g) : g.revenue - g.spend), taken = [];
+        const order = gs.map((g, i) => i).sort((p, q) => Math.abs(val(gs[q])) - Math.abs(val(gs[p]))).slice(0, 3);
+        for (const i of order) {
+          const g = gs[i], metas = ch.data.datasets.map((_, di) => ch.getDatasetMeta(di).data[i]).filter(Boolean); if (!metas.length) continue;
+          const x = metas.reduce((s, m) => s + m.x, 0) / metas.length, y = Math.max(A.top + 14, Math.min(...metas.map(m => m.y)) - 4);
+          const txt = org ? mcL(val(g)) : mcPL(val(g)), w = ctx.measureText(txt).width, box = [x - w / 2 - 2, y - 14, x + w / 2 + 2, y];
+          if (box[0] < A.left || box[2] > A.right + 8 || taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+          taken.push(box); ctx.fillStyle = org ? "#1f2937" : val(g) >= 0 ? "#2f6f4f" : "#B91C1C"; ctx.fillText(txt, x, y);
+        }
         ctx.restore(); } };
       state.charts.mcRoasMini = new Chart(c, { type: "bar", data: { labels, datasets: sets }, plugins: [labelsPlug],
         options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, layout: { padding: { top: 20 } },
@@ -10054,7 +10096,7 @@
               label: i => `${i.dataset.label}: ${mcRs(i.raw)}`,
               footer: items => { const g = gs[items[0].dataIndex]; if (org) return `${fmtNum(((g.byCh || {}).other || {}).buyers || 0)} bought`; const pl = g.revenue - g.spend;
                 return [`${pl >= 0 ? "Profit" : "Loss"}: ${mcRs(Math.abs(pl))}`, `${mcBack(g.roas)} back for every ₹1 · ${fmtNum(g.buyers)} bought${g.open ? " · still selling" : ""}`]; } } } },
-          scales: { y: { beginAtZero: true, grid: { color: grid }, ticks: { color: tick, callback: v => mcL(v) } },
+          scales: { y: { beginAtZero: true, grid: { color: grid, drawTicks: false }, border: { display: false }, ticks: { color: tick, padding: 8, maxTicksLimit: 6, callback: v => mcL(v) } }, // F26: axis labels left of the plot, never on the bars
             x: { grid: { display: false }, ticks: { color: tick, autoSkip: gs.length > 12, maxRotation: 0, font: { size: window.innerWidth < 760 || gs.length > 12 ? 9.5 : 11.5 } } } },
           onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
           onClick: (_e, els) => { if (els.length) mcOpenSession(gs[els[0].index].key); } } });
@@ -10080,12 +10122,12 @@
       const rows = org
         ? gs.map(g => { const x = (g.byCh || {}).other || { buyers: 0, revenue: 0 }; return `<tr><td>${day(g)}</td><td>${type(g)}</td><td class="num">${mcRs(x.revenue)}</td><td class="num">${fmtNum(x.buyers)}</td></tr>`; }).join("")
         : gs.map(g => { const pl = g.revenue - g.spend; return `<tr><td>${day(g)}</td><td>${type(g)}</td>
-            <td class="mc-roas-days">${g.from ? `${esc(fmtDate(g.from))} – ${esc(fmtDate(g.to))}` : "–"}</td>
+            <td class="mc-roas-days" style="white-space:nowrap">${g.from ? esc(g.from.slice(0, 7) === g.to.slice(0, 7) ? `${Number(g.from.slice(8))}–${cDay(g.to)}` : `${cDay(g.from)}–${cDay(g.to)}`) : "–"}</td>
             ${src === "all" ? `<td class="num">${mcRs(g.metaSpend || 0)}</td><td class="num">${g.googleSpend == null ? "not read" : mcRs(g.googleSpend)}</td>` : ""}
             <td class="num"><b>${g.spend > 0 ? mcRs(g.spend) : "–"}</b></td><td class="num">${mcRs(g.revenue)}</td>
             <td class="num">${g.spend > 0 ? `<b class="${pl >= 0 ? "good" : "bad"}">${pl >= 0 ? "+" : "−"}${mcRs(Math.abs(pl))}</b>` : "–"}</td>
-            <td class="num">${buyersBtn(g, g.buyers)}${g.noAmount ? `<small class="gs-sub">${fmtNum(g.noAmount)} no amount</small>` : ""}</td>
-            <td class="num"><b class="${g.roas != null && g.roas < 1 ? "bad" : "good"}">${g.roas == null ? "–" : mcBack(g.roas)}</b></td><td class="num">${cpb(g)}</td></tr>`; }).join("");
+            <td class="num">${buyersBtn(g, g.buyers)}${g.noAmount ? `<small class="gs-sub" title="${esc(`${fmtNum(g.noAmount)} bought on TagMango with no amount in the sales sheet, Razorpay or Cashfree: counted as buyers, not in Came in`)}">${fmtNum(g.buyers - g.noAmount)} with an amount</small>` : ""}</td>
+            <td class="num"><b class="${g.roas != null && g.roas < 1 ? "bad" : "good"}">${g.roas == null ? "–" : mcBack(g.roas)}</b>${g.noAmount && g.buyers ? `<small class="gs-sub">on ${Math.floor((100 * (g.buyers - g.noAmount)) / g.buyers)}% of buyers</small>` : ""}</td><td class="num">${cpb(g)}</td></tr>`; }).join("");
       const headRow = org ? `<th>Date</th><th>Masterclass</th><th class="num">Organic Silver sales</th><th class="num">Organic buyers</th>`
         : `<th>Date</th><th>Masterclass</th><th>Ads ran</th>${src === "all" ? `<th class="num">Meta</th><th class="num">Google</th>` : ""}<th class="num">Spent on ads</th><th class="num">Came in</th><th class="num">Sales minus ads</th><th class="num">Buyers</th><th class="num">₹ back per ₹1</th><th class="num">Ad cost per buyer</th>`;
       return html + `<section class="card"><h3 class="mc-h">Each masterclass <small>· newest first · tap a date for the class</small></h3>
@@ -10156,7 +10198,8 @@
     // bought graph): each source, how many came and how many missed, stayed 45+ and bought; every number opens its people
     // Meta ads (Sai 19 Dec "how much they spent also you can show"): the money straight from Meta for the masterclasses on
     // screen, next to the real people from the sign-up sheets (who signed up from those ads, came, bought). Read only.
-    const mcRs = n => n == null ? "–" : "₹" + Math.round(n).toLocaleString("en-IN");
+    // F32 (Kundan review 1 Jan): one money format - ₹ and Indian grouping, a minus before the ₹ (was "₹-5,000")
+    const mcRs = n => n == null ? "–" : (n < 0 ? "−₹" : "₹") + Math.round(Math.abs(n)).toLocaleString("en-IN");
     const SHOW_META_ADS = false; // Sai 21 Dec "for now don't show this": the Meta ads box is hidden (set true to bring it back)
     function mcAdsHtml(P, force = false) {
       if (!SHOW_META_ADS && !force) return ""; // force: the Ads & ROAS tab shows the campaigns (Sai 22 Dec); Sources stays hidden
@@ -10554,9 +10597,13 @@
         <section class="card gs-graph"><h3>Each ${esc(dimL.toLowerCase())}: registered, came, stayed 45+, bought <small>· tap a bar to see those people</small></h3>
           <div class="chart-box" style="height:${Math.max(200, 60 * src.length + 70)}px"><canvas id="mc-c-src" role="img" aria-label="By source"></canvas></div></section>
         <section class="card"><div class="table-wrap"><table class="data-table mc-table mc-src-t">
-          <thead><tr><th>${esc(dimL)}</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Attended 45+ min</th><th class="num">Bought</th></tr></thead>
+          <thead><tr><th>${esc(dimL)}</th><th class="num">Registered</th><th class="num">Came</th><th class="num">Attended 45+ min</th><th class="num" title="All buyers, each person once (for their latest class in the period): the same count as Buyers on Ads money">Bought</th></tr></thead>
           <tbody>${src.map(([s, v]) => `<tr><td><b>${esc(s)}</b></td><td class="num">${n("registered", v.registered, s)}</td><td class="num">${n("joined", v.joined, s, v.registered)}</td><td class="num">${n("stayed", v.stayed, s, v.joined)}</td><td class="num">${n("paid", v.paid, s, v.registered)}</td></tr>`).join("")}</tbody>
+          ${(() => { // Kundan review 1 Jan F09: the column totals on screen, so Bought is not added up by hand (and read as 1,453)
+            const sum = k => src.reduce((a, [, v]) => a + (v[k] || 0), 0), reg = sum("registered"), came = sum("joined");
+            return `<tfoot><tr class="mc-src-tot"><td><b>All sources</b></td><td class="num">${n("registered", reg, "")}</td><td class="num">${n("joined", came, "", reg)}</td><td class="num">${n("stayed", sum("stayed"), "", came)}</td><td class="num">${n("paid", sum("paid"), "", reg)}</td></tr></tfoot>`; })()}
         </table></div>
+        <p class="mc-foot">Bought = all buyers of these masterclasses, each person once (for their latest class in the period), from every source. It is the same count as Buyers on Ads money${isAdmin() ? "" : " (Admins)"}, which also leaves out a masterclass with no ad spend read.</p>
         <p class="mc-foot">Source = the person's sign-up for that masterclass in the lead sheets (Lead Sheet, Suyash's International leads and forms, the Free webinar Mastersheet); if none is for that date, their latest one before it. "${esc("Zoom only (no sign-up form)")}" = registered straight on Zoom, in no sheet. Each ad and its creative come when Meta access works.</p>
         ${mcSheetsHtml(d)}</section>`;
     }
@@ -11088,6 +11135,15 @@
     const cN = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Math.round(n).toLocaleString("en-IN"));
     const cP = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Math.round(n) + "%");
     const cX = n => (n == null || !Number.isFinite(Number(n)) ? "—" : Number(n).toFixed(2) + "×");
+    // Kundan review 1 Jan F02 "ROAS reads 1.49x, 1.5x, 1.30x, 1.90x and 1.06x on five screens, with no window named beside
+    // any": every ROAS now says its window (which masterclasses), its scope (India, International or both) and its basis.
+    // Two bases: real money = the Silver money the buyers paid (sales sheet, Razorpay / Cashfree) ÷ Meta + Google ads of
+    // those masterclasses; set price = paid × the value per sale (Admin setting) ÷ that class's week of ads.
+    const ROAS_REAL = "real Silver money ÷ Meta + Google ads";
+    // F30: buyers with an amount out of all buyers (a TagMango buyer with no amount anywhere is counted but not in the money);
+    // rounded down so 1,535 of 1,536 never reads 100%
+    const cPricedPct = (buyers, noAmount) => (buyers ? Math.floor((100 * (buyers - (noAmount || 0))) / buyers) : null);
+    const cPriced = (buyers, noAmount) => (buyers ? `${cN(buyers - (noAmount || 0))} of ${cN(buyers)} buyers with an amount (${cPricedPct(buyers, noAmount)}%)` : "");
     const cDay = d => (d ? new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "—");
     const cMonth = m => new Date(m + "-01T00:00:00Z").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
     /** "+14% vs …" in green / red; lowerBetter for costs (CPL). */
@@ -11263,6 +11319,12 @@
         <tbody>${row("<b>Overall</b>", y, "overall")}${row("India", i, "india")}${row("International", x, "intl")}</tbody></table></div>
         <p class="ceo-note">${y.sheetTo ? `Facebook spend up to ${cDay(y.sheetTo)} is from Suyash's sheet, after that from Meta. ` : ""}${x.leadsFrom && x.leadsFrom > x.from ? `International starts on ${cDay(x.leadsFrom)}.` : ""}</p></section>`;
     }
+    /** "How these numbers are made" (Kundan review 1 Jan F31, like Harsh's definitions panel): one row per number. */
+    function ceoHowHtml(rows) {
+      return `<section class="ceo-card ceo-how" id="ceo-how"><h3>How these numbers are made</h3><p class="sub">One row per number: how it is worked out, where it comes from, which days</p>
+        <div class="table-wrap"><table class="ceo-table phone-cards"><thead><tr><th>Number</th><th>How</th><th>From</th><th>Days</th></tr></thead>
+        <tbody>${rows.map(([n, how, from, days]) => `<tr><td data-label="Number"><b>${esc(n)}</b></td><td data-label="How">${esc(how)}</td><td data-label="From">${esc(from)}</td><td data-label="Days">${esc(days)}</td></tr>`).join("")}</tbody></table></div></section>`;
+    }
     function ceoOverviewPage(el) {
       const rq = rangeQ();
       const r = need("ceo:overview:" + rq, () => getJSON("/api/ceo/overview" + (rq ? "?" + rq : "")));
@@ -11283,9 +11345,9 @@
           <div class="ceo-kv">
             <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>${cu ? "Spend" : "Spend this month"}</span><b>${cRs(m.mtd.spend)}</b><small>${cN(m.mtd.leads)} leads · ${cChg(m.mtd.spend, m.same.spend, sameLbl)}</small></button>
             <button onclick="${cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo, market: mk }, `${label} · spend and leads per day, ${per}`)}"><span>Cost per lead</span><b>${cRs(m.mtd.cpl)}</b><small>${cChg(m.mtd.cpl, m.same.cpl, sameLbl, true)}</small></button>
-            <button onclick="${cOpenAttr("break", "roas", { market: mk, from: d.roasWindow.from, to: d.roasWindow.to }, `${label} · each masterclass of ${roasW}`)}"><span>${roasL}</span><b>${cX(r30?.roas)}</b><small>${cRs(r30?.revenue)} Silver sales · ${cRs(r30?.spend)} ads</small></button>
+            <button onclick="${cOpenAttr("break", "roas", { market: mk, from: d.roasWindow.from, to: d.roasWindow.to }, `${label} · each masterclass of ${roasW}`)}"><span>${roasL} · ${esc(label)} only</span><b>${cX(r30?.roas)}</b><small>${roasW} · ${cRs(r30?.revenue)} real Silver money ÷ ${cRs(r30?.spend)} ads${r30?.buyers ? ` · ${cPriced(r30.buyers, r30.noAmount)}` : ""}</small></button>
             <button ${l ? `onclick="${cOpenAttr("mc", "came", { key: l.key }, `Came · ${label} · ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass · ${l ? cDay(l.day) : "—"}</span><b>${l ? `${cN(l.came)} came · ${cN(l.paid)} paid` : "—"}</b><small>${l ? `Show-up ${cP(l.showPct)} · paid ${cP(l.paidPct)} of came · pitch ${cP(l.pitchPct)}` : ""}</small></button>
-            <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest masterclass ROAS</span><b>${cX(l?.roas)}</b><small>${l ? `${cN(l.paid)} × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></button>
+            <button ${l ? `onclick="${cOpenAttr("break", "mc", { key: l.key }, `${label} · ad week of ${cDay(l.day)}`)}"` : "disabled"}><span>Latest class ROAS${l ? ` · ${cDay(l.day)}${mk === "india" ? " 11 am" : ""}` : ""}</span><b>${cX(l?.roas)}</b><small>${l ? `one class, set price: ${cN(l.paid)} paid × ${cRs(d.valuePerSale[mk])} ÷ ${cRs(l.spend)} ads${l.window ? ` of ${cDay(l.window.from)}–${cDay(l.window.to)}` : ""}${l.open ? " · <b>still selling</b> (7 days)" : ""}` : ""}</small></button>
           </div></section>`;
       };
       const h = d.hackathon || {}, g = d.gosurila || {}, dm = d.diamond || {};
@@ -11328,7 +11390,7 @@
           ${cTile(cu ? "Ad spend" : `${monthName} ad spend`, cRs(mtd.spend), `${cChg(mtd.spend, same.spend, sameLbl)}${cu ? "" : ` · full ${pmName} ${cRs(full.spend)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile(cu ? "Leads" : `${monthName} leads`, cN(mtd.leads), `${cChg(mtd.leads, same.leads, sameLbl)}${cu ? "" : ` · full ${pmName} ${cN(full.leads)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
           ${cTile("Blended CPL", cRs(mtd.cpl), `${cChg(mtd.cpl, same.cpl, sameLbl, true)}${cu ? "" : ` · ${pmName} ${cRs(full.cpl)}`}`, cOpenAttr("break", "days", { from: w.mtd.from, to: d.upTo }, `Spend and leads per day · ${per}`))}
-          ${cTile(roasL, cX(d.roas30?.roas), `${cRs(d.roas30?.revenue)} sales · ${cRs(d.roas30?.spend)} ads · masterclasses of ${roasW}`, cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
+          ${cTile(`${roasL} · headline`, cX(d.roas30?.roas), `masterclasses of ${roasW} · India + International<br>${cRs(d.roas30?.revenue)} real Silver money ÷ ${cRs(d.roas30?.spend)} Meta + Google ads${d.roas30?.buyers ? `<br>${cPriced(d.roas30.buyers, d.roas30.noAmount)}` : ""}`,cOpenAttr("break", "roas", { from: d.roasWindow.from, to: d.roasWindow.to }, `Each masterclass of ${roasW}`))}
         </div>
         ${ceoYtdHtml(d)}
         <div class="ceo-grid2">${market("india", "🇮🇳", "India")}${market("intl", "🌐", "International")}</div>
@@ -11338,9 +11400,18 @@
           <section class="ceo-card"><h3>GoSurila <a href="#/gosurila">View detail →</a></h3><p class="sub">${g.stale ? cDay(g.day) : "Yesterday"} and this month</p>${gs}</section>
           <section class="ceo-card"><h3>Diamond & opportunities <a href="#/ceo/diamond">View detail →</a></h3><p class="sub">Showcase and high-intent people</p>${dmd}</section>
         </div>
-        <p class="ceo-note">Spend = Meta (Meta's own numbers) + Google (Suyash's GA sheet). Leads = Suyash's Daily Stats. CPL = spend ÷ leads. ${cu ? `${per} is compared with the same number of days just before (${sameLbl}).` : `${monthName} is compared with the same days of ${pmName} (${sameLbl}).`}
-          ${roasL} = real Silver money ÷ ads of the masterclasses of ${roasW} (each sale once, 7-day window). A masterclass ROAS = buyers × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ its week's ads.
-          Sales minus ads is not profit.${metaSheet != null ? ` Meta's own Facebook spend this month is ${metaSheet >= 0 ? "+" : ""}${metaSheet}% against Suyash's sheet.` : ""}</p>`;
+        ${ceoHowHtml([
+          // Kundan review 1 Jan F31: the footnote lifted into a panel, one row per number: how it is made, where from, which days
+          ["Ad spend", "Meta + Google spend added up", "Meta's own numbers (Facebook / Instagram) + Suyash's GA sheet (YouTube / Google)", `${per}, against ${sameLbl}`],
+          ["Leads", "sign-ups counted each day", "Suyash's Daily Stats sheet", `${per}, against ${sameLbl}`],
+          ["Blended CPL", "ad spend ÷ leads", "the two rows above", per],
+          [`${roasL} · headline`, `${ROAS_REAL}. Each sale counts once, for the latest masterclass the buyer was in, bought within 7 days of it`, "sales sheet, Razorpay / Cashfree; Meta; Suyash's GA sheet", `masterclasses of ${roasW}, India + International`],
+          [`${roasL} · India only / International only`, "the same, for one market's masterclasses and ads", "the same", `masterclasses of ${roasW}`],
+          ["Buyers with an amount", "buyers whose Silver money was found ÷ all buyers. A buyer with no amount anywhere is not guessed, so that money is not in the ROAS", "sales sheet, Razorpay / Cashfree", `masterclasses of ${roasW}`],
+          ["Latest class ROAS", `one class at a set price: paid × value per sale (India ${cRs(d.valuePerSale.india)}, International ${cRs(d.valuePerSale.intl)}) ÷ that class's week of ads. India: the 11 am class only`, "Zoom + TagMango buyers; the value per sale in Admin; Meta + Google", "that class's ad week: the days after the class before it, up to its day"],
+          ["Sales minus ads", "money in − ad spend. Not profit: tax, flutes, refunds and salaries are separate", "the rows above", "as the row it sits beside"],
+          ...(metaSheet != null ? [["Meta check", `Meta's own Facebook spend is ${metaSheet >= 0 ? "+" : ""}${metaSheet}% against Suyash's sheet`, "Meta and Suyash's sheet", per]] : [])
+        ])}`;
     }
 
     // ---------------------------------------------------------------- 2. Marketing & spends
@@ -11398,7 +11469,7 @@
         const L = d.line, sets = [["India", L.india, "#0F766E"], ["International", L.intl, "#1D4ED8"], ["Overall", L.overall, "#94A3B8"]];
         state.charts.ceoCpl = new Chart(cv, { type: "line", data: { labels: L.days.map(cDay), datasets: sets.map(([label, data, color]) => ({ label, data, borderColor: color, backgroundColor: color, pointRadius: 0, borderWidth: 2, spanGaps: true })) },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${cRs(c.parsed.y)}` } } },
-            scales: { y: { ticks: { callback: x => "₹" + x } }, x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } } } } });
+            scales: { y: { ticks: { callback: x => cRs(x) } } /* F32: Indian grouping on the axis too (₹1,000, not ₹1000) */, x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } } } } });
       });
     }
 
@@ -11412,9 +11483,23 @@
     };
     // Sai 29 Dec "so much empty on the right": the count with a small pencil; the box only while typing it
     window.ceoWaEdit = id => { ceoS.waEdit = id; render(); setTimeout(() => document.getElementById("wa-" + id)?.focus(), 30); };
-    const waInput = (key, val, i) => !isAdmin() ? cN(val)
+    const waInput = (key, val, i, at = null) => !isAdmin() ? `<span title="${esc(ceoWaWhen({ whatsapp: val, whatsappAt: at }))}">${cN(val)}</span>`
       : ceoS.waEdit === String(i) ? `<span class="ceo-wa"><input class="search-input" id="wa-${i}" type="number" min="0" step="1" value="${val ?? ""}" placeholder="count" aria-label="WhatsApp joins" onkeydown="if(event.key==='Enter')ceoWa('${key}','wa-${i}');if(event.key==='Escape'){ceoS.waEdit=null;render()}" /><button class="btn btn-sm" onclick="ceoWa('${key}','wa-${i}')">Save</button></span>`
-      : `<button class="ceo-wa-edit" onclick="ceoWaEdit('${i}')" title="Type the WhatsApp group count">${val == null ? "—" : cN(val)} <span aria-hidden="true">✎</span></button>`;
+      : `<button class="ceo-wa-edit" onclick="ceoWaEdit('${i}')" title="${esc(`Type the WhatsApp group count · ${ceoWaWhen({ whatsapp: val, whatsappAt: at })}`)}">${val == null ? "—" : cN(val)} <span aria-hidden="true">✎</span></button>`;
+    // Kundan review 1 Jan F07: the WhatsApp count is typed by a person, so it says so, with the day it was typed
+    const ceoWaWhen = v => (v.whatsapp == null ? "not typed yet · the team types it from the group count" : `typed by the team${v.whatsappAt ? `, ${cDay(istDayOf(v.whatsappAt))}` : ""} · not read from WhatsApp`);
+    const istDayOf = iso => new Date(Date.parse(iso) + 330 * 60000).toISOString().slice(0, 10);
+    /**
+     * Kundan review 1 Jan F07 "4,980 registered / 3,045 missed / 1,939 came: came plus missed is four more than registered":
+     * one visible row that adds up - registered = came (of them) + missed, and came = those + walk-ins (came through the
+     * link, not on the Zoom registration list). Every number opens its people. Checked on 27 Dec India: 4,980 = 1,935 + 3,045;
+     * 1,935 + 4 walk-ins = 1,939.
+     */
+    function ceoReconHtml(v, when) {
+      if (v.registered == null) return "";
+      const o = (seg, n, title) => `<button class="num" onclick="${cOpenAttr("mc", seg, { key: v.key }, `${when}${title} · ${cDay(v.day)}`)}" title="See these people">${cN(n)}</button>`;
+      return `<p class="ceo-recon" aria-label="How registered and came add up"><span class="rc">${o("registered", v.registered, "Registered")} registered = ${o("regCame", v.regCame, "Registered and came")} of them came + ${o("missed", v.missed, "Missed")} missed</span>${v.walkIns > 0 ? `<span class="rc">${o("came", v.came, "Came")} came in all = ${o("regCame", v.regCame, "Registered and came")} registered + ${o("walkIn", v.walkIns, "Walk-ins: came without registering")} walk-in${v.walkIns === 1 ? "" : "s"} <i>(joined through the link, not on the Zoom registration list)</i></span>` : ""}</p>`;
+    }
     function ceoFunnel(v) {
       const rows = [["Registered", v.registered, false], ["WhatsApp group", v.whatsapp, true], ["Came", v.came, false], ["At the pitch", v.heard, false], ["When payments opened", v.offer, false], ["Paid", v.paid, false]];
       return `<div class="ceo-funnel">${rows.map(([l, n, par]) => `<div class="row ${par ? "par" : ""}"><span>${esc(l)}</span><div><div class="bar" style="width:${n == null || !v.registered ? 0 : Math.max(0.5, (n / v.registered) * 100)}%"></div></div><span class="tabular">${cN(n)} · ${cP(n == null ? null : (n / v.registered) * 100)}</span></div>`).join("")}</div>
@@ -11427,7 +11512,7 @@
       const mb = txt => `<button class="num" onclick="${cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`)}">${txt}</button>`;
       const cells = (x, ch, label) => `<td>${nb(cN(x.registered), "registered", ch, "Registered", label)}</td><td>${nb(cN(x.missed), "missed", ch, "Missed", label)}</td><td>${nb(cN(x.came), "came", ch, "Came", label)}</td><td>${nb(cN(x.paid), "paid", ch, "Bought Silver", label)}</td>
           <td>${nb(cP(x.showPct), "came", ch, "Came", label)}</td><td>${nb(cP(x.paidPct), "paid", ch, "Bought Silver", label)}</td><td>${nb(cRs(x.revenue), "paid", ch, "Bought Silver", label)}</td>`;
-      return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Source</th><th>Registered</th><th>Missed</th><th>Came</th><th>Paid</th><th>Came %</th><th>Paid % of came</th><th>Sales value</th>${withSpend ? "<th>Ad spend</th><th>ROAS</th><th>Cost per sign-up</th>" : ""}</tr></thead>
+      return `<div class="table-wrap"><table class="ceo-table"><thead><tr><th>Source</th><th>Registered</th><th>Missed</th><th>Came</th><th>Paid</th><th>Came %</th><th>Paid % of came</th><th>Sales value</th>${withSpend ? `<th>Ad spend</th><th title="${esc(`This class at a set price: paid × ${cRs(v.value)} ÷ that source's ads of its week (Facebook = Meta, YouTube = Google)`)}">ROAS <small>set price</small></th><th>Cost per sign-up</th>` : ""}</tr></thead>
         <tbody>${v.sources.map(s => `<tr><td>${esc(s.label)}</td>${cells(s, s.ch, s.label)}${withSpend ? (s.ch === "fb" || s.ch === "yt" ? `<td>${s.spend == null ? "not read" : mb(cRs(s.spend))}</td><td>${s.roas == null ? "—" : mb(cX(s.roas))}</td><td>${s.cpl == null ? "—" : mb(cRs(s.cpl))}</td>` : "<td>—</td><td>—</td><td>—</td>") : ""}</tr>`).join("")}
         <tr class="tot"><td>Total</td>${cells(v, "", "all sources")}${withSpend ? `<td>${mb(cRs(v.spend))}</td><td>${mb(cX(v.roas))}</td><td>${mb(cRs(v.cpl))}</td>` : ""}</tr></tbody></table></div>
         ${t.registered !== v.registered ? `<p class="ceo-note">The source rows add up to ${cN(t.registered)} registered: people with a sign-up in two places count once in the total.</p>` : ""}`;
@@ -11463,10 +11548,28 @@
      * for one market. On All masterclasses since 29 Dec (Sai: "we don't need duplicate ones"); a date opens One masterclass.
      */
     window.ceoHistMk = m => { ceoS.mk = m; render(); };
+    /**
+     * Kundan review 1 Jan: All masterclasses had two period filters on one screen (the period button at the top and Harsh's
+     * report's own All / This month / … / From–To). Now one: Harsh's report follows the page's period (and its type: India or
+     * International picked at the top = that market), so every number on the tab is for the same days.
+     * The period ids are the page's (mcPeriod): "7", "30", "all", "YYYY-MM", "custom:from:to".
+     */
+    function mcHistRange(period = mcState().period, today = istToday()) {
+      const p = String(period || "30");
+      if (p === "all") return null;
+      if (p === "7" || p === "30") return { from: dAdd(today, -(Number(p) - 1)), to: today };
+      const c = /^custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(p);
+      if (c) return { from: c[1], to: c[2] };
+      if (/^\d{4}-\d{2}$/.test(p)) { const [y, m] = p.split("-").map(Number), next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; return { from: `${p}-01`, to: dAdd(next, -1) }; }
+      return { from: dAdd(today, -29), to: today };
+    }
+    const mcHistMk = () => { const t = mcState().type; return t === "intl" ? "intl" : t === "india" || t === "repeat" ? "india" : ceoS.mk === "intl" ? "intl" : "india"; };
+    const mcHistQ = () => { const R = mcHistRange(); return R ? `from=${R.from}&to=${R.to}` : ""; };
     function ceoHistCard() {
-      const mk = ceoS.mk === "intl" ? "intl" : "india";
-      const r = need(`ceo:mc:${mk}:${rangeQ()}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.range ? "&" + rangeQ() : ""}`));
-      const head = `<div class="ceo-head" style="margin-top:4px"><div><h2 style="font-size:17px">Every masterclass · Harsh's report</h2><p>Registered, WhatsApp, came, pitch, payments open, paid and ROAS for each one</p></div><div class="ceo-bar" style="margin:0">${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoHistMk")}</div></div>${cDates("All")}`;
+      const mk = mcHistMk(), hq = mcHistQ(), typeSet = mcState().type !== "all";
+      const r = need(`ceo:mc:${mk}:${hq}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${hq ? "&" + hq : ""}`));
+      const R = mcHistRange(), perTxt = R ? `${cDay(R.from)}–${cDay(R.to)}` : "all time";
+      const head = `<div class="ceo-head" style="margin-top:4px"><div><h2 style="font-size:17px">Every masterclass · Harsh's report</h2><p>Registered, WhatsApp, came, pitch, payments open, paid and ROAS for each one · <b>${esc(perTxt)}</b>, from the period at the top</p></div>${typeSet ? "" : `<div class="ceo-bar" style="margin:0">${cSeg([["india", "India"], ["intl", "International"]], mk, "ceoHistMk")}</div>`}</div>`;
       if (!r.data) return head + `<section class="card"><p class="muted" style="margin:0">${r.error ? esc(r.error.message || "Couldn't load") : SKEL}</p></section>`;
       const d = r.data, v = d.view;
       if (!v) return head + `<section class="card"><p class="muted" style="margin:0">${mcNoneText(d)}</p></section>`;
@@ -11478,12 +11581,12 @@
           </div>
           <section class="ceo-card" style="margin-bottom:12px"><h3>Show-up, pitch and paid</h3><p class="sub">Each masterclass</p><div class="chart-box" style="height:240px"><canvas id="ceo-hist" role="img" aria-label="Show-up, pitch and paid per masterclass"></canvas></div></section>
           <section class="ceo-card"><h3>Every masterclass</h3><p class="sub">Newest first. WhatsApp = people in the group (typed by the team, so no names). Tap a date to open it, any number for its people, a cost or ROAS for the ad week.</p>
-            <div class="table-wrap"><table class="ceo-table ceo-hist"><thead><tr><th>Date</th><th>Time</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA join %</th><th>Came</th><th>Show-up %</th><th title="Came ÷ WhatsApp joiners">Show-up % of WhatsApp</th><th>Cost per came</th><th>Pitch</th><th>Came → pitch %</th><th>Payments open</th><th>Pitch → offer %</th><th>Paid</th><th>Offer → paid %</th><th>Came → paid %</th><th title="Paid ÷ registered">Leads → paid %</th><th>ROAS</th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
+            <div class="table-wrap"><table class="ceo-table ceo-hist"><thead><tr><th>Date</th><th>Time</th><th>Registered</th><th>Cost per sign-up</th><th>WhatsApp</th><th>WA join %</th><th>Came</th><th>Show-up %</th><th title="Came ÷ WhatsApp joiners">Show-up % of WhatsApp</th><th>Cost per came</th><th>Pitch</th><th>Came → pitch %</th><th>Payments open</th><th>Pitch → offer %</th><th>Paid</th><th>Offer → paid %</th><th>Came → paid %</th><th title="Paid ÷ registered">Leads → paid %</th><th title="${esc(`One class at a set price: paid × ${cRs(d.value)} ÷ that class's week of ads${mk === "india" ? " (the 11 am class; the 8 pm is not in it)" : ""}. The money-in ROAS is on Ads money.`)}">Class ROAS <small class="muted">set price</small></th>${mk === "india" ? "<th>8 pm came / paid</th>" : ""}</tr></thead>
             <tbody>${d.history.map((h, i) => { const pb = (txt, seg, what, key = h.key) => `<button class="num" onclick="${cOpenAttr("mc", seg, { key }, `${what} · ${cDay(h.day)}`)}">${txt}</button>`, mb = txt => `<button class="num" onclick="${cOpenAttr("break", "mc", { key: h.key }, `Ad week of ${cDay(h.day)} · spend and leads per day`)}">${txt}</button>`;
-              return `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${h.start ? new Date(h.start).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"}</td><td>${pb(cN(h.registered), "registered", "Registered")}</td><td>${mb(cRs(h.cpl))}</td><td>${waInput(h.key, h.whatsapp, "h" + i)}</td><td>${pb(cP(h.whatsappPct), "registered", "Registered")}</td><td>${pb(cN(h.came), "came", "Came")}</td><td>${pb(cP(h.showPct), "came", "Came")}</td><td>${h.whatsapp ? pb(cP((h.came / h.whatsapp) * 100), "came", "Came") : "—"}</td><td>${mb(cRs(h.costPerCame))}</td><td>${pb(cN(h.heard), "heard", "Stayed to the pitch")}</td><td>${pb(cP(h.pitchPct), "heard", "Stayed to the pitch")}</td><td>${h.offer == null ? "—" : pb(cN(h.offer), "offer", "In the room at payments open")}</td><td>${h.offerPct == null ? "—" : pb(cP(h.offerPct), "offer", "In the room at payments open")}</td><td>${pb(cN(h.paid), "paid", "Bought Silver")}</td><td>${h.offer ? pb(cP((h.paid / h.offer) * 100), "paid", "Bought Silver") : "—"}</td><td>${pb(cP(h.paidPct), "paid", "Bought Silver")}</td><td>${pb(cP(h.leadToPaidPct), "paid", "Bought Silver")}</td><td>${mb(cX(h.roas))}</td>${mk === "india" ? `<td>${h.repeat ? `${pb(cN(h.repeat.came), "came", "Came at 8 pm", h.repeat.key)} / ${pb(cN(h.repeat.paid), "paid", "Bought at 8 pm", h.repeat.key)}` : "—"}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></section>`;
+              return `<tr><td><button class="num" onclick="ceoS.mk='${mk}'; ceoS.mcKey='${h.key}'; ceoS.mcTab='main'; navigate('#/ceo/masterclass')">${cDay(h.day)}</button></td><td>${h.start ? new Date(h.start).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"}</td><td>${pb(cN(h.registered), "registered", "Registered")}</td><td>${mb(cRs(h.cpl))}</td><td>${waInput(h.key, h.whatsapp, "h" + i, h.whatsappAt)}</td><td>${pb(cP(h.whatsappPct), "registered", "Registered")}</td><td>${pb(cN(h.came), "came", "Came")}</td><td>${pb(cP(h.showPct), "came", "Came")}</td><td>${h.whatsapp ? pb(cP((h.came / h.whatsapp) * 100), "came", "Came") : "—"}</td><td>${mb(cRs(h.costPerCame))}</td><td>${pb(cN(h.heard), "heard", "Stayed to the pitch")}</td><td>${pb(cP(h.pitchPct), "heard", "Stayed to the pitch")}</td><td>${h.offer == null ? "—" : pb(cN(h.offer), "offer", "In the room at payments open")}</td><td>${h.offerPct == null ? "—" : pb(cP(h.offerPct), "offer", "In the room at payments open")}</td><td>${pb(cN(h.paid), "paid", "Bought Silver")}</td><td>${h.offer ? pb(cP((h.paid / h.offer) * 100), "paid", "Bought Silver") : "—"}</td><td>${pb(cP(h.paidPct), "paid", "Bought Silver")}</td><td>${pb(cP(h.leadToPaidPct), "paid", "Bought Silver")}</td><td>${mb(cX(h.roas))}</td>${mk === "india" ? `<td>${h.repeat ? `${pb(cN(h.repeat.came), "came", "Came at 8 pm", h.repeat.key)} / ${pb(cN(h.repeat.paid), "paid", "Bought at 8 pm", h.repeat.key)}` : "—"}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></section>`;
     }
     function ceoHistDraw() {
-      const mk = ceoS.mk === "intl" ? "intl" : "india", r = need(`ceo:mc:${mk}:${rangeQ()}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${ceoS.range ? "&" + rangeQ() : ""}`)), d = r.data;
+      const mk = mcHistMk(), hq = mcHistQ(), r = need(`ceo:mc:${mk}:${hq}`, () => getJSON(`/api/ceo/masterclass?market=${mk}${hq ? "&" + hq : ""}`)), d = r.data;
       const hc = document.getElementById("ceo-hist");
       if (!d || !hc || !window.Chart) return;
       if (state.charts.ceoHist) { try { state.charts.ceoHist.destroy(); } catch (_) { /* gone */ } }
@@ -11509,11 +11612,12 @@
             ${cTile("Registered", cN(v.registered), `${cN(v.missed)} missed`, cOpenAttr("mc", "registered", { key: v.key }, `Registered · ${cDay(v.day)}`))}
             ${cTile("Came", cN(v.came), `${cP(v.showPct)} show-up`, cOpenAttr("mc", "came", { key: v.key }, `Came · ${cDay(v.day)}`))}
             ${cTile("Paid", cN(v.paid), `${cP(v.paidPct)} of came · ${cN(v.already)} already customers`, cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`))}
-            ${cTile("Masterclass ROAS", cX(v.roas), `${cRs(v.revenue)} sales value · ${cRs(v.spend)} ads`, cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`))}
+            ${cTile(`Class ROAS · ${cDay(v.day)}${mk === "india" ? " 11 am" : ""}`, cX(v.roas), `one class, set price: ${cN(v.paid)} paid × ${cRs(v.value)} = ${cRs(v.revenue)} ÷ ${cRs(v.spend)} ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}`, cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`))}
           </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${(() => { const walk = (v.came || 0) - ((v.registered || 0) - (v.missed || 0)); return walk > 0 ? `<p class="ceo-note">${cN(walk)} ${walk === 1 ? "person" : "people"} came without being on the Zoom registration list (joined through the link), so Came + Missed is ${cN(walk)} more than Registered.</p>` : ""; })()}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
+          ${ceoReconHtml(v, "")}
+          <section class="ceo-card" style="margin-bottom:12px"><h3>By source · ${cDay(v.day)}</h3><p class="sub">Ads of ${cDay(v.window?.from)}–${cDay(v.window?.to)}${mk === "india" ? " (shared with the 8 pm repeat)" : ""}. Sales value = paid × ${cRs(v.value)}.</p>${ceoSrcTable(v)}${v.walkIns > 0 ? `<p class="ceo-note">Total Came includes the ${cN(v.walkIns)} walk-in${v.walkIns === 1 ? "" : "s"} (row above the table).</p>` : ""}${v.googleMissing ? `<p class="ceo-warn">Google spend for this week is not read yet: showing Meta only.</p>` : ""}</section>
           <div class="ceo-grid2">
-            <section class="ceo-card"><h3>Funnel</h3><p class="sub">WhatsApp group: ${waInput(v.key, v.whatsapp, "main")} <span class="muted">(typed by the team from the group count)</span></p>${ceoFunnel(v)}</section>
+            <section class="ceo-card"><h3>Funnel</h3><p class="sub">WhatsApp group: ${waInput(v.key, v.whatsapp, "main", v.whatsappAt)} <span class="ceo-wa-at">${ceoWaWhen(v)}</span></p>${ceoFunnel(v)}</section>
             <section class="ceo-card"><h3>Money</h3><p class="sub">This masterclass's week of ads</p><div class="ceo-kv">
               <button onclick="${cOpenAttr("break", "mc", { key: v.key }, `Ad week of ${cDay(v.day)} · spend and leads per day`)}"><span>Ad spend</span><b>${cRs(v.spend)}</b><small>Meta ${cRs(v.metaSpend)} · Google ${cRs(v.googleSpend)}</small></button>
               <button onclick="${cOpenAttr("mc", "paid", { key: v.key }, `Bought Silver · ${cDay(v.day)}`)}"><span>Sales value</span><b>${cRs(v.revenue)}</b><small>${cN(v.paid)} × ${cRs(v.value)}</small></button>
@@ -11527,20 +11631,21 @@
         const rp = d.repeat;
         body += `<h3 class="ceo-sec">Attention · ${cDay(v.day)}</h3>${ceoAttention(v, v.key)}`;
         if (mk === "india") body += `<h3 class="ceo-sec">8 pm repeat · ${cDay(v.day)}</h3>` + (!rp ? `<section class="card"><p class="muted" style="margin:0">No 8 pm repeat on ${cDay(v.day)}.</p></section>` : `<div class="ceo-tiles">
-            ${cTile("Registered", cN(rp.registered), `8 pm · ${cDay(rp.day)}`)}
+            ${cTile("Registered", cN(rp.registered), `8 pm · ${cDay(rp.day)} · ${cN(rp.missed)} missed`, cOpenAttr("mc", "registered", { key: rp.key }, `Registered for 8 pm · ${cDay(rp.day)}`))}
             ${cTile("Came", cN(rp.came), `${cP(rp.showPct)} show-up`, cOpenAttr("mc", "came", { key: rp.key }, `Came at 8 pm · ${cDay(rp.day)}`))}
             ${cTile("Paid", cN(rp.paid), `${cP(rp.paidPct)} of came`, cOpenAttr("mc", "paid", { key: rp.key }, `Bought after 8 pm · ${cDay(rp.day)}`))}
-            ${cTile("Day ROAS with 8 pm", cX(rp.revisedRoas), `11 am alone ${cX(v.roas)} · no extra ads`)}
+            ${cTile(`Day ROAS · ${cDay(v.day)} 11 am + 8 pm`, cX(rp.revisedRoas), `set price: (${cN(v.paid)} + ${cN(rp.paid)}) paid × ${cRs(v.value)} ÷ the same ${cRs(v.spend)} ads · 11 am alone ${cX(v.roas)}`)}
           </div>
-          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}${(() => { const walk = (rp.came || 0) - ((rp.registered || 0) - (rp.missed || 0)); return walk > 0 ? `<p class="ceo-note">${cN(walk)} ${walk === 1 ? "person" : "people"} came without being on the Zoom registration list, so Came + Missed is ${cN(walk)} more than Registered.</p>` : ""; })()}</section>
+          ${ceoReconHtml(rp, "8 pm ")}
+          <section class="ceo-card" style="margin-bottom:12px"><h3>8 pm by source</h3><p class="sub">Where these people first signed up. No ads of its own.</p>${ceoSrcTable(rp, false)}${rp.walkIns > 0 ? `<p class="ceo-note">Total Came includes the ${cN(rp.walkIns)} walk-in${rp.walkIns === 1 ? "" : "s"} (row above).</p>` : ""}</section>
           ${ceoAttention(rp, rp.key)}`);
       } else if (tab === "roas") {
         const o = need("ceo:overview", () => getJSON("/api/ceo/overview"));
         const m = o.data ? o.data.markets[mk].roas30 : null;
         body = !o.data ? `<section class="card"><p class="muted">${SKEL}</p></section>` : `<div class="ceo-tiles">
             ${cTile("30-day ad spend", cRs(m?.spend), `${cN(m?.masterclasses)} masterclasses`)}
-            ${cTile("Silver money came in", cRs(m?.revenue), `${cN(m?.buyers)} buyers, real payments`)}
-            ${cTile("30-day ROAS", cX(m?.roas), "money in ÷ ads")}
+            ${cTile("Silver money came in", cRs(m?.revenue), `${m?.buyers ? cPriced(m.buyers, m.noAmount) : "no buyers"}, real payments`)}
+            ${cTile(`30-day ROAS · ${mk === "intl" ? "International" : "India"} only`, cX(m?.roas), `masterclasses of ${cDay(o.data.roasWindow.from)}–${cDay(o.data.roasWindow.to)} · ${ROAS_REAL}`)}
             ${cTile("Money in minus ads", cRs(m && m.revenue != null && m.spend != null ? m.revenue - m.spend : null), "not profit")}
           </div>
           <section class="ceo-card"><h3>Weekend by weekend</h3><p class="sub">The Ads money card on the Masterclass page has the table and graph for each weekend.</p><a class="btn btn-sm" href="#/masterclass">Open Masterclass › Ads money</a>
@@ -11654,7 +11759,7 @@
     function ceoSimOut() {
       const x = ceoS.sim, o = ceoSimulate(x), b = ceoSimBase;
       return `<div class="ceo-tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          ${cTile("ROAS", cX(o.roas), `actual ${cDay(b.day)}: ${cX(b.roas)}`)}
+          ${cTile("ROAS · what-if", cX(o.roas), `actual ${cDay(b.day)}${b.mk === "india" ? " 11 am" : ""} class: ${cX(b.roas)} (one class, set price: paid × ${cRs(b.value)} ÷ ${cRs(b.spend)} ads of ${cDay(b.from)}–${cDay(b.to)})`)}
           ${cTile("Leads", cN(o.leads), "spend ÷ CPL")}
           ${cTile("People who come", cN(o.attendees), "leads × show-up")}
           ${cTile("Buyers", cN(o.buyers), "came × paid %")}
@@ -11675,13 +11780,18 @@
       if (!r.data) return cLoad(el, r, "the latest masterclass");
       const v = r.data.view;
       if (!v) { el.innerHTML = `<section class="card"><p class="muted">No masterclass yet to start from.</p></section>`; return; }
-      ceoSimBase = { day: v.day, roas: v.roas };
+      ceoSimBase = { day: v.day, roas: v.roas, mk, value: v.value, spend: v.spend, from: v.window?.from, to: v.window?.to };
       if (!ceoS.sim) ceoS.sim = { spend: Math.round(v.spend || 0), cpl: Math.round(v.cpl || 0), showPct: Math.round((v.showPct || 0) * 10) / 10, paidPct: Math.round((v.paidPct || 0) * 10) / 10, value: v.value || 0, extra: 0, other: 0, target: 1.5 };
-      const x = ceoS.sim, f = (k, label) => `<label>${esc(label)}<input type="number" step="any" value="${x[k]}" oninput="ceoSimSet('${k}', this.value)" /></label>`;
+      // Kundan review 1 Jan F32 "'1,508,421' in an input with no symbol": money boxes show ₹ inside and Indian grouping
+      // (15,08,380); typing keeps only the digits, the grouping comes back when you leave the box
+      const money = new Set(["spend", "cpl", "value", "extra", "other"]);
+      const x = ceoS.sim, f = (k, label) => money.has(k)
+        ? `<label class="money">${esc(label)}<span class="money-box"><i aria-hidden="true">₹</i><input type="text" inputmode="numeric" value="${Math.round(x[k] || 0).toLocaleString("en-IN")}" oninput="ceoSimSet('${k}', this.value.replace(/[^0-9.]/g, ''))" onblur="this.value = Math.round(ceoS.sim['${k}'] || 0).toLocaleString('en-IN')" aria-label="${esc(label)} in rupees" /></span></label>`
+        : `<label>${esc(label)}<input type="number" step="any" value="${x[k]}" oninput="ceoSimSet('${k}', this.value)" /></label>`;
       el.innerHTML = `${ceoHead("ROAS simulator", `Starts from the latest ${mk === "intl" ? "International" : "India"} masterclass (${cDay(v.day)}). Change any number to see what happens.`, cSeg([["india", "India"], ["intl", "International"]], mk, "ceoSimMk"))}
         <div class="ceo-sim">
           <section class="ceo-card"><h3>What if…</h3><p class="sub">Spend → CPL → leads → show-up → buyers → sales</p>
-            ${f("spend", "Ad spend (₹)")}${f("cpl", "Cost per sign-up (₹)")}${f("showPct", "Show-up (%)")}${f("paidPct", "Paid % of came")}${f("value", "Value per sale (₹)")}${f("extra", "Extra sales from the repeat / follow-up (₹)")}${f("other", "Other costs (₹)")}${f("target", "Target ROAS (×)")}
+            ${f("spend", "Ad spend")}${f("cpl", "Cost per sign-up")}${f("showPct", "Show-up (%)")}${f("paidPct", "Paid % of came")}${f("value", "Value per sale")}${f("extra", "Extra sales from the repeat / follow-up")}${f("other", "Other costs")}${f("target", "Target ROAS (×)")}
             <button class="btn btn-sm" onclick="ceoSimReset()">Back to the actual numbers</button></section>
           <div id="ceo-sim-out">${ceoSimOut()}</div>
         </div>`;
@@ -11711,7 +11821,7 @@
           ${cTile("Silver buyers from these ads", cN(d.total.buyers), "by the ad ID in the lead sheets")}
         </div>
         <section class="ceo-card"><h3>${names[level]}s</h3><p class="sub">Tap a row to go one level down</p>${crumbs}
-          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>${names[level]}</th><th>Market</th><th>Spend</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Leads</th><th>CPL</th><th>Buyers</th><th>ROAS</th></tr></thead>
+          <div class="table-wrap"><table class="ceo-table"><thead><tr><th>${names[level]}</th><th>Market</th><th>Spend</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Leads</th><th>CPL</th><th>Buyers</th><th title="Buyers from these ads × the value per sale ÷ this spend (set price), in the month picked">ROAS <small>set price</small></th></tr></thead>
           <tbody>${d.rows.map(x => `<tr class="${level === "ad" ? "" : "click"}" ${level === "ad" ? "" : `onclick="ceoAdsDown('${esc(x.id)}','${encodeURIComponent(x.name)}')"`}><td style="white-space:normal;max-width:340px">${esc(x.name)}</td><td>${x.market === "intl" ? "Intl" : "India"}</td><td>${cRs(x.spend)}</td><td>${cN(x.impressions)}</td><td>${cN(x.clicks)}</td><td>${cP(x.ctr)}</td><td>${cN(x.leads)}</td><td>${cRs(x.cpl)}</td><td>${cN(x.buyers)}</td><td>${cX(x.roas)}</td></tr>`).join("") || `<tr><td colspan="10">No Meta spend in ${perL}.</td></tr>`}</tbody></table></div>
           <p class="ceo-note">ROAS = buyers × value per sale ÷ spend. Buyers = Silver buyers whose sign-up row carries this ad's ID, at masterclasses from ${cDay(d.from)} to 7 days after ${cDay(d.to)}; people with no ad ID (Google, organic) are not here.
             Google / YouTube (Suyash's sheet, daily totals only, no campaigns): ${d.google.map(g => `${g.market === "intl" ? "International" : "India"} ${cRs(g.spend)}`).join(" · ") || "—"}. Campaign-level Google needs Google Ads API access.</p></section>`;
@@ -13170,7 +13280,7 @@
           <a class="wa-row ${t.id === activeId ? "on" : ""} ${t.unread > 0 ? "unread" : ""}" href="#/whatsapp/${Number(t.id)}" ${t.id === activeId ? 'aria-current="true"' : ""}>
             <span class="wa-av" aria-hidden="true">${waInitial(t.name)}</span>
             <span class="wa-row-main">
-              <span class="wa-row-top"><span class="wa-name">${esc(waName(t))}</span><span class="wa-time">${esc(waWhen(t.last))}</span></span>
+              <span class="wa-row-top"><span class="wa-name">${esc(waName(t))}</span><span class="wa-time">${esc(ceoWaWhen(t.last))}</span></span>
               <span class="wa-prev">${t.dir === "out" ? "You: " : ""}${esc(t.preview)}</span>
               ${t.waiting || t.unread > 1 || !t.isLearner ? `<span class="wa-meta">
                 ${t.waiting ? `<span class="wa-wait ${waitGrade(t.pendingSince)}">${esc(waitText(t.pendingSince))}</span>` : ""}

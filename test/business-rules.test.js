@@ -1563,9 +1563,11 @@ test("RULE Masterclass date filter (29 Dec): the API and the pages pass From / T
   assert.match(ceoSrc, /!picked \|\| \(r\.day >= from && r\.day <= to\)/);
   assert.match(idx, /ceo\.ceoMasterclass\(\{[^\n]*from: picked \? from : null, to: picked \? to : null/);
   const fn = name => html.slice(html.indexOf(`function ${name}(`), html.indexOf("\n    }\n", html.indexOf(`function ${name}(`)));
-  for (const f of ["ceoMcPage", "ceoHistCard", "ceoHistDraw"]) assert.match(fn(f), /\/api\/ceo\/masterclass\?market=\$\{mk\}[^\n]*rangeQ\(\)/, f);
+  assert.match(fn("ceoMcPage"), /\/api\/ceo\/masterclass\?market=\$\{mk\}[^\n]*rangeQ\(\)/);
   assert.match(fn("ceoMcPage"), /cDates\("Latest"\)/);
-  assert.match(fn("ceoHistCard"), /cDates\("All"\)/);
+  // Kundan review 1 Jan: Harsh's report on All masterclasses follows the page's one period (no second date bar)
+  for (const f of ["ceoHistCard", "ceoHistDraw"]) assert.match(fn(f), /\/api\/ceo\/masterclass\?market=\$\{mk\}\$\{hq \? "&" \+ hq : ""\}/, f);
+  assert.doesNotMatch(fn("ceoHistCard"), /cDates\(/);
   assert.match(fn("renderGosurila"), /rangeQ\(\)/);
   assert.match(fn("gsAnalyticsHtml"), /cDates\("Yesterday"\)/);
 });
