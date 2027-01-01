@@ -42,6 +42,8 @@ export const resetAccessCache = () => { cache = null; };
 /** The pages one person may open: their own list when an Admin saved one (within what the role can be given), else the role's. */
 export function pagesFor(user, access = {}) {
   const role = ROLE_PAGES[user?.role] || [];
+  // Kundan review 1 Jan F21: the page says "Admins always see everything", so a list saved for an Admin is never used
+  if (user?.role === "Admin") return role;
   const own = access[String(user?.id)];
   return Array.isArray(own) ? (GRANT_PAGES[user?.role] || []).filter(k => own.includes(k)) : role;
 }

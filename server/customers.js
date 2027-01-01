@@ -19,6 +19,23 @@ export const REGION_SQL_EXPR = `(SELECT CASE
           FROM (SELECT regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g') AS p0) a) b) c) d)`;
 const REGION_SQL = REGION_SQL_EXPR;
 
+// Kundan review 1 Jan F10: a payment or Zoom row whose name field holds a phone number ("98452 07716"), an email, or an
+// address (a comma and a 6-digit pin code, "13, Konark Empress, ... Mumbai -400018") is not a name. The page shows
+// "Name missing" with that text small under it, and the "Name missing" filter lists them. 6 on the laptop copy (1 Jan).
+// A real name followed by an address with no comma ("Sridhar Vanaparthi Bangalore 560024") keeps its name.
+export function nameMissing(name) {
+  const s = String(name ?? "").trim();
+  if (!s) return true;
+  if (/^[+\d][\d\s().-]*$/.test(s) && s.replace(/\D/g, "").length >= 7) return true; // a phone number
+  if (/@/.test(s)) return true; // an email
+  return s.includes(",") && /(^|\D)\d{6}(\D|$)/.test(s); // an address: a comma and a pin code
+}
+// the same rule in SQL (alias "l" = learners), for the filter and its count
+export const NAME_MISSING_SQL = `(coalesce(trim(l.name), '') = ''
+  OR (trim(l.name) ~ '^[+0-9][0-9 ().-]*$' AND length(regexp_replace(l.name, '\\D', '', 'g')) >= 7)
+  OR l.name LIKE '%@%'
+  OR (l.name LIKE '%,%' AND l.name ~ '(^|[^0-9])[0-9]{6}([^0-9]|$)'))`;
+
 /** One page of customers for the query-string filters (q, status, region, paidFrom, paidTo, staff, called, batchId, inBatch, type, sort, limit, offset). */
 export async function listCustomers(qs = {}) {
   qs = qs || {};
@@ -54,6 +71,8 @@ export async function listCustomers(qs = {}) {
     add(`${inBatch === "no" ? "NOT " : ""}(l.id = ANY(?::int[]))`, ids);
   }
   if (type !== "all" && model) add(`l.id = ANY(?::int[])`, [...typeOf].filter(([, t]) => t === type).map(([id]) => id));
+  const wNoName = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  if (qs.name === "missing") where.push(NAME_MISSING_SQL);
   const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const order = { oldest: "l.payment_date ASC NULLS LAST, l.id ASC", name: "lower(l.name) ASC NULLS LAST, l.id ASC" }[qs.sort] || "l.payment_date DESC NULLS LAST, l.id DESC";
   const total = (await q1(`SELECT count(*)::int AS n FROM learners l ${w}`, params)).n;
@@ -63,5 +82,9 @@ export async function listCustomers(qs = {}) {
             (SELECT count(*)::int FROM call_logs c WHERE c.learner_id = l.id) AS "callCount"
        FROM learners l ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`, params);
   const staffSet = new Set(staffIds);
-  return { total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) };
+  // F10: how many of these filters' customers have no real name (the count opens them); F23: are any calls logged at all
+  const nameMissingCount = (await q1(`SELECT count(*)::int AS n FROM learners l ${wNoName ? wNoName + " AND " : "WHERE "}${NAME_MISSING_SQL}`, params)).n;
+  const callsLogged = (await q1(`SELECT count(*)::int AS n FROM call_logs`)).n;
+  return { total, limit, offset, batchInfo: !!model, staffCount: staffIds.length, nameMissingCount, callsLogged,
+    rows: rows.map(r => ({ ...r, staff: staffSet.has(r.id), nameMissing: nameMissing(r.name), batchPhase: phaseOf.get(r.id) || null, batchType: typeOf.get(r.id) || null })) };
 }

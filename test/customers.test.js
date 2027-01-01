@@ -81,7 +81,7 @@ test("customers: lists every learner, newest payment first, 50 per page by defau
   assert.equal(r.json.offset, 0);
   const dates = r.json.rows.map(x => x.paymentDate);
   assert.deepEqual(dates, [...dates].sort().reverse());
-  assert.deepEqual(Object.keys(r.json.rows[0]).sort(), ["batchPhase", "batchType", "callCount", "country", "email", "id", "name", "paymentDate", "phone", "platform", "region", "staff", "status"].sort());
+  assert.deepEqual(Object.keys(r.json.rows[0]).sort(), ["batchPhase", "batchType", "callCount", "country", "email", "id", "name", "nameMissing", "paymentDate", "phone", "platform", "region", "staff", "status"].sort()); // + nameMissing (review 1 Jan F10)
 });
 
 test("customers: paging returns the rest and never overlaps", async () => {
@@ -188,6 +188,27 @@ test("customers: region filter and column use the same rule as the rest of the a
   assert.deepEqual(await names("India"), ["Reg A", "Reg B", "Reg C", "Reg E", "Reg H"]);
   assert.deepEqual(await names("Overseas"), ["Reg D", "Reg F"]);
   assert.deepEqual(await names("Unknown"), ["Reg G"]);
+});
+
+test("customers: name missing (Kundan review 1 Jan F10) - the SQL filter and the row flag follow one rule; callsLogged says if any call exists", async () => {
+  const { nameMissing } = await import("../server/customers.js");
+  const before = await cust("limit=1");
+  assert.equal(before.json.nameMissingCount, 0);
+  assert.equal(before.json.callsLogged, 0);
+  await q(`UPDATE learners SET name = '98452 07716' WHERE id = $1`, [ids.l30]);
+  await q(`UPDATE learners SET name = '13, Konark Empress, Worli Naka,Mumbai -400018' WHERE id = $1`, [ids.l31]);
+  await q(`UPDATE learners SET name = 'Sridhar Vanaparthi Bangalore 560024' WHERE id = $1`, [ids.l32]);
+  try {
+    const r = await cust("name=missing&limit=200");
+    assert.deepEqual(r.json.rows.map(x => x.id).sort((a, b) => a - b), [ids.l30, ids.l31].sort((a, b) => a - b));
+    assert.ok(r.json.rows.every(x => x.nameMissing && nameMissing(x.name)));
+    const all = await cust("limit=200");
+    assert.equal(all.json.nameMissingCount, 2);
+    assert.equal(all.json.rows.filter(x => x.nameMissing).length, 2, "the flag on the rows matches the SQL count");
+    assert.equal(all.json.rows.find(x => x.id === ids.l32).nameMissing, false);
+  } finally {
+    for (const k of ["l30", "l31", "l32"]) await q(`UPDATE learners SET name = $1 WHERE id = $2`, [`Learner ${k.slice(1)}`, ids[k]]);
+  }
 });
 
 test("customers: paid-between dates, called / never called, and sorting", async () => {
